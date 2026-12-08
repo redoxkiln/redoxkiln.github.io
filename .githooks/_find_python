@@ -1,0 +1,13 @@
+# Shared helper for the hooks: finds a working Python 3 on Mac, Linux or Windows.
+find_python() {
+  for p in python3 python py; do
+    if command -v "$p" >/dev/null 2>&1; then
+      if [ "$p" = py ]; then set -- -3; else set --; fi
+      if "$p" "$@" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' >/dev/null 2>&1; then
+        PY="$p $*"; return 0
+      fi
+    fi
+  done
+  echo "SCRUB CHECK: Python 3.8+ not found, so the check cannot run. Commit BLOCKED."
+  exit 1
+}
