@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spectroscopy · Chem Lab Playground</title>
+<style>
+/* Chem Lab Playground shared look (all apps after chromatography). */
+:root{--bg:#f4f1ea;--panel:#fffdf8;--ink:#1d2430;--muted:#6b7280;--line:#e2ddd2;--acc:#0f6e6e;--acc2:#c2571a;--soft:#e9f3f2;--warn:#b45309;font-size:15px}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
+button.small{padding:4px 10px;font-size:.87rem}
+button:disabled{opacity:.5;cursor:default}
+select{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:100%}
+input[type=number]{border:1px solid var(--line);border-radius:6px;padding:5px;width:90px}
+.top{display:flex;align-items:center;gap:20px;padding:10px 18px;background:#14323a;color:#fff}
+.brand{display:flex;gap:10px;align-items:center;color:#fff;text-decoration:none}.brand small{display:block;opacity:.75;font-size:.8rem}
+.logo{font-size:1.6rem}
+.modes{display:flex;background:#0d252b;border-radius:10px;padding:3px;margin-left:auto}
+.modes button{background:transparent;border:0;color:#cfe;padding:6px 16px}
+.modes button.on{background:#fff;color:#14323a;font-weight:600}
+.topbtns{display:flex;gap:8px}.topbtns button{background:transparent;color:#fff;border-color:#3b5a62}
+.layout{display:grid;grid-template-columns:320px 1fr 390px;gap:12px;padding:12px;min-height:calc(100vh - 56px)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;overflow:auto;max-height:calc(100vh - 80px)}
+.panel section{margin-bottom:16px}
+.lbl{display:block;font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:6px 0 4px}
+.intro{font-size:.9rem;line-height:1.35;margin:6px 0 0}
+.hint{font-size:.82rem;color:var(--muted);margin:4px 0}
+.seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{flex:1}.seg button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}.row input[type=range]{flex:1}.row b{min-width:64px;text-align:right;font-size:.85rem}.row>span:first-child{min-width:92px;font-size:.88rem}
+.row2{display:flex;gap:6px;margin:6px 0}.row2>*{flex:1}
+.chk{display:block;font-size:.88rem;margin:4px 0}
+.stage{display:flex;flex-direction:column;gap:8px;min-width:0}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.toolbar select{width:auto}.toolbar .sp{flex:1}
+.clock{font-variant-numeric:tabular-nums;font-weight:600;min-width:48px}
+.canvaswrap{flex:1;background:radial-gradient(circle at 50% 30%,#fff,#ebe6db);border:1px solid var(--line);border-radius:12px;min-height:440px;position:relative;overflow:hidden}
+.canvaswrap canvas{display:block;width:100%;height:100%}
+.chartwrap{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px}
+.chartwrap canvas{display:block;width:100%}
+.foot{font-size:.78rem;color:var(--muted);margin:0 4px}
+.tabs{display:flex;gap:4px;margin-bottom:10px;flex-wrap:wrap}.tabs button{flex:1;padding:6px 4px;font-size:.88rem}.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.tab canvas{width:100%;height:auto;background:#fbfaf6;border:1px solid var(--line);border-radius:10px}
+.stat{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dashed var(--line);font-size:.88rem}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:.86rem;margin:8px 0}.kv span{color:var(--muted)}
+.note{background:#fff7e6;border-left:3px solid var(--acc2);padding:6px 8px;font-size:.85rem;margin:8px 0;border-radius:4px}
+.warnbox{background:#fdecea;border-left:3px solid #b91c1c;padding:6px 8px;font-size:.85rem;margin:8px 0;border-radius:4px}
+.est{font-size:.7rem;color:var(--warn);margin-left:3px}
+.whyrow{display:grid;grid-template-columns:1fr 110px 54px;gap:6px;align-items:center;font-size:.82rem;margin:4px 0}
+.whybar{height:12px;background:#f1efe9;position:relative;border-radius:3px}
+.whybar i{position:absolute;top:0;height:100%;border-radius:3px}
+.whybar:after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;border-left:1px solid #999}
+.big{font-size:1.35rem;font-weight:700;margin:8px 0}
+table{border-collapse:collapse;width:100%;font-size:.84rem}th,td{padding:4px 5px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted);font-weight:600}
+td i.sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;border:1px solid #0002}
+.modal{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:20}
+.modal .box{background:#fff;border-radius:14px;max-width:900px;width:92vw;max-height:88vh;overflow:auto;padding:22px;position:relative}
+.modal .x{position:absolute;right:12px;top:10px;border:0;font-size:1.4rem}
+.hidden{display:none!important}
+.pass{color:#15803d;font-weight:600}.fail{color:#b91c1c;font-weight:600}
+.pill{display:inline-block;font-size:.75rem;padding:1px 8px;border-radius:9px;background:var(--soft);margin:2px}
+body[data-mode=explore] [data-min=investigate],body[data-mode=explore] [data-min=research],body[data-mode=investigate] [data-min=research]{display:none!important}
+body[data-mode=investigate] [data-max=explore],body[data-mode=research] [data-max=explore]{display:none!important}
+@media (max-width:1200px){.layout{grid-template-columns:300px 1fr}.panel.right{grid-column:1/-1;max-height:none}}
+@media (max-width:800px){.layout{grid-template-columns:1fr}.panel{max-height:none}}
+
+</style>
+</head>
+<body data-mode="explore">
+<header class="top">
+  <a class="brand" href="index.html"><span class="logo">⚗</span><div><b>Chem Lab Playground</b><small>Spectroscopy</small></div></a>
+  <div class="modes"><button data-setmode="explore" class="on">Explore</button><button data-setmode="investigate">Investigate</button><button data-setmode="research">Research</button></div>
+  <div class="topbtns"><button id="btnAccuracy">Model accuracy</button><button id="btnTeacher">Teacher</button></div>
+</header>
+<main class="layout">
+  <aside class="panel left">
+    <section><label class="lbl">Experiment</label><select id="experiment"></select><p id="intro" class="intro"></p></section>
+    <section><label class="lbl">In the cuvette</label><div id="mix"></div><select id="addSp" data-min="investigate"></select></section>
+    <section><label class="lbl">Cuvette</label>
+      <div class="row"><span>Path length</span><input type="range" id="path" min="0.1" max="5" step="0.1"><b id="pathV"></b></div>
+      <div class="row" data-min="investigate"><span>Material</span><select id="cuv"></select></div>
+    </section>
+    <section><label class="lbl">Spectrometer</label>
+      <div class="seg" id="inst"><button data-inst="single">Single wavelength</button><button data-inst="scan">Full scan</button></div>
+      <div class="row"><span>Wavelength</span><input type="range" id="lam" min="200" max="800" step="1"><b id="lamV"></b></div>
+      <div class="row" data-min="research"><span>Slit width</span><input type="range" id="slit" min="0.5" max="30" step="0.5"><b id="slitV"></b></div>
+      <div class="row" data-min="research"><span>Stray light</span><input type="range" id="stray" min="0" max="2" step="0.05"><b id="strayV"></b></div>
+      <label class="chk" data-min="investigate"><input type="checkbox" id="blank" checked> Blanked with solvent</label>
+    </section>
+  </aside>
+  <section class="stage">
+    <div class="toolbar"><button id="record" class="primary">Record this point</button><button id="clearPts" class="small">Clear points</button><span class="sp"></span><span id="reading" class="clock"></span></div>
+    <div class="canvaswrap" style="min-height:290px"><canvas id="rig"></canvas></div>
+    <div class="chartwrap"><canvas id="spec"></canvas></div>
+    <p class="foot">Absorbance from published absorption spectra and Beer's law; colors from CIE color science. Model-predicted, not measured. <a href="#" id="howLink">How it works</a></p>
+  </section>
+  <aside class="panel right">
+    <div class="tabs"><button data-tab="why" class="on">Why?</button><button data-tab="cal">Calibration</button><button data-tab="data">Data</button></div>
+    <div class="tab" id="tab-why"><div id="why"></div><canvas id="wheel"></canvas></div>
+    <div class="tab hidden" id="tab-cal"><div id="calCtl"></div><canvas id="calChart"></canvas><div id="calOut"></div></div>
+    <div class="tab hidden" id="tab-data"><div id="dataT"></div><button id="csv" class="small">Download CSV</button></div>
+  </aside>
+</main>
+<script>
+/* Chem Lab Playground - shared chemistry helpers. */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  // Atomic masses and McGowan characteristic volume contributions (cm3/mol, Abraham & McGowan 1987).
+  const ATOM = {
+    H: [1.008, 8.71], C: [12.011, 16.35], N: [14.007, 14.39], O: [15.999, 12.43], F: [18.998, 10.48],
+    S: [32.06, 22.91], P: [30.974, 24.87], Cl: [35.45, 20.95], Br: [79.904, 26.21], I: [126.90, 34.53],
+    Na: [22.99, 32.0], Mg: [24.305, 30.0], Fe: [55.845, 31.0]
+  };
+  CLP.parseFormula = function (f) {
+    const out = {}; const re = /([A-Z][a-z]?)(\d*)/g; let m;
+    while ((m = re.exec(f))) { if (!m[1]) continue; out[m[1]] = (out[m[1]] || 0) + (m[2] ? +m[2] : 1); }
+    return out;
+  };
+  CLP.molarMass = function (f) {
+    const a = CLP.parseFormula(f); let s = 0;
+    for (const k in a) s += (ATOM[k] ? ATOM[k][0] : 0) * a[k];
+    return s;
+  };
+  // McGowan volume V in units of cm3/mol / 100. Bonds = atoms - 1 + rings.
+  CLP.mcgowanV = function (f, rings) {
+    const a = CLP.parseFormula(f); let s = 0, n = 0;
+    for (const k in a) { s += (ATOM[k] ? ATOM[k][1] : 20) * a[k]; n += a[k]; }
+    const bonds = n - 1 + (rings || 0);
+    return (s - 6.56 * bonds) / 100;
+  };
+  CLP.clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  CLP.round = (x, d) => { const p = Math.pow(10, d || 0); return Math.round(x * p) / p; };
+  // Seeded random so a teacher-set noise level gives every student a reproducible, different data set.
+  CLP.rng = function (seed) {
+    let s = (seed >>> 0) || 1;
+    return function () { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  };
+  CLP.gauss = function (r) { let u = 0, v = 0; while (!u) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+/* Chem Lab Playground shared UI kit: modes, tabs, modals, teacher panel, accuracy report, charts, CSV. */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  const UI = CLP.UI = {};
+  UI.$ = (id) => document.getElementById(id);
+  UI.esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  UI.fmt = (x, d) => (x == null || isNaN(x)) ? '' : (+x).toFixed(d == null ? 2 : d);
+  UI.sig = (x, n) => { if (x == null || isNaN(x)) return ''; if (x === 0) return '0'; const a = Math.abs(x); if (a >= 1e4 || a < 1e-3) return x.toExponential(n - 1); return (+x.toPrecision(n)).toString(); };
+  UI.LEVEL = { explore: 0, investigate: 1, research: 2 };
+  UI.store = (app) => ({
+    get(k) { try { return JSON.parse(localStorage.getItem('clp-' + app + '-' + k)); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem('clp-' + app + '-' + k, JSON.stringify(v)); } catch (e) { } }
+  });
+
+  // ---------- modal ----------
+  UI.modal = function (html) {
+    let m = UI.$('modal');
+    if (!m) { m = document.createElement('div'); m.id = 'modal'; m.className = 'modal hidden'; m.innerHTML = '<div class="box"><button class="x" id="modalX">×</button><div id="modalBody"></div></div>'; document.body.appendChild(m);
+      m.onclick = (e) => { if (e.target === m) m.classList.add('hidden'); }; UI.$('modalX').onclick = () => m.classList.add('hidden'); }
+    UI.$('modalBody').innerHTML = html; m.classList.remove('hidden');
+  };
+
+  // ---------- app shell: modes, teacher, accuracy ----------
+  UI.init = function (opt) {
+    const store = UI.store(opt.app);
+    const ctx = { mode: 'explore', teacher: { lockMode: false, noise: 0, hideNames: false }, dataSet: 1, store };
+    function setMode(m, force, silent) {
+      if (ctx.teacher.lockMode && !force) return;
+      ctx.mode = m; document.body.dataset.mode = m;
+      document.querySelectorAll('[data-setmode]').forEach(b => b.classList.toggle('on', b.dataset.setmode === m));
+      store.set('mode', m); if (!silent) opt.onMode && opt.onMode(m);
+    }
+    ctx.setMode = setMode;
+    document.querySelectorAll('[data-setmode]').forEach(b => b.onclick = () => setMode(b.dataset.setmode));
+    const acc = UI.$('btnAccuracy'); if (acc) acc.onclick = () => UI.accuracy(opt.app, opt.accuracyIntro);
+    const how = UI.$('howLink'); if (how) how.onclick = (e) => { e.preventDefault(); UI.modal(opt.howItWorks); };
+    const tb = UI.$('btnTeacher'); if (tb) tb.onclick = () => UI.teacher(ctx, opt);
+    // tabs
+    document.querySelectorAll('.tabs').forEach(tabs => {
+      tabs.querySelectorAll('button[data-tab]').forEach(b => b.onclick = () => { ctx.tab = b.dataset.tab; UI.showTab(tabs, ctx.tab); opt.onTab && opt.onTab(ctx.tab); });
+    });
+    const hash = location.hash.match(/s=([^&]+)/);
+    const saved = store.get('mode');
+    if (hash && opt.setSetup) {
+      try { const o = UI.decode(decodeURIComponent(hash[1])); Object.assign(ctx.teacher, o.T || {}); ctx.mode = o.m || 'explore'; setTimeout(() => { opt.setSetup(o.s); setMode(ctx.mode, true); }, 0); }
+      catch (e) { setMode(saved || 'explore', true, true); }
+    } else setMode(saved || 'explore', true, true);
+    return ctx;
+  };
+  UI.showTab = function (tabs, t) {
+    tabs.querySelectorAll('button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+    tabs.querySelectorAll('button[data-tab]').forEach(b => { const el = UI.$('tab-' + b.dataset.tab); if (el) el.classList.toggle('hidden', b.dataset.tab !== t); });
+  };
+  UI.encode = (o) => btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+  UI.decode = (s) => JSON.parse(decodeURIComponent(escape(atob(s))));
+
+  UI.teacher = function (ctx, opt) {
+    const T = ctx.teacher; const code = () => UI.encode({ m: ctx.mode, T, s: opt.getSetup ? opt.getSetup() : null });
+    UI.modal(`<h2>Teacher controls</h2>
+      <label class="chk"><input type="checkbox" id="tLock" ${T.lockMode ? 'checked' : ''}> Lock the mode at <b>${ctx.mode}</b></label>
+      ${opt.hideNames ? `<label class="chk"><input type="checkbox" id="tHide" ${T.hideNames ? 'checked' : ''}> Hide the identity of samples (students see Unknown A, B, ...)</label>` : ''}
+      <div class="row"><span>Measurement scatter</span><input type="range" id="tNoise" min="0" max="3" step="0.25" value="${T.noise}"><b id="tNoiseV">${T.noise ? T.noise + '×' : 'off'}</b></div>
+      <p class="hint">Scatter adds realistic instrument noise. Give each student a different data set number for their own reproducible data.</p>
+      <div class="row"><span>Data set #</span><input type="number" id="tSid" value="${ctx.dataSet}"></div>
+      ${opt.teacherExtra ? opt.teacherExtra() : ''}
+      <h3>Share this exact setup</h3>
+      <p class="hint">Copy the code to students, or add it after #s= at the end of the address.</p>
+      <textarea id="tCode" style="width:100%;height:64px">${code()}</textarea>
+      <div class="row2"><button id="tCopy">Copy code</button><button id="tLoad">Load pasted code</button></div><p class="hint" id="tMsg"></p>`);
+    UI.$('tLock').onchange = (e) => { T.lockMode = e.target.checked; };
+    const h = UI.$('tHide'); if (h) h.onchange = (e) => { T.hideNames = e.target.checked; opt.onTeacher && opt.onTeacher(); };
+    UI.$('tNoise').oninput = (e) => { T.noise = +e.target.value; UI.$('tNoiseV').textContent = T.noise ? T.noise + '×' : 'off'; opt.onTeacher && opt.onTeacher(); };
+    UI.$('tSid').onchange = (e) => { ctx.dataSet = +e.target.value || 1; opt.onTeacher && opt.onTeacher(); };
+    opt.teacherWire && opt.teacherWire();
+    UI.$('tCopy').onclick = () => { const ta = UI.$('tCode'); ta.value = code(); ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (e) { document.execCommand('copy'); } UI.$('tMsg').textContent = 'Copied.'; };
+    UI.$('tLoad').onclick = () => { try { const o = UI.decode(UI.$('tCode').value.trim()); Object.assign(T, o.T || {}); opt.setSetup && opt.setSetup(o.s); ctx.setMode(o.m || ctx.mode, true); UI.$('tMsg').textContent = 'Loaded.'; } catch (e) { UI.$('tMsg').textContent = 'That code did not load.'; } };
+  };
+
+  UI.accuracy = function (app, intro) {
+    const V = (CLP.VALIDATION_APPS || {})[app];
+    if (!V) return UI.modal('<p>No validation report found. Run <code>node validation/run-all.js</code>.</p>');
+    let h = `<h2>How well does the model match published data?</h2><p>${intro || 'The model is tested against published values every time it changes.'} Rerun with <code>node validation/run-all.js</code>.</p><div class="kv">`;
+    for (const k in V.summary) h += `<span>${UI.esc(k)}</span><b>${UI.esc(V.summary[k])}</b>`;
+    h += '</div>';
+    for (const t of V.tables) {
+      h += `<h3>${UI.esc(t.title)}</h3><table><tr>${t.cols.map(c => `<th>${UI.esc(c)}</th>`).join('')}<th></th></tr>`;
+      for (const r of t.rows) h += `<tr>${r.cells.map(c => `<td>${UI.esc(c)}</td>`).join('')}<td>${r.pass ? '<span class="pass">✓</span>' : '<span class="fail">miss</span>'}</td></tr>`;
+      h += '</table>';
+    }
+    UI.modal(h);
+  };
+
+  // ---------- noise ----------
+  UI.noiseRng = function (ctx, salt) { return CLP.rng(1000 + (+ctx.dataSet || 1) * 7919 + (salt || 0) * 104729); };
+
+  // ---------- charts ----------
+  UI.linfit = function (pts) {
+    const n = pts.length; if (n < 2) return null; let sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0;
+    for (const [x, y] of pts) { sx += x; sy += y; sxx += x * x; sxy += x * y; syy += y * y; }
+    const m = (n * sxy - sx * sy) / (n * sxx - sx * sx), b = (sy - m * sx) / n;
+    const ssr = pts.reduce((s, [x, y]) => s + Math.pow(y - (m * x + b), 2), 0), sst = syy - sy * sy / n;
+    return { m, b, r2: sst > 0 ? 1 - ssr / sst : 1 };
+  };
+  function niceStep(span, n) { const raw = span / n; const p = Math.pow(10, Math.floor(Math.log10(raw))); const f = raw / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
+  UI.chart = function (cv, o) {
+    const dpr = window.devicePixelRatio || 1; const W = Math.max(260, cv.clientWidth || cv.parentElement.clientWidth || 400), H = o.height || 260;
+    cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, W, H); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+    const pad = { l: 58, r: 14, t: o.title ? 26 : 12, b: 40 };
+    const all = o.series.flatMap(s => s.points || []).filter(p => isFinite(p[0]) && isFinite(p[1]));
+    let xmin = o.xmin != null ? o.xmin : Math.min(...all.map(p => p[0]), 0), xmax = o.xmax != null ? o.xmax : Math.max(...all.map(p => p[0]), 1);
+    let ymin = o.ymin != null ? o.ymin : Math.min(...all.map(p => p[1])), ymax = o.ymax != null ? o.ymax : Math.max(...all.map(p => p[1]));
+    if (!all.length) { ymin = 0; ymax = 1; }
+    if (o.ymin == null && o.ymax == null) { const sp = (ymax - ymin) || Math.abs(ymax) || 1; ymin -= sp * 0.05; ymax += sp * 0.08; }
+    else if (o.ymax == null) { const sp = (ymax - ymin) || Math.abs(ymax) || 1; ymax += sp * 0.08; }
+    if (xmax === xmin) xmax = xmin + 1; if (ymax === ymin) ymax = ymin + 1;
+    const X = (x) => pad.l + (x - xmin) / (xmax - xmin) * (W - pad.l - pad.r), Y = (y) => H - pad.b - (y - ymin) / (ymax - ymin) * (H - pad.t - pad.b);
+    c.strokeStyle = '#e5e1d8'; c.fillStyle = '#666'; c.font = '11px Segoe UI, sans-serif'; c.lineWidth = 1;
+    const xs = niceStep(xmax - xmin, 6), ys = niceStep(ymax - ymin, 5);
+    c.textAlign = 'center';
+    for (let x = Math.ceil(xmin / xs) * xs; x <= xmax + 1e-9; x += xs) { c.beginPath(); c.moveTo(X(x), pad.t); c.lineTo(X(x), H - pad.b); c.stroke(); c.fillText(+x.toPrecision(6) + '', X(x), H - pad.b + 14); }
+    c.textAlign = 'right';
+    for (let y = Math.ceil(ymin / ys) * ys; y <= ymax + 1e-9; y += ys) { c.beginPath(); c.moveTo(pad.l, Y(y)); c.lineTo(W - pad.r, Y(y)); c.stroke(); c.fillText(UI.sig(+y.toPrecision(6), 4), pad.l - 5, Y(y) + 4); }
+    c.strokeStyle = '#999'; c.strokeRect(pad.l, pad.t, W - pad.l - pad.r, H - pad.t - pad.b);
+    c.fillStyle = '#333'; c.textAlign = 'center'; c.font = '12px Segoe UI, sans-serif';
+    if (o.xlabel) c.fillText(o.xlabel, (pad.l + W - pad.r) / 2, H - 6);
+    if (o.ylabel) { c.save(); c.translate(13, (pad.t + H - pad.b) / 2); c.rotate(-Math.PI / 2); c.fillText(o.ylabel, 0, 0); c.restore(); }
+    if (o.title) { c.textAlign = 'left'; c.font = '600 12px Segoe UI, sans-serif'; c.fillText(o.title, pad.l, 16); }
+    for (const b of (o.bands || [])) { c.fillStyle = b.color; c.fillRect(X(b.x0), pad.t, X(b.x1) - X(b.x0), H - pad.t - pad.b); }
+    for (const v of (o.vlines || [])) { c.strokeStyle = v.color || '#c2571a'; c.setLineDash(v.dash || [4, 3]); c.beginPath(); c.moveTo(X(v.x), pad.t); c.lineTo(X(v.x), H - pad.b); c.stroke(); c.setLineDash([]); if (v.label) { c.fillStyle = v.color || '#c2571a'; c.textAlign = 'left'; c.fillText(v.label, X(v.x) + 3, pad.t + 12); } }
+    for (const v of (o.hlines || [])) { c.strokeStyle = v.color || '#c2571a'; c.setLineDash(v.dash || [4, 3]); c.beginPath(); c.moveTo(pad.l, Y(v.y)); c.lineTo(W - pad.r, Y(v.y)); c.stroke(); c.setLineDash([]); if (v.label) { c.fillStyle = v.color || '#c2571a'; c.textAlign = 'right'; c.fillText(v.label, W - pad.r - 3, Y(v.y) - 3); } }
+    c.save(); c.beginPath(); c.rect(pad.l, pad.t, W - pad.l - pad.r, H - pad.t - pad.b); c.clip();
+    for (const s of o.series) {
+      const pts = (s.points || []).filter(p => isFinite(p[0]) && isFinite(p[1])); if (!pts.length) continue;
+      c.strokeStyle = s.color || '#0f6e6e'; c.fillStyle = s.color || '#0f6e6e'; c.lineWidth = s.width || 2; c.setLineDash(s.dash || []);
+      if (!s.dotsOnly) { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1]))); c.stroke(); }
+      c.setLineDash([]);
+      if (s.dots || s.dotsOnly) for (const p of pts) { c.beginPath(); c.arc(X(p[0]), Y(p[1]), s.r || 3.5, 0, 7); c.fill(); }
+    }
+    for (const mk of (o.markers || [])) { c.fillStyle = mk.color || '#c2571a'; c.beginPath(); c.arc(X(mk.x), Y(mk.y), mk.r || 5, 0, 7); c.fill(); if (mk.label) { c.textAlign = 'left'; c.fillText(mk.label, X(mk.x) + 7, Y(mk.y) - 6); } }
+    c.restore();
+    // legend
+    const named = o.series.filter(s => s.name); if (named.length) {
+      c.font = '11px Segoe UI, sans-serif'; c.textAlign = 'left'; let lx = pad.l + 8, ly = pad.t + 14;
+      for (const s of named) { const w = c.measureText(s.name).width + 26; if (lx + w > W - pad.r) { lx = pad.l + 8; ly += 14; } c.fillStyle = s.color || '#0f6e6e'; c.fillRect(lx, ly - 7, 14, 3); c.fillStyle = '#333'; c.fillText(s.name, lx + 18, ly - 3); lx += w; }
+    }
+    return { X, Y };
+  };
+
+  // ---------- why bars ----------
+  UI.whyBars = function (terms, opt) {
+    opt = opt || {}; const mx = Math.max(0.5, ...terms.map(t => Math.abs(t.v)));
+    let h = opt.intro ? `<p class="hint">${opt.intro}</p>` : '';
+    for (const t of terms.slice().sort((a, b) => Math.abs(b.v) - Math.abs(a.v))) {
+      const w = Math.abs(t.v) / mx * 50;
+      h += `<div class="whyrow"><span>${UI.esc(t.label)}</span><div class="whybar"><i style="${t.v > 0 ? 'left:50%;background:' + (opt.pos || '#c2571a') : 'right:50%;background:' + (opt.neg || '#0f6e6e')};width:${w}%"></i></div><b>${t.v > 0 ? '+' : ''}${UI.fmt(t.v, opt.d == null ? 2 : opt.d)}</b></div>`;
+    }
+    return h;
+  };
+
+  UI.csv = function (name, rows) {
+    const blob = new Blob([rows.map(l => l.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  };
+  UI.table = function (cols, rows) {
+    return `<table><tr>${cols.map(c => `<th>${UI.esc(c)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(v => `<td>${v}</td>`).join('')}</tr>`).join('')}</table>`;
+  };
+  UI.sizeCanvas = function (cv) {
+    const dpr = window.devicePixelRatio || 1; const W = cv.parentElement.clientWidth, H = cv.parentElement.clientHeight;
+    cv.width = W * dpr; cv.height = H * dpr; const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); return { c, W, H };
+  };
+  UI.hexA = function (hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+/* Chem Lab Playground - UV-visible spectroscopy model.
+ * Each species' spectrum is a sum of absorption bands (peak wavelength, molar absorptivity, width) taken
+ * from published spectra; values marked approx are typical literature figures. Absorbance follows
+ * Beer-Lambert, A = sum(eps b c). The instrument adds a finite slit (bandwidth), stray light (which bends
+ * calibration curves at high absorbance) and detector noise. The color you see is computed from the
+ * transmitted light with the CIE 1931 color-matching functions (Wyman, Sloan & Shirley 2013 fit) -> sRGB.
+ */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  const S = CLP.SPEC = {};
+  // bands: [lambda nm, eps M^-1 cm^-1, FWHM nm]
+  S.SPECIES = {
+    blue1: { name: 'FD&C Blue 1 (sports drinks, candy)', bands: [[630, 130000, 75], [410, 9000, 60]], unit: 'µM', scale: 1e-6, max: 15, def: 5 },
+    red40: { name: 'FD&C Red 40', bands: [[504, 25900, 105]], unit: 'µM', scale: 1e-6, max: 80, def: 30, approx: true },
+    yellow5: { name: 'FD&C Yellow 5 (tartrazine)', bands: [[427, 27000, 115]], unit: 'µM', scale: 1e-6, max: 80, def: 30, approx: true },
+    yellow6: { name: 'FD&C Yellow 6', bands: [[482, 22500, 115]], unit: 'µM', scale: 1e-6, max: 80, def: 30, approx: true },
+    red3: { name: 'FD&C Red 3 (erythrosine)', bands: [[527, 82500, 45], [492, 30000, 40]], unit: 'µM', scale: 1e-6, max: 20, def: 8, approx: true },
+    cv: { name: 'Crystal violet', bands: [[590, 87000, 70], [540, 30000, 50]], unit: 'µM', scale: 1e-6, max: 20, def: 8 },
+    kmno4: { name: 'Potassium permanganate, KMnO₄', bands: [[525, 2400, 24], [545, 2300, 22], [507, 1800, 22], [565, 1400, 22], [490, 900, 25]], unit: 'mM', scale: 1e-3, max: 1, def: 0.3 },
+    cuso4: { name: 'Copper(II) sulfate, Cu²⁺(aq)', bands: [[810, 12, 300]], unit: 'M', scale: 1, max: 1, def: 0.2 },
+    cunh3: { name: 'Tetraamminecopper(II), Cu(NH₃)₄²⁺', bands: [[605, 52, 210]], unit: 'M', scale: 1, max: 0.2, def: 0.05 },
+    fescn: { name: 'Iron(III) thiocyanate, FeSCN²⁺', bands: [[447, 4700, 140]], unit: 'mM', scale: 1e-3, max: 0.5, def: 0.1 },
+    cocl4: { name: 'Tetrachlorocobaltate, CoCl₄²⁻', bands: [[690, 600, 70], [635, 420, 60], [670, 450, 40], [590, 220, 70]], unit: 'mM', scale: 1e-3, max: 5, def: 1, approx: true },
+    coaq: { name: 'Cobalt(II), Co(H₂O)₆²⁺', bands: [[510, 4.8, 100]], unit: 'M', scale: 1, max: 0.5, def: 0.1 },
+    niaq: { name: 'Nickel(II), Ni(H₂O)₆²⁺', bands: [[395, 5.2, 70], [720, 2.1, 140], [660, 1.8, 90]], unit: 'M', scale: 1, max: 1, def: 0.2 },
+    carotene: { name: 'beta-Carotene (in hexane)', bands: [[450, 139000, 30], [478, 122000, 26], [425, 95000, 30], [340, 20000, 40]], unit: 'µM', scale: 1e-6, max: 12, def: 4 },
+    chla: { name: 'Chlorophyll a (in ether)', bands: [[430, 111000, 30], [662, 90000, 18], [615, 13000, 30], [410, 60000, 30]], unit: 'µM', scale: 1e-6, max: 12, def: 4, approx: true },
+    i2hex: { name: 'Iodine in hexane', bands: [[522, 910, 95]], unit: 'mM', scale: 1e-3, max: 3, def: 1, approx: true },
+    i2water: { name: 'Iodine in water (with I⁻: I₃⁻)', bands: [[460, 750, 120], [353, 26000, 40], [288, 40000, 40]], unit: 'mM', scale: 1e-3, max: 1, def: 0.2, approx: true },
+    fesal: { name: 'Iron(III) salicylate (aspirin test)', bands: [[530, 1600, 160]], unit: 'mM', scale: 1e-3, max: 2, def: 0.5, approx: true },
+    caffeine: { name: 'Caffeine (UV only)', bands: [[273, 9740, 32], [205, 26000, 22]], unit: 'µM', scale: 1e-6, max: 100, def: 40 },
+    acetaminophen: { name: 'Acetaminophen (UV only)', bands: [[243, 10400, 34]], unit: 'µM', scale: 1e-6, max: 100, def: 40, approx: true }
+  };
+  S.CUVETTES = { plastic: { name: 'Plastic (polystyrene)', cutoff: 320 }, glass: { name: 'Glass', cutoff: 340 }, quartz: { name: 'Quartz', cutoff: 190 } };
+  S.epsAt = function (sp, lam, slit) {
+    let e = 0; for (const [l0, eps, w] of sp.bands) { const we = Math.sqrt(w * w + (slit || 0) * (slit || 0)); const sig = we / 2.3548; e += eps * (w / we) * Math.exp(-0.5 * Math.pow((lam - l0) / sig, 2)); }
+    return e;
+  };
+  // true absorbance of a mixture
+  S.absorbance = function (mix, lam, path, slit) { let A = 0; for (const id in mix) { const sp = S.SPECIES[id]; A += S.epsAt(sp, lam, slit) * path * mix[id]; } return A; };
+  // what the instrument reports
+  S.measured = function (A, stray, cut, lam, noise) {
+    let T = Math.pow(10, -A); if (lam < cut) T *= Math.pow(10, -(cut - lam) / 6);
+    let Tm = (T + stray) / (1 + stray) + (noise || 0); Tm = Math.max(1e-6, Math.min(1.2, Tm));
+    return { A: -Math.log10(Tm), T: Tm };
+  };
+  // CIE 1931 2-degree color matching, multi-lobe Gaussian fit (Wyman, Sloan & Shirley 2013)
+  const g = (x, mu, s1, s2) => { const t = (x - mu) / (x < mu ? s1 : s2); return Math.exp(-0.5 * t * t); };
+  S.cmf = (l) => [1.056 * g(l, 599.8, 37.9, 31.0) + 0.362 * g(l, 442.0, 16.0, 26.7) - 0.065 * g(l, 501.1, 20.4, 26.2), 0.821 * g(l, 568.8, 46.9, 40.5) + 0.286 * g(l, 530.9, 16.3, 31.1), 1.217 * g(l, 437.0, 11.8, 36.0) + 0.681 * g(l, 459.0, 26.0, 13.8)];
+  S.color = function (mix, path) {
+    let X = 0, Y = 0, Z = 0, Yw = 0, Xw = 0, Zw = 0;
+    for (let l = 380; l <= 780; l += 5) { const [x, y, z] = S.cmf(l); const T = Math.pow(10, -S.absorbance(mix, l, path, 0)); X += x * T; Y += y * T; Z += z * T; Xw += x; Yw += y; Zw += z; }
+    // normalise to an equal-energy white, then adapt to D65 white
+    X = X / Yw * 0.9505 / (Xw / Yw); Z = Z / Yw * 1.089 / (Zw / Yw); Y = Y / Yw;
+    let r = 3.2406 * X - 1.5372 * Y - 0.4986 * Z, gg = -0.9689 * X + 1.8758 * Y + 0.0415 * Z, b = 0.0557 * X - 0.2040 * Y + 1.0570 * Z;
+    const gam = (u) => { u = Math.max(0, Math.min(1, u)); return u <= 0.0031308 ? 12.92 * u : 1.055 * Math.pow(u, 1 / 2.4) - 0.055; };
+    const rgb = [gam(r), gam(gg), gam(b)].map(v => Math.round(v * 255));
+    const mx = Math.max(...rgb), mn = Math.min(...rgb); let h = 0; const d = mx - mn;
+    if (d > 0) { if (mx === rgb[0]) h = 60 * (((rgb[1] - rgb[2]) / d) % 6); else if (mx === rgb[1]) h = 60 * ((rgb[2] - rgb[0]) / d + 2); else h = 60 * ((rgb[0] - rgb[1]) / d + 4); }
+    if (h < 0) h += 360;
+    return { rgb, css: `rgb(${rgb.join(',')})`, hue: h, sat: mx ? d / mx : 0, Y };
+  };
+  S.colorName = function (hue, sat) { if (sat < 0.12) return 'nearly colorless'; const n = [[15, 'red'], [40, 'orange'], [70, 'yellow'], [160, 'green'], [200, 'cyan / blue-green'], [250, 'blue'], [290, 'violet'], [340, 'purple / magenta'], [360, 'red']]; for (const [h, nm] of n) if (hue <= h) return nm; return 'red'; };
+  S.wavelengthColor = function (l) { // approximate RGB of a spectral color, for drawing the light beam
+    let r = 0, g2 = 0, b = 0; if (l >= 380 && l < 440) { r = -(l - 440) / 60; b = 1; } else if (l < 490) { g2 = (l - 440) / 50; b = 1; } else if (l < 510) { g2 = 1; b = -(l - 510) / 20; } else if (l < 580) { r = (l - 510) / 70; g2 = 1; } else if (l < 645) { r = 1; g2 = -(l - 645) / 65; } else if (l <= 780) r = 1;
+    return l < 380 ? '#7d3cff' : l > 780 ? '#8b0000' : `rgb(${Math.round(r * 255)},${Math.round(g2 * 255)},${Math.round(b * 255)})`;
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"distillation":{"summary":{"Boiling points within 1 C":"13 / 13","Published VLE points (y within 0.035, T within 1.5 C)":"15 / 15","Behavior checks":"6 / 6"},"tables":[{"title":"Normal boiling points (vapor-pressure equation vs handbook)","cols":["Compound","Handbook bp","Model bp","Difference"],"rows":[{"cells":["Water","100.0","100.0","-0.0"],"pass":true},{"cells":["Ethanol","78.4","78.3","-0.1"],"pass":true},{"cells":["Methanol","64.7","64.5","-0.2"],"pass":true},{"cells":["1-Propanol","97.2","97.2","-0.0"],"pass":true},{"cells":["Isopropanol","82.5","82.3","-0.2"],"pass":true},{"cells":["Acetone","56.0","56.1","0.1"],"pass":true},{"cells":["Ethyl acetate","77.1","77.1","-0.0"],"pass":true},{"cells":["Hexane","68.7","68.7","0.0"],"pass":true},{"cells":["Heptane","98.4","98.4","0.0"],"pass":true},{"cells":["Cyclohexane","80.7","80.7","0.0"],"pass":true},{"cells":["Toluene","110.6","110.6","0.0"],"pass":true},{"cells":["Acetic acid","118.1","117.9","-0.2"],"pass":true},{"cells":["Dichloromethane","39.6","39.8","0.2"],"pass":true}]},{"title":"Vapor-liquid equilibrium at 1 atm (points not used for fitting)","cols":["Pair","x (liquid)","Published y","Model y"],"rows":[{"cells":["Ethanol / Water",0.019,"0.17 at 95.5 C","0.172 at 95.3 C"],"pass":true},{"cells":["Ethanol / Water",0.0721,"0.3891 at 89 C","0.389 at 88.4 C"],"pass":true},{"cells":["Ethanol / Water",0.1238,"0.4704 at 85.3 C","0.476 at 85.3 C"],"pass":true},{"cells":["Ethanol / Water",0.2337,"0.5445 at 82.7 C","0.558 at 82.4 C"],"pass":true},{"cells":["Ethanol / Water",0.3273,"0.5826 at 81.5 C","0.597 at 81.2 C"],"pass":true},{"cells":["Ethanol / Water",0.5079,"0.6564 at 79.8 C","0.663 at 79.7 C"],"pass":true},{"cells":["Ethanol / Water",0.7472,"0.7815 at 78.41 C","0.784 at 78.4 C"],"pass":true},{"cells":["Methanol / Water",0.02,"0.134 at 96.4 C","0.155 at 95.9 C"],"pass":true},{"cells":["Methanol / Water",0.06,"0.304 at 91.2 C","0.337 at 90.4 C"],"pass":true},{"cells":["Methanol / Water",0.1,"0.418 at 87.7 C","0.442 at 86.8 C"],"pass":true},{"cells":["Methanol / Water",0.2,"0.579 at 81.7 C","0.583 at 81.3 C"],"pass":true},{"cells":["Methanol / Water",0.4,"0.729 at 75.3 C","0.727 at 75.4 C"],"pass":true},{"cells":["Methanol / Water",0.5,"0.779 at 73.1 C","0.779 at 73.3 C"],"pass":true},{"cells":["Methanol / Water",0.7,"0.87 at 69.3 C","0.874 at 69.5 C"],"pass":true},{"cells":["Methanol / Water",0.9,"0.958 at 66 C","0.960 at 66.1 C"],"pass":true}]},{"title":"Behavior","cols":["Check","Expected","Model"],"rows":[{"cells":["Steam distillation of limonene boils just below 100 C","about 97 C (published)","96.9 C"],"pass":true},{"cells":["Water boils at 0.5 atm (380 mmHg)","81.7 C","81.7 C"],"pass":true},{"cells":["Water boils at 0.25 atm (190 mmHg)","65.4 C","65.3 C"],"pass":true},{"cells":["Hexane/toluene 50:50 (mol) boiling point","about 80 C (near-ideal pair)","80.3 C"],"pass":true},{"cells":["Above the azeotrope, vapor is poorer in ethanol than the liquid","y < x at x = 0.95","y = 0.947"],"pass":true},{"cells":["No column can distill ethanol past the azeotrope","top vapor stalls at 0.894","0.892"],"pass":true}]}]},"electrochem":{"summary":{"Cell potentials (standard and Nernst)":"6 / 6","Thermodynamics, Faraday and electrolysis products":"10 / 10"},"tables":[{"title":"Cell potentials at 25 °C","cols":["Cell","Published","Model"],"rows":[{"cells":["Daniell cell Zn | Zn²⁺ (1 M) || Cu²⁺ (1 M) | Cu","1.100 V","1.100 V"],"pass":true},{"cells":["Zn | Zn²⁺ || Ag⁺ | Ag","1.560 V","1.560 V"],"pass":true},{"cells":["Mg | Mg²⁺ || Cu²⁺ | Cu","2.710 V","2.710 V"],"pass":true},{"cells":["Cu | Cu²⁺ || Ag⁺ | Ag","0.460 V","0.460 V"],"pass":true},{"cells":["Daniell with [Cu²⁺] = 0.010 M (Nernst)","1.041 V","1.041 V"],"pass":true},{"cells":["Copper concentration cell, 1 M vs 0.001 M","0.089 V","0.089 V"],"pass":true}]},{"title":"Other checks","cols":["Check","Expected","Model"],"rows":[{"cells":["ΔG° of the Daniell cell","−212 kJ","-212 kJ"],"pass":true},{"cells":["K of the Daniell cell","≈ 1.5 × 10³⁷","1.5e+37"],"pass":true},{"cells":["Copper plated by 1.00 A for 1 hour","1.185 g","1.186 g"],"pass":true},{"cells":["Silver plated by 0.50 A for 30 min","1.006 g","1.006 g"],"pass":true},{"cells":["Concentrated brine (5 M NaCl): anode product","Cl₂","Cl₂"],"pass":true},{"cells":["Very dilute NaCl (0.005 M): anode product","O₂","O₂"],"pass":true},{"cells":["Brine: cathode product","H₂ (not Na)","H₂"],"pass":true},{"cells":["CuSO₄ with copper anode: copper plating (anode dissolves)","Cu²⁺ at anode, Cu at cathode","Cu²⁺, Cu"],"pass":true},{"cells":["KI solution: anode product","I₂","I₂"],"pass":true},{"cells":["Na₂SO₄: water splits into H₂ and O₂","H₂ and O₂","H₂ and O₂"],"pass":true}]}]},"equilibrium":{"summary":{"pH values within 0.03":"13 / 13","Solubility, complexes and gas equilibrium":"8 / 8"},"tables":[{"title":"pH (full charge-balance solution) vs textbook values","cols":["Solution","Textbook pH","Model pH"],"rows":[{"cells":["0.10 M HCl","1.00","1.00"],"pass":true},{"cells":["0.10 M acetic acid","2.88","2.88"],"pass":true},{"cells":["0.10 M NaOH","13.00","13.00"],"pass":true},{"cells":["0.10 M ammonia","11.13","11.12"],"pass":true},{"cells":["0.10 M NH₄Cl","5.13","5.12"],"pass":true},{"cells":["0.10 M sodium acetate","8.88","8.88"],"pass":true},{"cells":["Acetic acid / acetate buffer, 0.10 M each","4.76","4.76"],"pass":true},{"cells":["Phosphate buffer, NaH₂PO₄ / Na₂HPO₄ 0.05 M each","7.20","7.20"],"pass":true},{"cells":["0.10 M Na₂CO₃","11.66","11.65"],"pass":true},{"cells":["Equivalence point: 25 mL 0.10 M acetic acid + 25 mL 0.10 M NaOH","8.72","8.73"],"pass":true},{"cells":["Equivalence point: 0.10 M HCl + 0.10 M NaOH","7.00","7.00"],"pass":true},{"cells":["Half-equivalence of acetic acid titration = pKa","4.76","4.76"],"pass":true},{"cells":["Equivalence point: 0.10 M NH₃ titrated with 0.10 M HCl","5.28","5.28"],"pass":true}]},{"title":"Other checks","cols":["Check","Expected","Model"],"rows":[{"cells":["Molar solubility of AgCl","1.34 × 10⁻⁵ M","1.34e-5"],"pass":true},{"cells":["Molar solubility of PbI₂","1.35 × 10⁻³ M","1.35e-3"],"pass":true},{"cells":["Ag⁺ + Cl⁻ gives a white precipitate","AgCl","AgCl"],"pass":true},{"cells":["Excess ammonia dissolves AgCl","no solid, Ag(NH₃)₂⁺","no solid; Ag(NH₃)₂⁺"],"pass":true},{"cells":["Excess ammonia with Cu²⁺","deep blue Cu(NH₃)₄²⁺","Cu(NH₃)₄²⁺"],"pass":true},{"cells":["Zn(OH)₂ redissolves in excess NaOH (amphoteric)","no solid","no solid"],"pass":true},{"cells":["Fe³⁺ in excess NaOH","rust-brown Fe(OH)₃","Fe(OH)₃"],"pass":true},{"cells":["N₂O₄ dissociation at 25 °C and 1 atm","α = 0.19","α = 0.189"],"pass":true}]}]},"extraction":{"summary":{"Octanol-water logP within 0.45 (published descriptors)":"22 / 22","Partition and recrystallization behavior":"6 / 6"},"tables":[{"title":"Octanol-water logP: Abraham model vs published (Hansch & Leo, Sangster)","cols":["Compound","Published","Model","Difference"],"rows":[{"cells":["Benzene","2.13","2.13","0.00"],"pass":true},{"cells":["Naphthalene","3.30","3.32","0.02"],"pass":true},{"cells":["Anthracene","4.45","4.61","0.16"],"pass":true},{"cells":["Biphenyl","4.01","3.96","-0.05"],"pass":true},{"cells":["Fluorene","4.18","4.35","0.17"],"pass":true},{"cells":["Phenol","1.46","1.54","0.08"],"pass":true},{"cells":["Benzyl alcohol","1.10","1.19","0.09"],"pass":true},{"cells":["Benzaldehyde","1.48","1.48","-0.00"],"pass":true},{"cells":["Acetophenone","1.58","1.69","0.11"],"pass":true},{"cells":["Benzophenone","3.18","3.24","0.06"],"pass":true},{"cells":["Nitrobenzene","1.85","1.83","-0.02"],"pass":true},{"cells":["Aniline","0.90","1.32","0.42"],"pass":true},{"cells":["Benzoic acid","1.87","1.74","-0.13"],"pass":true},{"cells":["2-Nitroaniline","1.85","1.85","-0.00"],"pass":true},{"cells":["3-Nitroaniline","1.37","1.54","0.17"],"pass":true},{"cells":["4-Nitroaniline","1.39","1.24","-0.15"],"pass":true},{"cells":["Caffeine","-0.07","-0.16","-0.09"],"pass":true},{"cells":["Acetaminophen","0.46","0.50","0.04"],"pass":true},{"cells":["Aspirin","1.19","1.36","0.17"],"pass":true},{"cells":["Salicylic acid","2.26","2.22","-0.04"],"pass":true},{"cells":["Ibuprofen","3.97","3.82","-0.15"],"pass":true},{"cells":["2-Naphthol","2.70","2.80","0.10"],"pass":true}]},{"title":"Behavior","cols":["Check","Expected","Model"],"rows":[{"cells":["Benzoic acid moves into 5% NaHCO3 from ether","> 99% in water","99.5% in water"],"pass":true},{"cells":["Benzoic acid stays in ether against 1 M HCl","> 95% in ether","97.5% in ether"],"pass":true},{"cells":["Aniline moves into 1 M HCl","> 99% in water","99.9% in water"],"pass":true},{"cells":["Acetaminophen (phenol, pKa 9.5) is not pulled out by NaHCO3","partition almost unchanged vs water","116% of its partition in water"],"pass":true},{"cells":["Three 10 mL extractions beat one 30 mL extraction (caffeine into DCM)","less left behind with three","one: 27% left; three: 15% left"],"pass":true},{"cells":["Benzoic acid from water, 95 C to 0 C, minimum solvent","97.5% recovery, 14.7 mL per g","97.5%, 14.7 mL"],"pass":true}]}]},"kinetics":{"summary":{"Arrhenius predictions vs independent published data":"4 / 4","Rate-law behavior":"5 / 5"},"tables":[{"title":"Rate constants at other temperatures (Arrhenius vs published)","cols":["Check","Published","Model"],"rows":[{"cells":["N₂O₅ k at 45 °C","4.98 × 10⁻⁴ s⁻¹","4.72e-4"],"pass":true},{"cells":["N₂O₅ k at 65 °C","4.87 × 10⁻³ s⁻¹","4.72e-3"],"pass":true},{"cells":["N₂O₅ half-life at 25 °C","about 5.6 h","5.6 h"],"pass":true},{"cells":["NO₂ k at 330 °C","1.8 M⁻¹ s⁻¹ (from published Ea)","1.72"],"pass":true}]},{"title":"Behavior","cols":["Check","Expected","Model"],"rows":[{"cells":["Doubling [I⁻] halves the clock time (first order in I⁻)","ratio 0.50","0.50"],"pass":true},{"cells":["Crystal violet half-life at 0.05 M OH⁻ = ln2 / (k[OH⁻])","69.3 s","70.0 s"],"pass":true},{"cells":["Iodide speeds H₂O₂ decomposition (Ea 75 → 56 kJ/mol)","about 2,000 times","2,132 times"],"pass":true},{"cells":["BAC falls from 0.08 to 0.02 g/dL at a steady 0.015 g/dL per hour","about 4.0 h","4.2 h"],"pass":true},{"cells":["N₂O₅ pressure rises to 2.5× (2 N₂O₅ → 4 NO₂ + O₂)","2.5","2.47"],"pass":true}]}]},"spectroscopy":{"summary":{"Predicted solution colors match what chemists see":"13 / 14","Beer's law and instrument behavior":"7 / 7"},"tables":[{"title":"Color computed from the absorption bands (CIE 1931)","cols":["Solution","Seen in the lab","Model"],"rows":[{"cells":["FD&C Blue 1 (sports drinks, candy)","blue (sports drink)","hue 184°, cyan / blue-green"],"pass":true},{"cells":["FD&C Red 40","red","hue 348°, red"],"pass":true},{"cells":["FD&C Yellow 5 (tartrazine)","yellow","hue 54°, yellow"],"pass":true},{"cells":["FD&C Yellow 6","orange","hue 24°, orange"],"pass":true},{"cells":["Potassium permanganate, KMnO₄","purple / magenta","hue 302°, purple / magenta"],"pass":true},{"cells":["Copper(II) sulfate, Cu²⁺(aq)","pale blue","hue 207°, blue"],"pass":true},{"cells":["Tetraamminecopper(II), Cu(NH₃)₄²⁺","deep blue / violet","hue 245°, blue"],"pass":true},{"cells":["Iron(III) thiocyanate, FeSCN²⁺","blood red / orange-red","hue 22°, orange"],"pass":true},{"cells":["beta-Carotene (in hexane)","yellow-orange","hue 60°, yellow"],"pass":true},{"cells":["Chlorophyll a (in ether)","green","hue 83°, green"],"pass":true},{"cells":["Crystal violet","blue-violet","hue 220°, blue"],"pass":true},{"cells":["Iodine in hexane","violet (iodine in hexane)","hue 319°, purple / magenta"],"pass":true},{"cells":["Tetrachlorocobaltate, CoCl₄²⁻","blue","hue 188°, cyan / blue-green"],"pass":false},{"cells":["Cobalt(II), Co(H₂O)₆²⁺","pink","hue 337°, purple / magenta"],"pass":true}]},{"title":"Beer's law and the spectrometer","cols":["Check","Expected","Model"],"rows":[{"cells":["Beer's law: doubling concentration doubles A (Blue 1 at 630 nm)","ratio 2.00","2.000"],"pass":true},{"cells":["A of 5.0 µM Blue 1 at 630 nm, 1 cm (ε = 1.30 × 10⁵)","0.650","0.650"],"pass":true},{"cells":["Stray light (1%) flattens a true A of 3.00","1.96","1.96"],"pass":true},{"cells":["λmax of KMnO₄ (fine structure)","525 nm","524 nm"],"pass":true},{"cells":["λmax of caffeine in the UV","273 nm","205 / 273 nm"],"pass":true},{"cells":["A wide slit (20 nm) washes out the KMnO₄ fine structure","dip between peaks shrinks","dip 3.7% → 1.2%"],"pass":true},{"cells":["Plastic cuvette blocks the caffeine UV band","reading off the scale","3.0"],"pass":true}]}]}};
+</script>
+<script>
+/* Chem Lab Playground - Spectroscopy app. Numbers come from CLP.SPEC (core/spectro-model.js). */
+(function () {
+  'use strict';
+  const C = window.CLP, S = C.SPEC, UI = C.UI, $ = UI.$, fmt = UI.fmt, esc = UI.esc, sig = UI.sig;
+  const EXPS = [
+    { id: 'sports', name: 'How much blue dye is in a sports drink?', mix: { blue1: 3.2 }, lam: 630, inst: 'single', cal: 'blue1', unknown: { blue1: 3.2 }, intro: 'Make a calibration curve from Blue 1 standards, then measure the "sports drink". Which wavelength should you use?', ask: ['Why measure at 630 nm instead of 450 nm?', 'What concentration is the drink?'] },
+    { id: 'colors', name: 'Why is a solution the color it is?', mix: { red40: 30 }, lam: 504, inst: 'scan', intro: 'A solution absorbs some colors and lets the rest through. Compare the spectrum with the color you see.', ask: ['Red 40 absorbs at 504 nm (green-blue). Why does it look red?', 'Mix Blue 1 and Yellow 5. What color do you get, and what does the spectrum look like?'] },
+    { id: 'copper', name: 'Copper: why chemists add ammonia', mix: { cuso4: 0.1 }, lam: 800, inst: 'scan', intro: 'Copper sulfate is a weak absorber. Ammonia turns it into deep blue Cu(NH₃)₄²⁺.', ask: ['Compare the molar absorptivities. Which form gives the more sensitive calibration curve?'] },
+    { id: 'pigments', name: 'Plant pigments', mix: { chla: 4, carotene: 3 }, lam: 662, inst: 'scan', intro: 'Chlorophyll absorbs blue and red light and reflects green. Carotene absorbs blue-violet.', ask: ['Which colors of light does a leaf actually use? Why are leaves green?'] },
+    { id: 'fescn', name: 'FeSCN²⁺ (equilibrium constant lab)', mix: { fescn: 0.12 }, lam: 447, inst: 'single', cal: 'fescn', intro: 'Blood-red FeSCN²⁺ is how students measure an equilibrium constant. First you need its calibration curve.', ask: ['Why use 447 nm?'], level: 'investigate' },
+    { id: 'kmno4', name: 'Permanganate fine structure', mix: { kmno4: 0.3 }, lam: 525, inst: 'scan', intro: 'Permanganate has several narrow peaks. Widen the spectrometer slit and watch them blur.', ask: ['Why does a cheap spectrometer report a lower peak absorbance?'], level: 'research' },
+    { id: 'caffeine', name: 'Caffeine in the UV', mix: { caffeine: 40 }, lam: 273, inst: 'scan', cuv: 'plastic', intro: 'Caffeine is colorless: it absorbs only ultraviolet light. Try a plastic cuvette, then quartz.', ask: ['Why does the plastic cuvette ruin the measurement below 320 nm?'], level: 'investigate' },
+    { id: 'iodine', name: 'Iodine in hexane vs water', mix: { i2hex: 1 }, lam: 522, inst: 'scan', intro: 'The same molecule, two colors. Swap hexane for water (with iodide).', ask: ['How does the solvent change the absorption?'] },
+    { id: 'aspirin', name: 'Aspirin purity (iron(III) test)', mix: { fesal: 0.4 }, lam: 530, inst: 'single', cal: 'fesal', unknown: { fesal: 0.27 }, intro: 'Salicylic acid (left over from the synthesis) makes a violet complex with Fe³⁺. Measure how much is left.', ask: ['What percent of the tablet is salicylic acid if the tablet solution reads 0.27 mM?'], level: 'investigate' }
+  ];
+  const st = { expId: 'sports', mix: {}, path: 1, cuv: 'quartz', inst: 'single', lam: 630, slit: 2, stray: 0.1, blank: true, pts: [], cal: null, calPts: [], unk: null };
+  const mixM = () => { const o = {}; for (const id in st.mix) o[id] = st.mix[id] * S.SPECIES[id].scale; return o; };
+  const nz = (salt) => ctx.teacher.noise ? C.gauss(UI.noiseRng(ctx, salt)) * 0.0015 * ctx.teacher.noise : 0;
+  function read(mix, lam, salt) {
+    const A = S.absorbance(mix, lam, st.path, st.slit) + (st.blank ? 0 : 0.045 + 0.02 * Math.exp(-(lam - 300) / 80));
+    return S.measured(A, st.stray / 100, S.CUVETTES[st.cuv].cutoff, lam, nz(salt));
+  }
+  // ---------------- drawing ----------------
+  const rig = $('rig');
+  function draw() {
+    const { c, W, H } = UI.sizeCanvas(rig); c.clearRect(0, 0, W, H); const s = Math.min(W / 760, H / 300); c.save(); c.translate((W - 760 * s) / 2, (H - 300 * s) / 2); c.scale(s, s);
+    const lam = st.lam, beam = S.wavelengthColor(lam), r = read(mixM(), lam, 1), col = S.color(mixM(), st.path);
+    c.fillStyle = '#ffe066'; c.beginPath(); c.arc(60, 140, 22, 0, 7); c.fill(); c.fillStyle = '#333'; c.font = '12px Segoe UI'; c.textAlign = 'center'; c.fillText('lamp', 60, 185);
+    // grating rainbow
+    for (let i = 0; i < 60; i++) { const l = 380 + i * 7; c.strokeStyle = S.wavelengthColor(l); c.lineWidth = 2; c.beginPath(); c.moveTo(120, 140); c.lineTo(230, 60 + i * 2.7); c.stroke(); }
+    c.fillStyle = '#555'; c.fillRect(118, 110, 8, 60); c.fillText('grating', 122, 185);
+    c.fillStyle = '#333'; c.fillRect(240, 60, 8, 160); c.clearRect(240, 60 + C.clamp((lam - 380) / 7, 0, 59) * 2.7 - 3, 8, 6); c.fillText('slit', 244, 235);
+    c.strokeStyle = beam; c.lineWidth = 6; c.beginPath(); c.moveTo(250, 140); c.lineTo(400, 140); c.stroke();
+    c.fillStyle = col.css; c.fillRect(400, 80, 60 * Math.min(1, 0.4 + st.path / 4), 120); c.strokeStyle = '#7a9aa5'; c.lineWidth = 3; c.strokeRect(400, 80, 60 * Math.min(1, 0.4 + st.path / 4), 120);
+    c.fillStyle = '#333'; c.fillText('cuvette, ' + st.path + ' cm', 430, 225);
+    const out = Math.max(0.05, Math.min(1, r.T)); c.globalAlpha = out; c.strokeStyle = beam; c.lineWidth = 6; c.beginPath(); c.moveTo(400 + 60 * Math.min(1, 0.4 + st.path / 4), 140); c.lineTo(580, 140); c.stroke(); c.globalAlpha = 1;
+    c.fillStyle = '#2d3436'; c.fillRect(580, 115, 30, 50); c.fillStyle = '#333'; c.fillText('detector', 595, 185);
+    c.fillStyle = '#14323a'; c.fillRect(630, 95, 120, 90); c.fillStyle = '#7fffd4'; c.font = 'bold 18px Consolas, monospace'; c.fillText('A ' + (r.A > 4 ? '> 4' : fmt(r.A, 3)), 690, 128); c.fillText(fmt(r.T * 100, 1) + ' %T', 690, 155); c.font = '11px Segoe UI'; c.fillStyle = '#cfe'; c.fillText(lam + ' nm', 690, 175);
+    c.fillStyle = '#333'; c.font = '13px Segoe UI'; c.textAlign = 'left'; c.fillText('You see: ' + S.colorName(col.hue, col.sat), 400, 60);
+    c.restore();
+    $('reading').textContent = 'A = ' + (r.A > 4 ? '>4' : fmt(r.A, 3)) + '  at ' + lam + ' nm';
+  }
+  function drawSpec() {
+    const series = [];
+    if (st.inst === 'scan') {
+      const pts = []; for (let l = 200; l <= 800; l += 2) pts.push([l, Math.min(4, read(mixM(), l, l).A)]); series.push({ name: 'measured spectrum', color: '#0f6e6e', points: pts });
+      if (ctx.mode === 'research' && Object.keys(st.mix).length > 1) for (const id in st.mix) { const p = []; for (let l = 200; l <= 800; l += 4) p.push([l, S.absorbance({ [id]: st.mix[id] * S.SPECIES[id].scale }, l, st.path, st.slit)]); series.push({ name: S.SPECIES[id].name.split(' (')[0], color: '#aaa', dash: [4, 3], width: 1.2, points: p }); }
+    }
+    if (st.pts.length) series.push({ name: 'recorded points', color: '#c2571a', dotsOnly: true, r: 4, points: st.pts.map(p => [p[0], p[1]]) });
+    const bands = []; for (let l = 380; l < 780; l += 20) bands.push({ x0: l, x1: l + 20, color: UI.hexA(rgbHex(S.wavelengthColor(l + 10)), 0.08) });
+    UI.chart($('spec'), { series, bands, vlines: [{ x: st.lam, label: st.lam + ' nm', color: '#555' }], xlabel: 'Wavelength (nm)', ylabel: 'Absorbance', xmin: 200, xmax: 800, ymin: 0, height: 230 });
+  }
+  function rgbHex(rgb) { const m = rgb.match(/\d+/g); return '#' + m.map(v => (+v).toString(16).padStart(2, '0')).join(''); }
+  function renderWhy() {
+    const ids = Object.keys(st.mix); const col = S.color(mixM(), st.path); const r = read(mixM(), st.lam, 2);
+    let h = `<div class="big">A = ${r.A > 4 ? '> 4' : fmt(r.A, 3)} at ${st.lam} nm</div>`;
+    if (ctx.mode === 'explore') h += `<p>The solution looks <b>${S.colorName(col.hue, col.sat)}</b> because it absorbs light near ${ids.map(id => S.SPECIES[id].bands[0][0] + ' nm').join(' and ')}, and your eye sees the colors that pass through.</p><p>More dye or a longer cuvette absorbs more light: absorbance goes up in proportion (Beer's law).</p>`;
+    else {
+      h += '<p>Beer\'s law: A = ε b c, added up for every species.</p>' + UI.table(['Species', 'ε at λ', 'b (cm)', 'c (M)', 'A'], ids.map(id => { const e = S.epsAt(S.SPECIES[id], st.lam, st.slit), c = st.mix[id] * S.SPECIES[id].scale; return [esc(S.SPECIES[id].name.split(' (')[0]) + (S.SPECIES[id].approx ? '<span class="est">approx</span>' : ''), e < 0.01 ? '0' : sig(e, 4), st.path, sig(c, 3), fmt(e * st.path * c, 3)]; }));
+      if (st.lam < S.CUVETTES[st.cuv].cutoff) h += `<div class="warnbox">${esc(S.CUVETTES[st.cuv].name)} absorbs below ${S.CUVETTES[st.cuv].cutoff} nm, so this reading is mostly the cuvette.</div>`;
+      if (!st.blank) h += '<div class="warnbox">Not blanked: the cuvette and solvent add about 0.05 to every reading.</div>';
+      if (r.A > 1.5) h += `<div class="note">Above A ≈ 1.5 less than 3% of the light gets through, and stray light (${st.stray}%) starts to dominate. Readings flatten and the calibration curve bends.</div>`;
+      if (ctx.mode === 'research') h += `<div class="note">Instrument: slit ${st.slit} nm (bands broadened by √(w² + slit²)), stray light ${st.stray}%: A<sub>obs</sub> = −log[(T + s)/(1 + s)]. Color: transmitted spectrum × CIE 1931 color-matching functions → sRGB (${col.rgb.join(', ')}).</div>`;
+    }
+    $('why').innerHTML = h; drawWheel(col);
+  }
+  function drawWheel(col) {
+    const cv = $('wheel'); const dpr = window.devicePixelRatio || 1; const W = cv.clientWidth || 320, H = 180; cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    const cx = 90, cy = 90, R = 70; const names = [[650, 'red'], [600, 'orange'], [575, 'yellow'], [520, 'green'], [470, 'blue'], [420, 'violet']];
+    names.forEach(([l, n], i) => { c.fillStyle = S.wavelengthColor(l); c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, R, i * Math.PI / 3 - Math.PI / 2, (i + 1) * Math.PI / 3 - Math.PI / 2); c.fill(); c.fillStyle = '#fff'; c.font = 'bold 11px Segoe UI'; c.textAlign = 'center'; const a = (i + 0.5) * Math.PI / 3 - Math.PI / 2; c.fillText(n, cx + Math.cos(a) * R * 0.65, cy + Math.sin(a) * R * 0.65 + 4); });
+    c.fillStyle = col.css; c.fillRect(200, 40, 80, 80); c.strokeStyle = '#aaa'; c.strokeRect(200, 40, 80, 80); c.fillStyle = '#333'; c.font = '12px Segoe UI'; c.textAlign = 'center'; c.fillText('what you see', 240, 140);
+    c.fillText('Opposite colors on the wheel are complementary:', 160, 170);
+  }
+  // ---------------- calibration ----------------
+  function renderCal() {
+    const sp = st.cal || Object.keys(st.mix)[0]; if (!sp) { $('calCtl').innerHTML = '<p class="hint">Add a species first.</p>'; return; }
+    const S0 = S.SPECIES[sp]; const stds = [0.2, 0.4, 0.6, 0.8, 1.0].map(f => +(S0.max * f * 0.8).toPrecision(2));
+    $('calCtl').innerHTML = `<p>Standards of <b>${esc(S0.name.split(' (')[0])}</b>, measured at the current wavelength (${st.lam} nm).</p><div class="row2">${stds.map((s, i) => `<button class="small" data-std="${s}">${s} ${S0.unit}</button>`).join('')}</div><div class="row2"><button class="small" id="measUnk">Measure the unknown</button><button class="small" id="clrCal">Clear</button></div>`;
+    $('calCtl').querySelectorAll('[data-std]').forEach(b => b.onclick = () => { const c = +b.dataset.std; const r = read({ [sp]: c * S0.scale }, st.lam, st.calPts.length + 50); st.calPts.push([c, r.A]); renderCal(); });
+    $('clrCal').onclick = () => { st.calPts = []; st.unkA = null; renderCal(); };
+    $('measUnk').onclick = () => { const e = EXPS.find(x => x.id === st.expId); const u = (e && e.unknown) || { [sp]: S0.max * (0.25 + C.rng(+ctx.dataSet * 31)() * 0.5) }; const m = {}; for (const k in u) m[k] = u[k] * S.SPECIES[k].scale; st.unkA = read(m, st.lam, 999).A; renderCal(); };
+    const f = UI.linfit(st.calPts); const series = [{ color: '#0f6e6e', dotsOnly: true, r: 4, points: st.calPts }];
+    if (f && st.calPts.length > 1) series.push({ color: '#c2571a', width: 1.5, points: [[0, f.b], [S0.max, f.m * S0.max + f.b]] });
+    const hl = st.unkA != null ? [{ y: st.unkA, label: 'unknown A = ' + fmt(st.unkA, 3) }] : [];
+    UI.chart($('calChart'), { series, hlines: hl, xlabel: 'Concentration (' + S0.unit + ')', ylabel: 'Absorbance at ' + st.lam + ' nm', xmin: 0, xmax: S0.max, ymin: 0, height: 240 });
+    let o = ''; if (f && st.calPts.length > 1) o += `<div class="kv"><span>Best-fit line</span><b>A = ${sig(f.m, 4)} c + ${sig(f.b, 3)}</b><span>R²</span><b>${fmt(f.r2, 5)}</b><span>Slope = ε b</span><b>ε ≈ ${sig(f.m / (S0.scale * st.path), 3)} M⁻¹cm⁻¹</b></div>`;
+    if (f && st.unkA != null) o += `<div class="big">Unknown ≈ ${sig((st.unkA - f.b) / f.m, 3)} ${S0.unit}</div>`;
+    $('calOut').innerHTML = o;
+  }
+  function renderData() { $('dataT').innerHTML = st.pts.length ? UI.table(['λ (nm)', 'A', '%T'], st.pts.map(p => [p[0], fmt(p[1], 3), fmt(p[2] * 100, 1)])) : '<p class="hint">Record points with the button above the picture.</p>'; }
+  function renderAll() { draw(); drawSpec(); renderWhy(); renderCal(); renderData(); }
+  // ---------------- controls ----------------
+  function fill() {
+    $('experiment').innerHTML = EXPS.filter(e => !e.level || UI.LEVEL[ctx.mode] >= UI.LEVEL[e.level]).map(e => `<option value="${e.id}">${esc(e.name)}</option>`).join('') + (ctx.mode !== 'explore' ? '<option value="custom">Build your own</option>' : '');
+    $('experiment').value = st.expId; const e = EXPS.find(x => x.id === st.expId);
+    $('intro').innerHTML = e ? esc(e.intro) + '<br><br><b>Think about:</b><br>' + e.ask.map(a => '• ' + esc(a)).join('<br>') : 'Put anything in the cuvette.';
+    const hid = ctx.teacher.hideNames;
+    $('mix').innerHTML = Object.keys(st.mix).map((id, i) => { const sp = S.SPECIES[id]; return `<div class="row"><span>${hid ? 'Sample ' + String.fromCharCode(65 + i) : esc(sp.name.split(' (')[0])}</span><input type="range" min="0" max="${sp.max}" step="${sp.max / 100}" value="${st.mix[id]}" data-sp="${id}"><b>${sig(st.mix[id], 3)} ${sp.unit}</b>${ctx.mode !== 'explore' ? `<button class="small" data-rm="${id}">×</button>` : ''}</div>`; }).join('');
+    $('mix').querySelectorAll('[data-sp]').forEach(i => i.oninput = () => { st.mix[i.dataset.sp] = +i.value; i.nextElementSibling.textContent = sig(+i.value, 3) + ' ' + S.SPECIES[i.dataset.sp].unit; renderAll(); });
+    $('mix').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { delete st.mix[b.dataset.rm]; st.expId = 'custom'; fill(); renderAll(); });
+    $('addSp').innerHTML = '<option value="">+ add a species…</option>' + Object.entries(S.SPECIES).filter(([k]) => !st.mix[k]).map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join('');
+    $('cuv').innerHTML = Object.entries(S.CUVETTES).map(([k, v]) => `<option value="${k}" ${k === st.cuv ? 'selected' : ''}>${esc(v.name)} (above ${v.cutoff} nm)</option>`).join('');
+    document.querySelectorAll('#inst button').forEach(b => b.classList.toggle('on', b.dataset.inst === st.inst));
+    for (const [id, k, u] of [['path', 'path', ' cm'], ['lam', 'lam', ' nm'], ['slit', 'slit', ' nm'], ['stray', 'stray', '%']]) { $(id).value = st[k]; $(id + 'V').textContent = st[k] + u; }
+    $('blank').checked = st.blank;
+  }
+  function load(id) {
+    st.expId = id; const e = EXPS.find(x => x.id === id);
+    if (e) { st.mix = Object.assign({}, e.mix); st.lam = e.lam; st.inst = e.inst; st.cuv = e.cuv || 'quartz'; st.cal = e.cal || null; st.path = 1; }
+    st.pts = []; st.calPts = []; st.unkA = null; fill(); renderAll();
+  }
+  const on = (id, ev, f) => $(id).addEventListener(ev, f);
+  on('experiment', 'change', e => load(e.target.value));
+  on('addSp', 'change', e => { if (!e.target.value) return; const sp = S.SPECIES[e.target.value]; st.mix[e.target.value] = sp.def; st.expId = 'custom'; fill(); renderAll(); });
+  document.querySelectorAll('#inst button').forEach(b => b.onclick = () => { st.inst = b.dataset.inst; fill(); renderAll(); });
+  for (const [id, k, u] of [['path', 'path', ' cm'], ['lam', 'lam', ' nm'], ['slit', 'slit', ' nm'], ['stray', 'stray', '%']]) on(id, 'input', e => { st[k] = +e.target.value; $(id + 'V').textContent = st[k] + u; renderAll(); });
+  on('cuv', 'change', e => { st.cuv = e.target.value; renderAll(); }); on('blank', 'change', e => { st.blank = e.target.checked; renderAll(); });
+  on('record', 'click', () => { const r = read(mixM(), st.lam, st.pts.length + 7); st.pts.push([st.lam, r.A, r.T]); st.pts.sort((a, b) => a[0] - b[0]); renderAll(); });
+  on('clearPts', 'click', () => { st.pts = []; renderAll(); });
+  on('csv', 'click', () => UI.csv('spectroscopy-data.csv', [['wavelength_nm', 'absorbance', 'transmittance']].concat(st.pts.map(p => [p[0], fmt(p[1], 4), fmt(p[2], 4)]))));
+  window.addEventListener('resize', renderAll);
+  const ctx = UI.init({
+    app: 'spectroscopy', hideNames: true,
+    onMode: () => { fill(); renderAll(); }, onTab: () => renderAll(), onTeacher: () => { fill(); renderAll(); },
+    getSetup: () => JSON.parse(JSON.stringify(st)), setSetup: (s) => { if (s) Object.assign(st, s); fill(); renderAll(); },
+    accuracyIntro: 'Spectra are built from published absorption bands. The color check computes each solution\'s color from its spectrum and compares it with the color chemists see.',
+    howItWorks: `<h2>How the predictions are made</h2>
+      <p><b>Spectra</b>: each substance's absorption is a sum of bands with published peak wavelengths and molar absorptivities (ε). Some band widths and ε values are typical literature figures (marked approx).</p>
+      <p><b>Beer's law</b>: A = ε b c for each species, added together for mixtures.</p>
+      <p><b>The instrument is not perfect</b>, just like a real one: a wide slit blurs narrow peaks; stray light means a little light always reaches the detector, so high absorbances read too low and calibration curves bend; plastic and glass cuvettes absorb ultraviolet; forgetting to blank adds the cuvette's own absorbance.</p>
+      <p><b>The color you see</b> is calculated from the light the solution lets through, weighted by the CIE 1931 color-matching functions (how human cone cells respond), and converted to screen color. That is why a dye that absorbs green-blue light looks red.</p>
+      <p><b>Honest limits:</b> real bands are not perfect Gaussians; ε depends a little on solvent, pH and temperature; screen colors are approximate.</p>`
+  });
+  load(st.expId);
+})();
+
+</script>
+</body>
+</html>

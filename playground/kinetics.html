@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kinetics · Chem Lab Playground</title>
+<style>
+/* Chem Lab Playground shared look (all apps after chromatography). */
+:root{--bg:#f4f1ea;--panel:#fffdf8;--ink:#1d2430;--muted:#6b7280;--line:#e2ddd2;--acc:#0f6e6e;--acc2:#c2571a;--soft:#e9f3f2;--warn:#b45309;font-size:15px}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
+button.small{padding:4px 10px;font-size:.87rem}
+button:disabled{opacity:.5;cursor:default}
+select{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:100%}
+input[type=number]{border:1px solid var(--line);border-radius:6px;padding:5px;width:90px}
+.top{display:flex;align-items:center;gap:20px;padding:10px 18px;background:#14323a;color:#fff}
+.brand{display:flex;gap:10px;align-items:center;color:#fff;text-decoration:none}.brand small{display:block;opacity:.75;font-size:.8rem}
+.logo{font-size:1.6rem}
+.modes{display:flex;background:#0d252b;border-radius:10px;padding:3px;margin-left:auto}
+.modes button{background:transparent;border:0;color:#cfe;padding:6px 16px}
+.modes button.on{background:#fff;color:#14323a;font-weight:600}
+.topbtns{display:flex;gap:8px}.topbtns button{background:transparent;color:#fff;border-color:#3b5a62}
+.layout{display:grid;grid-template-columns:320px 1fr 390px;gap:12px;padding:12px;min-height:calc(100vh - 56px)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;overflow:auto;max-height:calc(100vh - 80px)}
+.panel section{margin-bottom:16px}
+.lbl{display:block;font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:6px 0 4px}
+.intro{font-size:.9rem;line-height:1.35;margin:6px 0 0}
+.hint{font-size:.82rem;color:var(--muted);margin:4px 0}
+.seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{flex:1}.seg button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}.row input[type=range]{flex:1}.row b{min-width:64px;text-align:right;font-size:.85rem}.row>span:first-child{min-width:92px;font-size:.88rem}
+.row2{display:flex;gap:6px;margin:6px 0}.row2>*{flex:1}
+.chk{display:block;font-size:.88rem;margin:4px 0}
+.stage{display:flex;flex-direction:column;gap:8px;min-width:0}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.toolbar select{width:auto}.toolbar .sp{flex:1}
+.clock{font-variant-numeric:tabular-nums;font-weight:600;min-width:48px}
+.canvaswrap{flex:1;background:radial-gradient(circle at 50% 30%,#fff,#ebe6db);border:1px solid var(--line);border-radius:12px;min-height:440px;position:relative;overflow:hidden}
+.canvaswrap canvas{display:block;width:100%;height:100%}
+.chartwrap{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px}
+.chartwrap canvas{display:block;width:100%}
+.foot{font-size:.78rem;color:var(--muted);margin:0 4px}
+.tabs{display:flex;gap:4px;margin-bottom:10px;flex-wrap:wrap}.tabs button{flex:1;padding:6px 4px;font-size:.88rem}.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.tab canvas{width:100%;height:auto;background:#fbfaf6;border:1px solid var(--line);border-radius:10px}
+.stat{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dashed var(--line);font-size:.88rem}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:.86rem;margin:8px 0}.kv span{color:var(--muted)}
+.note{background:#fff7e6;border-left:3px solid var(--acc2);padding:6px 8px;font-size:.85rem;margin:8px 0;border-radius:4px}
+.warnbox{background:#fdecea;border-left:3px solid #b91c1c;padding:6px 8px;font-size:.85rem;margin:8px 0;border-radius:4px}
+.est{font-size:.7rem;color:var(--warn);margin-left:3px}
+.whyrow{display:grid;grid-template-columns:1fr 110px 54px;gap:6px;align-items:center;font-size:.82rem;margin:4px 0}
+.whybar{height:12px;background:#f1efe9;position:relative;border-radius:3px}
+.whybar i{position:absolute;top:0;height:100%;border-radius:3px}
+.whybar:after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;border-left:1px solid #999}
+.big{font-size:1.35rem;font-weight:700;margin:8px 0}
+table{border-collapse:collapse;width:100%;font-size:.84rem}th,td{padding:4px 5px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted);font-weight:600}
+td i.sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;border:1px solid #0002}
+.modal{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:20}
+.modal .box{background:#fff;border-radius:14px;max-width:900px;width:92vw;max-height:88vh;overflow:auto;padding:22px;position:relative}
+.modal .x{position:absolute;right:12px;top:10px;border:0;font-size:1.4rem}
+.hidden{display:none!important}
+.pass{color:#15803d;font-weight:600}.fail{color:#b91c1c;font-weight:600}
+.pill{display:inline-block;font-size:.75rem;padding:1px 8px;border-radius:9px;background:var(--soft);margin:2px}
+body[data-mode=explore] [data-min=investigate],body[data-mode=explore] [data-min=research],body[data-mode=investigate] [data-min=research]{display:none!important}
+body[data-mode=investigate] [data-max=explore],body[data-mode=research] [data-max=explore]{display:none!important}
+@media (max-width:1200px){.layout{grid-template-columns:300px 1fr}.panel.right{grid-column:1/-1;max-height:none}}
+@media (max-width:800px){.layout{grid-template-columns:1fr}.panel{max-height:none}}
+
+</style>
+</head>
+<body data-mode="explore">
+<header class="top">
+  <a class="brand" href="index.html"><span class="logo">⚗</span><div><b>Chem Lab Playground</b><small>Kinetics</small></div></a>
+  <div class="modes"><button data-setmode="explore" class="on">Explore</button><button data-setmode="investigate">Investigate</button><button data-setmode="research">Research</button></div>
+  <div class="topbtns"><button id="btnAccuracy">Model accuracy</button><button id="btnTeacher">Teacher</button></div>
+</header>
+<main class="layout">
+  <aside class="panel left">
+    <section><label class="lbl">Reaction</label><select id="rxn"></select><p id="intro" class="intro"></p></section>
+    <section><label class="lbl">Starting conditions</label><div id="conc"></div>
+      <div class="row" id="tRow"><span>Temperature</span><input type="range" id="temp"><b id="tempV"></b></div>
+      <div class="row hidden" id="catRow"><span>Catalyst</span><select id="cat"></select></div>
+    </section>
+    <section><p class="hint" id="lawNote"></p></section>
+  </aside>
+  <section class="stage">
+    <div class="toolbar"><button id="run" class="primary">▶ Run</button><button id="stop">❚❚</button><button id="clear" class="small">Clear runs</button><span class="clock" id="clock">0 s</span><span class="sp"></span><span id="status" class="hint"></span></div>
+    <div class="canvaswrap" style="min-height:300px"><canvas id="rig"></canvas></div>
+    <div class="chartwrap"><canvas id="live"></canvas></div>
+    <p class="foot">Rates come from each reaction's published rate law, rate constant and activation energy. Model-predicted, not measured. <a href="#" id="howLink">How it works</a></p>
+  </section>
+  <aside class="panel right">
+    <div class="tabs"><button data-tab="order" class="on">Find the order</button><button data-tab="runs">Runs</button><button data-tab="arr" data-min="investigate">Arrhenius</button><button data-tab="energy">Energy</button><button data-tab="why">Why?</button></div>
+    <div class="tab" id="tab-order"><canvas id="o0"></canvas><canvas id="o1"></canvas><canvas id="o2"></canvas><p class="hint" id="orderNote"></p></div>
+    <div class="tab hidden" id="tab-runs"><div id="runs"></div><button id="csv" class="small">Download CSV</button></div>
+    <div class="tab hidden" id="tab-arr"><canvas id="arr"></canvas><div id="arrNote"></div></div>
+    <div class="tab hidden" id="tab-energy"><canvas id="mb"></canvas><canvas id="prof"></canvas><div id="energyNote"></div></div>
+    <div class="tab hidden" id="tab-why"><div id="why"></div></div>
+  </aside>
+</main>
+<script>
+/* Chem Lab Playground - shared chemistry helpers. */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  // Atomic masses and McGowan characteristic volume contributions (cm3/mol, Abraham & McGowan 1987).
+  const ATOM = {
+    H: [1.008, 8.71], C: [12.011, 16.35], N: [14.007, 14.39], O: [15.999, 12.43], F: [18.998, 10.48],
+    S: [32.06, 22.91], P: [30.974, 24.87], Cl: [35.45, 20.95], Br: [79.904, 26.21], I: [126.90, 34.53],
+    Na: [22.99, 32.0], Mg: [24.305, 30.0], Fe: [55.845, 31.0]
+  };
+  CLP.parseFormula = function (f) {
+    const out = {}; const re = /([A-Z][a-z]?)(\d*)/g; let m;
+    while ((m = re.exec(f))) { if (!m[1]) continue; out[m[1]] = (out[m[1]] || 0) + (m[2] ? +m[2] : 1); }
+    return out;
+  };
+  CLP.molarMass = function (f) {
+    const a = CLP.parseFormula(f); let s = 0;
+    for (const k in a) s += (ATOM[k] ? ATOM[k][0] : 0) * a[k];
+    return s;
+  };
+  // McGowan volume V in units of cm3/mol / 100. Bonds = atoms - 1 + rings.
+  CLP.mcgowanV = function (f, rings) {
+    const a = CLP.parseFormula(f); let s = 0, n = 0;
+    for (const k in a) { s += (ATOM[k] ? ATOM[k][1] : 20) * a[k]; n += a[k]; }
+    const bonds = n - 1 + (rings || 0);
+    return (s - 6.56 * bonds) / 100;
+  };
+  CLP.clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  CLP.round = (x, d) => { const p = Math.pow(10, d || 0); return Math.round(x * p) / p; };
+  // Seeded random so a teacher-set noise level gives every student a reproducible, different data set.
+  CLP.rng = function (seed) {
+    let s = (seed >>> 0) || 1;
+    return function () { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  };
+  CLP.gauss = function (r) { let u = 0, v = 0; while (!u) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+/* Chem Lab Playground shared UI kit: modes, tabs, modals, teacher panel, accuracy report, charts, CSV. */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  const UI = CLP.UI = {};
+  UI.$ = (id) => document.getElementById(id);
+  UI.esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  UI.fmt = (x, d) => (x == null || isNaN(x)) ? '' : (+x).toFixed(d == null ? 2 : d);
+  UI.sig = (x, n) => { if (x == null || isNaN(x)) return ''; if (x === 0) return '0'; const a = Math.abs(x); if (a >= 1e4 || a < 1e-3) return x.toExponential(n - 1); return (+x.toPrecision(n)).toString(); };
+  UI.LEVEL = { explore: 0, investigate: 1, research: 2 };
+  UI.store = (app) => ({
+    get(k) { try { return JSON.parse(localStorage.getItem('clp-' + app + '-' + k)); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem('clp-' + app + '-' + k, JSON.stringify(v)); } catch (e) { } }
+  });
+
+  // ---------- modal ----------
+  UI.modal = function (html) {
+    let m = UI.$('modal');
+    if (!m) { m = document.createElement('div'); m.id = 'modal'; m.className = 'modal hidden'; m.innerHTML = '<div class="box"><button class="x" id="modalX">×</button><div id="modalBody"></div></div>'; document.body.appendChild(m);
+      m.onclick = (e) => { if (e.target === m) m.classList.add('hidden'); }; UI.$('modalX').onclick = () => m.classList.add('hidden'); }
+    UI.$('modalBody').innerHTML = html; m.classList.remove('hidden');
+  };
+
+  // ---------- app shell: modes, teacher, accuracy ----------
+  UI.init = function (opt) {
+    const store = UI.store(opt.app);
+    const ctx = { mode: 'explore', teacher: { lockMode: false, noise: 0, hideNames: false }, dataSet: 1, store };
+    function setMode(m, force, silent) {
+      if (ctx.teacher.lockMode && !force) return;
+      ctx.mode = m; document.body.dataset.mode = m;
+      document.querySelectorAll('[data-setmode]').forEach(b => b.classList.toggle('on', b.dataset.setmode === m));
+      store.set('mode', m); if (!silent) opt.onMode && opt.onMode(m);
+    }
+    ctx.setMode = setMode;
+    document.querySelectorAll('[data-setmode]').forEach(b => b.onclick = () => setMode(b.dataset.setmode));
+    const acc = UI.$('btnAccuracy'); if (acc) acc.onclick = () => UI.accuracy(opt.app, opt.accuracyIntro);
+    const how = UI.$('howLink'); if (how) how.onclick = (e) => { e.preventDefault(); UI.modal(opt.howItWorks); };
+    const tb = UI.$('btnTeacher'); if (tb) tb.onclick = () => UI.teacher(ctx, opt);
+    // tabs
+    document.querySelectorAll('.tabs').forEach(tabs => {
+      tabs.querySelectorAll('button[data-tab]').forEach(b => b.onclick = () => { ctx.tab = b.dataset.tab; UI.showTab(tabs, ctx.tab); opt.onTab && opt.onTab(ctx.tab); });
+    });
+    const hash = location.hash.match(/s=([^&]+)/);
+    const saved = store.get('mode');
+    if (hash && opt.setSetup) {
+      try { const o = UI.decode(decodeURIComponent(hash[1])); Object.assign(ctx.teacher, o.T || {}); ctx.mode = o.m || 'explore'; setTimeout(() => { opt.setSetup(o.s); setMode(ctx.mode, true); }, 0); }
+      catch (e) { setMode(saved || 'explore', true, true); }
+    } else setMode(saved || 'explore', true, true);
+    return ctx;
+  };
+  UI.showTab = function (tabs, t) {
+    tabs.querySelectorAll('button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+    tabs.querySelectorAll('button[data-tab]').forEach(b => { const el = UI.$('tab-' + b.dataset.tab); if (el) el.classList.toggle('hidden', b.dataset.tab !== t); });
+  };
+  UI.encode = (o) => btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+  UI.decode = (s) => JSON.parse(decodeURIComponent(escape(atob(s))));
+
+  UI.teacher = function (ctx, opt) {
+    const T = ctx.teacher; const code = () => UI.encode({ m: ctx.mode, T, s: opt.getSetup ? opt.getSetup() : null });
+    UI.modal(`<h2>Teacher controls</h2>
+      <label class="chk"><input type="checkbox" id="tLock" ${T.lockMode ? 'checked' : ''}> Lock the mode at <b>${ctx.mode}</b></label>
+      ${opt.hideNames ? `<label class="chk"><input type="checkbox" id="tHide" ${T.hideNames ? 'checked' : ''}> Hide the identity of samples (students see Unknown A, B, ...)</label>` : ''}
+      <div class="row"><span>Measurement scatter</span><input type="range" id="tNoise" min="0" max="3" step="0.25" value="${T.noise}"><b id="tNoiseV">${T.noise ? T.noise + '×' : 'off'}</b></div>
+      <p class="hint">Scatter adds realistic instrument noise. Give each student a different data set number for their own reproducible data.</p>
+      <div class="row"><span>Data set #</span><input type="number" id="tSid" value="${ctx.dataSet}"></div>
+      ${opt.teacherExtra ? opt.teacherExtra() : ''}
+      <h3>Share this exact setup</h3>
+      <p class="hint">Copy the code to students, or add it after #s= at the end of the address.</p>
+      <textarea id="tCode" style="width:100%;height:64px">${code()}</textarea>
+      <div class="row2"><button id="tCopy">Copy code</button><button id="tLoad">Load pasted code</button></div><p class="hint" id="tMsg"></p>`);
+    UI.$('tLock').onchange = (e) => { T.lockMode = e.target.checked; };
+    const h = UI.$('tHide'); if (h) h.onchange = (e) => { T.hideNames = e.target.checked; opt.onTeacher && opt.onTeacher(); };
+    UI.$('tNoise').oninput = (e) => { T.noise = +e.target.value; UI.$('tNoiseV').textContent = T.noise ? T.noise + '×' : 'off'; opt.onTeacher && opt.onTeacher(); };
+    UI.$('tSid').onchange = (e) => { ctx.dataSet = +e.target.value || 1; opt.onTeacher && opt.onTeacher(); };
+    opt.teacherWire && opt.teacherWire();
+    UI.$('tCopy').onclick = () => { const ta = UI.$('tCode'); ta.value = code(); ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (e) { document.execCommand('copy'); } UI.$('tMsg').textContent = 'Copied.'; };
+    UI.$('tLoad').onclick = () => { try { const o = UI.decode(UI.$('tCode').value.trim()); Object.assign(T, o.T || {}); opt.setSetup && opt.setSetup(o.s); ctx.setMode(o.m || ctx.mode, true); UI.$('tMsg').textContent = 'Loaded.'; } catch (e) { UI.$('tMsg').textContent = 'That code did not load.'; } };
+  };
+
+  UI.accuracy = function (app, intro) {
+    const V = (CLP.VALIDATION_APPS || {})[app];
+    if (!V) return UI.modal('<p>No validation report found. Run <code>node validation/run-all.js</code>.</p>');
+    let h = `<h2>How well does the model match published data?</h2><p>${intro || 'The model is tested against published values every time it changes.'} Rerun with <code>node validation/run-all.js</code>.</p><div class="kv">`;
+    for (const k in V.summary) h += `<span>${UI.esc(k)}</span><b>${UI.esc(V.summary[k])}</b>`;
+    h += '</div>';
+    for (const t of V.tables) {
+      h += `<h3>${UI.esc(t.title)}</h3><table><tr>${t.cols.map(c => `<th>${UI.esc(c)}</th>`).join('')}<th></th></tr>`;
+      for (const r of t.rows) h += `<tr>${r.cells.map(c => `<td>${UI.esc(c)}</td>`).join('')}<td>${r.pass ? '<span class="pass">✓</span>' : '<span class="fail">miss</span>'}</td></tr>`;
+      h += '</table>';
+    }
+    UI.modal(h);
+  };
+
+  // ---------- noise ----------
+  UI.noiseRng = function (ctx, salt) { return CLP.rng(1000 + (+ctx.dataSet || 1) * 7919 + (salt || 0) * 104729); };
+
+  // ---------- charts ----------
+  UI.linfit = function (pts) {
+    const n = pts.length; if (n < 2) return null; let sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0;
+    for (const [x, y] of pts) { sx += x; sy += y; sxx += x * x; sxy += x * y; syy += y * y; }
+    const m = (n * sxy - sx * sy) / (n * sxx - sx * sx), b = (sy - m * sx) / n;
+    const ssr = pts.reduce((s, [x, y]) => s + Math.pow(y - (m * x + b), 2), 0), sst = syy - sy * sy / n;
+    return { m, b, r2: sst > 0 ? 1 - ssr / sst : 1 };
+  };
+  function niceStep(span, n) { const raw = span / n; const p = Math.pow(10, Math.floor(Math.log10(raw))); const f = raw / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
+  UI.chart = function (cv, o) {
+    const dpr = window.devicePixelRatio || 1; const W = Math.max(260, cv.clientWidth || cv.parentElement.clientWidth || 400), H = o.height || 260;
+    cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, W, H); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+    const pad = { l: 58, r: 14, t: o.title ? 26 : 12, b: 40 };
+    const all = o.series.flatMap(s => s.points || []).filter(p => isFinite(p[0]) && isFinite(p[1]));
+    let xmin = o.xmin != null ? o.xmin : Math.min(...all.map(p => p[0]), 0), xmax = o.xmax != null ? o.xmax : Math.max(...all.map(p => p[0]), 1);
+    let ymin = o.ymin != null ? o.ymin : Math.min(...all.map(p => p[1])), ymax = o.ymax != null ? o.ymax : Math.max(...all.map(p => p[1]));
+    if (!all.length) { ymin = 0; ymax = 1; }
+    if (o.ymin == null && o.ymax == null) { const sp = (ymax - ymin) || Math.abs(ymax) || 1; ymin -= sp * 0.05; ymax += sp * 0.08; }
+    else if (o.ymax == null) { const sp = (ymax - ymin) || Math.abs(ymax) || 1; ymax += sp * 0.08; }
+    if (xmax === xmin) xmax = xmin + 1; if (ymax === ymin) ymax = ymin + 1;
+    const X = (x) => pad.l + (x - xmin) / (xmax - xmin) * (W - pad.l - pad.r), Y = (y) => H - pad.b - (y - ymin) / (ymax - ymin) * (H - pad.t - pad.b);
+    c.strokeStyle = '#e5e1d8'; c.fillStyle = '#666'; c.font = '11px Segoe UI, sans-serif'; c.lineWidth = 1;
+    const xs = niceStep(xmax - xmin, 6), ys = niceStep(ymax - ymin, 5);
+    c.textAlign = 'center';
+    for (let x = Math.ceil(xmin / xs) * xs; x <= xmax + 1e-9; x += xs) { c.beginPath(); c.moveTo(X(x), pad.t); c.lineTo(X(x), H - pad.b); c.stroke(); c.fillText(+x.toPrecision(6) + '', X(x), H - pad.b + 14); }
+    c.textAlign = 'right';
+    for (let y = Math.ceil(ymin / ys) * ys; y <= ymax + 1e-9; y += ys) { c.beginPath(); c.moveTo(pad.l, Y(y)); c.lineTo(W - pad.r, Y(y)); c.stroke(); c.fillText(UI.sig(+y.toPrecision(6), 4), pad.l - 5, Y(y) + 4); }
+    c.strokeStyle = '#999'; c.strokeRect(pad.l, pad.t, W - pad.l - pad.r, H - pad.t - pad.b);
+    c.fillStyle = '#333'; c.textAlign = 'center'; c.font = '12px Segoe UI, sans-serif';
+    if (o.xlabel) c.fillText(o.xlabel, (pad.l + W - pad.r) / 2, H - 6);
+    if (o.ylabel) { c.save(); c.translate(13, (pad.t + H - pad.b) / 2); c.rotate(-Math.PI / 2); c.fillText(o.ylabel, 0, 0); c.restore(); }
+    if (o.title) { c.textAlign = 'left'; c.font = '600 12px Segoe UI, sans-serif'; c.fillText(o.title, pad.l, 16); }
+    for (const b of (o.bands || [])) { c.fillStyle = b.color; c.fillRect(X(b.x0), pad.t, X(b.x1) - X(b.x0), H - pad.t - pad.b); }
+    for (const v of (o.vlines || [])) { c.strokeStyle = v.color || '#c2571a'; c.setLineDash(v.dash || [4, 3]); c.beginPath(); c.moveTo(X(v.x), pad.t); c.lineTo(X(v.x), H - pad.b); c.stroke(); c.setLineDash([]); if (v.label) { c.fillStyle = v.color || '#c2571a'; c.textAlign = 'left'; c.fillText(v.label, X(v.x) + 3, pad.t + 12); } }
+    for (const v of (o.hlines || [])) { c.strokeStyle = v.color || '#c2571a'; c.setLineDash(v.dash || [4, 3]); c.beginPath(); c.moveTo(pad.l, Y(v.y)); c.lineTo(W - pad.r, Y(v.y)); c.stroke(); c.setLineDash([]); if (v.label) { c.fillStyle = v.color || '#c2571a'; c.textAlign = 'right'; c.fillText(v.label, W - pad.r - 3, Y(v.y) - 3); } }
+    c.save(); c.beginPath(); c.rect(pad.l, pad.t, W - pad.l - pad.r, H - pad.t - pad.b); c.clip();
+    for (const s of o.series) {
+      const pts = (s.points || []).filter(p => isFinite(p[0]) && isFinite(p[1])); if (!pts.length) continue;
+      c.strokeStyle = s.color || '#0f6e6e'; c.fillStyle = s.color || '#0f6e6e'; c.lineWidth = s.width || 2; c.setLineDash(s.dash || []);
+      if (!s.dotsOnly) { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1]))); c.stroke(); }
+      c.setLineDash([]);
+      if (s.dots || s.dotsOnly) for (const p of pts) { c.beginPath(); c.arc(X(p[0]), Y(p[1]), s.r || 3.5, 0, 7); c.fill(); }
+    }
+    for (const mk of (o.markers || [])) { c.fillStyle = mk.color || '#c2571a'; c.beginPath(); c.arc(X(mk.x), Y(mk.y), mk.r || 5, 0, 7); c.fill(); if (mk.label) { c.textAlign = 'left'; c.fillText(mk.label, X(mk.x) + 7, Y(mk.y) - 6); } }
+    c.restore();
+    // legend
+    const named = o.series.filter(s => s.name); if (named.length) {
+      c.font = '11px Segoe UI, sans-serif'; c.textAlign = 'left'; let lx = pad.l + 8, ly = pad.t + 14;
+      for (const s of named) { const w = c.measureText(s.name).width + 26; if (lx + w > W - pad.r) { lx = pad.l + 8; ly += 14; } c.fillStyle = s.color || '#0f6e6e'; c.fillRect(lx, ly - 7, 14, 3); c.fillStyle = '#333'; c.fillText(s.name, lx + 18, ly - 3); lx += w; }
+    }
+    return { X, Y };
+  };
+
+  // ---------- why bars ----------
+  UI.whyBars = function (terms, opt) {
+    opt = opt || {}; const mx = Math.max(0.5, ...terms.map(t => Math.abs(t.v)));
+    let h = opt.intro ? `<p class="hint">${opt.intro}</p>` : '';
+    for (const t of terms.slice().sort((a, b) => Math.abs(b.v) - Math.abs(a.v))) {
+      const w = Math.abs(t.v) / mx * 50;
+      h += `<div class="whyrow"><span>${UI.esc(t.label)}</span><div class="whybar"><i style="${t.v > 0 ? 'left:50%;background:' + (opt.pos || '#c2571a') : 'right:50%;background:' + (opt.neg || '#0f6e6e')};width:${w}%"></i></div><b>${t.v > 0 ? '+' : ''}${UI.fmt(t.v, opt.d == null ? 2 : opt.d)}</b></div>`;
+    }
+    return h;
+  };
+
+  UI.csv = function (name, rows) {
+    const blob = new Blob([rows.map(l => l.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  };
+  UI.table = function (cols, rows) {
+    return `<table><tr>${cols.map(c => `<th>${UI.esc(c)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(v => `<td>${v}</td>`).join('')}</tr>`).join('')}</table>`;
+  };
+  UI.sizeCanvas = function (cv) {
+    const dpr = window.devicePixelRatio || 1; const W = cv.parentElement.clientWidth, H = cv.parentElement.clientHeight;
+    cv.width = W * dpr; cv.height = H * dpr; const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); return { c, W, H };
+  };
+  UI.hexA = function (hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+/* Chem Lab Playground - kinetics model.
+ * Rates follow the published rate law of each reaction; k(T) follows the Arrhenius equation,
+ * k = k_ref * exp(-Ea/R (1/T - 1/T_ref)), using published k_ref and Ea. Concentrations are integrated
+ * numerically (4th-order Runge-Kutta). Instruments turn concentrations into what a student measures:
+ * absorbance (Beer-Lambert), total pressure (ideal gas), gas volume, or the time a clock reaction turns blue.
+ */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  const R = 8.314;
+  const K = CLP.KIN = {};
+  K.REACTIONS = {
+    n2o5: { name: 'N₂O₅ decomposition', eq: '2 N₂O₅(g) → 4 NO₂(g) + O₂(g)', law: 'rate = k[N₂O₅]', order: 1, species: ['N2O5', 'NO2', 'O2'],
+      init: { N2O5: { label: '[N₂O₅]₀', unit: 'M', min: 0.005, max: 0.05, step: 0.005, def: 0.02 } },
+      kRef: 3.46e-5, Tref: 298.15, Ea: 103, kUnit: 's⁻¹', dH: 55, T: { min: 25, max: 75, def: 45 },
+      rate: (c, k) => k * c.N2O5, d: (r) => ({ N2O5: -r, NO2: 2 * r, O2: 0.5 * r }), measure: 'pressure', tmax: (k) => 4 / k,
+      src: 'k = 3.46 × 10⁻⁵ s⁻¹ at 25 °C, Ea = 103 kJ/mol (classic gas-phase data, Daniels & Johnston)', color: { N2O5: '#7f8c8d', NO2: '#b5651d', O2: '#2e86de' } },
+    no2: { name: 'NO₂ decomposition', eq: '2 NO₂(g) → 2 NO(g) + O₂(g)', law: 'rate = k[NO₂]²', order: 2, species: ['NO2', 'NO', 'O2'],
+      init: { NO2: { label: '[NO₂]₀', unit: 'M', min: 0.002, max: 0.02, step: 0.002, def: 0.01 } },
+      kRef: 0.54, Tref: 573.15, Ea: 111, kUnit: 'M⁻¹ s⁻¹', dH: 57, T: { min: 280, max: 360, def: 300 },
+      rate: (c, k) => k * c.NO2 * c.NO2, d: (r) => ({ NO2: -r, NO: r, O2: 0.5 * r }), measure: 'color', eps: 200, tmax: (k, c0) => 8 / (k * c0.NO2),
+      src: 'k = 0.54 M⁻¹ s⁻¹ at 300 °C, Ea = 111 kJ/mol (textbook data)', color: { NO2: '#b5651d', NO: '#bbb', O2: '#2e86de' } },
+    cv: { name: 'Crystal violet fading', eq: 'CV⁺(aq) + OH⁻(aq) → CVOH(aq)', law: 'rate = k[CV⁺][OH⁻]', order: 1, species: ['CV', 'OH', 'CVOH'],
+      init: { CV: { label: '[CV⁺]₀', unit: 'µM', scale: 1e-6, min: 5, max: 30, step: 5, def: 15 }, OH: { label: '[OH⁻]₀', unit: 'M', min: 0.01, max: 0.2, step: 0.01, def: 0.05 } },
+      kRef: 0.20, Tref: 298.15, Ea: 55, kUnit: 'M⁻¹ s⁻¹', T: { min: 15, max: 45, def: 25 },
+      rate: (c, k) => k * c.CV * c.OH, d: (r) => ({ CV: -r, OH: -r, CVOH: r }), measure: 'absorbance', eps: 87000, tmax: (k, c0) => 5 / (k * c0.OH),
+      src: 'k ≈ 0.20 M⁻¹ s⁻¹ at 25 °C, Ea ≈ 55 kJ/mol (typical teaching-lab values; ε₅₉₀ = 87,000 M⁻¹cm⁻¹)', approx: true, color: { CV: '#6a1b9a', OH: '#2e86de', CVOH: '#ccc' } },
+    clock: { name: 'Iodine clock (persulfate + iodide)', eq: 'S₂O₈²⁻ + 2 I⁻ → 2 SO₄²⁻ + I₂', law: 'rate = k[S₂O₈²⁻][I⁻]', order: 2, species: ['S2O8', 'I', 'I2', 'S2O3'],
+      init: { S2O8: { label: '[S₂O₈²⁻]₀', unit: 'M', min: 0.02, max: 0.2, step: 0.02, def: 0.1 }, I: { label: '[I⁻]₀', unit: 'M', min: 0.02, max: 0.2, step: 0.02, def: 0.1 }, S2O3: { label: '[S₂O₃²⁻]₀ (clock)', unit: 'M', min: 0.001, max: 0.01, step: 0.001, def: 0.004 } },
+      kRef: 0.011, Tref: 298.15, Ea: 51, kUnit: 'M⁻¹ s⁻¹', T: { min: 5, max: 45, def: 25 }, catalysts: { none: { name: 'none', dEa: 0 }, cu: { name: 'Cu²⁺ (trace)', dEa: 9 } },
+      rate: (c, k) => k * c.S2O8 * c.I, d: (r) => ({ S2O8: -r, I: -2 * r, I2: r }), measure: 'clock', tmax: (k, c0) => 6 * c0.S2O3 / (k * c0.S2O8 * c0.I) + 30,
+      src: 'k ≈ 0.011 M⁻¹ s⁻¹ at 25 °C, Ea ≈ 51 kJ/mol (persulfate-iodide literature values)', approx: true, color: { S2O8: '#888', I: '#d4a017', I2: '#1b1b8f', S2O3: '#2e86de' } },
+    h2o2: { name: 'H₂O₂ decomposition: catalysts', eq: '2 H₂O₂(aq) → 2 H₂O(l) + O₂(g)', law: 'rate = k[H₂O₂]', order: 1, species: ['H2O2', 'O2'],
+      init: { H2O2: { label: '[H₂O₂]₀', unit: 'M', min: 0.1, max: 1.0, step: 0.1, def: 0.5 } },
+      Ea: 75, Tref: 298.15, kRef: 3e-9, kUnit: 's⁻¹', dH: -98, T: { min: 10, max: 50, def: 25 },
+      catalysts: { none: { name: 'none (Ea 75 kJ/mol)', Ea: 75 }, iodide: { name: 'iodide, I⁻ (Ea 56 kJ/mol)', Ea: 56 }, mno2: { name: 'MnO₂ (Ea 58 kJ/mol)', Ea: 58 }, catalase: { name: 'catalase enzyme (Ea 23 kJ/mol)', Ea: 23 } },
+      sameA: true, rate: (c, k) => k * c.H2O2, d: (r) => ({ H2O2: -r, O2: 0.5 * r }), measure: 'gas', tmax: (k) => 3 / k,
+      src: 'Activation energies: uncatalyzed 75, iodide 56, MnO₂ ~58, catalase 23 kJ/mol (standard textbook values). Same A assumed, so the rate ratio is exp(ΔEa/RT).', color: { H2O2: '#2e86de', O2: '#d63031' } },
+    ethanol: { name: 'Alcohol elimination (zero order)', eq: 'ethanol in blood → acetaldehyde (enzyme saturated)', law: 'rate = k (zero order)', order: 0, species: ['EtOH'],
+      init: { EtOH: { label: 'Starting BAC', unit: 'g/dL', min: 0.02, max: 0.16, step: 0.01, def: 0.08 } },
+      kRef: 0.015 / 3600, Tref: 310.15, Ea: 0, kUnit: 'g/dL per s', T: { min: 37, max: 37, def: 37 },
+      rate: (c, k) => c.EtOH > 1e-5 ? k * (c.EtOH / (c.EtOH + 0.002)) : 0, d: (r) => ({ EtOH: -r }), measure: 'conc', tmax: (k, c0) => c0.EtOH / k * 1.2,
+      src: 'Average elimination ≈ 0.015 g/dL per hour (Widmark β; varies 0.010-0.025). Alcohol dehydrogenase is saturated, so the rate barely depends on concentration until the end.', color: { EtOH: '#c2571a' } }
+  };
+  K.k = function (rx, T, cat) {
+    const Tk = T + 273.15; let Ea = rx.Ea;
+    if (rx.catalysts && cat) { const c = rx.catalysts[cat]; if (c.Ea != null) Ea = c.Ea; else Ea = rx.Ea - c.dEa; }
+    let k;
+    if (rx.sameA) { const A = rx.kRef / Math.exp(-rx.Ea * 1000 / (R * rx.Tref)); k = A * Math.exp(-Ea * 1000 / (R * Tk)); }
+    else k = rx.kRef * Math.exp(-Ea * 1000 / R * (1 / Tk - 1 / rx.Tref));
+    return { k, Ea, A: k / Math.exp(-Ea * 1000 / (R * Tk)) };
+  };
+  K.simulate = function (rx, c0, T, cat, n) {
+    const { k } = K.k(rx, T, cat); const tmax = rx.tmax(k, c0); const N = n || 400; const dt = tmax / N;
+    let c = Object.assign({}, c0); rx.species.forEach(s => { if (c[s] == null) c[s] = 0; });
+    const out = [{ t: 0, c: Object.assign({}, c) }]; let clockT = null;
+    const f = (cc) => { const r = rx.rate(cc, k); return rx.d(r); };
+    const sub = 10, h = dt / sub;
+    for (let i = 1; i <= N; i++) {
+      for (let j = 0; j < sub; j++) {
+        const add = (a, d, s) => { const o = Object.assign({}, a); for (const kk in d) o[kk] = Math.max(0, o[kk] + d[kk] * s); return o; };
+        const k1 = f(c), k2 = f(add(c, k1, h / 2)), k3 = f(add(c, k2, h / 2)), k4 = f(add(c, k3, h));
+        const d = {}; for (const kk in k1) d[kk] = (k1[kk] + 2 * k2[kk] + 2 * k3[kk] + k4[kk]) / 6;
+        c = add(c, d, h);
+        if (rx.measure === 'clock') { // thiosulfate instantly eats the I2: I2 + 2 S2O3 -> 2 I- + S4O6
+          const eat = Math.min(c.I2, c.S2O3 / 2); c.I2 -= eat; c.S2O3 -= 2 * eat; c.I += 2 * eat;
+          if (clockT == null && c.S2O3 <= 1e-9 && c.I2 > 1e-7) clockT = (i - 1) * dt + (j + 1) * h;
+        }
+      }
+      out.push({ t: i * dt, c: Object.assign({}, c) });
+    }
+    return { pts: out, k, tmax, clockT };
+  };
+  // what the instrument reads
+  K.reading = function (rx, c, c0, opts) {
+    switch (rx.measure) {
+      case 'pressure': { const tot = c.N2O5 + c.NO2 + c.O2; return { v: tot * 0.08206 * opts.Tk, label: 'Total pressure (atm)' }; }
+      case 'color': return { v: rx.eps * c.NO2 * 1.0, label: 'Absorbance at 400 nm' };
+      case 'absorbance': return { v: rx.eps * c.CV * 1.0, label: 'Absorbance at 590 nm (1 cm)' };
+      case 'gas': { const mol = c.O2 * (opts.V || 0.05); return { v: mol * 0.08206 * opts.Tk / 1.0 * 1000, label: 'O₂ collected (mL at 1 atm)' }; }
+      case 'clock': return { v: c.I2 > 1e-7 ? 1 : 0, label: 'Blue (starch-iodine)?' };
+      case 'conc': return { v: c.EtOH, label: 'Blood alcohol (g/dL)' };
+    }
+  };
+  // Maxwell-Boltzmann fraction of collisions with at least Ea (per mole)
+  K.fractionAbove = (Ea, T) => Math.exp(-Ea * 1000 / (R * (T + 273.15)));
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"distillation":{"summary":{"Boiling points within 1 C":"13 / 13","Published VLE points (y within 0.035, T within 1.5 C)":"15 / 15","Behavior checks":"6 / 6"},"tables":[{"title":"Normal boiling points (vapor-pressure equation vs handbook)","cols":["Compound","Handbook bp","Model bp","Difference"],"rows":[{"cells":["Water","100.0","100.0","-0.0"],"pass":true},{"cells":["Ethanol","78.4","78.3","-0.1"],"pass":true},{"cells":["Methanol","64.7","64.5","-0.2"],"pass":true},{"cells":["1-Propanol","97.2","97.2","-0.0"],"pass":true},{"cells":["Isopropanol","82.5","82.3","-0.2"],"pass":true},{"cells":["Acetone","56.0","56.1","0.1"],"pass":true},{"cells":["Ethyl acetate","77.1","77.1","-0.0"],"pass":true},{"cells":["Hexane","68.7","68.7","0.0"],"pass":true},{"cells":["Heptane","98.4","98.4","0.0"],"pass":true},{"cells":["Cyclohexane","80.7","80.7","0.0"],"pass":true},{"cells":["Toluene","110.6","110.6","0.0"],"pass":true},{"cells":["Acetic acid","118.1","117.9","-0.2"],"pass":true},{"cells":["Dichloromethane","39.6","39.8","0.2"],"pass":true}]},{"title":"Vapor-liquid equilibrium at 1 atm (points not used for fitting)","cols":["Pair","x (liquid)","Published y","Model y"],"rows":[{"cells":["Ethanol / Water",0.019,"0.17 at 95.5 C","0.172 at 95.3 C"],"pass":true},{"cells":["Ethanol / Water",0.0721,"0.3891 at 89 C","0.389 at 88.4 C"],"pass":true},{"cells":["Ethanol / Water",0.1238,"0.4704 at 85.3 C","0.476 at 85.3 C"],"pass":true},{"cells":["Ethanol / Water",0.2337,"0.5445 at 82.7 C","0.558 at 82.4 C"],"pass":true},{"cells":["Ethanol / Water",0.3273,"0.5826 at 81.5 C","0.597 at 81.2 C"],"pass":true},{"cells":["Ethanol / Water",0.5079,"0.6564 at 79.8 C","0.663 at 79.7 C"],"pass":true},{"cells":["Ethanol / Water",0.7472,"0.7815 at 78.41 C","0.784 at 78.4 C"],"pass":true},{"cells":["Methanol / Water",0.02,"0.134 at 96.4 C","0.155 at 95.9 C"],"pass":true},{"cells":["Methanol / Water",0.06,"0.304 at 91.2 C","0.337 at 90.4 C"],"pass":true},{"cells":["Methanol / Water",0.1,"0.418 at 87.7 C","0.442 at 86.8 C"],"pass":true},{"cells":["Methanol / Water",0.2,"0.579 at 81.7 C","0.583 at 81.3 C"],"pass":true},{"cells":["Methanol / Water",0.4,"0.729 at 75.3 C","0.727 at 75.4 C"],"pass":true},{"cells":["Methanol / Water",0.5,"0.779 at 73.1 C","0.779 at 73.3 C"],"pass":true},{"cells":["Methanol / Water",0.7,"0.87 at 69.3 C","0.874 at 69.5 C"],"pass":true},{"cells":["Methanol / Water",0.9,"0.958 at 66 C","0.960 at 66.1 C"],"pass":true}]},{"title":"Behavior","cols":["Check","Expected","Model"],"rows":[{"cells":["Steam distillation of limonene boils just below 100 C","about 97 C (published)","96.9 C"],"pass":true},{"cells":["Water boils at 0.5 atm (380 mmHg)","81.7 C","81.7 C"],"pass":true},{"cells":["Water boils at 0.25 atm (190 mmHg)","65.4 C","65.3 C"],"pass":true},{"cells":["Hexane/toluene 50:50 (mol) boiling point","about 80 C (near-ideal pair)","80.3 C"],"pass":true},{"cells":["Above the azeotrope, vapor is poorer in ethanol than the liquid","y < x at x = 0.95","y = 0.947"],"pass":true},{"cells":["No column can distill ethanol past the azeotrope","top vapor stalls at 0.894","0.892"],"pass":true}]}]},"electrochem":{"summary":{"Cell potentials (standard and Nernst)":"6 / 6","Thermodynamics, Faraday and electrolysis products":"10 / 10"},"tables":[{"title":"Cell potentials at 25 °C","cols":["Cell","Published","Model"],"rows":[{"cells":["Daniell cell Zn | Zn²⁺ (1 M) || Cu²⁺ (1 M) | Cu","1.100 V","1.100 V"],"pass":true},{"cells":["Zn | Zn²⁺ || Ag⁺ | Ag","1.560 V","1.560 V"],"pass":true},{"cells":["Mg | Mg²⁺ || Cu²⁺ | Cu","2.710 V","2.710 V"],"pass":true},{"cells":["Cu | Cu²⁺ || Ag⁺ | Ag","0.460 V","0.460 V"],"pass":true},{"cells":["Daniell with [Cu²⁺] = 0.010 M (Nernst)","1.041 V","1.041 V"],"pass":true},{"cells":["Copper concentration cell, 1 M vs 0.001 M","0.089 V","0.089 V"],"pass":true}]},{"title":"Other checks","cols":["Check","Expected","Model"],"rows":[{"cells":["ΔG° of the Daniell cell","−212 kJ","-212 kJ"],"pass":true},{"cells":["K of the Daniell cell","≈ 1.5 × 10³⁷","1.5e+37"],"pass":true},{"cells":["Copper plated by 1.00 A for 1 hour","1.185 g","1.186 g"],"pass":true},{"cells":["Silver plated by 0.50 A for 30 min","1.006 g","1.006 g"],"pass":true},{"cells":["Concentrated brine (5 M NaCl): anode product","Cl₂","Cl₂"],"pass":true},{"cells":["Very dilute NaCl (0.005 M): anode product","O₂","O₂"],"pass":true},{"cells":["Brine: cathode product","H₂ (not Na)","H₂"],"pass":true},{"cells":["CuSO₄ with copper anode: copper plating (anode dissolves)","Cu²⁺ at anode, Cu at cathode","Cu²⁺, Cu"],"pass":true},{"cells":["KI solution: anode product","I₂","I₂"],"pass":true},{"cells":["Na₂SO₄: water splits into H₂ and O₂","H₂ and O₂","H₂ and O₂"],"pass":true}]}]},"equilibrium":{"summary":{"pH values within 0.03":"13 / 13","Solubility, complexes and gas equilibrium":"8 / 8"},"tables":[{"title":"pH (full charge-balance solution) vs textbook values","cols":["Solution","Textbook pH","Model pH"],"rows":[{"cells":["0.10 M HCl","1.00","1.00"],"pass":true},{"cells":["0.10 M acetic acid","2.88","2.88"],"pass":true},{"cells":["0.10 M NaOH","13.00","13.00"],"pass":true},{"cells":["0.10 M ammonia","11.13","11.12"],"pass":true},{"cells":["0.10 M NH₄Cl","5.13","5.12"],"pass":true},{"cells":["0.10 M sodium acetate","8.88","8.88"],"pass":true},{"cells":["Acetic acid / acetate buffer, 0.10 M each","4.76","4.76"],"pass":true},{"cells":["Phosphate buffer, NaH₂PO₄ / Na₂HPO₄ 0.05 M each","7.20","7.20"],"pass":true},{"cells":["0.10 M Na₂CO₃","11.66","11.65"],"pass":true},{"cells":["Equivalence point: 25 mL 0.10 M acetic acid + 25 mL 0.10 M NaOH","8.72","8.73"],"pass":true},{"cells":["Equivalence point: 0.10 M HCl + 0.10 M NaOH","7.00","7.00"],"pass":true},{"cells":["Half-equivalence of acetic acid titration = pKa","4.76","4.76"],"pass":true},{"cells":["Equivalence point: 0.10 M NH₃ titrated with 0.10 M HCl","5.28","5.28"],"pass":true}]},{"title":"Other checks","cols":["Check","Expected","Model"],"rows":[{"cells":["Molar solubility of AgCl","1.34 × 10⁻⁵ M","1.34e-5"],"pass":true},{"cells":["Molar solubility of PbI₂","1.35 × 10⁻³ M","1.35e-3"],"pass":true},{"cells":["Ag⁺ + Cl⁻ gives a white precipitate","AgCl","AgCl"],"pass":true},{"cells":["Excess ammonia dissolves AgCl","no solid, Ag(NH₃)₂⁺","no solid; Ag(NH₃)₂⁺"],"pass":true},{"cells":["Excess ammonia with Cu²⁺","deep blue Cu(NH₃)₄²⁺","Cu(NH₃)₄²⁺"],"pass":true},{"cells":["Zn(OH)₂ redissolves in excess NaOH (amphoteric)","no solid","no solid"],"pass":true},{"cells":["Fe³⁺ in excess NaOH","rust-brown Fe(OH)₃","Fe(OH)₃"],"pass":true},{"cells":["N₂O₄ dissociation at 25 °C and 1 atm","α = 0.19","α = 0.189"],"pass":true}]}]},"extraction":{"summary":{"Octanol-water logP within 0.45 (published descriptors)":"22 / 22","Partition and recrystallization behavior":"6 / 6"},"tables":[{"title":"Octanol-water logP: Abraham model vs published (Hansch & Leo, Sangster)","cols":["Compound","Published","Model","Difference"],"rows":[{"cells":["Benzene","2.13","2.13","0.00"],"pass":true},{"cells":["Naphthalene","3.30","3.32","0.02"],"pass":true},{"cells":["Anthracene","4.45","4.61","0.16"],"pass":true},{"cells":["Biphenyl","4.01","3.96","-0.05"],"pass":true},{"cells":["Fluorene","4.18","4.35","0.17"],"pass":true},{"cells":["Phenol","1.46","1.54","0.08"],"pass":true},{"cells":["Benzyl alcohol","1.10","1.19","0.09"],"pass":true},{"cells":["Benzaldehyde","1.48","1.48","-0.00"],"pass":true},{"cells":["Acetophenone","1.58","1.69","0.11"],"pass":true},{"cells":["Benzophenone","3.18","3.24","0.06"],"pass":true},{"cells":["Nitrobenzene","1.85","1.83","-0.02"],"pass":true},{"cells":["Aniline","0.90","1.32","0.42"],"pass":true},{"cells":["Benzoic acid","1.87","1.74","-0.13"],"pass":true},{"cells":["2-Nitroaniline","1.85","1.85","-0.00"],"pass":true},{"cells":["3-Nitroaniline","1.37","1.54","0.17"],"pass":true},{"cells":["4-Nitroaniline","1.39","1.24","-0.15"],"pass":true},{"cells":["Caffeine","-0.07","-0.16","-0.09"],"pass":true},{"cells":["Acetaminophen","0.46","0.50","0.04"],"pass":true},{"cells":["Aspirin","1.19","1.36","0.17"],"pass":true},{"cells":["Salicylic acid","2.26","2.22","-0.04"],"pass":true},{"cells":["Ibuprofen","3.97","3.82","-0.15"],"pass":true},{"cells":["2-Naphthol","2.70","2.80","0.10"],"pass":true}]},{"title":"Behavior","cols":["Check","Expected","Model"],"rows":[{"cells":["Benzoic acid moves into 5% NaHCO3 from ether","> 99% in water","99.5% in water"],"pass":true},{"cells":["Benzoic acid stays in ether against 1 M HCl","> 95% in ether","97.5% in ether"],"pass":true},{"cells":["Aniline moves into 1 M HCl","> 99% in water","99.9% in water"],"pass":true},{"cells":["Acetaminophen (phenol, pKa 9.5) is not pulled out by NaHCO3","partition almost unchanged vs water","116% of its partition in water"],"pass":true},{"cells":["Three 10 mL extractions beat one 30 mL extraction (caffeine into DCM)","less left behind with three","one: 27% left; three: 15% left"],"pass":true},{"cells":["Benzoic acid from water, 95 C to 0 C, minimum solvent","97.5% recovery, 14.7 mL per g","97.5%, 14.7 mL"],"pass":true}]}]},"kinetics":{"summary":{"Arrhenius predictions vs independent published data":"4 / 4","Rate-law behavior":"5 / 5"},"tables":[{"title":"Rate constants at other temperatures (Arrhenius vs published)","cols":["Check","Published","Model"],"rows":[{"cells":["N₂O₅ k at 45 °C","4.98 × 10⁻⁴ s⁻¹","4.72e-4"],"pass":true},{"cells":["N₂O₅ k at 65 °C","4.87 × 10⁻³ s⁻¹","4.72e-3"],"pass":true},{"cells":["N₂O₅ half-life at 25 °C","about 5.6 h","5.6 h"],"pass":true},{"cells":["NO₂ k at 330 °C","1.8 M⁻¹ s⁻¹ (from published Ea)","1.72"],"pass":true}]},{"title":"Behavior","cols":["Check","Expected","Model"],"rows":[{"cells":["Doubling [I⁻] halves the clock time (first order in I⁻)","ratio 0.50","0.50"],"pass":true},{"cells":["Crystal violet half-life at 0.05 M OH⁻ = ln2 / (k[OH⁻])","69.3 s","70.0 s"],"pass":true},{"cells":["Iodide speeds H₂O₂ decomposition (Ea 75 → 56 kJ/mol)","about 2,000 times","2,132 times"],"pass":true},{"cells":["BAC falls from 0.08 to 0.02 g/dL at a steady 0.015 g/dL per hour","about 4.0 h","4.2 h"],"pass":true},{"cells":["N₂O₅ pressure rises to 2.5× (2 N₂O₅ → 4 NO₂ + O₂)","2.5","2.47"],"pass":true}]}]},"spectroscopy":{"summary":{"Predicted solution colors match what chemists see":"13 / 14","Beer's law and instrument behavior":"7 / 7"},"tables":[{"title":"Color computed from the absorption bands (CIE 1931)","cols":["Solution","Seen in the lab","Model"],"rows":[{"cells":["FD&C Blue 1 (sports drinks, candy)","blue (sports drink)","hue 184°, cyan / blue-green"],"pass":true},{"cells":["FD&C Red 40","red","hue 348°, red"],"pass":true},{"cells":["FD&C Yellow 5 (tartrazine)","yellow","hue 54°, yellow"],"pass":true},{"cells":["FD&C Yellow 6","orange","hue 24°, orange"],"pass":true},{"cells":["Potassium permanganate, KMnO₄","purple / magenta","hue 302°, purple / magenta"],"pass":true},{"cells":["Copper(II) sulfate, Cu²⁺(aq)","pale blue","hue 207°, blue"],"pass":true},{"cells":["Tetraamminecopper(II), Cu(NH₃)₄²⁺","deep blue / violet","hue 245°, blue"],"pass":true},{"cells":["Iron(III) thiocyanate, FeSCN²⁺","blood red / orange-red","hue 22°, orange"],"pass":true},{"cells":["beta-Carotene (in hexane)","yellow-orange","hue 60°, yellow"],"pass":true},{"cells":["Chlorophyll a (in ether)","green","hue 83°, green"],"pass":true},{"cells":["Crystal violet","blue-violet","hue 220°, blue"],"pass":true},{"cells":["Iodine in hexane","violet (iodine in hexane)","hue 319°, purple / magenta"],"pass":true},{"cells":["Tetrachlorocobaltate, CoCl₄²⁻","blue","hue 188°, cyan / blue-green"],"pass":false},{"cells":["Cobalt(II), Co(H₂O)₆²⁺","pink","hue 337°, purple / magenta"],"pass":true}]},{"title":"Beer's law and the spectrometer","cols":["Check","Expected","Model"],"rows":[{"cells":["Beer's law: doubling concentration doubles A (Blue 1 at 630 nm)","ratio 2.00","2.000"],"pass":true},{"cells":["A of 5.0 µM Blue 1 at 630 nm, 1 cm (ε = 1.30 × 10⁵)","0.650","0.650"],"pass":true},{"cells":["Stray light (1%) flattens a true A of 3.00","1.96","1.96"],"pass":true},{"cells":["λmax of KMnO₄ (fine structure)","525 nm","524 nm"],"pass":true},{"cells":["λmax of caffeine in the UV","273 nm","205 / 273 nm"],"pass":true},{"cells":["A wide slit (20 nm) washes out the KMnO₄ fine structure","dip between peaks shrinks","dip 3.7% → 1.2%"],"pass":true},{"cells":["Plastic cuvette blocks the caffeine UV band","reading off the scale","3.0"],"pass":true}]}]}};
+</script>
+<script>
+/* Chem Lab Playground - Kinetics app. Numbers come from CLP.KIN (core/kinetics-model.js). */
+(function () {
+  'use strict';
+  const C = window.CLP, K = C.KIN, UI = C.UI, $ = UI.$, fmt = UI.fmt, esc = UI.esc, sig = UI.sig;
+  const INTRO = {
+    n2o5: ['Gas-phase decomposition followed by pressure. Find the order, then run at several temperatures for an Arrhenius plot.', ['Which plot is a straight line? What does that tell you about the rate law?', 'How much faster is it at 55 °C than at 45 °C?']],
+    no2: ['Brown NO₂ fades as it breaks down. Follow the color.', ['Is ln[NO₂] or 1/[NO₂] linear against time? Why does doubling [NO₂]₀ halve the half-life here?']],
+    cv: ['Purple crystal violet fades in base. With lots of OH⁻, it looks first order (pseudo-first-order).', ['Run with two different [OH⁻]. How does k_obs change? What is the order in OH⁻?']],
+    clock: ['The solution suddenly turns blue when the thiosulfate runs out. Use clock times to find the orders (method of initial rates).', ['Double [I⁻], then double [S₂O₈²⁻]. How does the clock time change each time?']],
+    h2o2: ['Hydrogen peroxide decomposes very slowly until a catalyst lowers the activation energy.', ['How many times faster is catalase than iodide? Look at the Energy tab.']],
+    ethanol: ['Your liver removes alcohol at an almost constant rate, no matter how much is in the blood.', ['Why is the graph a straight line? What does zero order mean for the enzyme?']]
+  };
+  const st = { rx: 'n2o5', c0: {}, T: 45, cat: 'none' };
+  let runs = [], cur = null, play = 0, playing = false;
+  const R = () => K.REACTIONS[st.rx];
+  const main = () => R().species[0];
+
+  function initConc() { st.c0 = {}; for (const s in R().init) st.c0[s] = R().init[s].def; st.T = R().T.def; st.cat = 'none'; }
+  function c0Molar() { const o = {}; for (const s in R().init) o[s] = st.c0[s] * (R().init[s].scale || 1); return o; }
+  function runNow() {
+    const rx = R(), c0 = c0Molar(), sim = K.simulate(rx, c0, st.T, st.cat, 300);
+    const rng = UI.noiseRng(ctx, runs.length + 1); const nz = ctx.teacher.noise;
+    const Tk = st.T + 273.15;
+    sim.read = sim.pts.map(p => { const r = K.reading(rx, p.c, c0, { Tk, V: 0.05 }); return { t: p.t, v: r.v * (1 + (nz ? C.gauss(rng) * 0.006 * nz : 0)) + (nz ? C.gauss(rng) * 0.002 * nz * (rx.measure === 'absorbance' ? 1 : 0) : 0), label: r.label, A: p.c[main()] * (1 + (nz ? C.gauss(rng) * 0.008 * nz : 0)) }; });
+    cur = { id: runs.length + 1, rx: st.rx, T: st.T, cat: st.cat, c0: Object.assign({}, st.c0), sim };
+    play = 0; playing = true; $('status').textContent = '';
+  }
+  function finishRun() {
+    playing = false; const rx = R(), s = cur.sim, pts = s.read;
+    const fitPts = (fn) => pts.filter(p => p.A > 1e-12).map(p => [p.t, fn(p.A)]);
+    const f1 = UI.linfit(fitPts(Math.log)), f2 = UI.linfit(fitPts(a => 1 / a)), f0 = UI.linfit(fitPts(a => a));
+    const n5 = Math.max(3, Math.round(pts.length * 0.05)); const r0 = -(pts[n5].A - pts[0].A) / (pts[n5].t - pts[0].t);
+    let kfit = rx.order === 1 ? -f1.m : rx.order === 2 ? f2.m : -f0.m;
+    if (st.rx === 'cv') kfit = kfit / (cur.c0.OH); // k = k_obs / [OH-]
+    if (st.rx === 'no2') kfit = kfit; if (st.rx === 'clock') kfit = null;
+    const half = (pts.find(p => p.A <= pts[0].A / 2) || {}).t;
+    Object.assign(cur, { f0, f1, f2, r0, kfit, half, clockT: s.clockT, kTrue: s.k });
+    runs.push(cur); renderAll();
+    $('status').textContent = st.rx === 'clock' ? (s.clockT ? 'Turned blue at ' + fmt(s.clockT, 1) + ' s' : 'Never turned blue.') : 'Run ' + cur.id + ' saved.';
+  }
+  function tUnit(t) { return t > 7200 ? fmt(t / 3600, 2) + ' h' : t > 120 ? fmt(t / 60, 1) + ' min' : fmt(t, 1) + ' s'; }
+
+  // ---------------- drawing ----------------
+  const rig = $('rig'); let parts = [];
+  function makeParts() {
+    const rx = R(); parts = [];
+    for (let i = 0; i < 70; i++) parts.push({ x: Math.random(), y: Math.random(), a: Math.random() * 6.28, sp: 0.4 + Math.random() * 0.9, kind: 0 });
+  }
+  function drawRig() {
+    const { c, W, H } = UI.sizeCanvas(rig); c.clearRect(0, 0, W, H); const rx = R();
+    const frac = cur && playing ? play : (cur ? 1 : 0); const idx = cur ? Math.min(cur.sim.pts.length - 1, Math.floor(frac * (cur.sim.pts.length - 1))) : 0;
+    const p = cur ? cur.sim.pts[idx] : { t: 0, c: c0Molar() }; const c0 = c0Molar();
+    const left = Math.min(W * 0.45, 380);
+    // apparatus
+    c.save(); c.translate(20, 20); const ah = H - 40;
+    c.font = '13px Segoe UI'; c.fillStyle = '#333'; c.textAlign = 'left'; c.fillText(rx.eq, 0, 12);
+    const m = rx.measure, x0 = 40, y0 = 40, w = left - 100, h = ah - 70;
+    if (m === 'absorbance' || m === 'color' || m === 'clock' || m === 'conc') {
+      let col = '#eef5ff';
+      if (m === 'absorbance') col = UI.hexA('#6a1b9a', Math.min(0.9, p.c.CV / 30e-6 * 0.9));
+      if (m === 'color') col = UI.hexA('#b5651d', Math.min(0.9, p.c.NO2 / 0.02 * 0.9));
+      if (m === 'clock') col = p.c.I2 > 1e-7 ? '#1b1b8f' : 'rgba(230,240,255,0.7)';
+      if (m === 'conc') col = UI.hexA('#c2571a', Math.min(0.7, p.c.EtOH / 0.16 * 0.7));
+      c.fillStyle = col; c.fillRect(x0 + w * 0.3, y0 + 20, w * 0.4, h - 30); c.strokeStyle = '#7a9aa5'; c.lineWidth = 3; c.strokeRect(x0 + w * 0.3, y0 + 20, w * 0.4, h - 30);
+      if (m === 'absorbance' || m === 'color') { c.strokeStyle = 'rgba(255,220,0,0.8)'; c.lineWidth = 4; c.beginPath(); c.moveTo(x0, y0 + h / 2); c.lineTo(x0 + w, y0 + h / 2); c.stroke(); c.fillStyle = '#555'; c.fillText(m === 'absorbance' ? '590 nm light' : '400 nm light', x0, y0 + h / 2 - 8); }
+    } else if (m === 'pressure') {
+      c.strokeStyle = '#7a9aa5'; c.lineWidth = 3; c.beginPath(); c.arc(x0 + w / 2, y0 + h / 2, Math.min(w, h) / 2.4, 0, 7); c.stroke();
+      c.fillStyle = UI.hexA('#b5651d', Math.min(0.6, p.c.NO2 / (2 * c0.N2O5) * 0.6)); c.fill();
+    } else if (m === 'gas') {
+      c.strokeStyle = '#7a9aa5'; c.lineWidth = 3; c.strokeRect(x0 + 10, y0 + h * 0.35, w * 0.35, h * 0.6); c.fillStyle = 'rgba(160,200,240,0.5)'; c.fillRect(x0 + 10, y0 + h * 0.5, w * 0.35, h * 0.45);
+      const vol = K.reading(rx, p.c, c0, { Tk: st.T + 273.15, V: 0.05 }).v, maxV = K.reading(rx, { O2: c0.H2O2 / 2 }, c0, { Tk: st.T + 273.15, V: 0.05 }).v;
+      c.strokeRect(x0 + w * 0.55, y0 + 20, w * 0.4, h * 0.5); c.fillStyle = 'rgba(214,48,49,0.15)'; c.fillRect(x0 + w * 0.55, y0 + 20, w * 0.4 * Math.min(1, vol / maxV), h * 0.5);
+      c.fillStyle = '#555'; c.fillText('gas syringe', x0 + w * 0.55, y0 + 14);
+      if (st.cat !== 'none' && playing) for (let i = 0; i < 6; i++) { c.fillStyle = 'rgba(255,255,255,0.9)'; c.beginPath(); c.arc(x0 + 20 + Math.random() * w * 0.3, y0 + h * 0.55 + Math.random() * h * 0.38, 2 + Math.random() * 2, 0, 7); c.fill(); }
+    }
+    const rd = K.reading(rx, p.c, c0, { Tk: st.T + 273.15, V: 0.05 });
+    c.fillStyle = '#14323a'; c.fillRect(x0, y0 + h + 4, w, 30); c.fillStyle = '#7fffd4'; c.font = 'bold 16px Consolas, monospace'; c.textAlign = 'center';
+    c.fillText(m === 'clock' ? (rd.v ? 'BLUE!' : 'colorless') : sig(rd.v, 4) + '  ' + rd.label.replace(/ \(.*/, ''), x0 + w / 2, y0 + h + 24);
+    c.restore();
+    // particle box
+    const bx = left + 20, by = 30, bw = W - bx - 20, bh = H - 60; c.strokeStyle = '#ccc'; c.lineWidth = 1; c.strokeRect(bx, by, bw, bh);
+    const Tk = st.T + 273.15, Ea = K.k(rx, st.T, st.cat).Ea, fReal = K.fractionAbove(Ea, st.T), fRef = K.fractionAbove(Ea || 1, rx.T.def);
+    const s = fRef > 0 && fRef < 1 ? Math.log(0.12) / Math.log(fRef) : 1; const fDisp = Ea ? Math.min(0.9, Math.pow(fReal, s)) : 0;
+    const remain = p.c[main()] / (c0[main()] || 1);
+    const speed = Math.sqrt(Tk / 298) * 0.004;
+    parts.forEach((q, i) => {
+      if (playing) { q.x += Math.cos(q.a) * q.sp * speed; q.y += Math.sin(q.a) * q.sp * speed; if (q.x < 0 || q.x > 1) q.a = Math.PI - q.a; if (q.y < 0 || q.y > 1) q.a = -q.a; q.x = C.clamp(q.x, 0, 1); q.y = C.clamp(q.y, 0, 1); }
+      const reacted = i / parts.length >= remain; const hot = !reacted && (i * 0.6180339 % 1) < fDisp;
+      c.fillStyle = reacted ? '#bbb' : (rx.color[main()] || '#0f6e6e');
+      c.beginPath(); c.arc(bx + 8 + q.x * (bw - 16), by + 8 + q.y * (bh - 16), 5, 0, 7); c.fill();
+      if (hot) { c.strokeStyle = '#ff7b00'; c.lineWidth = 2; c.beginPath(); c.arc(bx + 8 + q.x * (bw - 16), by + 8 + q.y * (bh - 16), 8, 0, 7); c.stroke(); }
+    });
+    c.fillStyle = '#333'; c.font = '12px Segoe UI'; c.textAlign = 'left';
+    c.fillText('colored = reactant left, gray = reacted, orange ring = energetic enough (exaggerated)', bx, by + bh + 18);
+    if (ctx.mode !== 'explore' && Ea) c.fillText('Real share of collisions with E ≥ Ea: ' + sig(fReal, 2), bx, by - 8);
+    $('clock').textContent = tUnit(p.t);
+  }
+  function drawLive() {
+    const series = runs.filter(r => r.rx === st.rx).slice(-6).map((r, i) => ({ name: 'Run ' + r.id, color: ['#0f6e6e', '#c2571a', '#6c5ce7', '#2d3436', '#00b894', '#d63031'][i % 6], points: r.sim.read.map(p => [p.t, p.v]) }));
+    if (cur && playing) { const n = Math.floor(play * (cur.sim.read.length - 1)); series.push({ name: 'Run ' + cur.id + ' (running)', color: '#e17055', width: 3, points: cur.sim.read.slice(0, n + 1).map(p => [p.t, p.v]) }); }
+    const label = cur ? cur.sim.read[0].label : K.reading(R(), c0Molar(), c0Molar(), { Tk: 300, V: 0.05 }).label;
+    const xmax = cur ? cur.sim.tmax : undefined;
+    UI.chart($('live'), { series, xlabel: 'time (s)', ylabel: label, xmin: 0, xmax, height: 220, ymin: R().measure === 'clock' ? -0.1 : undefined, ymax: R().measure === 'clock' ? 1.1 : undefined });
+  }
+  function drawOrder() {
+    const r = runs.filter(x => x.rx === st.rx).slice(-1)[0];
+    if (!r || st.rx === 'clock') { ['o0', 'o1', 'o2'].forEach(id => UI.chart($(id), { series: [], height: 70 })); $('orderNote').textContent = st.rx === 'clock' ? 'The clock reaction gives one time per run. Use the Runs tab: compare clock times as you change each concentration.' : 'Run the reaction first.'; return; }
+    const sp = main(), lab = { N2O5: '[N₂O₅]', NO2: '[NO₂]', CV: '[CV⁺]', H2O2: '[H₂O₂]', EtOH: 'BAC' }[sp] || '[A]';
+    const mk = (id, fn, f, title) => UI.chart($(id), { series: [{ color: '#0f6e6e', dotsOnly: true, r: 2, points: r.sim.read.filter((p, i) => i % 6 === 0 && p.A > 1e-12).map(p => [p.t, fn(p.A)]) }, { color: '#c2571a', width: 1.5, points: [[0, f.b], [r.sim.tmax, f.m * r.sim.tmax + f.b]] }], title: title + '   R² = ' + fmt(f.r2, 4), xlabel: 'time (s)', height: 150 });
+    mk('o0', a => a, r.f0, lab + ' vs t (zero order if straight)'); mk('o1', a => Math.log(a), r.f1, 'ln ' + lab + ' vs t (first order if straight)'); mk('o2', a => 1 / a, r.f2, '1/' + lab + ' vs t (second order if straight)');
+    const best = [[r.f0.r2, 0], [r.f1.r2, 1], [r.f2.r2, 2]].sort((a, b) => b[0] - a[0])[0][1];
+    $('orderNote').innerHTML = ctx.mode === 'explore' ? `The straightest line is the <b>${['zero', 'first', 'second'][best]}-order</b> plot.` : `Best straight line: ${['zero', 'first', 'second'][best]} order. Slope gives k: ${best === 1 ? 'k = −slope' : best === 2 ? 'k = slope' : 'k = −slope'}${st.rx === 'cv' ? ' (this is k_obs = k[OH⁻])' : ''}.`;
+  }
+  function renderRuns() {
+    const rs = runs.filter(x => x.rx === st.rx), rx = R();
+    if (!rs.length) { $('runs').innerHTML = '<p class="hint">Each run is saved here.</p>'; return; }
+    const cs = Object.keys(rx.init);
+    const rows = rs.map(r => [r.id, r.T + ' °C', ...cs.map(s => r.c0[s] + ' ' + rx.init[s].unit), rx.catalysts ? rx.catalysts[r.cat].name.replace(/ \(.*/, '') : '', st.rx === 'clock' ? (r.clockT ? fmt(r.clockT, 1) + ' s' : '-') : (r.half ? tUnit(r.half) : '-'), sig(r.r0, 3), r.kfit != null ? sig(r.kfit, 3) : '']);
+    let h = UI.table(['Run', 'T', ...cs.map(s => rx.init[s].label), rx.catalysts ? 'Catalyst' : '', st.rx === 'clock' ? 'Clock time' : 'Half-life', 'Initial rate (M/s)', 'k (fit)'], rows);
+    if (ctx.mode === 'research' && rs.length > 1) {
+      h += '<h4>Orders from pairs of runs (method of initial rates)</h4>';
+      for (const s of cs) {
+        const pr = []; for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) { const a = rs[i], b = rs[j]; if (a.T !== b.T || a.cat !== b.cat) continue; const other = cs.filter(o => o !== s).every(o => a.c0[o] === b.c0[o]); if (!other || a.c0[s] === b.c0[s]) continue; const rate = st.rx === 'clock' ? Math.log(a.clockT / b.clockT) : Math.log(b.r0 / a.r0); pr.push(fmt(rate / Math.log(b.c0[s] / a.c0[s]), 2) + ' (runs ' + a.id + ', ' + b.id + ')'); }
+        if (pr.length) h += `<div class="stat"><span>order in ${esc(rx.init[s].label)}</span><b>${pr.join('; ')}</b></div>`;
+      }
+    }
+    $('runs').innerHTML = h;
+  }
+  function drawArr() {
+    const rs = runs.filter(x => x.rx === st.rx && x.cat === st.cat && x.kfit > 0);
+    const pts = rs.map(r => [1 / (r.T + 273.15), Math.log(r.kfit)]); const f = UI.linfit(pts);
+    const series = [{ color: '#0f6e6e', dotsOnly: true, r: 4, points: pts }]; if (f && pts.length > 1) { const xs = pts.map(p => p[0]); series.push({ color: '#c2571a', width: 1.5, points: [[Math.min(...xs), f.m * Math.min(...xs) + f.b], [Math.max(...xs), f.m * Math.max(...xs) + f.b]] }); }
+    UI.chart($('arr'), { series, xlabel: '1/T (K⁻¹)', ylabel: 'ln k', height: 260 });
+    $('arrNote').innerHTML = pts.length > 1 ? `<div class="kv"><span>Slope = −Ea/R</span><b>${sig(f.m, 4)} K</b><span>Ea from your data</span><b>${fmt(-f.m * 8.314 / 1000, 1)} kJ/mol</b><span>Published Ea</span><b>${K.k(R(), st.T, st.cat).Ea} kJ/mol</b><span>R²</span><b>${fmt(f.r2, 4)}</b></div>` : '<p class="hint">Run the same reaction at two or more temperatures (same catalyst).</p>';
+  }
+  function drawEnergy() {
+    const rx = R(), Tk = st.T + 273.15; const pts = [], hot = [];
+    const Ea = K.k(rx, st.T, st.cat).Ea, Ea0 = rx.Ea;
+    for (let E = 0; E <= 120; E += 1) { const e = E * 1000, kT = 8.314 * Tk; const f = 2 * Math.sqrt(e / Math.PI) * Math.pow(1 / kT, 1.5) * Math.exp(-e / kT) * 1000; pts.push([E, f]); }
+    const pts2 = []; const T2 = Tk + 10; for (let E = 0; E <= 120; E += 1) { const e = E * 1000, kT = 8.314 * T2; pts2.push([E, 2 * Math.sqrt(e / Math.PI) * Math.pow(1 / kT, 1.5) * Math.exp(-e / kT) * 1000]); }
+    const vl = []; if (Ea) vl.push({ x: Ea, label: 'Ea ' + Ea + ' kJ/mol' }); if (rx.catalysts && st.cat !== 'none') vl.push({ x: Ea0, label: 'uncatalyzed', color: '#999' });
+    UI.chart($('mb'), { series: [{ name: st.T + ' °C', color: '#0f6e6e', points: pts }, { name: (st.T + 10) + ' °C', color: '#c2571a', dash: [4, 3], points: pts2 }], vlines: vl, xlabel: 'Collision energy (kJ/mol)', ylabel: 'share of collisions', xmin: 0, xmax: 120, height: 200, title: 'Maxwell-Boltzmann distribution' });
+    const dH = rx.dH || -20; const prof = [], prof0 = [];
+    for (let i = 0; i <= 100; i++) { const x = i / 100; const base = dH * (1 / (1 + Math.exp(-(x - 0.5) * 14))); prof.push([x, base + Ea * Math.exp(-Math.pow((x - 0.5) / 0.12, 2))]); prof0.push([x, base + Ea0 * Math.exp(-Math.pow((x - 0.5) / 0.12, 2))]); }
+    const ser = [{ name: st.cat !== 'none' ? 'with catalyst' : 'reaction path', color: '#0f6e6e', points: prof }]; if (rx.catalysts && st.cat !== 'none') ser.push({ name: 'no catalyst', color: '#999', dash: [5, 4], points: prof0 });
+    UI.chart($('prof'), { series: ser, xlabel: 'reaction progress', ylabel: 'energy (kJ/mol)', xmin: 0, xmax: 1, height: 200, title: 'Energy diagram' + (rx.dH ? ' (ΔH ≈ ' + rx.dH + ' kJ/mol)' : ' (ΔH not shown to scale)') });
+    const f1 = K.fractionAbove(Ea, st.T), f2 = K.fractionAbove(Ea, st.T + 10);
+    $('energyNote').innerHTML = Ea ? `<p>Only collisions with at least Ea of energy react. At ${st.T} °C that is <b>${sig(f1, 2)}</b> of collisions; 10 °C hotter it is ${sig(f2, 2)}, so the rate goes up about <b>${fmt(f2 / f1, 1)}×</b>.</p>${rx.catalysts && st.cat !== 'none' ? `<p>The catalyst gives a different path with a lower barrier: ${fmt(K.fractionAbove(Ea, st.T) / K.fractionAbove(Ea0, st.T), 0)}× more collisions can react.</p>` : ''}` : '<p>This rate is set by how fast the enzyme can work, not by collision energy.</p>';
+  }
+  function renderWhy() {
+    const rx = R(), kk = K.k(rx, st.T, st.cat), c0 = c0Molar();
+    let h = `<div class="big">${esc(rx.law)}</div>`;
+    if (ctx.mode === 'explore') h += `<p>${rx.order === 0 ? 'The rate does not depend on how much is left.' : rx.order === 1 ? 'The rate is proportional to how much reactant is left, so it slows down smoothly and every half-life is the same length.' : 'The rate depends on two collisions at once, so it slows down a lot as reactants run out.'}</p><p>Hotter means faster molecules and more collisions with enough energy to react.</p>`;
+    else {
+      h += `<div class="kv"><span>k at ${st.T} °C</span><b>${sig(kk.k, 4)} ${rx.kUnit}</b><span>Ea</span><b>${kk.Ea} kJ/mol</b><span>Pre-exponential factor A</span><b>${sig(kk.A, 3)}</b><span>Initial rate</span><b>${sig(rx.rate(c0, kk.k), 3)} M/s</b></div>`;
+      if (st.rx === 'cv') h += `<p>Because [OH⁻] (${st.c0.OH} M) is about ${fmt(st.c0.OH / (st.c0.CV * 1e-6), 0)} times [CV⁺], it barely changes, so rate ≈ k_obs[CV⁺] with k_obs = k[OH⁻] = ${sig(kk.k * st.c0.OH, 3)} s⁻¹.</p>`;
+      if (ctx.mode === 'research') h += `<div class="note">k = k<sub>ref</sub> exp[−(Ea/R)(1/T − 1/T<sub>ref</sub>)]; concentrations integrated with 4th-order Runge-Kutta. Source: ${esc(rx.src)}.</div>`;
+    }
+    $('why').innerHTML = h;
+  }
+  function renderAll() { drawLive(); drawOrder(); renderRuns(); drawArr(); drawEnergy(); renderWhy(); }
+
+  // ---------------- controls ----------------
+  function fill() {
+    const rx = R();
+    $('rxn').innerHTML = Object.entries(K.REACTIONS).map(([k, v]) => `<option value="${k}" ${k === st.rx ? 'selected' : ''}>${esc(v.name)}</option>`).join('');
+    const i = INTRO[st.rx]; $('intro').innerHTML = esc(i[0]) + '<br><br><b>Think about:</b><br>' + i[1].map(a => '• ' + esc(a)).join('<br>');
+    $('conc').innerHTML = Object.entries(rx.init).map(([s, o]) => `<div class="row"><span>${o.label}</span><input type="range" min="${o.min}" max="${o.max}" step="${o.step}" value="${st.c0[s]}" data-c="${s}"><b>${st.c0[s]} ${o.unit}</b></div>`).join('');
+    $('conc').querySelectorAll('[data-c]').forEach(inp => inp.oninput = () => { st.c0[inp.dataset.c] = +(+inp.value).toFixed(6); inp.nextElementSibling.textContent = st.c0[inp.dataset.c] + ' ' + rx.init[inp.dataset.c].unit; renderWhy(); });
+    $('tRow').classList.toggle('hidden', rx.T.min === rx.T.max);
+    const t = $('temp'); t.min = rx.T.min; t.max = rx.T.max; t.step = 5; t.value = st.T; $('tempV').textContent = st.T + ' °C';
+    $('catRow').classList.toggle('hidden', !rx.catalysts);
+    if (rx.catalysts) $('cat').innerHTML = Object.entries(rx.catalysts).map(([k, v]) => `<option value="${k}" ${k === st.cat ? 'selected' : ''}>${esc(v.name)}</option>`).join('');
+    $('lawNote').innerHTML = ctx.mode === 'explore' ? '' : `<b>Rate law:</b> ${esc(rx.law)}<br>${esc(rx.src)}`;
+  }
+  const on = (id, ev, f) => $(id).addEventListener(ev, f);
+  on('rxn', 'change', e => { st.rx = e.target.value; initConc(); cur = null; playing = false; makeParts(); fill(); renderAll(); drawRig(); });
+  on('temp', 'input', e => { st.T = +e.target.value; $('tempV').textContent = st.T + ' °C'; drawEnergy(); renderWhy(); drawRig(); });
+  on('cat', 'change', e => { st.cat = e.target.value; drawEnergy(); renderWhy(); drawArr(); });
+  on('run', 'click', () => { makeParts(); runNow(); });
+  on('stop', 'click', () => { if (playing) { play = 1; finishRun(); } });
+  on('clear', 'click', () => { runs = runs.filter(r => r.rx !== st.rx); cur = null; renderAll(); drawRig(); });
+  on('csv', 'click', () => { const rows = [['run', 'time_s', 'reading', 'reactant_M']]; for (const r of runs.filter(x => x.rx === st.rx)) for (const p of r.sim.read) rows.push([r.id, sig(p.t, 6), sig(p.v, 6), sig(p.A, 6)]); UI.csv('kinetics-data.csv', rows); });
+  window.addEventListener('resize', () => { renderAll(); drawRig(); });
+  const ctx = UI.init({
+    app: 'kinetics',
+    onMode: () => { fill(); renderAll(); drawRig(); }, onTab: () => renderAll(), onTeacher: () => {},
+    getSetup: () => JSON.parse(JSON.stringify(st)), setSetup: (s) => { if (s) Object.assign(st, s); fill(); renderAll(); },
+    accuracyIntro: 'Each reaction uses a published rate constant and activation energy; the checks compare predictions at other temperatures with independent published measurements.',
+    howItWorks: `<h2>How the predictions are made</h2>
+      <p><b>Rate laws</b> are the experimentally determined ones for each reaction. The simulator integrates them step by step (Runge-Kutta), so curved concentration-time data come out exactly as the math predicts, with optional instrument noise for each student.</p>
+      <p><b>Temperature</b> enters through the Arrhenius equation with each reaction's published activation energy. The Energy tab shows why: the Maxwell-Boltzmann distribution shifts, and the share of collisions above Ea grows exponentially.</p>
+      <p><b>Catalysts</b> provide a new path with a lower Ea. For H₂O₂ the app assumes the same pre-exponential factor for every path, so the speed-up is exp(ΔEa/RT); that is the standard textbook comparison and it is illustrative, not a measured rate for a given amount of catalyst.</p>
+      <p><b>Instruments</b>: absorbance uses Beer's law with the published molar absorptivity; pressure uses the ideal gas law; the clock reaction turns blue when the thiosulfate is used up.</p>
+      <p><b>Honest limits</b>: the crystal violet and iodine clock constants are typical teaching-lab values, which vary with ionic strength; the alcohol model uses a population-average elimination rate.</p>`
+  });
+  initConc(); makeParts(); fill(); renderAll(); drawRig();
+  let last = 0; function tick(ts) { const dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts; if (playing) { play = Math.min(1, play + dt / 7); if (play >= 1) finishRun(); drawLive(); } drawRig(); requestAnimationFrame(tick); }
+  requestAnimationFrame(tick);
+})();
+
+</script>
+</body>
+</html>

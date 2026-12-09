@@ -1,0 +1,1482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chromatography · Chem Lab Playground</title>
+<style>
+:root{--bg:#f4f1ea;--panel:#fffdf8;--ink:#1d2430;--muted:#6b7280;--line:#e2ddd2;--acc:#0f6e6e;--acc2:#c2571a;--soft:#e9f3f2;--warn:#b45309;font-size:15px}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+button,select,input{font:inherit;color:inherit}
+button{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
+button.small{padding:4px 10px;font-size:.87rem}
+select{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:100%}
+.top{display:flex;align-items:center;gap:20px;padding:10px 18px;background:#14323a;color:#fff}
+.brand{display:flex;gap:10px;align-items:center}.brand small{display:block;opacity:.75;font-size:.8rem}
+.logo{font-size:1.6rem}
+.modes{display:flex;background:#0d252b;border-radius:10px;padding:3px;margin-left:auto}
+.modes button{background:transparent;border:0;color:#cfe;padding:6px 16px}
+.modes button.on{background:#fff;color:#14323a;font-weight:600}
+.topbtns{display:flex;gap:8px}.topbtns button{background:transparent;color:#fff;border-color:#3b5a62}
+.layout{display:grid;grid-template-columns:320px 1fr 380px;gap:12px;padding:12px;min-height:calc(100vh - 56px)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;overflow:auto;max-height:calc(100vh - 80px)}
+.panel section{margin-bottom:16px}
+.lbl{display:block;font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:6px 0 4px}
+.lbl.inline{display:inline;margin:0 4px 0 0}
+.intro{font-size:.9rem;line-height:1.35;margin:6px 0 0}
+.hint{font-size:.82rem;color:var(--muted);margin:4px 0}
+.seg{display:flex;gap:4px}.seg button{flex:1}.seg button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}.row input[type=range]{flex:1}.row b{min-width:56px;text-align:right;font-size:.85rem}
+.row2{display:flex;gap:6px;margin:6px 0}.row2>*{flex:1}
+.chk{display:block;font-size:.88rem;margin:4px 0}.chk.inline{display:inline-flex;gap:4px;align-items:center;margin-left:10px}
+.polbar{display:flex;align-items:center;gap:6px;font-size:.75rem;color:var(--muted);margin-top:6px}
+.polbar .bar{flex:1;height:8px;background:#eee;border-radius:5px;overflow:hidden}
+.polbar i{display:block;height:100%;background:linear-gradient(90deg,#9bd,#0f6e6e,#c2571a);width:0}
+.mixrow{display:grid;grid-template-columns:1fr 70px 24px;gap:4px;align-items:center;margin:4px 0}
+.mixrow input{width:100%;border:1px solid var(--line);border-radius:6px;padding:5px}
+.mixrow button{padding:2px 6px}
+.lane{border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:5px 0;background:#fff}
+.lane .lh{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.lane .lh b{font-size:.9rem}
+.lane .chips{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px}
+.chip{font-size:.75rem;padding:1px 6px;border-radius:9px;background:var(--soft);display:inline-flex;gap:4px;align-items:center}
+.chip i{width:9px;height:9px;border-radius:50%;display:inline-block;border:1px solid #0002}
+.chip button{border:0;background:none;padding:0 2px;font-size:.8rem}
+.lane select{margin-top:4px;font-size:.82rem;padding:3px}
+.stage{display:flex;flex-direction:column;gap:8px;min-width:0}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.toolbar select{width:auto}.toolbar .sp{flex:1}
+.clock{font-variant-numeric:tabular-nums;font-weight:600;min-width:48px}
+.speed{font-size:.85rem}
+.scrub{display:flex;align-items:center;gap:8px;font-size:.8rem;color:var(--muted);padding:0 4px}.scrub input{flex:1}
+.canvaswrap{flex:1;background:radial-gradient(circle at 50% 30%,#fff,#ebe6db);border:1px solid var(--line);border-radius:12px;display:flex;align-items:center;justify-content:center;min-height:520px;position:relative;overflow:hidden}
+#plate{max-width:100%;cursor:crosshair}
+.foot{font-size:.78rem;color:var(--muted);margin:0 4px}
+.tabs{display:flex;gap:4px;margin-bottom:10px}.tabs button{flex:1;padding:6px 4px;font-size:.88rem}.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#bubble,#radar{width:100%;height:auto;background:#fbfaf6;border:1px solid var(--line);border-radius:10px}
+#zoomStats{font-size:.85rem;margin-top:6px}
+.stat{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dashed var(--line)}
+.molcard h3{margin:8px 0 2px}.molcard .sub{color:var(--muted);font-size:.85rem}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:.86rem;margin:8px 0}.kv span{color:var(--muted)}
+.note{background:#fff7e6;border-left:3px solid var(--acc2);padding:6px 8px;font-size:.85rem;margin:8px 0;border-radius:4px}
+.est{font-size:.7rem;color:var(--warn);margin-left:3px}
+.whyrow{display:grid;grid-template-columns:1fr 110px 44px;gap:6px;align-items:center;font-size:.82rem;margin:4px 0}
+.whybar{height:12px;background:#f1efe9;position:relative;border-radius:3px}
+.whybar i{position:absolute;top:0;height:100%;border-radius:3px}
+.whybar:after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;border-left:1px solid #999}
+.bigrf{font-size:1.4rem;font-weight:700;margin:8px 0}
+table{border-collapse:collapse;width:100%;font-size:.84rem}th,td{padding:4px 5px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted);font-weight:600}
+td i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;border:1px solid #0002}
+.modal{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:20}
+.modal .box{background:#fff;border-radius:14px;max-width:880px;width:92vw;max-height:88vh;overflow:auto;padding:22px;position:relative}
+.modal .x{position:absolute;right:12px;top:10px;border:0;font-size:1.4rem}
+.hidden{display:none!important}
+.challenge{background:#fff4d6;border-bottom:1px solid #f0d58a;padding:8px 18px;font-size:.92rem}
+.predict{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px}
+.predict .pr{display:flex;gap:8px;align-items:center;margin:3px 0;font-size:.88rem}.predict input{width:70px}
+.pass{color:#15803d;font-weight:600}.fail{color:#b91c1c;font-weight:600}
+body[data-mode=explore] [data-min=investigate],body[data-mode=explore] [data-min=research],body[data-mode=investigate] [data-min=research]{display:none!important}
+body[data-mode=investigate] [data-max=explore],body[data-mode=research] [data-max=explore]{display:none!important}
+@media (max-width:1200px){.layout{grid-template-columns:300px 1fr}.panel.right{grid-column:1/-1;max-height:none}}
+@media (max-width:800px){.layout{grid-template-columns:1fr}.panel{max-height:none}}
+
+</style>
+</head>
+<body data-mode="explore">
+<header class="top">
+  <div class="brand"><span class="logo">⚗</span><div><b>Chem Lab Playground</b><small>Chromatography</small></div></div>
+  <div class="modes" role="tablist">
+    <button data-setmode="explore" class="on">Explore</button>
+    <button data-setmode="investigate">Investigate</button>
+    <button data-setmode="research">Research</button>
+  </div>
+  <div class="topbtns">
+    <button id="btnAccuracy" title="How well the model matches published data">Model accuracy</button>
+    <button id="btnTeacher" title="Teacher controls">Teacher</button>
+  </div>
+</header>
+
+<div id="challenge" class="challenge hidden"></div>
+
+<main class="layout">
+  <aside class="panel left">
+    <section>
+      <label class="lbl">Experiment</label>
+      <select id="experiment"></select>
+      <p id="intro" class="intro"></p>
+    </section>
+    <section>
+      <label class="lbl">Technique</label>
+      <div class="seg" id="technique">
+        <button data-tech="paper">Paper</button><button data-tech="tlc">TLC</button><button data-tech="column" data-min="investigate">Column</button>
+      </div>
+      <div id="phaseRow">
+        <label class="lbl">Stationary phase</label>
+        <select id="phase"></select>
+        <p id="phaseNote" class="hint"></p>
+      </div>
+    </section>
+    <section id="mobileSec">
+      <label class="lbl">Mobile phase (solvent)</label>
+      <div data-max="explore"><select id="solventPreset"></select></div>
+      <div data-min="investigate" id="mixer"></div>
+      <div id="saltRow" class="row"><span>NaCl</span><input type="range" id="salt" min="0" max="20" step="0.1"><b id="saltVal"></b></div>
+      <div class="polbar"><span>weak</span><div class="bar"><i id="polFill"></i></div><span>strong</span></div>
+      <p id="mobileInfo" class="hint"></p>
+    </section>
+    <section id="gradientSec" class="hidden">
+      <label class="lbl">Solvent steps (column)</label>
+      <div id="gradient"></div>
+      <button id="addStep" class="small" data-min="research">+ add step</button>
+      <div class="row"><span>Flow</span><input type="range" id="flow" min="0.5" max="10" step="0.5" value="3"><b id="flowVal"></b></div>
+      <div class="row"><span>Fraction</span><input type="range" id="fracSize" min="2" max="20" step="1" value="8"><b id="fracVal"></b></div>
+    </section>
+    <section>
+      <label class="lbl">Samples (lanes)</label>
+      <div id="lanes"></div>
+      <button id="addLane" class="small" data-min="investigate">+ add lane</button>
+    </section>
+    <section data-min="investigate">
+      <label class="lbl">What can go wrong</label>
+      <label class="chk"><input type="checkbox" id="unsat"> Chamber not saturated (no filter paper, no lid)</label>
+      <label class="chk"><input type="checkbox" id="lowline"> Start line below the solvent level</label>
+      <label class="chk"><input type="checkbox" id="overload"> Spots overloaded</label>
+    </section>
+  </aside>
+
+  <section class="stage">
+    <div class="toolbar">
+      <button id="run" class="primary">▶ Develop</button>
+      <button id="pause">❚❚</button>
+      <button id="reset">↺ Reset</button>
+      <label class="speed">Speed <select id="speed"><option value="10">10×</option><option value="30" selected>30×</option><option value="120">120×</option><option value="400">400×</option></select></label>
+      <span class="clock" id="clock">0:00</span>
+      <span class="sp"></span>
+      <label class="lbl inline">See it with</label>
+      <select id="stain"></select>
+      <label class="chk inline" data-min="investigate"><input type="checkbox" id="ruler"> Ruler</label>
+      <label class="chk inline" data-min="investigate"><input type="checkbox" id="predict"> Predict first</label>
+    </div>
+    <div class="scrub"><span>Time-lapse</span><input type="range" id="scrub" min="0" max="1000" value="0"><span id="scrubLbl"></span></div>
+    <div class="canvaswrap"><canvas id="plate"></canvas></div>
+    <div id="predictBox" class="predict hidden"></div>
+    <p class="foot">Every result here is predicted from published molecular data and the physics of chromatography. Model-predicted, not measured. <a href="#" id="howLink">How it works</a></p>
+  </section>
+
+  <aside class="panel right">
+    <div class="tabs">
+      <button data-tab="zoom" class="on">Zoom in</button><button data-tab="molecule">Molecule</button><button data-tab="why">Why?</button><button data-tab="data">Data</button>
+    </div>
+    <div class="tab" id="tab-zoom">
+      <p class="hint">Click a spot or pick two compounds. Each dot is one molecule: it sticks to the surface, lets go, and rides the solvent.</p>
+      <div class="row2"><select id="zoomA"></select><select id="zoomB"></select></div>
+      <canvas id="bubble" width="560" height="360"></canvas>
+      <div id="zoomStats"></div>
+    </div>
+    <div class="tab hidden" id="tab-molecule">
+      <select id="molPick"></select>
+      <div id="molCard"></div>
+      <canvas id="radar" width="520" height="380"></canvas>
+    </div>
+    <div class="tab hidden" id="tab-why">
+      <select id="whyPick"></select>
+      <div id="why"></div>
+    </div>
+    <div class="tab hidden" id="tab-data">
+      <div id="dataTable"></div>
+      <div class="row2"><button id="csv" class="small">Download CSV</button><button id="saveRun" class="small" data-min="investigate">Save this run</button></div>
+      <div id="runs"></div>
+    </div>
+  </aside>
+</main>
+
+<div id="modal" class="modal hidden"><div class="box"><button class="x" id="modalX">×</button><div id="modalBody"></div></div></div>
+<script>
+/* Chem Lab Playground - shared chemistry helpers. */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  // Atomic masses and McGowan characteristic volume contributions (cm3/mol, Abraham & McGowan 1987).
+  const ATOM = {
+    H: [1.008, 8.71], C: [12.011, 16.35], N: [14.007, 14.39], O: [15.999, 12.43], F: [18.998, 10.48],
+    S: [32.06, 22.91], P: [30.974, 24.87], Cl: [35.45, 20.95], Br: [79.904, 26.21], I: [126.90, 34.53],
+    Na: [22.99, 32.0], Mg: [24.305, 30.0], Fe: [55.845, 31.0]
+  };
+  CLP.parseFormula = function (f) {
+    const out = {}; const re = /([A-Z][a-z]?)(\d*)/g; let m;
+    while ((m = re.exec(f))) { if (!m[1]) continue; out[m[1]] = (out[m[1]] || 0) + (m[2] ? +m[2] : 1); }
+    return out;
+  };
+  CLP.molarMass = function (f) {
+    const a = CLP.parseFormula(f); let s = 0;
+    for (const k in a) s += (ATOM[k] ? ATOM[k][0] : 0) * a[k];
+    return s;
+  };
+  // McGowan volume V in units of cm3/mol / 100. Bonds = atoms - 1 + rings.
+  CLP.mcgowanV = function (f, rings) {
+    const a = CLP.parseFormula(f); let s = 0, n = 0;
+    for (const k in a) { s += (ATOM[k] ? ATOM[k][1] : 20) * a[k]; n += a[k]; }
+    const bonds = n - 1 + (rings || 0);
+    return (s - 6.56 * bonds) / 100;
+  };
+  CLP.clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  CLP.round = (x, d) => { const p = Math.pow(10, d || 0); return Math.round(x * p) / p; };
+  // Seeded random so a teacher-set noise level gives every student a reproducible, different data set.
+  CLP.rng = function (seed) {
+    let s = (seed >>> 0) || 1;
+    return function () { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  };
+  CLP.gauss = function (r) { let u = 0, v = 0; while (!u) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+/* Chem Lab Playground - solvent library (shared by every app).
+ * Sources (published values, rounded):
+ *  - Kamlet-Taft pi*, alpha, beta: Marcus, Chem. Soc. Rev. 1993, 22, 409 (compilation).
+ *  - Snyder eluotropic strength eps0 on silica and alumina: Snyder, "Principles of Adsorption
+ *    Chromatography" (1968) and Snyder & Kirkland. Values marked est are estimates.
+ *  - Hildebrand solubility parameter delta (MPa^0.5), density, viscosity (mPa s, 25 C),
+ *    surface tension (mN/m), boiling point: CRC Handbook-type values.
+ *  - CHEM21 solvent guide category for green-chemistry scoring (Prat et al., Green Chem. 2016).
+ */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  // id, name, MW, density, pi*, alpha, beta, delta, eps0 silica, eps0 alumina, viscosity, surface tension, bp, green
+  const rows = [
+    ['pentane', 'Pentane', 72.15, 0.626, -0.08, 0.00, 0.00, 14.4, 0.00, 0.00, 0.23, 15.5, 36, 'problematic'],
+    ['hexane', 'Hexane', 86.18, 0.655, -0.04, 0.00, 0.00, 14.9, 0.01, 0.01, 0.30, 17.9, 69, 'hazardous'],
+    ['heptane', 'Heptane', 100.2, 0.684, -0.08, 0.00, 0.00, 15.3, 0.01, 0.01, 0.39, 19.7, 98, 'problematic'],
+    ['cyclohexane', 'Cyclohexane', 84.16, 0.779, 0.00, 0.00, 0.00, 16.8, 0.03, 0.04, 0.89, 24.7, 81, 'problematic'],
+    ['toluene', 'Toluene', 92.14, 0.867, 0.54, 0.00, 0.11, 18.2, 0.22, 0.29, 0.56, 28.4, 111, 'problematic'],
+    ['dcm', 'Dichloromethane', 84.93, 1.326, 0.82, 0.13, 0.10, 20.2, 0.30, 0.42, 0.41, 27.2, 40, 'hazardous'],
+    ['chloroform', 'Chloroform', 119.38, 1.48, 0.58, 0.44, 0.00, 19.0, 0.26, 0.40, 0.54, 26.7, 61, 'highly hazardous'],
+    ['ether', 'Diethyl ether', 74.12, 0.713, 0.27, 0.00, 0.47, 15.1, 0.38, 0.38, 0.22, 17.0, 35, 'hazardous'],
+    ['etoac', 'Ethyl acetate', 88.11, 0.902, 0.55, 0.00, 0.45, 18.1, 0.45, 0.58, 0.43, 23.4, 77, 'recommended'],
+    ['acetone', 'Acetone', 58.08, 0.784, 0.71, 0.08, 0.48, 20.0, 0.53, 0.56, 0.31, 23.0, 56, 'recommended'],
+    ['mecn', 'Acetonitrile', 41.05, 0.786, 0.75, 0.19, 0.40, 24.4, 0.52, 0.65, 0.34, 28.7, 82, 'problematic'],
+    ['ipa', 'Isopropanol', 60.10, 0.786, 0.48, 0.76, 0.95, 23.6, 0.60, 0.82, 2.04, 21.7, 82, 'recommended'],
+    ['butanol', '1-Butanol', 74.12, 0.810, 0.47, 0.84, 0.84, 23.1, 0.65, 0.80, 2.54, 24.9, 118, 'recommended'],
+    ['ethanol', 'Ethanol', 46.07, 0.789, 0.54, 0.86, 0.75, 26.0, 0.68, 0.88, 1.07, 22.1, 78, 'recommended'],
+    ['methanol', 'Methanol', 32.04, 0.792, 0.60, 0.98, 0.66, 29.6, 0.73, 0.95, 0.54, 22.1, 65, 'recommended'],
+    ['water', 'Water', 18.02, 1.000, 1.09, 1.17, 0.47, 47.8, 0.90, 1.20, 0.89, 72.0, 100, 'recommended'],
+    ['acoh', 'Acetic acid', 60.05, 1.049, 0.64, 1.12, 0.45, 21.4, 0.80, 1.00, 1.13, 27.1, 118, 'problematic'],
+    ['et3n', 'Triethylamine', 101.19, 0.726, 0.14, 0.00, 0.71, 15.2, 0.60, 0.60, 0.36, 20.7, 89, 'hazardous']
+  ];
+  const est = { water: ['eps0'], acoh: ['eps0'], et3n: ['eps0'], butanol: ['eps0'] };
+  CLP.SOLVENTS = {};
+  for (const r of rows) {
+    const s = { id: r[0], name: r[1], MW: r[2], density: r[3], pi: r[4], alpha: r[5], beta: r[6], delta: r[7],
+      eps0: { silica: r[8], alumina: r[9] }, viscosity: r[10], gamma: r[11], bp: r[12], green: r[13], estimated: est[r[0]] || [] };
+    s.molarity = 1000 * s.density / s.MW; // mol/L of the pure liquid
+    CLP.SOLVENTS[s.id] = s;
+  }
+  // Ready-made mixtures teachers reach for. Parts are by volume.
+  CLP.SOLVENT_PRESETS = [
+    { id: 'salt01', name: '0.1% NaCl (aq)', parts: { water: 100 }, salt: 0.1 },
+    { id: 'water', name: 'Water', parts: { water: 100 }, salt: 0 },
+    { id: 'salt20', name: '20% NaCl (aq)', parts: { water: 100 }, salt: 20 },
+    { id: 'ipa70', name: 'Isopropanol : water 7:3', parts: { ipa: 70, water: 30 }, salt: 0 },
+    { id: 'ethanol50', name: 'Ethanol : water 1:1', parts: { ethanol: 50, water: 50 }, salt: 0 },
+    { id: 'baw', name: 'Butanol : acetic acid : water 4:1:1', parts: { butanol: 4, acoh: 1, water: 1 }, salt: 0 },
+    { id: 'hexane', name: 'Hexane', parts: { hexane: 100 } },
+    { id: 'hexacet91', name: 'Hexane : acetone 9:1', parts: { hexane: 90, acetone: 10 } },
+    { id: 'hexacet73', name: 'Hexane : acetone 7:3', parts: { hexane: 70, acetone: 30 } },
+    { id: 'hexea91', name: 'Hexane : ethyl acetate 9:1', parts: { hexane: 90, etoac: 10 } },
+    { id: 'hexea41', name: 'Hexane : ethyl acetate 4:1', parts: { hexane: 80, etoac: 20 } },
+    { id: 'hexea11', name: 'Hexane : ethyl acetate 1:1', parts: { hexane: 50, etoac: 50 } },
+    { id: 'etoac', name: 'Ethyl acetate', parts: { etoac: 100 } },
+    { id: 'etoacacoh', name: 'Ethyl acetate + 0.5% acetic acid', parts: { etoac: 99.5, acoh: 0.5 } },
+    { id: 'dcm', name: 'Dichloromethane', parts: { dcm: 100 } },
+    { id: 'toluene', name: 'Toluene', parts: { toluene: 100 } },
+    { id: 'dcmmeoh', name: 'DCM : methanol 95:5', parts: { dcm: 95, methanol: 5 } },
+    { id: 'meoh50', name: 'Methanol : water 1:1', parts: { methanol: 50, water: 50 } },
+    { id: 'meoh80', name: 'Methanol : water 4:1', parts: { methanol: 80, water: 20 } },
+    { id: 'mecn50', name: 'Acetonitrile : water 1:1', parts: { mecn: 50, water: 50 } }
+  ];
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+/* Chem Lab Playground - molecule library (shared by every app).
+ *
+ * Abraham solvation descriptors: E (excess molar refraction: polarizability / London dispersion),
+ * S (dipolarity/polarizability), A (overall H-bond acidity = donor), B (overall H-bond basicity = acceptor).
+ * V (McGowan volume) is calculated from the formula, not typed in.
+ *  src 'lit' = published values (Abraham and co-workers' compilations, rounded to 2 decimals).
+ *  src 'est' = estimated here from structure by comparison with related compounds in those compilations.
+ *   The large pigments (chlorophylls, carotenoids) have no published descriptors; their estimates were
+ *   adjusted so the model reproduces the published silica elution order. Treat those as calibrated.
+ * Dipole moments (debye): 'lit' = gas-phase/solution literature values; 'est' = rough estimate.
+ * Paper-chromatography extras for water-soluble dyes:
+ *  z = net charge at neutral pH; P = planar aromatic area that stacks onto cellulose (estimated, 0 to 1.5).
+ * Amino acids: piFP = side-chain hydrophobicity, Fauchere & Pliska, Eur. J. Med. Chem. 1983, 18, 369.
+ */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  const M = [];
+  function add(o) { M.push(o); }
+  const IOD = 'iodine', KMN = 'kmno4', NIN = 'ninhydrin', FEC = 'fecl3';
+
+  // ---------- small aromatics (organic lab staples) ----------
+  add({ id: 'benzene', name: 'Benzene', formula: 'C6H6', rings: 1, cls: 'hydrocarbon', E: .61, S: .52, A: 0, B: .14, src: 'lit', dipole: 0, dsrc: 'lit', hbd: 0, hba: 0, uv254: true, stains: [IOD] });
+  add({ id: 'naphthalene', name: 'Naphthalene', formula: 'C10H8', rings: 2, cls: 'hydrocarbon', E: 1.34, S: .92, A: 0, B: .20, src: 'lit', dipole: 0, dsrc: 'lit', hbd: 0, hba: 0, uv254: true, stains: [IOD] });
+  add({ id: 'anthracene', name: 'Anthracene', formula: 'C14H10', rings: 3, cls: 'hydrocarbon', E: 2.29, S: 1.34, A: 0, B: .26, src: 'lit', dipole: 0, dsrc: 'lit', hbd: 0, hba: 0, uv254: true, fl365: '#8fb8ff', stains: [IOD] });
+  add({ id: 'biphenyl', name: 'Biphenyl', formula: 'C12H10', rings: 2, cls: 'hydrocarbon', E: 1.36, S: .99, A: 0, B: .26, src: 'lit', dipole: 0, dsrc: 'lit', hbd: 0, hba: 0, uv254: true, stains: [IOD] });
+  add({ id: 'fluorene', name: 'Fluorene', formula: 'C13H10', rings: 3, cls: 'hydrocarbon', E: 1.59, S: 1.06, A: 0, B: .20, src: 'lit', dipole: 0.5, dsrc: 'est', hbd: 0, hba: 0, uv254: true, stains: [IOD] });
+  add({ id: 'fluorenone', name: '9-Fluorenone', formula: 'C13H8O', rings: 3, cls: 'ketone', E: 1.60, S: 1.50, A: 0, B: 0.31, src: 'est', dipole: 3.4, dsrc: 'lit', hbd: 0, hba: 1, color: '#e3bf00', uv254: true, stains: [IOD] });
+  add({ id: 'phenol', name: 'Phenol', formula: 'C6H6O', rings: 1, cls: 'phenol', E: .81, S: .89, A: .60, B: .30, src: 'lit', dipole: 1.22, dsrc: 'lit', hbd: 1, hba: 1, pKa: { acid: 10.0 }, uv254: true, stains: [IOD, KMN, FEC] });
+  add({ id: 'benzylalcohol', name: 'Benzyl alcohol', formula: 'C7H8O', rings: 1, cls: 'alcohol', E: .80, S: .87, A: .39, B: .56, src: 'lit', dipole: 1.7, dsrc: 'lit', hbd: 1, hba: 1, uv254: true, stains: [IOD, KMN] });
+  add({ id: 'benzaldehyde', name: 'Benzaldehyde', formula: 'C7H6O', rings: 1, cls: 'aldehyde', E: .82, S: 1.00, A: 0, B: .39, src: 'lit', dipole: 3.0, dsrc: 'lit', hbd: 0, hba: 1, uv254: true, stains: [IOD, KMN] });
+  add({ id: 'acetophenone', name: 'Acetophenone', formula: 'C8H8O', rings: 1, cls: 'ketone', E: .82, S: 1.01, A: 0, B: .48, src: 'lit', dipole: 3.0, dsrc: 'lit', hbd: 0, hba: 1, uv254: true, stains: [IOD] });
+  add({ id: 'benzophenone', name: 'Benzophenone', formula: 'C13H10O', rings: 2, cls: 'ketone', E: 1.45, S: 1.50, A: 0, B: .50, src: 'lit', dipole: 3.0, dsrc: 'lit', hbd: 0, hba: 1, uv254: true, stains: [IOD] });
+  add({ id: 'nitrobenzene', name: 'Nitrobenzene', formula: 'C6H5NO2', rings: 1, cls: 'nitro', E: .87, S: 1.11, A: 0, B: .28, src: 'lit', dipole: 4.2, dsrc: 'lit', hbd: 0, hba: 2, color: '#f4efc0', uv254: true, stains: [] });
+  add({ id: 'aniline', name: 'Aniline', formula: 'C6H7N', rings: 1, cls: 'amine', E: .96, S: .96, A: .26, B: .41, src: 'lit', dipole: 1.5, dsrc: 'lit', hbd: 1, hba: 1, pKa: { base: 4.6 }, uv254: true, stains: [IOD, KMN] });
+  add({ id: 'benzoicacid', name: 'Benzoic acid', formula: 'C7H6O2', rings: 1, cls: 'carboxylic acid', E: .73, S: .90, A: .59, B: .40, src: 'lit', dipole: 1.7, dsrc: 'lit', hbd: 1, hba: 2, pKa: { acid: 4.2 }, uv254: true, stains: [] });
+  add({ id: 'o-nitroaniline', name: '2-Nitroaniline', formula: 'C6H6N2O2', rings: 1, cls: 'nitroaniline', E: 1.18, S: 1.37, A: .30, B: .36, src: 'lit', dipole: 4.3, dsrc: 'lit', hbd: 1, hba: 2, color: '#f08a00', uv254: true, stains: [IOD],
+    note: 'The NH2 hydrogen bonds to the neighboring NO2 inside its own molecule, so it has less left over to grab the silica. Lower A than its isomers.' });
+  add({ id: 'm-nitroaniline', name: '3-Nitroaniline', formula: 'C6H6N2O2', rings: 1, cls: 'nitroaniline', E: 1.20, S: 1.71, A: .40, B: .35, src: 'lit', dipole: 4.9, dsrc: 'lit', hbd: 1, hba: 2, color: '#e8a800', uv254: true, stains: [IOD] });
+  add({ id: 'p-nitroaniline', name: '4-Nitroaniline', formula: 'C6H6N2O2', rings: 1, cls: 'nitroaniline', E: 1.22, S: 1.91, A: .42, B: .38, src: 'lit', dipole: 6.3, dsrc: 'lit', hbd: 1, hba: 2, color: '#e3c200', uv254: true, stains: [IOD],
+    note: 'Push-pull molecule: the NH2 donates electron density across the ring to the NO2, giving a very large dipole.' });
+  add({ id: 'ferrocene', name: 'Ferrocene', formula: 'C10H10Fe', rings: 2, cls: 'organometallic', E: 1.35, S: .85, A: 0, B: .20, src: 'est', dipole: 0, dsrc: 'lit', hbd: 0, hba: 0, color: '#f0a030', uv254: true, stains: [IOD] });
+  add({ id: 'acetylferrocene', name: 'Acetylferrocene', formula: 'C12H12FeO', rings: 2, cls: 'organometallic', E: 1.50, S: 1.60, A: 0, B: .70, src: 'est', dipole: 3.3, dsrc: 'est', hbd: 0, hba: 1, color: '#c8501e', uv254: true, stains: [IOD] });
+
+  // ---------- analgesics / aspirin lab ----------
+  add({ id: 'caffeine', name: 'Caffeine', formula: 'C8H10N4O2', rings: 2, cls: 'xanthine alkaloid', E: 1.50, S: 1.60, A: 0, B: 1.33, src: 'lit', dipole: 3.7, dsrc: 'lit', hbd: 0, hba: 6, pKa: { base: 0.6 }, uv254: true, stains: [IOD],
+    note: 'Very polar (big S and B) but has no O-H or N-H at all, so it cannot donate a hydrogen bond (A = 0).' });
+  add({ id: 'acetaminophen', name: 'Acetaminophen', formula: 'C8H9NO2', rings: 1, cls: 'amide / phenol', E: 1.06, S: 1.63, A: 1.04, B: .86, src: 'lit', dipole: 4.6, dsrc: 'est', hbd: 2, hba: 2, pKa: { acid: 9.5 }, uv254: true, stains: [IOD, KMN, FEC],
+    note: 'Two H-bond donors (phenol O-H and amide N-H). The highest A in this set.' });
+  add({ id: 'aspirin', name: 'Aspirin', formula: 'C9H8O4', rings: 1, cls: 'carboxylic acid / ester', E: .78, S: 1.69, A: .71, B: .67, src: 'lit', dipole: 2.1, dsrc: 'est', hbd: 1, hba: 4, pKa: { acid: 3.5 }, uv254: true, stains: [IOD] });
+  add({ id: 'salicylicacid', name: 'Salicylic acid', formula: 'C7H6O3', rings: 1, cls: 'carboxylic acid / phenol', E: .90, S: .85, A: .73, B: .37, src: 'lit', dipole: 2.6, dsrc: 'est', hbd: 2, hba: 3, pKa: { acid: 3.0 }, uv254: true, fl365: '#7fb0ff', stains: [IOD, FEC],
+    note: 'The phenol O-H hydrogen bonds to the C=O right next to it, which hides polarity (low S). The phenol also gives the violet FeCl3 test that aspirin does not.' });
+  add({ id: 'ibuprofen', name: 'Ibuprofen', formula: 'C13H18O2', rings: 1, cls: 'carboxylic acid', E: .73, S: .70, A: .56, B: .79, src: 'lit', dipole: 1.5, dsrc: 'est', hbd: 1, hba: 2, pKa: { acid: 4.9 }, uv254: true, stains: [IOD] });
+  add({ id: 'naproxen', name: 'Naproxen', formula: 'C14H14O3', rings: 2, cls: 'carboxylic acid', E: 1.51, S: 2.02, A: .60, B: .67, src: 'est', dipole: 2.0, dsrc: 'est', hbd: 1, hba: 3, pKa: { acid: 4.2 }, uv254: true, fl365: '#9ab8ff', stains: [IOD] });
+
+  // ---------- extraction extras ----------
+  add({ id: 'iodine', name: 'Iodine', formula: 'I2', rings: 0, cls: 'halogen', E: 1.40, S: 0.5, A: 0, B: 0.05, src: 'est', dipole: 0, dsrc: 'lit', hbd: 0, hba: 0, color: '#7b2a8f', colorWater: '#b5651d', uv254: true, stains: [] , note: 'Purple in hexane, brown in water or ether: iodine forms a weak complex with solvents that have lone pairs.' });
+  add({ id: '2-naphthol', name: '2-Naphthol', formula: 'C10H8O', rings: 2, cls: 'phenol', E: 1.52, S: 1.08, A: .61, B: .40, src: 'lit', dipole: 1.4, dsrc: 'est', hbd: 1, hba: 1, pKa: { acid: 9.5 }, uv254: true, stains: [IOD, FEC] });
+  add({ id: 'gallicacid', name: 'Gallic acid (tea tannin unit)', formula: 'C7H6O5', rings: 1, cls: 'phenolic acid', E: 1.40, S: 1.30, A: 1.50, B: 0.9, src: 'est', dipole: 3, dsrc: 'est', hbd: 4, hba: 5, pKa: { acid: 4.4 }, color: '#c9a66b', uv254: true, stains: [FEC] });
+  add({ id: 'copper', name: 'Copper(II) ion', formula: 'Cu', rings: 0, cls: 'metal ion', E: 0, S: 0, A: 0, B: 0, src: 'est', dipole: 0, dsrc: 'est', hbd: 0, hba: 0, ionic: true, z: 2, color: '#2f7fd8', stains: [] });
+  // ---------- plant and egg pigments ----------
+  add({ id: 'betacarotene', name: 'beta-Carotene', formula: 'C40H56', rings: 2, cls: 'carotene', E: 6.0, S: 1.20, A: 0, B: .30, src: 'est', dipole: 0, dsrc: 'lit', hbd: 0, hba: 0, color: '#ff9a1f', uv254: true, stains: [IOD, KMN],
+    note: 'Zero dipole, but 11 conjugated C=C and 96 atoms give it enormous London dispersion forces. Nonpolar does not mean weak IMFs.' });
+  add({ id: 'pheophytina', name: 'Pheophytin a', formula: 'C55H74N4O5', rings: 6, cls: 'chlorin', E: 4.2, S: 2.50, A: .15, B: 1.7, src: 'est', dipole: 3.0, dsrc: 'est', hbd: 2, hba: 7, color: '#7d7f6c', uv254: true, fl365: '#c0392b', stains: [IOD],
+    note: 'Chlorophyll a that has lost its Mg2+ (two N-H replace it). Without the metal it binds silica much less.' });
+  add({ id: 'chla', name: 'Chlorophyll a', formula: 'C55H72MgN4O5', rings: 6, cls: 'chlorophyll', E: 4.4, S: 2.80, A: 0, B: 1.85, src: 'est', dipole: 4.0, dsrc: 'est', hbd: 0, hba: 7, color: '#2f8f5b', uv254: true, fl365: '#ff2222', stains: [IOD] });
+  add({ id: 'chlb', name: 'Chlorophyll b', formula: 'C55H70MgN4O6', rings: 6, cls: 'chlorophyll', E: 4.5, S: 3.0, A: 0, B: 1.95, src: 'est', dipole: 4.5, dsrc: 'est', hbd: 0, hba: 8, color: '#8db83a', uv254: true, fl365: '#ff4040', stains: [IOD],
+    note: 'Same as chlorophyll a except one CH3 is a CHO. One aldehyde is enough to change where it lands.' });
+  add({ id: 'lutein', name: 'Lutein', formula: 'C40H56O2', rings: 2, cls: 'xanthophyll', E: 5.8, S: 1.50, A: 1.15, B: 1.6, src: 'est', dipole: 1.0, dsrc: 'est', hbd: 2, hba: 2, color: '#f2d22e', uv254: true, stains: [IOD, KMN] });
+  add({ id: 'zeaxanthin', name: 'Zeaxanthin', formula: 'C40H56O2', rings: 2, cls: 'xanthophyll', E: 5.9, S: 1.55, A: 1.17, B: 1.6, src: 'est', dipole: 0.5, dsrc: 'est', hbd: 2, hba: 2, color: '#f5ae2a', uv254: true, stains: [IOD, KMN] });
+  add({ id: 'violaxanthin', name: 'Violaxanthin', formula: 'C40H56O4', rings: 4, cls: 'xanthophyll', E: 5.4, S: 1.90, A: 1.0, B: 1.7, src: 'est', dipole: 1.5, dsrc: 'est', hbd: 2, hba: 4, color: '#f3c44a', uv254: true, stains: [IOD, KMN] });
+  add({ id: 'neoxanthin', name: 'Neoxanthin', formula: 'C40H56O4', rings: 3, cls: 'xanthophyll', E: 5.3, S: 2.10, A: 1.2, B: 1.95, src: 'est', dipole: 2.0, dsrc: 'est', hbd: 3, hba: 4, color: '#f6e07a', uv254: true, stains: [IOD, KMN] });
+
+  // ---------- water-soluble dyes (paper chromatography) ----------
+  const dye = (o) => add(Object.assign({ cls: 'dye', src: 'est', dsrc: 'est', uv254: true, stains: [], ionic: true }, o));
+  dye({ id: 'blue1', name: 'FD&C Blue 1 (Brilliant Blue FCF)', formula: 'C37H36N2O9S3', rings: 5, E: 4.2, S: 4.5, A: .2, B: 3.5, dipole: 6, hbd: 0, hba: 9, z: -2, P: 0.35, color: '#1f5fd6',
+    note: 'Three sulfonate groups and a twisted propeller shape. It cannot lie flat on cellulose, so it rides with the water.' });
+  dye({ id: 'blue2', name: 'FD&C Blue 2 (Indigo carmine)', formula: 'C16H10N2O8S2', rings: 4, E: 3.0, S: 3.5, A: .5, B: 2.6, dipole: 4, hbd: 2, hba: 8, z: -2, P: 0.75, color: '#35358f' });
+  dye({ id: 'red40', name: 'FD&C Red 40 (Allura Red)', formula: 'C18H14N2O8S2', rings: 3, E: 3.2, S: 3.6, A: .4, B: 2.7, dipole: 5, hbd: 1, hba: 8, z: -2, P: 1.00, color: '#d7262e',
+    note: 'A flat azo dye: the naphthalene and benzene rings stack onto cellulose like a coin on a table.' });
+  dye({ id: 'red3', name: 'FD&C Red 3 (Erythrosine)', formula: 'C20H8I4O5', rings: 4, E: 4.5, S: 2.6, A: .2, B: 1.9, dipole: 3, hbd: 0, hba: 5, z: -2, P: 1.35, color: '#ec4a78',
+    note: 'Four iodine atoms make it very polarizable, and the xanthene core is flat and large. Strongest stacking of the food dyes.' });
+  dye({ id: 'yellow5', name: 'FD&C Yellow 5 (Tartrazine)', formula: 'C16H12N4O9S2', rings: 3, E: 3.0, S: 3.9, A: .4, B: 3.0, dipole: 5, hbd: 1, hba: 9, z: -3, P: 0.55, color: '#f2d10a' });
+  dye({ id: 'yellow6', name: 'FD&C Yellow 6 (Sunset Yellow)', formula: 'C16H12N2O7S2', rings: 3, E: 3.0, S: 3.4, A: .4, B: 2.5, dipole: 5, hbd: 1, hba: 7, z: -2, P: 0.85, color: '#f3901a' });
+  dye({ id: 'crystalviolet', name: 'Crystal violet (pen ink)', formula: 'C25H30N3', rings: 3, E: 3.5, S: 2.5, A: 0, B: 1.2, dipole: 1, hbd: 0, hba: 3, z: +1, P: 0.45, color: '#6a1b9a',
+    note: 'A cation. Paper carries a slight negative charge, so this dye is attracted to it instead of repelled.' });
+  dye({ id: 'methyleneblue', name: 'Methylene blue', formula: 'C16H18N3S', rings: 3, E: 2.9, S: 2.2, A: 0, B: 1.1, dipole: 1, hbd: 0, hba: 3, z: +1, P: 0.9, color: '#1565c0' });
+
+  // ---------- amino acids (paper, ninhydrin) ----------
+  const aa = (id, name, formula, rings, piFP, arom, extra) => add(Object.assign({ id, name, formula, rings, cls: 'amino acid', zwitterion: true, piFP, arom: !!arom,
+    E: .8, S: 1.5, A: 1.0, B: 1.5, src: 'est', dipole: 13, dsrc: 'est', hbd: 3, hba: 3, uv254: !!arom, stains: [NIN] }, extra || {}));
+  aa('gly', 'Glycine', 'C2H5NO2', 0, 0.00);
+  aa('ala', 'Alanine', 'C3H7NO2', 0, 0.31);
+  aa('val', 'Valine', 'C5H11NO2', 0, 1.22);
+  aa('leu', 'Leucine', 'C6H13NO2', 0, 1.70);
+  aa('ile', 'Isoleucine', 'C6H13NO2', 0, 1.80);
+  aa('phe', 'Phenylalanine', 'C9H11NO2', 1, 1.79, true);
+  aa('tyr', 'Tyrosine', 'C9H11NO3', 1, 0.96, true);
+  aa('trp', 'Tryptophan', 'C11H12N2O2', 2, 2.25, true);
+  aa('ser', 'Serine', 'C3H7NO3', 0, -0.04);
+  aa('thr', 'Threonine', 'C4H9NO3', 0, 0.26);
+  aa('asp', 'Aspartic acid', 'C4H7NO4', 0, -0.77);
+  aa('glu', 'Glutamic acid', 'C5H9NO4', 0, -0.64);
+  aa('lys', 'Lysine', 'C6H14N2O2', 0, -0.99);
+  aa('arg', 'Arginine', 'C6H14N4O2', 0, -1.01);
+  aa('his', 'Histidine', 'C6H9N3O2', 1, 0.13, true);
+  aa('pro', 'Proline', 'C5H9NO2', 1, 0.72, false, { ninColor: '#e0c020', note: 'A secondary amine, so ninhydrin turns it yellow instead of purple.' });
+  aa('met', 'Methionine', 'C5H11NO2S', 0, 1.23);
+
+  const LIT = {"benzene": [2.13, 1.8], "naphthalene": [3.3, 0.031], "anthracene": [4.45, null], "biphenyl": [4.01, null], "fluorene": [4.18, null], "fluorenone": [3.58, null], "phenol": [1.46, 83], "benzylalcohol": [1.1, 40], "benzaldehyde": [1.48, null], "acetophenone": [1.58, null], "benzophenone": [3.18, null], "nitrobenzene": [1.85, null], "aniline": [0.9, 36], "benzoicacid": [1.87, 3.4], "o-nitroaniline": [1.85, null], "m-nitroaniline": [1.37, null], "p-nitroaniline": [1.39, null], "caffeine": [-0.07, 21.6], "acetaminophen": [0.46, 14], "aspirin": [1.19, 3.3], "salicylicacid": [2.26, 2.2], "ibuprofen": [3.97, 0.021], "naproxen": [3.18, 0.016], "2-naphthol": [2.7, 0.74], "iodine": [2.49, 0.33], "gallicacid": [0.7, 12]}; // published octanol-water logP (Hansch & Leo / Sangster) and water solubility of the neutral form, mg/mL
+  CLP.MOLECULES = {};
+  for (const m of M) {
+    if (LIT[m.id]) { m.logPlit = LIT[m.id][0]; m.S0 = LIT[m.id][1]; }
+    m.MW = CLP.molarMass(m.formula);
+    m.V = CLP.mcgowanV(m.formula, m.rings);
+    m.amount = 1;
+    CLP.MOLECULES[m.id] = m;
+  }
+  CLP.STAINS = {
+    visible: { name: 'Visible light' },
+    uv254: { name: 'UV 254 nm (F254 plate)' },
+    uv365: { name: 'UV 365 nm (fluorescence)' },
+    iodine: { name: 'Iodine chamber', color: '#8a5a24' },
+    kmno4: { name: 'KMnO4 dip', color: '#d9b25a' },
+    ninhydrin: { name: 'Ninhydrin + heat', color: '#7b2d8e' },
+    fecl3: { name: 'FeCl3 spray (phenols)', color: '#5b2c83' }
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+/* Chem Lab Playground - chromatography retention model.
+ *
+ * Every retention value is calculated, never typed in. Rf = 1 / (1 + k), where k is the retention
+ * factor: (time a molecule spends on the stationary phase) / (time in the mobile phase).
+ * So Rf is literally the fraction of time a molecule spends moving.
+ *
+ * Normal phase (silica, alumina): competitive adsorption (displacement) model
+ *   log k = c + (qE E + qS S + qA A + qB B) (1 - kap eps_mix) + qV V - lA A beta_m - lB B alpha_m
+ *   The bracket is the molecule's attraction to the surface (Abraham descriptors). The factor
+ *   (1 - kap eps_mix) is the share of that attraction left after solvent molecules take the sites.
+ *   eps_mix from Snyder's equation for mixed eluents, with polar solvents adsorbing preferentially.
+ *   beta_m, alpha_m = H-bond basicity and acidity of the solvent layer at the surface (Kamlet-Taft).
+ * Reversed phase (C18): Abraham solvation-parameter model with system constants built from the
+ *   difference between C18 and the mobile phase (Kamlet-Taft and Hildebrand cohesive energy).
+ * Paper (cellulose holding bound water): partition between bound water and the mobile phase, plus
+ *   stacking of flat aromatic dyes on cellulose and electrostatics screened by ionic strength.
+ *
+ * Coefficients marked FIT were fitted to the anchor set in validation/anchors.js (see fit.js).
+ */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  const S = () => CLP.SOLVENTS;
+  const P = CLP.CHROM_PARAMS = {
+    // FIT (silica), see validation/fit.js
+    np: { c: -1.044, ap: 0.65, n: 5, kap: 1.371, qE: 0.12, qS: 0.687, qA: 0.8, qB: 4.141, qV: -0.395, lA: 0.518, lB: 2.0 },
+    aluminaScale: { qA: 1.5, qB: 0.75, acidStick: 0.8 },
+    rp: { c: -0.8, qS: 0.6, qA: 0.6, qB: 1.9, qV: 0.0019, e: 0.3, deltaS: 16 },
+    paper: { c: -0.6, qS: 0.25, qA: 0.2, qB: 0.25, qV: 0.45, cD: -1.42, pA: 1.77, r0: 0.62, kI: 40, sI: 0.15, qion: 1.2, rA: 1.5 },
+    aa: { c0: -0.5, c1: 1.15, m: 0.55, arom: 0.25, acidSide: 0.35 }
+  };
+
+  CLP.PHASES = {
+    silica: { id: 'silica', name: 'Silica gel (TLC, F254)', kind: 'np', surface: 'Si-OH', note: 'Acidic Si-OH groups: strong H-bond donors, moderate acceptors, very polar.' },
+    alumina: { id: 'alumina', name: 'Alumina (TLC)', kind: 'np', surface: 'Al-OH / Al3+', note: 'Basic, Lewis-acidic surface. Grabs acids and H-bond donors harder than silica.' },
+    c18: { id: 'c18', name: 'C18 reversed phase (TLC)', kind: 'rp', surface: 'C18 chains', note: 'Oily C18 chains bonded to silica. Nonpolar molecules stick; polar ones run.' },
+    paper: { id: 'paper', name: 'Paper (cellulose)', kind: 'paper', surface: 'cellulose + water', note: 'Cellulose fibers hold a layer of water. Molecules split their time between that water and the solvent.' }
+  };
+
+  // ---- mobile phase ----
+  CLP.mobilePhase = function (parts, saltPct) {
+    const sol = S(); let vol = 0;
+    for (const k in parts) if (parts[k] > 0 && sol[k]) vol += parts[k];
+    const phi = {}, molN = {}; let molTot = 0;
+    for (const k in parts) {
+      if (!(parts[k] > 0) || !sol[k]) continue;
+      phi[k] = parts[k] / vol; molN[k] = phi[k] * sol[k].molarity; molTot += molN[k];
+    }
+    for (const k in molN) molN[k] /= molTot;
+    const avg = (f) => { let s = 0; for (const k in phi) s += phi[k] * f(sol[k]); return s; };
+    const mob = { parts, phi, N: molN, salt: saltPct || 0 };
+    mob.pi = avg(s => s.pi); mob.alpha = avg(s => s.alpha); mob.beta = avg(s => s.beta);
+    mob.delta2 = avg(s => s.delta * s.delta);
+    mob.gamma = avg(s => s.gamma);
+    mob.viscosity = Math.exp(avg(s => Math.log(s.viscosity)));
+    mob.water = phi.water || 0;
+    mob.organic = 1 - mob.water;
+    mob.hasAcid = (phi.acoh || 0) >= 0.002;
+    mob.hasBase = (phi.et3n || 0) >= 0.002;
+    mob.I = (saltPct || 0) * 10 / 58.44; // NaCl, g per 100 mL -> mol/L = ionic strength
+    // Snyder strength and surface composition for each adsorbent
+    mob.np = {};
+    for (const ph of ['silica', 'alumina']) {
+      const f = P.np.ap * P.np.n; let sum = 0; const w = {};
+      for (const k in molN) { w[k] = molN[k] * Math.pow(10, f * sol[k].eps0[ph]); sum += w[k]; }
+      const theta = {}; let a = 0, b = 0, p = 0;
+      for (const k in w) { theta[k] = w[k] / sum; a += theta[k] * sol[k].alpha; b += theta[k] * sol[k].beta; p += theta[k] * sol[k].pi; }
+      mob.np[ph] = { eps: Math.log10(sum) / f, theta, alpha: a, beta: b, pi: p };
+    }
+    // Polarity index for display: Snyder eps on silica scaled 0-10
+    mob.polarity = CLP.clamp(mob.np.silica.eps / 0.9 * 10, 0, 10);
+    return mob;
+  };
+
+  CLP.mobileLabel = function (parts) {
+    const sol = S(); const keys = Object.keys(parts).filter(k => parts[k] > 0);
+    if (keys.length === 1) return sol[keys[0]].name;
+    return keys.map(k => sol[k].name).join(' : ') + ' ' + keys.map(k => CLP.round(parts[k], 1)).join(':');
+  };
+
+  // ---- retention ----
+  function npRetention(m, phase, mob, par) {
+    const q = Object.assign({}, par.np);
+    if (phase === 'alumina') { q.qA *= par.aluminaScale.qA; q.qB *= par.aluminaScale.qB; }
+    const M = mob.np[phase];
+    const f = Math.max(0.15, 1 - q.kap * M.eps * (phase === 'alumina' ? 0.75 : 1)); // how much of each attraction survives the solvent competing for sites
+    const terms = [];
+    terms.push({ key: 'c', label: 'Plate constant', v: q.c });
+    terms.push({ key: 'E', label: 'London dispersion / polarizability (E) attracts it to the surface', v: q.qE * m.E * f });
+    terms.push({ key: 'S', label: 'Dipole attraction to the polar surface (S)', v: q.qS * m.S * f });
+    terms.push({ key: 'A', label: 'Donates H-bonds to surface O atoms (A)', v: q.qA * m.A * f });
+    terms.push({ key: 'B', label: 'Accepts H-bonds from surface O-H groups (B)', v: q.qB * m.B * f });
+    terms.push({ key: 'V', label: 'Size (V): more surface for London forces with the solvent pulls it into the mobile phase', v: q.qV * m.V });
+    terms.push({ key: 'lA', label: 'Solvent accepts H-bonds from the molecule, pulling it into the mobile phase', v: -q.lA * m.A * M.beta });
+    terms.push({ key: 'lB', label: 'Solvent donates H-bonds to the molecule, pulling it into the mobile phase', v: -q.lB * m.B * M.alpha });
+    M.survive = f;
+    let tail = 0; const notes = [];
+    const acid = m.pKa && m.pKa.acid != null && m.pKa.acid < 6;
+    const base = m.pKa && m.pKa.base != null && m.pKa.base > 3;
+    if (acid && !mob.hasAcid) {
+      const v = phase === 'alumina' ? par.aluminaScale.acidStick : 0.35;
+      terms.push({ key: 'ion', label: 'Carboxylic acid partly ionizes on the surface (no acid in the solvent)', v });
+      tail = 0.55; notes.push('Acids streak without a little acetic acid in the solvent. Add about 0.5% acetic acid to keep them neutral.');
+    }
+    if (base && !mob.hasBase && phase === 'silica') {
+      terms.push({ key: 'ion', label: 'Basic amine is protonated by acidic Si-OH', v: 0.2 }); tail = 0.3;
+      notes.push('Amines streak on acidic silica. A drop of triethylamine in the solvent fixes it.');
+    }
+    if (m.ionic) { terms.push({ key: 'ion', label: 'Permanently charged ion: almost no solvent here can lift it off silica', v: 3.0 - 2.5 * mob.water }); }
+    if (m.zwitterion) { terms.push({ key: 'ion', label: 'Zwitterion (+ and - charge) binds the polar surface very strongly', v: 2.2 - 1.6 * mob.water }); }
+    return { terms, tail, notes };
+  }
+
+  function rpRetention(m, mob, par) {
+    const q = par.rp; const terms = [];
+    const sv = q.qV * (mob.delta2 - q.deltaS * q.deltaS);
+    terms.push({ key: 'c', label: 'Plate constant', v: q.c });
+    terms.push({ key: 'V', label: 'Solvent squeezes out big nonpolar molecules (cavity cost, size V)', v: sv * m.V });
+    terms.push({ key: 'E', label: 'London dispersion with the C18 chains (E)', v: q.e * m.E });
+    terms.push({ key: 'S', label: 'Dipolar molecule prefers the polar solvent (S)', v: q.qS * (0 - mob.pi) * m.S });
+    terms.push({ key: 'A', label: 'Solvent accepts its H-bonds (A)', v: q.qA * (0 - mob.beta) * m.A });
+    terms.push({ key: 'B', label: 'Solvent donates H-bonds to it (B)', v: q.qB * (0 - mob.alpha) * m.B });
+    const notes = []; let tail = 0;
+    const acid = m.pKa && m.pKa.acid != null && m.pKa.acid < 6;
+    if (acid) {
+      const pH = mob.hasAcid ? 3.0 : 5.5;
+      const fn = 1 / (1 + Math.pow(10, pH - m.pKa.acid));
+      const sum = terms.reduce((s, t) => s + t.v, 0);
+      const eff = Math.log10(Math.pow(10, sum) * fn + Math.pow(10, sum - 1.7) * (1 - fn));
+      terms.push({ key: 'ion', label: 'Ionized fraction at pH ' + pH + ' (' + Math.round((1 - fn) * 100) + '% ionized) runs with the water', v: eff - sum });
+      if (!mob.hasAcid) notes.push('Add a little acid to keep acids neutral so they are retained.');
+    }
+    if (m.ionic) terms.push({ key: 'ion', label: 'Charged dye: stays in the polar solvent', v: -1.5 });
+    if (m.zwitterion) terms.push({ key: 'ion', label: 'Zwitterion: stays in the polar solvent', v: -1.2 });
+    return { terms, tail, notes };
+  }
+
+  function paperRetention(m, mob, par) {
+    const q = par.paper; const terms = []; const notes = []; const phiO = mob.organic;
+    if (m.zwitterion) {
+      const a = par.aa;
+      terms.push({ key: 'c', label: 'Zwitterion prefers the bound water as the solvent gets less watery', v: a.c0 + a.c1 * phiO });
+      terms.push({ key: 'pi', label: 'Side-chain hydrophobicity (pi = ' + m.piFP + ') pulls it into the organic solvent', v: -a.m * m.piFP * (phiO / 0.833) });
+      if (m.arom) terms.push({ key: 'arom', label: 'Aromatic ring stacks on cellulose', v: a.arom });
+      if ((m.id === 'asp' || m.id === 'glu') && mob.hasAcid) terms.push({ key: 'acid', label: 'Acetic acid protonates the side-chain COOH, so it is less charged', v: -a.acidSide });
+      return { terms, tail: 0, notes };
+    }
+    if (m.ionic) {
+      const scr = 1 / (1 + q.kI * Math.sqrt(mob.I));
+      terms.push({ key: 'c', label: 'Paper constant (dyes)', v: q.cD });
+      terms.push({ key: 'P', label: 'Flat aromatic rings stack on cellulose (dispersion), salt makes it stronger', v: q.pA * m.P * (1 - 0.9 * phiO) * (1 + q.sI * mob.I) });
+      if (m.z < 0) terms.push({ key: 'z', label: 'Negative dye repelled by slightly negative cellulose (screened by salt)', v: -q.r0 * Math.abs(m.z) * scr });
+      else terms.push({ key: 'z', label: 'Positive dye attracted to slightly negative cellulose (screened by salt)', v: q.rA * m.z * scr * (1 - 0.9 * phiO) });
+      if (phiO > 0) terms.push({ key: 'org', label: 'Charged ion prefers the bound water when the solvent is organic', v: q.qion * Math.abs(m.z) * phiO * phiO });
+      if (mob.I > 1) notes.push('High salt "salts out" the dyes onto the paper.');
+      return { terms, tail: 0, notes };
+    }
+    terms.push({ key: 'c', label: 'Paper constant', v: q.c });
+    terms.push({ key: 'S', label: 'Dipolar molecule prefers the bound water (S)', v: q.qS * (1.09 - mob.pi) * m.S });
+    terms.push({ key: 'A', label: 'Bound water accepts its H-bonds (A)', v: q.qA * (0.47 - mob.beta) * m.A });
+    terms.push({ key: 'B', label: 'Bound water donates H-bonds to it (B)', v: q.qB * (1.17 - mob.alpha) * m.B });
+    terms.push({ key: 'V', label: 'Water squeezes out big nonpolar molecules (size V)', v: -q.qV * m.V * (2285 - mob.delta2) / 1000 });
+    return { terms, tail: 0, notes };
+  }
+
+  CLP.retention = function (m, phase, mob, par) {
+    par = par || P;
+    const kind = CLP.PHASES[phase].kind;
+    const r = kind === 'np' ? npRetention(m, phase, mob, par) : kind === 'rp' ? rpRetention(m, mob, par) : paperRetention(m, mob, par);
+    let logk = r.terms.reduce((s, t) => s + t.v, 0);
+    logk = CLP.clamp(logk, -3, 4);
+    r.logk = logk; r.k = Math.pow(10, logk); r.rf = 1 / (1 + r.k);
+    return r;
+  };
+
+  // Washburn flow: front distance^2 = K t. K scales with surface tension / viscosity (Washburn 1921).
+  CLP.washburnK = function (phase, mob) {
+    const base = phase === 'paper' ? 2.6 : 6.0; // cm^2 per minute for hexane-like gamma/eta = 61
+    return base * (mob.gamma / mob.viscosity) / 61;
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","solvent":"Hexane : Acetone 70:30","compound":"beta-Carotene","id":"betacarotene","ref":0.93,"tol":0.08,"model":0.988,"err":0.058,"pass":true,"src":"spinach TLC (UCSC 8L, CCSF 208)"},{"phase":"silica","solvent":"Hexane : Acetone 70:30","compound":"Pheophytin a","id":"pheophytina","ref":0.6,"tol":0.15,"model":0.64,"err":0.04,"pass":true,"src":"spinach TLC"},{"phase":"silica","solvent":"Hexane : Acetone 70:30","compound":"Chlorophyll a","id":"chla","ref":0.45,"tol":0.12,"model":0.502,"err":0.052,"pass":true,"src":"spinach TLC"},{"phase":"silica","solvent":"Hexane : Acetone 70:30","compound":"Chlorophyll b","id":"chlb","ref":0.35,"tol":0.12,"model":0.38,"err":0.03,"pass":true,"src":"spinach TLC"},{"phase":"silica","solvent":"Hexane : Acetone 70:30","compound":"Lutein","id":"lutein","ref":0.3,"tol":0.12,"model":0.334,"err":0.034,"pass":true,"src":"spinach TLC"},{"phase":"silica","solvent":"Hexane : Acetone 70:30","compound":"Violaxanthin","id":"violaxanthin","ref":0.2,"tol":0.12,"model":0.221,"err":0.021,"pass":true,"src":"spinach TLC"},{"phase":"silica","solvent":"Hexane : Acetone 70:30","compound":"Neoxanthin","id":"neoxanthin","ref":0.1,"tol":0.1,"model":0.093,"err":-0.007,"pass":true,"src":"spinach TLC"},{"phase":"silica","solvent":"Ethyl acetate : Acetic acid 99.5:0.5","compound":"Ibuprofen","id":"ibuprofen","ref":0.85,"tol":0.12,"model":0.76,"err":-0.09,"pass":true,"src":"analgesics TLC (UMB, UMass)"},{"phase":"silica","solvent":"Ethyl acetate : Acetic acid 99.5:0.5","compound":"Salicylic acid","id":"salicylicacid","ref":0.72,"tol":0.15,"model":0.824,"err":0.104,"pass":true,"src":"aspirin purity TLC"},{"phase":"silica","solvent":"Ethyl acetate : Acetic acid 99.5:0.5","compound":"Aspirin","id":"aspirin","ref":0.62,"tol":0.15,"model":0.614,"err":-0.006,"pass":true,"src":"analgesics TLC"},{"phase":"silica","solvent":"Ethyl acetate : Acetic acid 99.5:0.5","compound":"Acetaminophen","id":"acetaminophen","ref":0.45,"tol":0.15,"model":0.442,"err":-0.008,"pass":true,"src":"analgesics TLC"},{"phase":"silica","solvent":"Ethyl acetate : Acetic acid 99.5:0.5","compound":"Caffeine","id":"caffeine","ref":0.18,"tol":0.12,"model":0.21,"err":0.03,"pass":true,"src":"analgesics TLC"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 80:20","compound":"Naphthalene","id":"naphthalene","ref":0.8,"tol":0.15,"model":0.748,"err":-0.052,"pass":true,"src":"organic lab TLC"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 80:20","compound":"Nitrobenzene","id":"nitrobenzene","ref":0.5,"tol":0.15,"model":0.584,"err":0.084,"pass":true,"src":"organic lab TLC"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 80:20","compound":"Benzaldehyde","id":"benzaldehyde","ref":0.45,"tol":0.15,"model":0.448,"err":-0.002,"pass":true,"src":"organic lab TLC"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 80:20","compound":"Acetophenone","id":"acetophenone","ref":0.35,"tol":0.15,"model":0.35,"err":0,"pass":true,"src":"organic lab TLC"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 80:20","compound":"Benzyl alcohol","id":"benzylalcohol","ref":0.2,"tol":0.12,"model":0.215,"err":0.015,"pass":true,"src":"organic lab TLC"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 90:10","compound":"Fluorene","id":"fluorene","ref":0.6,"tol":0.2,"model":0.681,"err":0.081,"pass":true,"src":"fluorene/fluorenone TLC"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 90:10","compound":"9-Fluorenone","id":"fluorenone","ref":0.25,"tol":0.15,"model":0.382,"err":0.132,"pass":true,"src":"fluorene/fluorenone TLC"},{"phase":"silica","solvent":"Dichloromethane","compound":"2-Nitroaniline","id":"o-nitroaniline","ref":0.6,"tol":0.15,"model":0.436,"err":-0.164,"pass":false,"src":"nitroaniline isomers TLC"},{"phase":"silica","solvent":"Dichloromethane","compound":"4-Nitroaniline","id":"p-nitroaniline","ref":0.2,"tol":0.15,"model":0.272,"err":0.072,"pass":true,"src":"nitroaniline isomers TLC"},{"phase":"paper","solvent":"Water + 0.1% NaCl","compound":"FD&C Blue 1 (Brilliant Blue FCF)","id":"blue1","ref":0.9,"tol":0.1,"model":0.909,"err":0.009,"pass":true,"src":"food dye paper chromatography"},{"phase":"paper","solvent":"Water + 0.1% NaCl","compound":"FD&C Yellow 5 (Tartrazine)","id":"yellow5","ref":0.8,"tol":0.15,"model":0.847,"err":0.047,"pass":true,"src":"food dye paper chromatography"},{"phase":"paper","solvent":"Water + 0.1% NaCl","compound":"FD&C Yellow 6 (Sunset Yellow)","id":"yellow6","ref":0.55,"tol":0.15,"model":0.563,"err":0.013,"pass":true,"src":"food dye paper chromatography"},{"phase":"paper","solvent":"Water + 0.1% NaCl","compound":"FD&C Red 40 (Allura Red)","id":"red40","ref":0.4,"tol":0.15,"model":0.411,"err":0.011,"pass":true,"src":"food dye paper chromatography"},{"phase":"paper","solvent":"Water + 0.1% NaCl","compound":"FD&C Red 3 (Erythrosine)","id":"red3","ref":0.12,"tol":0.12,"model":0.143,"err":0.023,"pass":true,"src":"food dye paper chromatography"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Glycine","id":"gly","ref":0.26,"tol":0.08,"model":0.258,"err":-0.002,"pass":true,"src":"amino acid paper chromatography tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Alanine","id":"ala","ref":0.38,"tol":0.08,"model":0.34,"err":-0.04,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Valine","id":"val","ref":0.6,"tol":0.08,"model":0.62,"err":0.02,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Leucine","id":"leu","ref":0.73,"tol":0.08,"model":0.75,"err":0.02,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Phenylalanine","id":"phe","ref":0.68,"tol":0.08,"model":0.654,"err":-0.026,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Tyrosine","id":"tyr","ref":0.45,"tol":0.08,"model":0.398,"err":-0.052,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Tryptophan","id":"trp","ref":0.5,"tol":0.08,"model":0.772,"err":0.272,"pass":false,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Serine","id":"ser","ref":0.27,"tol":0.08,"model":0.249,"err":-0.021,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Aspartic acid","id":"asp","ref":0.24,"tol":0.08,"model":0.227,"err":-0.013,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Glutamic acid","id":"glu","ref":0.3,"tol":0.08,"model":0.257,"err":-0.043,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Lysine","id":"lys","ref":0.14,"tol":0.08,"model":0.09,"err":-0.05,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Proline","id":"pro","ref":0.43,"tol":0.08,"model":0.464,"err":0.034,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Methionine","id":"met","ref":0.55,"tol":0.08,"model":0.623,"err":0.073,"pass":true,"src":"amino acid tables"}],"orders":[{"phase":"silica","solvent":"Hexane : Acetone 70:30","order":["beta-Carotene","Pheophytin a","Chlorophyll a","Chlorophyll b","Lutein","Violaxanthin","Neoxanthin"],"model":[0.99,0.64,0.5,0.38,0.33,0.22,0.09],"pass":true,"src":"spinach (Strasbourg J. Chem. Educ.; UCSC)"},{"phase":"silica","solvent":"Ethyl acetate : Acetic acid 99.5:0.5","order":["Ibuprofen","Aspirin","Acetaminophen","Caffeine"],"model":[0.76,0.61,0.44,0.21],"pass":true,"src":"analgesics TLC"},{"phase":"silica","solvent":"Dichloromethane","order":["2-Nitroaniline","3-Nitroaniline","4-Nitroaniline"],"model":[0.44,0.35,0.27],"pass":true,"src":"nitroaniline isomers"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 90:10","order":["Ferrocene","Acetylferrocene"],"model":[0.74,0.05],"pass":true,"src":"ferrocene / acetylferrocene column"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 90:10","order":["Fluorene","9-Fluorenone"],"model":[0.68,0.38],"pass":true,"src":"fluorene / fluorenone column"},{"phase":"paper","solvent":"Water","order":["FD&C Blue 1 (Brilliant Blue FCF)","FD&C Yellow 5 (Tartrazine)","FD&C Yellow 6 (Sunset Yellow)","FD&C Red 40 (Allura Red)","FD&C Red 3 (Erythrosine)"],"model":[0.91,0.85,0.56,0.41,0.14],"pass":true,"src":"food dye paper chromatography"},{"phase":"c18","solvent":"Methanol : Water 80:20","order":["Caffeine","Acetophenone","Naphthalene","Anthracene"],"model":[0.95,0.6,0.17,0.05],"pass":true,"src":"reversed phase: polar first, big nonpolar last"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","order":["Leucine","Valine","Alanine","Glycine","Lysine"],"model":[0.75,0.62,0.34,0.26,0.09],"pass":true,"src":"amino acid tables"}],"trends":[{"label":"Adding acetone raises chlorophyll a Rf on silica","before":0.021,"after":0.502,"pass":true},{"label":"More methanol lowers naphthalene retention on C18 (Rf up)","before":0.034,"after":0.17,"pass":true},{"label":"20% NaCl lowers Red 40 Rf on paper vs 0.1% (salting out)","before":0.411,"after":0.054,"pass":true},{"label":"Acids streak and drop without acetic acid","before":0.803,"after":0.565,"pass":true}],"summary":{"values":"37 / 39","orders":"8 / 8","trends":"4 / 4","meanAbsErr":0.047}};
+</script>
+<script>
+/* Chromatography experiments. Each one only picks the starting setup; every result is calculated. */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  const L = (label, comps, amount, hidden) => ({ label, comps, amount: amount || 1, hidden: !!hidden });
+  CLP.EXPERIMENTS = [
+    { id: 'dyes', group: 'Classic labs', name: 'Candy and food dyes', technique: 'paper', phase: 'paper', parts: { water: 100 }, salt: 0.1, stain: 'visible', levels: 'all',
+      lanes: [L('Blue 1', ['blue1']), L('Yellow 5', ['yellow5']), L('Yellow 6', ['yellow6']), L('Red 40', ['red40']), L('Red 3', ['red3']), L('Green candy', ['yellow5', 'blue1']), L('Brown candy', ['red40', 'yellow5', 'blue1'])],
+      intro: 'Water-soluble dyes on paper with 0.1% salt water. Which dyes hide inside the candy colors?',
+      ask: ['Which dye spends the most time in the moving water? Look at its structure card for why.', 'Try plain water and 20% NaCl. Which gives the best separation, and why does salt matter for charged dyes?'] },
+    { id: 'spinach', group: 'Classic labs', name: 'Spinach pigments (TLC)', technique: 'tlc', phase: 'silica', parts: { hexane: 70, acetone: 30 }, stain: 'visible', levels: 'all',
+      lanes: [L('Spinach extract', ['betacarotene', 'pheophytina', 'chla', 'chlb', 'lutein', 'violaxanthin', 'neoxanthin'], 1.4), L('beta-Carotene', ['betacarotene']), L('Chlorophyll a', ['chla']), L('Chlorophyll b', ['chlb']), L('Lutein', ['lutein'])],
+      intro: 'Silica TLC of a spinach extract in hexane : acetone 7:3. Look under UV 365 too: chlorophyll glows red.',
+      ask: ['beta-carotene has zero dipole yet huge London forces. Why does it still run to the top on silica?', 'Chlorophyll a and b differ by one CH3 vs CHO. Which runs higher and why?'] },
+    { id: 'egg', group: 'Classic labs', name: 'Egg yolk vs spinach carotenoids', technique: 'tlc', phase: 'silica', parts: { hexane: 70, acetone: 30 }, stain: 'visible', levels: 'all',
+      lanes: [L('Egg yolk extract', ['lutein', 'zeaxanthin', 'betacarotene'], 1.2), L('Spinach extract', ['betacarotene', 'pheophytina', 'chla', 'chlb', 'lutein', 'violaxanthin', 'neoxanthin'], 1.4), L('Lutein', ['lutein']), L('Zeaxanthin', ['zeaxanthin'])],
+      intro: 'Egg yolk color comes from xanthophylls the hen ate. Lutein and zeaxanthin are isomers: can any solvent split them?',
+      ask: ['Lutein and zeaxanthin have the same formula. Why do they barely separate?'] },
+    { id: 'analgesics', group: 'Classic labs', name: 'Analgesics under UV', technique: 'tlc', phase: 'silica', parts: { etoac: 99.5, acoh: 0.5 }, stain: 'uv254', levels: 'all',
+      lanes: [L('Aspirin', ['aspirin']), L('Acetaminophen', ['acetaminophen']), L('Caffeine', ['caffeine']), L('Ibuprofen', ['ibuprofen']), L('Excedrin', ['aspirin', 'acetaminophen', 'caffeine']), L('Mystery tablet', ['ibuprofen', 'caffeine'], 1, true)],
+      intro: 'Colorless drugs on a fluorescent F254 plate: they show up as dark spots under 254 nm UV.',
+      ask: ['Caffeine has a bigger dipole than acetaminophen but a lower Rf. What does acetaminophen have that caffeine lacks?', 'Remove the acetic acid. What happens to the acids, and why?'] },
+    { id: 'aspirin', group: 'Classic labs', name: 'Aspirin synthesis purity', technique: 'tlc', phase: 'silica', parts: { etoac: 99.5, acoh: 0.5 }, stain: 'uv254', levels: 'all',
+      lanes: [L('Salicylic acid (start)', ['salicylicacid']), L('Aspirin standard', ['aspirin']), L('Your crude product', ['aspirin', 'salicylicacid'], 1, false), L('Recrystallized', ['aspirin'])],
+      mix: { 'Your crude product': { salicylicacid: 0.35 } },
+      intro: 'Did the acetylation finish? Unreacted salicylic acid shows as a second spot. Try the FeCl3 stain: only the phenol turns violet.',
+      ask: ['Which stain proves salicylic acid is left in the crude product, and what functional group does it detect?'] },
+    { id: 'aminoacids', group: 'Classic labs', name: 'Amino acids (paper, ninhydrin)', technique: 'paper', phase: 'paper', parts: { butanol: 4, acoh: 1, water: 1 }, stain: 'ninhydrin', levels: 'all',
+      lanes: [L('Glycine', ['gly']), L('Alanine', ['ala']), L('Leucine', ['leu']), L('Phenylalanine', ['phe']), L('Lysine', ['lys']), L('Proline', ['pro']), L('Unknown mix', ['gly', 'leu', 'lys'], 1, true)],
+      intro: 'Colorless amino acids, revealed by ninhydrin. Side-chain hydrophobicity decides where they land.',
+      ask: ['Rank the amino acids by side chain. Why does leucine run higher than glycine?'] },
+
+    { id: 'nitroanilines', group: 'Beyond polar vs nonpolar', name: 'Dipole is not everything: nitroanilines', technique: 'tlc', phase: 'silica', parts: { dcm: 100 }, stain: 'visible', levels: 'investigate',
+      lanes: [L('2-Nitroaniline (4.3 D)', ['o-nitroaniline']), L('3-Nitroaniline (4.9 D)', ['m-nitroaniline']), L('4-Nitroaniline (6.3 D)', ['p-nitroaniline']), L('Mixture', ['o-nitroaniline', 'm-nitroaniline', 'p-nitroaniline'])],
+      intro: 'Three isomers, same atoms. The ortho isomer hydrogen-bonds to itself, which hides its NH2 from the silica.',
+      ask: ['Order the spots. Does dipole moment alone predict the order? What else does?'] },
+    { id: 'carotene', group: 'Beyond polar vs nonpolar', name: 'Zero dipole, huge London forces', technique: 'tlc', phase: 'silica', parts: { hexane: 90, acetone: 10 }, stain: 'uv254', levels: 'investigate',
+      lanes: [L('beta-Carotene (0 D)', ['betacarotene']), L('Naphthalene (0 D)', ['naphthalene']), L('Anthracene (0 D)', ['anthracene']), L('Acetophenone (3.0 D)', ['acetophenone'])],
+      intro: 'Run these on silica, then switch to C18 with methanol : water. Watch the order flip.',
+      ask: ['On C18, beta-carotene barely moves. On silica it races. Explain using the two kinds of stationary phase.'] },
+    { id: 'donors', group: 'Beyond polar vs nonpolar', name: 'Donors vs dipoles: caffeine and acetaminophen', technique: 'tlc', phase: 'silica', parts: { etoac: 99.5, acoh: 0.5 }, stain: 'uv254', levels: 'investigate',
+      lanes: [L('Caffeine (3.7 D, 0 donors)', ['caffeine']), L('Acetaminophen (2 donors)', ['acetaminophen']), L('Benzophenone (3.0 D, 0 donors)', ['benzophenone']), L('Benzyl alcohol (1 donor)', ['benzylalcohol'])],
+      intro: 'Try methanol in the solvent. A solvent that accepts H-bonds pulls donors off the silica first.',
+      ask: ['Add 5% methanol. Which compound moves most? Use the Why? panel to find the term that changed.'] },
+    { id: 'charges', group: 'Beyond polar vs nonpolar', name: 'Opposite charges on paper', technique: 'paper', phase: 'paper', parts: { water: 100 }, salt: 0, stain: 'visible', levels: 'investigate',
+      lanes: [L('Blue 1 (anion)', ['blue1']), L('Red 40 (anion)', ['red40']), L('Crystal violet (cation)', ['crystalviolet']), L('Methylene blue (cation)', ['methyleneblue']), L('Pen ink', ['crystalviolet', 'red40', 'blue1'])],
+      intro: 'Paper carries a slight negative charge. Anions are pushed along, cations get stuck. Then try isopropanol : water.',
+      ask: ['Why does adding salt help the cationic dyes move?'] },
+    { id: 'acids', group: 'Beyond polar vs nonpolar', name: 'Acid streaking and the acetic acid fix', technique: 'tlc', phase: 'silica', parts: { hexane: 50, etoac: 50 }, stain: 'uv254', levels: 'investigate',
+      lanes: [L('Benzoic acid', ['benzoicacid']), L('Ibuprofen', ['ibuprofen']), L('Aspirin', ['aspirin']), L('Acetophenone', ['acetophenone'])],
+      intro: 'Carboxylic acids streak on silica. Add 0.5% acetic acid in the Research solvent mixer and run again.',
+      ask: ['Why does a little acetic acid sharpen the acid spots but not change acetophenone?'] },
+
+    { id: 'col-fluorenone', group: 'Column chromatography', name: 'Column: fluorene and fluorenone', technique: 'column', phase: 'silica', parts: { hexane: 100 }, stain: 'visible', levels: 'investigate',
+      lanes: [L('Crude mix', ['fluorene', 'fluorenone'])],
+      gradient: [{ parts: { hexane: 100 }, mL: 60 }, { parts: { hexane: 70, acetone: 30 }, mL: 60 }],
+      intro: 'Colorless fluorene comes off first in hexane; switch to a stronger solvent to push the yellow fluorenone band down.',
+      ask: ['Why does the yellow band sit still until the solvent changes?'] },
+    { id: 'col-ferrocene', group: 'Column chromatography', name: 'Column: ferrocene and acetylferrocene', technique: 'column', phase: 'silica', parts: { hexane: 100 }, stain: 'visible', levels: 'investigate',
+      lanes: [L('Acylation product', ['ferrocene', 'acetylferrocene'])],
+      gradient: [{ parts: { hexane: 100 }, mL: 50 }, { parts: { hexane: 50, ether: 50 }, mL: 70 }],
+      intro: 'Orange ferrocene elutes in hexane. Red-orange acetylferrocene needs a more polar solvent.',
+      ask: ['What does the C=O add that makes acetylferrocene stick?'] },
+    { id: 'col-spinach', group: 'Column chromatography', name: 'Column: spinach pigments, step gradient', technique: 'column', phase: 'silica', parts: { hexane: 100 }, stain: 'visible', levels: 'investigate',
+      lanes: [L('Spinach extract', ['betacarotene', 'pheophytina', 'chla', 'chlb', 'lutein'], 1.5)],
+      gradient: [{ parts: { hexane: 100 }, mL: 40 }, { parts: { hexane: 90, acetone: 10 }, mL: 60 }, { parts: { hexane: 70, acetone: 30 }, mL: 80 }],
+      intro: 'The classic step gradient: hexane, then 9:1, then 7:3 hexane : acetone.',
+      ask: ['Design a gradient that collects chlorophyll a and b in separate tubes.'] }
+  ];
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+/* Chem Lab Playground - Chromatography app. All numbers come from CLP.retention (core/chromatography-model.js). */
+(function () {
+  'use strict';
+  const C = window.CLP, MOL = C.MOLECULES, SOL = C.SOLVENTS;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const fmt = (x, d) => (x == null || isNaN(x)) ? '' : (+x).toFixed(d == null ? 2 : d);
+  const LEVEL = { explore: 0, investigate: 1, research: 2 };
+
+  // ---------------- state ----------------
+  const st = {
+    mode: 'explore', expId: 'dyes', tech: 'paper', phase: 'paper', parts: { water: 100 }, salt: 0.1, lanes: [], stain: 'visible',
+    unsat: false, lowline: false, overload: false, t: 0, running: false, speed: 30,
+    gradient: [], flow: 3, fracSize: 8, colV: 0,
+    teacher: { hideNames: false, noise: 0, lockMode: false, challenge: null }, dataSet: 1,
+    sel: null, zoomA: null, zoomB: null, predict: false, predictions: {}, runs: [], marks: []
+  };
+  const store = { get(k) { try { return JSON.parse(localStorage.getItem('clp-chrom-' + k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem('clp-chrom-' + k, JSON.stringify(v)); } catch (e) { } } };
+
+  // ---------------- derived model results ----------------
+  let mob = null, results = [];
+  function compute() {
+    mob = C.mobilePhase(st.parts, st.salt);
+    const r = C.rng(1000 + (+st.dataSet || 1) * 7919);
+    results = st.lanes.map((ln) => ln.comps.map((id) => {
+      const m = MOL[id]; const ret = C.retention(m, st.phase, mob);
+      const noise = st.teacher.noise > 0 ? C.gauss(r) * st.teacher.noise : 0;
+      let rf = ret.rf; if (st.unsat && st.tech !== 'column') rf = Math.min(0.99, rf * 1.06 + 0.02);
+      const amt = ln.amount * ((ln.mix && ln.mix[id] != null) ? ln.mix[id] : 1) * (st.overload ? 3 : 1);
+      return { id, m, ret, rfModel: ret.rf, rf: C.clamp(rf + noise, 0, 1), amt };
+    }));
+  }
+
+  // ---------------- plate geometry and time ----------------
+  function geo() {
+    const paper = st.tech === 'paper';
+    const len = paper ? 14 : 8, origin = paper ? 1.5 : 1.0, depth = st.lowline ? origin + 0.3 : 0.5;
+    const width = Math.max(4, st.lanes.length * 1.3 + 0.8), top = len - 0.7;
+    const K = C.washburnK(st.phase, mob);
+    const tEnd = Math.pow(top - depth, 2) / K;
+    return { paper, len, origin, depth, width, top, K, tEnd };
+  }
+  function frontAt(g, t) { return Math.min(g.top, g.depth + Math.sqrt(Math.max(0, g.K * t))); }
+  function spotsAt(t) {
+    const g = geo(); const fy = frontAt(g, t); const dF = Math.max(0, fy - g.origin);
+    const out = [];
+    results.forEach((lane, li) => lane.forEach((s) => {
+      const d = s.rf * dF;
+      const s0 = 0.09 * Math.sqrt(s.amt);
+      const H = g.paper ? 0.010 : 0.004;
+      const sy = Math.sqrt(s0 * s0 + H * d + 0.0003 * t);
+      const sx = s0 * 1.05 + 0.02 * d;
+      let fade = 1; if (st.lowline && t > 0) fade = Math.exp(-t / 0.4);
+      const tail = Math.max(s.ret.tail || 0, st.overload ? 0.35 : 0);
+      out.push({ li, s, x: 0.4 + 0.65 + li * 1.3, y: g.origin + d, d, sx, sy, fade, tail, dF });
+    }));
+    return { g, fy, dF, spots: out };
+  }
+
+  // ---------------- color rules for visualization ----------------
+  const STAINBG = { visible: null, uv254: '#a6f0a0', uv365: '#1c1430', iodine: '#efe2c4', kmno4: '#b866b8', ninhydrin: '#fbf8f0', fecl3: '#fbf2d2' };
+  function spotColor(m, stain) {
+    switch (stain) {
+      case 'visible': return m.color ? { c: m.color, blend: 'multiply' } : null;
+      case 'uv254': return m.uv254 ? { c: '#2a2140', blend: 'multiply' } : (m.color ? { c: m.color, blend: 'multiply' } : null);
+      case 'uv365': return m.fl365 ? { c: m.fl365, blend: 'lighter' } : null;
+      case 'iodine': return (m.stains || []).includes('iodine') ? { c: '#7a4615', blend: 'multiply' } : (m.color ? { c: m.color, blend: 'multiply' } : null);
+      case 'kmno4': return (m.stains || []).includes('kmno4') ? { c: '#f2dd85', blend: 'source-over' } : null;
+      case 'ninhydrin': return (m.stains || []).includes('ninhydrin') ? { c: m.ninColor || '#7b2d8e', blend: 'multiply' } : (m.color ? { c: m.color, blend: 'multiply' } : null);
+      case 'fecl3': return (m.stains || []).includes('fecl3') ? { c: '#4a1b6b', blend: 'multiply' } : (m.color ? { c: m.color, blend: 'multiply' } : null);
+    }
+    return null;
+  }
+  function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
+
+  // ---------------- plate drawing ----------------
+  const cv = $('plate'), cx = cv.getContext('2d');
+  let view = null;
+  function sizeCanvas(c, w, h) { const dpr = window.devicePixelRatio || 1; c.width = w * dpr; c.height = h * dpr; c.style.width = w + 'px'; c.style.height = h + 'px'; const k = c.getContext('2d'); k.setTransform(dpr, 0, 0, dpr, 0, 0); return k; }
+  function drawPlate() {
+    if (st.tech === 'column') return drawColumn();
+    const wrap = cv.parentElement; const W = Math.max(380, wrap.clientWidth - 20), Hh = Math.max(500, wrap.clientHeight - 20);
+    sizeCanvas(cv, W, Hh);
+    const { g, fy, spots } = spotsAt(st.t);
+    const chamberH = Hh - 90, s = Math.min((chamberH - 40) / (g.len + 1.2), (W - 160) / (g.width + 2));
+    const pw = g.width * s, ph = g.len * s, px = (W - pw) / 2, pyb = Hh - 90; // plate bottom y
+    const Y = (cm) => pyb - cm * s, X = (cm) => px + cm * s;
+    view = { s, px, pyb, X, Y, g, spots };
+    // chamber
+    const jx = px - 34, jw = pw + 68, jtop = Y(g.len + 0.9);
+    cx.fillStyle = 'rgba(200,225,235,0.25)'; cx.strokeStyle = '#9fb5bd'; cx.lineWidth = 2;
+    roundRect(jx, jtop, jw, pyb - jtop + 14, 14); cx.fill(); cx.stroke();
+    if (!st.unsat) { cx.fillStyle = '#9fb5bd'; cx.fillRect(jx - 6, jtop - 8, jw + 12, 8); }
+    // solvent pool
+    const depthY = Y(0.5 + (st.lowline ? g.origin - 0.2 : 0));
+    let pool = 'rgba(120,170,220,0.35)';
+    if (st.lowline && st.t > 0) { const sp = spots.find(q => q.s.m.color); if (sp) pool = hexA(sp.s.m.color, 0.35); }
+    cx.fillStyle = pool; cx.fillRect(jx + 2, depthY, jw - 4, pyb + 12 - depthY);
+    if (!st.unsat) { cx.fillStyle = 'rgba(255,255,255,0.5)'; cx.fillRect(jx + 4, jtop + 4, 8, pyb - jtop); }
+    // plate
+    const base = g.paper ? '#fdfcf7' : st.phase === 'c18' ? '#eeeee8' : st.phase === 'alumina' ? '#f6f3ee' : '#f8f8f3';
+    cx.fillStyle = STAINBG[st.stain] && !(st.stain === 'uv254' && g.paper) ? STAINBG[st.stain] : base;
+    if (st.stain === 'uv254' && g.paper) cx.fillStyle = '#dfe8ff';
+    cx.fillRect(px, Y(g.len), pw, ph);
+    // wetted area
+    if (st.t > 0) {
+      cx.fillStyle = st.stain === 'uv365' ? 'rgba(255,255,255,0.04)' : 'rgba(110,150,200,0.10)';
+      cx.beginPath(); cx.moveTo(px, pyb);
+      const curve = st.unsat ? 0.35 : 0;
+      for (let i = 0; i <= 20; i++) { const xx = i / 20; const bow = curve * Math.pow(2 * xx - 1, 2); cx.lineTo(px + xx * pw, Y(Math.min(g.top + 0.2, fy + bow))); }
+      cx.lineTo(px + pw, pyb); cx.closePath(); cx.fill();
+      cx.strokeStyle = st.stain === 'uv365' ? '#9aa' : '#6a8fb5'; cx.lineWidth = 1; cx.setLineDash([]);
+      cx.beginPath(); for (let i = 0; i <= 20; i++) { const xx = i / 20; const bow = curve * Math.pow(2 * xx - 1, 2); const yy = Y(Math.min(g.top + 0.2, fy + bow)); i ? cx.lineTo(px + xx * pw, yy) : cx.moveTo(px, yy); } cx.stroke();
+    }
+    cx.strokeStyle = '#c9c4b8'; cx.lineWidth = 1; cx.strokeRect(px, Y(g.len), pw, ph);
+    // pencil lines
+    cx.strokeStyle = st.stain === 'uv365' ? '#556' : '#8a8a8a'; cx.setLineDash([4, 3]);
+    line(px + 4, Y(g.origin), px + pw - 4, Y(g.origin)); line(px + 4, Y(g.top), px + pw - 4, Y(g.top)); cx.setLineDash([]);
+    // spots
+    for (const p of spots) {
+      const col = spotColor(p.s.m, st.stain); if (!col || p.fade < 0.02) continue;
+      const a = C.clamp(1.1 * p.s.amt / (0.6 + 4 * p.sx * p.sy) * p.fade, 0.1, 0.97);
+      const cxp = X(p.x), cyp = Y(p.y), rx = Math.max(3, p.sx * s * 1.6), ry = Math.max(3, p.sy * s * 1.6);
+      cx.globalCompositeOperation = col.blend;
+      const n = p.tail > 0 ? 7 : 1;
+      for (let i = 0; i < n; i++) {
+        const off = p.tail > 0 ? (i / (n - 1)) * p.tail * 0.35 * p.d * s : 0;
+        blob(cxp, cyp + off, rx * (1 - i * 0.04), ry * (1 + (p.tail > 0 ? 0.3 : 0)), col.c, a * (p.tail > 0 ? (1 - i / (n + 1)) * 0.6 : 1));
+      }
+      cx.globalCompositeOperation = 'source-over';
+    }
+    // origin marks and lane labels
+    cx.font = '12px Segoe UI, sans-serif'; cx.textAlign = 'center';
+    st.lanes.forEach((ln, i) => {
+      const xx = X(0.4 + 0.65 + i * 1.3);
+      cx.fillStyle = st.stain === 'uv365' ? '#99a' : '#555'; cx.beginPath(); cx.arc(xx, Y(g.origin), 1.6, 0, 7); cx.fill();
+      cx.save(); cx.translate(xx, pyb + 8); cx.rotate(-0.6); cx.textAlign = 'right'; cx.fillStyle = '#333'; cx.fillText(laneName(ln, i).slice(0, 22), 0, 0); cx.restore();
+    });
+    // auto labels in explore when done
+    const done = st.t >= g.tEnd * 0.999;
+    if (st.mode === 'explore' && done && !st.predict) {
+      cx.textAlign = 'left'; cx.font = '11px Segoe UI, sans-serif';
+      for (const p of spots) { if (!spotColor(p.s.m, st.stain)) continue; cx.fillStyle = st.stain === 'uv365' ? '#ddd' : '#222'; cx.fillText(fmt(p.s.rf), X(p.x) + p.sx * s * 1.6 + 4, Y(p.y) + 4); }
+    }
+    // ruler
+    if ($('ruler').checked) {
+      cx.strokeStyle = '#333'; cx.fillStyle = '#333'; cx.font = '10px Segoe UI'; cx.textAlign = 'right';
+      for (let c = 0; c <= g.len; c += 0.5) { const yy = Y(c); line(px - 2, yy, px - (c % 1 === 0 ? 14 : 8), yy); if (c % 1 === 0) cx.fillText(c + ' cm', px - 16, yy + 3); }
+      for (const mk of st.marks) { cx.strokeStyle = '#c2571a'; line(px, Y(mk), px + pw, Y(mk)); cx.fillStyle = '#c2571a'; cx.textAlign = 'left'; cx.fillText(fmt(mk - g.origin, 2) + ' cm from start', px + pw + 6, Y(mk) + 3); }
+    }
+    // selection ring
+    if (st.sel) { const p = spots.find(q => q.li === st.sel.li && q.s.id === st.sel.id); if (p) { cx.strokeStyle = '#c2571a'; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(X(p.x), Y(p.y), p.sx * s * 1.8 + 5, p.sy * s * 1.8 + 5, 0, 0, 7); cx.stroke(); } }
+    $('clock').textContent = clock(st.t);
+    $('scrub').value = Math.round(1000 * Math.min(1, st.t / g.tEnd));
+    $('scrubLbl').textContent = 'front ' + fmt(Math.max(0, fy - g.origin), 1) + ' cm';
+  }
+  function roundRect(x, y, w, h, r) { cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
+  function line(a, b, c, d) { cx.beginPath(); cx.moveTo(a, b); cx.lineTo(c, d); cx.stroke(); }
+  function blob(x, y, rx, ry, color, a) {
+    cx.save(); cx.translate(x, y); cx.scale(1, ry / rx);
+    const gr = cx.createRadialGradient(0, 0, 0, 0, 0, rx); gr.addColorStop(0, hexA(color, a)); gr.addColorStop(0.6, hexA(color, a * 0.75)); gr.addColorStop(1, hexA(color, 0));
+    cx.fillStyle = gr; cx.beginPath(); cx.arc(0, 0, rx, 0, 7); cx.fill(); cx.restore();
+  }
+  function clock(t) { const sec = Math.round(t * 60); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+  function laneName(ln, i) {
+    if (st.teacher.hideNames) return 'Sample ' + String.fromCharCode(65 + i);
+    return ln.hidden ? (ln.label.includes('Unknown') || ln.label.includes('Mystery') ? ln.label : 'Unknown ' + String.fromCharCode(65 + i)) : ln.label;
+  }
+  function compName(id, li) {
+    const ln = st.lanes[li];
+    if (st.teacher.hideNames || (ln && ln.hidden)) return '?';
+    return MOL[id].name;
+  }
+
+  // ---------------- column ----------------
+  const COL = { L: 20, V0: 14 };
+  function colSolventAt(V, x) {
+    // latest step whose solvent front has reached position x
+    let acc = 0, idx = 0;
+    for (let i = 0; i < st.gradient.length; i++) {
+      if (V - acc >= 0 && ((V - acc) / COL.V0) * COL.L >= x) idx = i;
+      acc += st.gradient[i].mL;
+      if (acc > V) break;
+    }
+    return idx;
+  }
+  let colCache = null;
+  function colSim() {
+    const key = JSON.stringify([st.gradient, st.lanes, st.phase, st.flow, st.colV, st.overload]);
+    if (colCache && colCache.key === key) return colCache;
+    const mobs = st.gradient.map(s => C.mobilePhase(s.parts, 0));
+    const comps = (st.lanes[0] ? st.lanes[0].comps : []).map(id => ({ id, m: MOL[id], x: 0, Ve: null, kExit: null, amt: st.lanes[0].amount * (st.overload ? 3 : 1) }));
+    const u = st.flow, H = 0.004 + 0.012 / u + 0.003 * u;
+    const dV = 0.25;
+    for (let V = 0; V < st.colV; V += dV) {
+      for (const c of comps) {
+        if (c.x > COL.L + 6) continue;
+        const i = colSolventAt(V, c.x);
+        const k = C.retention(c.m, st.phase, mobs[i]).k;
+        c.x += dV / (COL.V0 * (1 + k)) * COL.L; c.kNow = k;
+        if (c.Ve == null && c.x >= COL.L) { c.Ve = V; c.kExit = k; }
+      }
+    }
+    for (const c of comps) {
+      c.sx = Math.sqrt(0.25 * c.amt + H * Math.min(c.x, COL.L));
+      if (c.Ve != null) c.sV = c.sx / COL.L * COL.V0 * (1 + c.kExit) + 0.5;
+    }
+    const nT = Math.ceil(Math.max(st.colV, 1) / st.fracSize);
+    const tubes = [];
+    for (let j = 0; j < nT; j++) {
+      const a = j * st.fracSize, b = Math.min(st.colV, (j + 1) * st.fracSize); const tube = { a, b, comps: {} };
+      for (const c of comps) if (c.Ve != null) { const fr = phi((b - c.Ve) / c.sV) - phi((a - c.Ve) / c.sV); if (fr > 0.003) { tube.comps[c.id] = fr; tube.amt = tube.amt || {}; tube.amt[c.id] = fr * c.amt; } }
+      tubes.push(tube);
+    }
+    colCache = { key, comps, tubes, H, mobs };
+    return colCache;
+  }
+  function phi(z) { const t = 1 / (1 + 0.2316419 * Math.abs(z)); const d = 0.3989423 * Math.exp(-z * z / 2); const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p; }
+  function colTotal() { return st.gradient.reduce((a, s) => a + s.mL, 0); }
+  function drawColumn() {
+    const wrap = cv.parentElement; const W = Math.max(380, wrap.clientWidth - 20), Hh = Math.max(500, wrap.clientHeight - 20);
+    sizeCanvas(cv, W, Hh);
+    const sim = colSim();
+    const cx0 = 90, ctop = 70, cw = 46, ch = Hh - 200, s = ch / COL.L;
+    // current solvent above bed
+    let acc = 0, cur = 0; for (let i = 0; i < st.gradient.length; i++) { if (st.colV >= acc) cur = i; acc += st.gradient[i].mL; }
+    cx.fillStyle = 'rgba(120,170,220,0.3)'; cx.fillRect(cx0, ctop - 50, cw, 50);
+    cx.fillStyle = '#555'; cx.font = '12px Segoe UI'; cx.textAlign = 'left';
+    cx.fillText('Now adding: ' + C.mobileLabel(st.gradient[cur] ? st.gradient[cur].parts : st.parts), cx0 + cw + 14, ctop - 30);
+    // bed
+    cx.fillStyle = st.stain === 'uv254' ? '#a6f0a0' : '#f4f2ea'; cx.fillRect(cx0, ctop, cw, ch);
+    cx.fillStyle = '#e6d6a8'; cx.fillRect(cx0, ctop - 6, cw, 6); cx.fillRect(cx0, ctop + ch, cw, 8);
+    // solvent fronts
+    let a2 = 0;
+    st.gradient.forEach((stp, i) => {
+      if (i > 0 && st.colV > a2) { const x = Math.min(COL.L, (st.colV - a2) / COL.V0 * COL.L); cx.strokeStyle = 'rgba(40,90,160,0.6)'; cx.setLineDash([3, 3]); line(cx0, ctop + x * s, cx0 + cw, ctop + x * s); cx.setLineDash([]); }
+      a2 += stp.mL;
+    });
+    // bands
+    for (const c of sim.comps) {
+      const col = spotColor(c.m, st.stain === 'visible' ? 'visible' : st.stain); if (!col) continue;
+      const y = ctop + Math.min(c.x, COL.L + 2) * s, sy = c.sx * s;
+      if (c.x > COL.L + 3) continue;
+      const gr = cx.createLinearGradient(0, y - 2.5 * sy, 0, y + 2.5 * sy);
+      const a = C.clamp(0.9 * c.amt / (0.6 + c.sx), 0.15, 0.9);
+      gr.addColorStop(0, hexA(col.c, 0)); gr.addColorStop(0.5, hexA(col.c, a)); gr.addColorStop(1, hexA(col.c, 0));
+      cx.save(); cx.beginPath(); cx.rect(cx0, ctop, cw, ch + 8); cx.clip(); cx.fillStyle = gr; cx.fillRect(cx0, y - 2.5 * sy, cw, 5 * sy); cx.restore();
+    }
+    cx.strokeStyle = '#7a9aa5'; cx.lineWidth = 2; cx.strokeRect(cx0, ctop - 50, cw, ch + 58);
+    cx.beginPath(); cx.moveTo(cx0 + cw / 2 - 4, ctop + ch + 8); cx.lineTo(cx0 + cw / 2 - 2, ctop + ch + 30); cx.lineTo(cx0 + cw / 2 + 2, ctop + ch + 30); cx.lineTo(cx0 + cw / 2 + 4, ctop + ch + 8); cx.stroke();
+    // tubes
+    const tx0 = cx0 + cw + 40, ty = Hh - 110, tw = 16, gap = 6; const maxT = Math.floor((W - tx0 - 20) / (tw + gap));
+    const first = Math.max(0, sim.tubes.length - maxT);
+    cx.font = '10px Segoe UI'; cx.textAlign = 'center';
+    sim.tubes.slice(first).forEach((tb, j) => {
+      const x = tx0 + j * (tw + gap); const fill = Math.min(1, (tb.b - tb.a) / st.fracSize);
+      cx.strokeStyle = '#8aa'; cx.lineWidth = 1; cx.strokeRect(x, ty, tw, 60);
+      let col = [255, 255, 255], tot = 0;
+      for (const id in tb.comps) { const m = MOL[id]; const c2 = spotColor(m, 'visible'); if (!c2) continue; const n = parseInt(c2.c.slice(1), 16); const w = Math.min(1, tb.amt[id] * 3); tot += w; col = col.map((v, k) => v * (1 - w * 0.8) + ((n >> (16 - 8 * k)) & 255) * w * 0.8); }
+      cx.fillStyle = `rgb(${col.map(Math.round).join(',')})`; cx.fillRect(x + 1, ty + 60 - 58 * fill, tw - 2, 58 * fill);
+      cx.fillStyle = '#555'; cx.fillText(first + j + 1, x + tw / 2, ty + 74);
+    });
+    // chromatogram (UV detector)
+    const gx = tx0, gy = 60, gw = W - tx0 - 30, gh = Math.max(120, ty - 100);
+    cx.strokeStyle = '#ccc'; cx.strokeRect(gx, gy, gw, gh);
+    cx.fillStyle = '#555'; cx.textAlign = 'left'; cx.fillText('UV detector at the column outlet (absorbance vs mL)', gx, gy - 8);
+    const Vmax = Math.max(colTotal(), st.colV, 40);
+    const peakMax = Math.max(1e-6, ...sim.comps.filter(c => c.Ve != null).map(c => c.amt / c.sV));
+    for (const c of sim.comps) {
+      if (c.Ve == null) continue; const col = (c.m.color || '#334');
+      cx.strokeStyle = col; cx.lineWidth = 2; cx.beginPath();
+      for (let i = 0; i <= 300; i++) { const V = i / 300 * Math.min(st.colV, Vmax); const y = c.amt * Math.exp(-0.5 * Math.pow((V - c.Ve) / c.sV, 2)) / c.sV / peakMax * 0.85; const px = gx + V / Vmax * gw, py = gy + gh - y * gh; i ? cx.lineTo(px, py) : cx.moveTo(px, py); }
+      cx.stroke();
+      if (st.mode !== 'explore' || true) { cx.fillStyle = '#333'; cx.fillText(compName(c.id, 0) === '?' ? '?' : c.m.name, gx + c.Ve / Vmax * gw + 4, gy + 14 + 12 * sim.comps.indexOf(c)); }
+    }
+    cx.fillStyle = '#777'; cx.fillText(fmt(st.colV, 0) + ' mL collected of ' + colTotal() + ' mL planned', gx, gy + gh + 16);
+    $('clock').textContent = clock(st.colV / st.flow);
+    $('scrub').value = Math.round(1000 * Math.min(1, st.colV / colTotal()));
+    $('scrubLbl').textContent = fmt(st.colV, 0) + ' mL';
+    view = null;
+  }
+
+  // ---------------- animation loop ----------------
+  let last = 0;
+  function tick(ts) {
+    const dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts;
+    if (st.running) {
+      if (st.tech === 'column') { st.colV += st.flow * dt * st.speed / 60 * 2; if (st.colV >= colTotal()) { st.colV = colTotal(); stop(); } }
+      else { const g = geo(); st.t += dt * st.speed / 60; if (st.t >= g.tEnd) { st.t = g.tEnd; stop(); onDone(); } }
+      drawPlate(); if (activeTab === 'data') renderData();
+    }
+    bubbleStep(); drawBubble();
+    requestAnimationFrame(tick);
+  }
+  function stop() { st.running = false; $('run').textContent = '▶ Develop'; }
+  function onDone() { renderData(); renderPredict(); checkChallenge(); }
+
+  // ---------------- molecular zoom bubble ----------------
+  const bc = $('bubble'), bx = bc.getContext('2d');
+  let bub = null;
+  function bubbleInit() {
+    const ids = [st.zoomA, st.zoomB].filter(Boolean);
+    const sp = ids.map((id, n) => {
+      const m = MOL[id]; const r = C.retention(m, st.phase, mob);
+      const mols = []; for (let i = 0; i < 22; i++) mols.push({ x: Math.random() * 560, y: 0, ads: Math.random() < (1 - r.rf), site: null, dist: 0 });
+      return { id, m, r, mols, mob: 0, tot: 0, color: m.color || (n ? '#c2571a' : '#0f6e6e') };
+    });
+    const sites = []; for (let i = 0; i < 28; i++) sites.push({ x: 12 + i * 20, occ: null });
+    const solv = []; for (let i = 0; i < 46; i++) solv.push({ x: Math.random() * 560, y: 40 + Math.random() * 220 });
+    bub = { sp, sites, solv };
+    bub.sp.forEach((s, n) => s.mols.forEach(mm => { if (mm.ads) { const site = freeSite(); if (site) { site.occ = mm; mm.site = site; mm.x = site.x; } else mm.ads = false; } mm.y = mm.ads ? 0 : 60 + Math.random() * 200; }));
+  }
+  function freeSite() { const free = bub.sites.filter(s => !s.occ); return free.length ? free[Math.floor(Math.random() * free.length)] : null; }
+  function bubbleStep() {
+    if (!bub) return; const rate = 0.05;
+    for (const s of bub.sp) {
+      const k = s.r.k, pDes = rate / (1 + k), pAds = rate * k / (1 + k);
+      for (const m of s.mols) {
+        s.tot++;
+        if (m.ads) { if (Math.random() < pDes) { m.ads = false; if (m.site) m.site.occ = null; m.site = null; m.y = 255 - 20; } }
+        else {
+          s.mob++; m.x += 2.2; m.dist += 2.2; m.y += (Math.random() - 0.5) * 6; m.y = C.clamp(m.y, 50, 262);
+          if (m.x > 560) m.x -= 560;
+          if (Math.random() < pAds * (m.y > 200 ? 2.2 : 0.4)) { const site = nearSite(m.x); if (site) { m.ads = true; m.site = site; site.occ = m; m.x = site.x; } }
+        }
+      }
+    }
+    for (const v of bub.solv) { v.x += 2.2; v.y += (Math.random() - 0.5) * 4; v.y = C.clamp(v.y, 40, 262); if (v.x > 560) v.x -= 560; }
+  }
+  function nearSite(x) { let best = null, bd = 1e9; for (const s of bub.sites) if (!s.occ && Math.abs(s.x - x) < bd) { bd = Math.abs(s.x - x); best = s; } return bd < 30 ? best : null; }
+  function topTerm(r) { const pos = r.terms.filter(t => t.v > 0 && t.key !== 'c').sort((a, b) => b.v - a.v)[0]; return pos ? pos.key : null; }
+  const TERMWORD = { E: 'London (LDF)', S: 'dipole-dipole', A: 'H-bond (donates)', B: 'H-bond (accepts)', P: 'ring stacking (LDF)', z: 'charge', ion: 'ionic', V: 'LDF with C18', pi: 'partition', arom: 'ring stacking', org: 'stays in water', acid: '' };
+  function drawBubble() {
+    if (!bub) return;
+    const ctx = bx; ctx.clearRect(0, 0, 560, 360);
+    ctx.fillStyle = '#eef5fb'; ctx.fillRect(0, 0, 560, 270);
+    ctx.fillStyle = '#5a7387'; ctx.font = '15px Segoe UI'; ctx.textAlign = 'left';
+    ctx.fillText('mobile phase: ' + C.mobileLabel(st.parts) + '  →  flows', 10, 18);
+    // surface
+    const kind = C.PHASES[st.phase].kind;
+    ctx.fillStyle = kind === 'rp' ? '#e9e4cf' : kind === 'paper' ? '#f2ead8' : '#e7e7e2'; ctx.fillRect(0, 270, 560, 90);
+    ctx.fillStyle = '#6b6b6b'; ctx.font = '15px Segoe UI'; ctx.fillText('stationary phase: ' + C.PHASES[st.phase].name, 10, 350);
+    for (const s of bub.sites) {
+      ctx.strokeStyle = '#888'; ctx.lineWidth = 2; ctx.beginPath();
+      if (kind === 'rp') { ctx.moveTo(s.x, 300); for (let i = 1; i <= 5; i++) ctx.lineTo(s.x + (i % 2 ? 3 : -3), 300 - i * 5); }
+      else { ctx.moveTo(s.x, 290); ctx.lineTo(s.x, 278); }
+      ctx.stroke(); ctx.fillStyle = '#b33'; ctx.beginPath(); ctx.arc(s.x, kind === 'rp' ? 274 : 276, 2.4, 0, 7); ctx.fill();
+    }
+    ctx.fillStyle = '#777'; ctx.font = '13px Segoe UI';
+    ctx.textAlign = 'right'; ctx.fillText(kind === 'rp' ? 'C18 chains' : kind === 'paper' ? 'cellulose O-H + bound water' : st.phase === 'alumina' ? 'Al-OH sites' : 'Si-OH (silanol) sites', 550, 320); ctx.textAlign = 'left';
+    // solvent
+    ctx.fillStyle = 'rgba(90,120,150,0.35)'; for (const v of bub.solv) { ctx.beginPath(); ctx.arc(v.x, v.y, 2.5, 0, 7); ctx.fill(); }
+    // molecules
+    bub.sp.forEach((s, n) => {
+      const tk = topTerm(s.r); const word = (tk === 'B' && !s.m.hba) ? 'pi electrons accepting O-H' : (TERMWORD[tk] || '');
+      for (const m of s.mols) {
+        const y = m.ads ? 262 : m.y;
+        if (m.ads) { ctx.strokeStyle = s.color; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.moveTo(m.x, y + 6); ctx.lineTo(m.x, 272); ctx.stroke(); ctx.setLineDash([]); }
+        ctx.fillStyle = s.color; ctx.strokeStyle = '#0005'; ctx.lineWidth = 1;
+        ctx.beginPath(); n ? ctx.rect(m.x - 6, y - 6, 12, 12) : ctx.arc(m.x, y, 6.5, 0, 7); ctx.fill(); ctx.stroke();
+      }
+      ctx.fillStyle = s.color; ctx.font = 'bold 15px Segoe UI';
+      const nm = compName(s.id, -1) === '?' ? 'compound ' + (n ? 'B' : 'A') : s.m.name;
+      ctx.fillText((n ? '■ ' : '● ') + nm.slice(0, 30) + (word ? ' · sticks by ' + word : ''), 10, 40 + n * 19);
+    });
+    // stats
+    if (!bub._n || ++bub._n % 15 === 0) {
+      bub._n = bub._n || 1;
+      $('zoomStats').innerHTML = bub.sp.map((s, n) => {
+        const meas = s.tot ? s.mob / s.tot : 0; const avg = s.mols.reduce((a, m) => a + m.dist, 0) / s.mols.length;
+        return `<div class="stat"><span>${n ? '■' : '●'} time spent moving</span><b>${fmt(meas * 100, 0)}%</b></div><div class="stat"><span>predicted Rf (fraction of time moving)</span><b>${st.mode === 'explore' ? '' : fmt(s.r.rf)}${st.mode === 'explore' ? (s.r.rf > 0.66 ? 'mostly moving' : s.r.rf > 0.33 ? 'half and half' : 'mostly stuck') : ''}</b></div><div class="stat"><span>distance traveled</span><b>${fmt(avg / 100, 1)} units</b></div>`;
+      }).join('') + `<p class="hint">Rf is the share of time a molecule spends in the mobile phase. Watch the % above settle toward it.</p>`;
+    }
+  }
+
+  // ---------------- molecule card + radar ----------------
+  function renderMol() {
+    const id = $('molPick').value; if (!id) return; const m = MOL[id]; const r = C.retention(m, st.phase, mob);
+    const e = (f) => f === 'est' ? '<span class="est">est.</span>' : '';
+    $('molCard').innerHTML = `<div class="molcard"><h3>${esc(m.name)}</h3><div class="sub">${m.formula.replace(/(\d+)/g, '<sub>$1</sub>')} · ${fmt(m.MW, 1)} g/mol · ${esc(m.cls)}</div>
+      <div class="kv"><span>Dipole moment</span><b>${m.dipole != null ? fmt(m.dipole, 1) + ' D' : 'n/a'}${e(m.dsrc)}</b>
+      <span>H-bond donors / acceptors</span><b>${m.hbd} / ${m.hba}</b>
+      ${st.mode !== 'explore' ? `<span>E polarizability (LDF)</span><b>${fmt(m.E)}${e(m.src)}</b><span>S dipolarity</span><b>${fmt(m.S)}${e(m.src)}</b><span>A H-bond acidity (donor)</span><b>${fmt(m.A)}${e(m.src)}</b><span>B H-bond basicity (acceptor)</span><b>${fmt(m.B)}${e(m.src)}</b><span>V McGowan volume</span><b>${fmt(m.V)} (calculated)</b>` : ''}
+      ${m.pKa ? `<span>pKa</span><b>${m.pKa.acid != null ? fmt(m.pKa.acid, 1) + ' (acid)' : fmt(m.pKa.base, 1) + ' (conjugate acid of base)'}</b>` : ''}
+      ${m.z ? `<span>Charge at pH 7</span><b>${m.z > 0 ? '+' : ''}${m.z}</b>` : ''}${m.piFP != null ? `<span>Side-chain hydrophobicity</span><b>${m.piFP}</b>` : ''}
+      <span>Color</span><b>${m.color ? `<i style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${m.color}"></i>` : 'colorless'}${m.uv254 ? ' · UV active' : ''}${m.fl365 ? ' · fluoresces' : ''}</b>
+      <span>Rf here</span><b>${fmt(r.rf)}</b></div>${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}</div>`;
+    drawRadar([m, st.zoomB && st.zoomB !== id ? MOL[st.zoomB] : null].filter(Boolean));
+  }
+  function drawRadar(ms) {
+    const c = $('radar').getContext('2d'); c.clearRect(0, 0, 520, 380);
+    const ax = [['Dipole (D)', m => m.dipole / 7], ['Dipolarity S', m => m.S / 3.5], ['H-bond donor A', m => m.A / 1.2], ['H-bond acceptor B', m => m.B / 2.6], ['London/LDF E', m => m.E / 6.5], ['Size V', m => m.V / 6.5]];
+    const cxr = 260, cyr = 195, R = 130;
+    c.strokeStyle = '#ddd'; c.fillStyle = '#555'; c.font = '15px Segoe UI'; c.textAlign = 'center';
+    for (let ring = 1; ring <= 4; ring++) { c.beginPath(); ax.forEach((a, i) => { const t = -Math.PI / 2 + i * 2 * Math.PI / ax.length; const x = cxr + R * ring / 4 * Math.cos(t), y = cyr + R * ring / 4 * Math.sin(t); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.closePath(); c.stroke(); }
+    ax.forEach((a, i) => { const t = -Math.PI / 2 + i * 2 * Math.PI / ax.length; c.beginPath(); c.moveTo(cxr, cyr); c.lineTo(cxr + R * Math.cos(t), cyr + R * Math.sin(t)); c.stroke(); c.fillText(a[0], cxr + (R + 34) * Math.cos(t), cyr + (R + 22) * Math.sin(t) + 4); });
+    ms.forEach((m, n) => {
+      const col = n ? '#c2571a' : '#0f6e6e'; c.strokeStyle = col; c.fillStyle = hexA(col, 0.18); c.lineWidth = 2; c.beginPath();
+      ax.forEach((a, i) => { const t = -Math.PI / 2 + i * 2 * Math.PI / ax.length; const v = C.clamp(a[1](m) || 0, 0, 1.05); const x = cxr + R * v * Math.cos(t), y = cyr + R * v * Math.sin(t); i ? c.lineTo(x, y) : c.moveTo(x, y); });
+      c.closePath(); c.fill(); c.stroke(); c.fillStyle = col; c.textAlign = 'left'; c.font = 'bold 15px Segoe UI'; c.fillText((n ? '■ ' : '● ') + m.name, 10, 20 + n * 19); c.font = '15px Segoe UI';
+    });
+    c.fillStyle = '#888'; c.textAlign = 'left'; c.font = '13px Segoe UI'; c.fillText('Each axis is a different kind of IMF. Polarity is more than one number.', 10, 372);
+  }
+
+  // ---------------- why panel ----------------
+  function renderWhy() {
+    const id = $('whyPick').value; if (!id) { $('why').innerHTML = ''; return; }
+    const m = MOL[id]; const r = C.retention(m, st.phase, mob);
+    const terms = r.terms.filter(t => Math.abs(t.v) > 0.005);
+    const holds = terms.filter(t => t.v > 0 && t.key !== 'c').sort((a, b) => b.v - a.v), pushes = terms.filter(t => t.v < 0 && t.key !== 'c').sort((a, b) => a.v - b.v);
+    let h = `<div class="bigrf">${esc(m.name)}: Rf ${fmt(r.rf)}</div>`;
+    if (st.mode === 'explore') {
+      h += `<p>It spends about <b>${fmt(r.rf * 100, 0)}%</b> of its time moving with the solvent.</p>`;
+      if (holds[0]) h += `<p><b>What holds it back:</b> ${esc(holds[0].label.toLowerCase())}${holds[1] ? ', and ' + esc(holds[1].label.toLowerCase()) : ''}.</p>`;
+      if (pushes[0]) h += `<p><b>What pushes it forward:</b> ${esc(pushes[0].label.toLowerCase())}.</p>`;
+    } else {
+      const mx = Math.max(0.5, ...terms.map(t => Math.abs(t.v)));
+      h += `<p class="hint">Each bar adds to log k. Right (orange) holds the molecule on the stationary phase; left (teal) pushes it into the moving solvent.</p>`;
+      for (const t of terms.sort((a, b) => Math.abs(b.v) - Math.abs(a.v))) {
+        const w = Math.abs(t.v) / mx * 50;
+        h += `<div class="whyrow"><span>${esc(t.label)}</span><div class="whybar"><i style="${t.v > 0 ? 'left:50%;background:#c2571a' : 'right:50%;background:#0f6e6e'};width:${w}%"></i></div><b>${t.v > 0 ? '+' : ''}${fmt(t.v)}</b></div>`;
+      }
+      h += `<div class="kv"><span>log k (sum)</span><b>${fmt(r.logk)}</b><span>k = 10<sup>log k</sup></span><b>${fmt(r.k, 2)}</b><span>Rf = 1 / (1 + k)</span><b>${fmt(r.rf, 3)}</b></div>`;
+      if (st.mode === 'research') h += `<div class="note">${modelEquation()}</div>`;
+    }
+    for (const n of r.notes) h += `<div class="note">${esc(n)}</div>`;
+    $('why').innerHTML = h;
+  }
+  function modelEquation() {
+    const k = C.PHASES[st.phase].kind;
+    if (k === 'np') return `Normal phase: log k = c + (q<sub>E</sub>E + q<sub>S</sub>S + q<sub>A</sub>A + q<sub>B</sub>B)(1 − κε) + q<sub>V</sub>V − λ<sub>A</sub>Aβ<sub>m</sub> − λ<sub>B</sub>Bα<sub>m</sub>. Solvent strength ε = ${fmt(mob.np[st.phase].eps, 3)} (Snyder mixing). Surface solvent layer: α = ${fmt(mob.np[st.phase].alpha)}, β = ${fmt(mob.np[st.phase].beta)}.`;
+    if (k === 'rp') return `Reversed phase (Abraham solvation model): log k = c + eE + sS + aA + bB + vV, with s, a, b set by the solvent's Kamlet-Taft π* ${fmt(mob.pi)}, β ${fmt(mob.beta)}, α ${fmt(mob.alpha)} and v by its cohesive energy δ² = ${fmt(mob.delta2, 0)} MPa.`;
+    return `Paper: partition between bound water and the solvent (π* ${fmt(mob.pi)}, α ${fmt(mob.alpha)}, β ${fmt(mob.beta)}, ${fmt(mob.organic * 100, 0)}% organic), plus dye stacking on cellulose and charge repulsion screened by ionic strength I = ${fmt(mob.I, 3)} M.`;
+  }
+
+  // ---------------- data ----------------
+  function dataRows() {
+    const { g, fy, dF, spots } = spotsAt(st.t); const rows = [];
+    if (dF < 0.3) return { rows, dF };
+    spots.forEach(p => {
+      const visible = !!spotColor(p.s.m, st.stain);
+      const ln = st.lanes[p.li]; let name = compName(p.s.id, p.li);
+      if (ln.comps.length > 1 && st.mode !== 'research') { const rank = spots.filter(q => q.li === p.li && q.s.rf > p.s.rf).length; name = 'spot ' + (rank + 1) + ' from the top'; }
+      rows.push({ lane: laneName(ln, p.li), li: p.li, id: p.s.id, name, visible, color: (spotColor(p.s.m, st.stain) || {}).c, d: p.d, front: dF, rf: p.d / dF, model: p.s.rfModel });
+    });
+    return { rows, dF };
+  }
+  function renderData() {
+    if (st.tech === 'column') {
+      const sim = colSim();
+      let h = '<table><tr><th>Tube</th><th>mL</th><th>Contains</th></tr>';
+      sim.tubes.forEach((t, j) => { const ids = Object.keys(t.comps); if (!ids.length) return; h += `<tr><td>${j + 1}</td><td>${fmt(t.a, 0)}-${fmt(t.b, 0)}</td><td>${ids.map(id => (compName(id, 0) === '?' ? '?' : MOL[id].name) + ' ' + fmt(t.comps[id] * 100, 0) + '%').join(', ')}</td></tr>`; });
+      $('dataTable').innerHTML = h + '</table><p class="hint">Percent of each compound that landed in that tube. Run TLC on the tubes to check purity before combining them.</p><button class="small" id="tlcFrac">TLC the fractions</button>';
+      const b = $('tlcFrac'); if (b) b.onclick = tlcFractions; return;
+    }
+    const { rows, dF } = dataRows();
+    if (!rows.length) { $('dataTable').innerHTML = '<p class="hint">Develop the plate to collect data.</p>'; return; }
+    const hideRf = st.predict && st.t < geo().tEnd * 0.999;
+    let h = `<p class="hint">Solvent front: ${fmt(dF, 2)} cm from the start line.${st.teacher.noise ? ' Measurements include realistic scatter.' : ''}</p><table><tr><th>Lane</th><th>Spot</th><th>d (cm)</th><th>Rf</th>${st.mode === 'research' ? '<th>model</th>' : ''}</tr>`;
+    for (const r of rows) {
+      if (!r.visible && st.mode !== 'research') continue;
+      h += `<tr><td>${esc(r.lane)}</td><td>${r.color ? `<i style="background:${r.color}"></i>` : ''}${esc(r.name)}${r.visible ? '' : ' (not visible)'}</td><td>${fmt(r.d, 2)}</td><td>${hideRf ? '?' : fmt(r.rf)}</td>${st.mode === 'research' ? `<td>${fmt(r.model)}</td>` : ''}</tr>`;
+    }
+    h += '</table>';
+    if (st.mode !== 'explore') h += `<div class="row"><span>Data set # (for scatter)</span><input type="number" id="sid" value="${st.dataSet}" style="width:80px"></div>`;
+    $('dataTable').innerHTML = h;
+    const sid = $('sid'); if (sid) sid.onchange = () => { st.dataSet = +sid.value || 1; compute(); drawPlate(); renderData(); };
+    renderRuns();
+  }
+  function csv() {
+    let lines = [['lane', 'compound', 'distance_cm', 'front_cm', 'Rf', 'phase', 'mobile_phase']];
+    const { rows } = dataRows();
+    for (const r of rows) if (r.visible || st.mode === 'research') lines.push([r.lane, r.name, fmt(r.d, 2), fmt(r.front, 2), fmt(r.rf, 3), C.PHASES[st.phase].name, C.mobileLabel(st.parts) + (st.salt ? ' + ' + st.salt + '% NaCl' : '')]);
+    const blob = new Blob([lines.map(l => l.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'chromatography-data.csv'; a.click();
+  }
+  function saveRun() {
+    const { rows } = dataRows(); if (!rows.length) return;
+    st.runs.push({ label: C.PHASES[st.phase].name.split(' (')[0] + ', ' + C.mobileLabel(st.parts) + (st.tech === 'paper' && st.salt ? ' + ' + st.salt + '% NaCl' : ''), rf: Object.fromEntries(rows.map(r => [r.lane + '|' + r.name, r.rf])) });
+    renderRuns();
+  }
+  function renderRuns() {
+    if (!st.runs.length) { $('runs').innerHTML = ''; return; }
+    const keys = [...new Set(st.runs.flatMap(r => Object.keys(r.rf)))];
+    let h = '<h4>Saved runs</h4><table><tr><th>Spot</th>' + st.runs.map((r, i) => `<th title="${esc(r.label)}">Run ${i + 1}</th>`).join('') + '</tr>';
+    for (const k of keys) h += `<tr><td>${esc(k.split('|')[1])}</td>${st.runs.map(r => `<td>${r.rf[k] != null ? fmt(r.rf[k]) : ''}</td>`).join('')}</tr>`;
+    h += '</table>' + st.runs.map((r, i) => `<div class="hint">Run ${i + 1}: ${esc(r.label)}</div>`).join('');
+    $('runs').innerHTML = h;
+  }
+  function tlcFractions() {
+    const sim = colSim(); const tubes = sim.tubes.map((t, j) => ({ j, t })).filter(o => Object.keys(o.t.comps).length);
+    const parts = st.gradient.length ? st.gradient[st.gradient.length - 1].parts : st.parts;
+    const tm = C.mobilePhase({ hexane: 70, acetone: 30 }, 0);
+    const useParts = (st.expId === 'col-fluorenone' || st.expId === 'col-ferrocene') ? { hexane: 80, etoac: 20 } : { hexane: 70, acetone: 30 };
+    const m2 = C.mobilePhase(useParts, 0);
+    const n = Math.min(tubes.length, 14); const W = 60 + n * 40, H = 320;
+    let svg = `<svg width="${W}" height="${H}" style="background:#f8f8f3;border:1px solid #ccc">`;
+    svg += `<line x1="10" x2="${W - 10}" y1="${H - 40}" y2="${H - 40}" stroke="#999" stroke-dasharray="4 3"/><line x1="10" x2="${W - 10}" y1="30" y2="30" stroke="#6a8fb5"/>`;
+    tubes.slice(0, n).forEach((o, i) => {
+      const x = 40 + i * 40;
+      for (const id in o.t.comps) { const m = MOL[id]; const rf = C.retention(m, 'silica', m2).rf; const y = H - 40 - rf * (H - 70); const col = m.color || '#2a2140'; svg += `<ellipse cx="${x}" cy="${y}" rx="7" ry="5" fill="${col}" opacity="${C.clamp(o.t.amt[id] * 3, 0.15, 0.9)}"/>`; }
+      svg += `<text x="${x}" y="${H - 20}" font-size="11" text-anchor="middle">${o.j + 1}</text>`;
+    });
+    svg += '</svg>';
+    modal(`<h2>TLC of the fractions</h2><p>Silica plate, ${esc(C.mobileLabel(useParts))}, viewed under UV 254 (colored compounds in their own color). Tube numbers below each lane.</p>${svg}<p class="hint">Combine tubes that show a single spot at the same height.</p>`);
+  }
+
+  // ---------------- predict first ----------------
+  function renderPredict() {
+    const box = $('predictBox');
+    if (!st.predict || st.tech === 'column') { box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    const ids = [...new Set(st.lanes.flatMap((l, li) => l.comps.map(id => li + ':' + id)))];
+    const done = st.t >= geo().tEnd * 0.999;
+    let h = '<b>Predict first:</b> enter the Rf you expect for each spot, then develop the plate.';
+    let tot = 0, n = 0;
+    for (const key of ids) {
+      const [li, id] = key.split(':'); const res = results[+li].find(r => r.id === id);
+      const pv = st.predictions[key];
+      const err = (done && pv != null && pv !== '') ? Math.abs(+pv - res.rf) : null; if (err != null) { tot += err; n++; }
+      h += `<div class="pr"><span style="min-width:180px">${esc(laneName(st.lanes[+li], +li))}: ${esc(compName(id, +li))}</span><input type="number" step="0.05" min="0" max="1" data-pk="${key}" value="${pv == null ? '' : pv}" ${done ? 'disabled' : ''}>${done ? ` actual ${fmt(res.rf)} ${err != null ? (err <= 0.1 ? '<span class="pass">close</span>' : '<span class="fail">off by ' + fmt(err) + '</span>') : ''}` : ''}</div>`;
+    }
+    if (done && n) h += `<p><b>Average error: ${fmt(tot / n)}</b></p>`;
+    box.innerHTML = h;
+    box.querySelectorAll('input[data-pk]').forEach(inp => inp.oninput = () => { st.predictions[inp.dataset.pk] = inp.value; });
+  }
+
+  // ---------------- challenge ----------------
+  function checkChallenge() {
+    const ch = st.teacher.challenge, el = $('challenge');
+    if (!ch) { el.classList.add('hidden'); return; }
+    el.classList.remove('hidden');
+    const lane = results[ch.lane]; let txt = `Challenge: separate every spot in "${esc(laneName(st.lanes[ch.lane] || { label: '?' }, ch.lane))}" so the closest two differ by at least ${ch.min} in Rf.`;
+    if (lane && lane.length > 1) {
+      const rfs = lane.map(r => r.rf).sort((a, b) => a - b); let md = 1; for (let i = 1; i < rfs.length; i++) md = Math.min(md, rfs[i] - rfs[i - 1]);
+      txt += md >= ch.min ? ` <span class="pass">Solved! Closest pair ΔRf = ${fmt(md)}.</span>` : ` Current closest pair: ΔRf = ${fmt(md)}.`;
+    }
+    el.innerHTML = txt;
+  }
+
+  // ---------------- UI building ----------------
+  function setMode(m, force) {
+    if (st.teacher.lockMode && !force) return;
+    st.mode = m; document.body.dataset.mode = m;
+    document.querySelectorAll('[data-setmode]').forEach(b => b.classList.toggle('on', b.dataset.setmode === m));
+    if (LEVEL[m] < 2 && st.phase !== 'silica' && st.phase !== 'paper') { st.phase = st.tech === 'paper' ? 'paper' : 'silica'; }
+    if (m === 'explore' && st.tech === 'column') { loadExperiment('dyes'); return; }
+    buildExperimentList(); buildAll();
+  }
+  function buildExperimentList() {
+    const sel = $('experiment'); const groups = {};
+    for (const e of C.EXPERIMENTS) { if (e.levels !== 'all' && LEVEL[st.mode] < LEVEL[e.levels]) continue; (groups[e.group] = groups[e.group] || []).push(e); }
+    sel.innerHTML = Object.entries(groups).map(([g, es]) => `<optgroup label="${esc(g)}">${es.map(e => `<option value="${e.id}">${esc(e.name)}</option>`).join('')}</optgroup>`).join('') + (st.mode !== 'explore' ? '<option value="blank">Blank plate (build your own)</option>' : '');
+    sel.value = st.expId;
+  }
+  function loadExperiment(id) {
+    st.expId = id;
+    if (id === 'blank') { st.lanes = [{ label: 'Lane 1', comps: ['naphthalene'], amount: 1 }]; st.tech = 'tlc'; st.phase = 'silica'; st.parts = { hexane: 80, etoac: 20 }; st.salt = 0; }
+    else {
+      const e = C.EXPERIMENTS.find(x => x.id === id);
+      st.tech = e.technique; st.phase = e.phase; st.parts = Object.assign({}, e.parts); st.salt = e.salt || 0; st.stain = e.stain;
+      st.lanes = e.lanes.map(l => ({ label: l.label, comps: l.comps.slice(), amount: l.amount, hidden: l.hidden, mix: (e.mix || {})[l.label] }));
+      st.gradient = (e.gradient || [{ parts: e.parts, mL: 100 }]).map(s => ({ parts: Object.assign({}, s.parts), mL: s.mL }));
+    }
+    if (st.tech === 'column' && !st.gradient.length) st.gradient = [{ parts: Object.assign({}, st.parts), mL: 100 }];
+    st.t = 0; st.colV = 0; st.running = false; st.marks = []; st.predictions = {}; st.sel = null;
+    const all = st.lanes.flatMap(l => l.comps); st.zoomA = all[0]; st.zoomB = [...new Set(all)].find(x => x !== all[0]) || null;
+    buildAll();
+  }
+  function buildAll() {
+    compute();
+    $('experiment').value = st.expId;
+    const e = C.EXPERIMENTS.find(x => x.id === st.expId);
+    $('intro').innerHTML = e ? esc(e.intro) + (e.ask ? '<br><br><b>Think about:</b><br>' + e.ask.map(a => '• ' + esc(a)).join('<br>') : '') : 'Build your own plate: choose a phase, a solvent and samples.';
+    document.querySelectorAll('#technique button').forEach(b => b.classList.toggle('on', b.dataset.tech === st.tech));
+    // phases
+    const opts = st.tech === 'paper' ? ['paper'] : st.tech === 'column' ? (LEVEL[st.mode] >= 2 ? ['silica', 'alumina'] : ['silica']) : (LEVEL[st.mode] >= 2 ? ['silica', 'alumina', 'c18'] : ['silica']);
+    if (!opts.includes(st.phase)) st.phase = opts[0];
+    $('phase').innerHTML = opts.map(p => `<option value="${p}">${esc(C.PHASES[p].name)}</option>`).join(''); $('phase').value = st.phase;
+    $('phaseNote').textContent = C.PHASES[st.phase].note;
+    $('gradientSec').classList.toggle('hidden', st.tech !== 'column');
+    $('mobileSec').classList.toggle('hidden', st.tech === 'column');
+    buildSolvents(); buildLanes(); buildStains(); buildGradient(); buildPickers();
+    compute(); refreshMobileInfo();
+    if (st.tech === 'column') colCache = null;
+    bubbleInit(); drawPlate(); renderTab(); renderPredict(); checkChallenge();
+    store.set('state', { mode: st.mode, expId: st.expId });
+  }
+  function presetsFor() {
+    const aq = ['salt01', 'water', 'salt20', 'ipa70', 'ethanol50', 'baw'], rp = ['meoh50', 'meoh80', 'mecn50'];
+    return C.SOLVENT_PRESETS.filter(p => st.tech === 'paper' ? aq.includes(p.id) : st.phase === 'c18' ? rp.includes(p.id) : !aq.includes(p.id) && !rp.includes(p.id));
+  }
+  function buildSolvents() {
+    const ps = presetsFor(); const cur = JSON.stringify(st.parts) + '|' + (st.tech === 'paper' ? st.salt : '');
+    let match = ps.find(p => JSON.stringify(p.parts) + '|' + (st.tech === 'paper' ? (p.salt || 0) : '') === cur);
+    $('solventPreset').innerHTML = (match ? '' : `<option value="">${esc(C.mobileLabel(st.parts))}</option>`) + ps.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+    $('solventPreset').value = match ? match.id : '';
+    // mixer
+    const max = LEVEL[st.mode] >= 2 ? 4 : 2;
+    const ids = Object.keys(st.parts);
+    const all = Object.values(SOL).filter(s => LEVEL[st.mode] >= 2 || !['et3n', 'acoh', 'chloroform', 'heptane', 'pentane'].includes(s.id) || ids.includes(s.id));
+    let h = '';
+    ids.forEach((id) => {
+      h += `<div class="mixrow"><select data-mix="${id}">${all.map(s => `<option value="${s.id}" ${s.id === id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select><input type="number" min="0" step="${st.parts[id] < 5 ? 0.1 : 1}" data-part="${id}" value="${C.round(st.parts[id], 2)}"><button data-rm="${id}" ${ids.length < 2 ? 'disabled' : ''}>×</button></div>`;
+    });
+    if (ids.length < max) h += `<button class="small" id="addSolv">+ solvent</button>`;
+    h += `<p class="hint">Parts by volume.${LEVEL[st.mode] >= 2 ? ' Add 0.5 parts acetic acid (per 100) for acids, or triethylamine for amines.' : ''}</p>`;
+    $('mixer').innerHTML = h;
+    $('mixer').querySelectorAll('[data-mix]').forEach(s => s.onchange = () => { const old = s.dataset.mix, v = s.value; if (v === old) return; const n = {}; for (const k in st.parts) n[k === old ? v : k] = (n[k === old ? v : k] || 0) + st.parts[k]; st.parts = n; changed(); });
+    $('mixer').querySelectorAll('[data-part]').forEach(s => s.onchange = () => { st.parts[s.dataset.part] = Math.max(0, +s.value || 0); if (Object.values(st.parts).every(v => !v)) st.parts[s.dataset.part] = 1; changed(); });
+    $('mixer').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { delete st.parts[b.dataset.rm]; changed(); });
+    const add = $('addSolv'); if (add) add.onclick = () => { const cand = st.tech === 'paper' ? ['ethanol', 'ipa', 'acoh', 'water'] : ['etoac', 'acetone', 'methanol', 'acoh', 'dcm']; const id = cand.find(c => !st.parts[c]) || 'etoac'; st.parts[id] = st.tech === 'paper' ? 20 : 10; changed(); };
+    $('saltRow').classList.toggle('hidden', !(st.parts.water > 0));
+    $('salt').value = st.salt; $('saltVal').textContent = fmt(st.salt, 1) + '%';
+  }
+  function refreshMobileInfo() {
+    $('polFill').style.width = (mob.polarity * 10) + '%';
+    const ph = st.phase === 'alumina' ? 'alumina' : 'silica';
+    let t = st.mode === 'explore' ? '' : (st.phase === 'c18' ? `Cohesive energy δ² ${fmt(mob.delta2, 0)} MPa (water 2285). ` : st.phase === 'paper' ? `${fmt(mob.organic * 100, 0)}% organic. ` : `Solvent strength ε on ${ph}: ${fmt(mob.np[ph].eps)}. `) + `H-bond donor α ${fmt(mob.alpha)}, acceptor β ${fmt(mob.beta)}, dipolarity π* ${fmt(mob.pi)}.`;
+    if (st.mode === 'research') { const g = { recommended: 'recommended', problematic: 'problematic', hazardous: 'hazardous', 'highly hazardous': 'highly hazardous' }; t += ' Green chemistry (CHEM21): ' + Object.keys(st.parts).map(k => SOL[k].name + ' ' + g[SOL[k].green]).join(', ') + '.'; }
+    $('mobileInfo').textContent = t;
+  }
+  function buildLanes() {
+    const edit = LEVEL[st.mode] >= 1, single = st.tech === 'column';
+    const lanes = single ? st.lanes.slice(0, 1) : st.lanes;
+    const pool = Object.values(MOL).filter(m => st.tech === 'paper' ? true : !(m.ionic && st.mode !== 'research')).sort((a, b) => a.name.localeCompare(b.name));
+    $('lanes').innerHTML = lanes.map((ln, i) => `<div class="lane"><div class="lh"><b>${esc(laneName(ln, i))}</b>${edit && !single ? `<button class="small" data-rml="${i}">×</button>` : ''}</div>
+      <div class="chips">${ln.comps.map(id => { const hid = ln.hidden || st.teacher.hideNames; return `<span class="chip"><i style="background:${MOL[id].color || '#fff'}"></i>${hid ? '?' : esc(MOL[id].name)}${edit && !hid ? `<button data-rmc="${i}:${id}">×</button>` : ''}</span>`; }).join('')}</div>
+      ${edit && !(ln.hidden || st.teacher.hideNames) ? `<select data-addc="${i}"><option value="">+ add compound…</option>${pool.filter(m => !ln.comps.includes(m.id)).map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select>` : ''}
+      ${LEVEL[st.mode] >= 2 ? `<div class="row"><span>Amount</span><input type="range" min="0.3" max="3" step="0.1" value="${ln.amount}" data-amt="${i}"><b>${fmt(ln.amount, 1)}</b></div>` : ''}</div>`).join('');
+    $('lanes').querySelectorAll('[data-rml]').forEach(b => b.onclick = () => { st.lanes.splice(+b.dataset.rml, 1); changed(true); });
+    $('lanes').querySelectorAll('[data-rmc]').forEach(b => b.onclick = () => { const [i, id] = b.dataset.rmc.split(':'); const ln = st.lanes[+i]; ln.comps = ln.comps.filter(x => x !== id); if (!ln.comps.length) st.lanes.splice(+i, 1); changed(true); });
+    $('lanes').querySelectorAll('[data-addc]').forEach(s => s.onchange = () => { if (!s.value) return; const ln = st.lanes[+s.dataset.addc]; ln.comps.push(s.value); if (ln.comps.length === 1 || ln.label.startsWith('Lane')) ln.label = ln.comps.length === 1 ? MOL[s.value].name : 'Mix ' + (+s.dataset.addc + 1); changed(true); });
+    $('lanes').querySelectorAll('[data-amt]').forEach(s => s.oninput = () => { st.lanes[+s.dataset.amt].amount = +s.value; s.nextElementSibling.textContent = fmt(+s.value, 1); compute(); colCache = null; drawPlate(); });
+    $('addLane').classList.toggle('hidden', single || st.lanes.length >= 8);
+  }
+  function buildStains() {
+    const list = st.tech === 'column' ? ['visible', 'uv254'] : ['visible', 'uv254', 'uv365', 'iodine', 'kmno4', 'ninhydrin', 'fecl3'];
+    if (!list.includes(st.stain)) st.stain = 'visible';
+    $('stain').innerHTML = list.map(k => `<option value="${k}">${esc(C.STAINS[k].name)}</option>`).join(''); $('stain').value = st.stain;
+  }
+  function buildGradient() {
+    if (st.tech !== 'column') return;
+    const edit = LEVEL[st.mode] >= 2;
+    const ps = C.SOLVENT_PRESETS.filter(p => !['salt01', 'water', 'salt20', 'ipa70', 'ethanol50', 'baw', 'meoh50', 'meoh80', 'mecn50'].includes(p.id));
+    $('gradient').innerHTML = st.gradient.map((s, i) => `<div class="mixrow"><select data-gs="${i}" ${edit || LEVEL[st.mode] >= 1 ? '' : 'disabled'}>${ps.map(p => `<option value="${p.id}" ${JSON.stringify(p.parts) === JSON.stringify(s.parts) ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}${ps.some(p => JSON.stringify(p.parts) === JSON.stringify(s.parts)) ? '' : `<option selected>${esc(C.mobileLabel(s.parts))}</option>`}</select><input type="number" min="5" step="5" value="${s.mL}" data-gm="${i}"><button data-gr="${i}" ${st.gradient.length < 2 || !edit ? 'disabled' : ''}>×</button></div>`).join('') + '<p class="hint">Each step: solvent, then mL to add.</p>';
+    $('gradient').querySelectorAll('[data-gs]').forEach(s => s.onchange = () => { const p = C.SOLVENT_PRESETS.find(x => x.id === s.value); if (p) st.gradient[+s.dataset.gs].parts = Object.assign({}, p.parts); colCache = null; changedCol(); });
+    $('gradient').querySelectorAll('[data-gm]').forEach(s => s.onchange = () => { st.gradient[+s.dataset.gm].mL = Math.max(5, +s.value || 5); colCache = null; changedCol(); });
+    $('gradient').querySelectorAll('[data-gr]').forEach(b => b.onclick = () => { st.gradient.splice(+b.dataset.gr, 1); colCache = null; changedCol(); });
+    $('flowVal').textContent = fmt(st.flow, 1) + ' mL/min'; $('fracVal').textContent = st.fracSize + ' mL';
+  }
+  function changedCol() { st.colV = 0; buildGradient(); drawPlate(); renderTab(); }
+  function buildPickers() {
+    const ids = [...new Set(st.lanes.flatMap(l => l.comps))];
+    const opt = (sel) => ids.map(id => `<option value="${id}" ${id === sel ? 'selected' : ''}>${esc(st.teacher.hideNames || st.lanes.some(l => l.hidden && l.comps.includes(id) && !st.lanes.some(k => !k.hidden && k.comps.includes(id))) ? 'Compound ' + (ids.indexOf(id) + 1) : MOL[id].name)}</option>`).join('');
+    $('zoomA').innerHTML = opt(st.zoomA); $('zoomB').innerHTML = '<option value="">(none)</option>' + opt(st.zoomB);
+    $('molPick').innerHTML = opt(st.sel ? st.sel.id : st.zoomA); $('whyPick').innerHTML = opt(st.sel ? st.sel.id : st.zoomA);
+  }
+  function changed(lanes) { st.t = 0; st.colV = 0; st.running = false; $('run').textContent = '▶ Develop'; colCache = null; if (lanes) { buildLanes(); buildPickers(); } buildSolvents(); compute(); refreshMobileInfo(); bubbleInit(); drawPlate(); renderTab(); renderPredict(); checkChallenge(); }
+
+  // ---------------- tabs ----------------
+  let activeTab = 'zoom';
+  function renderTab() {
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === activeTab));
+    ['zoom', 'molecule', 'why', 'data'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== activeTab));
+    if (activeTab === 'molecule') renderMol(); if (activeTab === 'why') renderWhy(); if (activeTab === 'data') renderData();
+  }
+
+  // ---------------- modals ----------------
+  function modal(html) { $('modalBody').innerHTML = html; $('modal').classList.remove('hidden'); }
+  function accuracy() {
+    const V = C.VALIDATION; if (!V) return modal('<p>No validation report found. Run node validation/validate.js.</p>');
+    let h = `<h2>How well does the model match published data?</h2><p>The model is tested against typical teaching-lab results from lab manuals and textbooks every time it changes. These checks are rerun with <code>node validation/validate.js</code>.</p>
+      <div class="kv"><span>Rf within tolerance</span><b>${V.summary.values}</b><span>Elution order correct</span><b>${V.summary.orders}</b><span>Trend direction correct</span><b>${V.summary.trends}</b><span>Mean Rf error</span><b>± ${V.summary.meanAbsErr}</b></div>
+      <p class="hint">Rf in real labs varies by about ±0.05 to 0.1 with plate brand, humidity and chamber saturation, so the tolerances are set at that level. Misses are listed honestly below.</p>
+      <h3>Rf values</h3><table><tr><th>Phase</th><th>Solvent</th><th>Compound</th><th>Reference</th><th>Model</th><th></th></tr>${V.values.map(v => `<tr><td>${v.phase}</td><td>${esc(v.solvent)}</td><td>${esc(v.compound)}</td><td>${v.ref} ± ${v.tol}</td><td>${fmt(v.model)}</td><td>${v.pass ? '<span class="pass">✓</span>' : '<span class="fail">miss</span>'}</td></tr>`).join('')}</table>
+      <h3>Elution order</h3><table>${V.orders.map(o => `<tr><td>${o.phase}</td><td>${esc(o.solvent)}</td><td>${o.order.map(esc).join(' &gt; ')}</td><td>${o.pass ? '<span class="pass">✓</span>' : '<span class="fail">miss</span>'}</td></tr>`).join('')}</table>
+      <h3>Trends</h3><table>${V.trends.map(t => `<tr><td>${esc(t.label)}</td><td>${t.before} → ${t.after}</td><td>${t.pass ? '<span class="pass">✓</span>' : '<span class="fail">miss</span>'}</td></tr>`).join('')}</table>`;
+    modal(h);
+  }
+  function howItWorks() {
+    modal(`<h2>How the predictions are made</h2>
+      <p><b>Rf is the fraction of time a molecule spends moving.</b> Every molecule constantly sticks to the stationary phase and lets go. If it spends 40% of its time in the moving solvent, it travels 40% as far as the solvent front: Rf = 0.40. The model calculates the ratio of stuck time to moving time (k), and Rf = 1/(1 + k).</p>
+      <p><b>Molecules are described by five published numbers, not one "polarity".</b> Abraham's solvation descriptors measure London dispersion/polarizability (E), dipolarity (S), H-bond donating (A), H-bond accepting (B) and size (V). These come from thousands of measured partition experiments. That is why caffeine (big dipole, no O-H) and acetaminophen (two O-H/N-H donors) behave differently.</p>
+      <p><b>Solvents are described by measured properties too:</b> Kamlet-Taft dipolarity (π*), H-bond donating (α) and accepting (β), the Hildebrand cohesive energy, and Snyder's eluent strength on silica and alumina. Mixtures use Snyder's equation, where the more polar solvent crowds onto the surface first. That is why a little acetone has a big effect.</p>
+      <p><b>Each stationary phase uses the model chemists use for it:</b> competitive adsorption for silica and alumina, the Abraham solvation-parameter model for C18, and partition into bound water plus dye stacking and charge screening for paper.</p>
+      <p><b>Development time</b> follows the Washburn equation: the front distance squared grows with time, scaled by the solvent's surface tension over its viscosity. That is why the front slows down as it climbs.</p>
+      <p><b>Honest limits:</b> large natural pigments and food dyes have no published descriptors, so theirs are estimated from structure (marked "est."). A few coefficients were fitted so the model reproduces published teaching-lab results; see Model accuracy. Absolute Rf values are approximate; orders and trends are the reliable part, just as in a real lab.</p>
+      <p class="hint">Data sources: Abraham et al. solvation descriptor compilations; Marcus, Chem. Soc. Rev. 1993 (Kamlet-Taft); Snyder, Principles of Adsorption Chromatography; Fauchère & Pliska 1983 (amino acid hydrophobicity); CRC Handbook (physical properties); CHEM21 solvent guide (green scores).</p>`);
+  }
+  function teacher() {
+    const T = st.teacher;
+    const code = encodeSetup();
+    modal(`<h2>Teacher controls</h2>
+      <label class="chk"><input type="checkbox" id="tHide" ${T.hideNames ? 'checked' : ''}> Hide all compound names (students see Sample A, B, ...)</label>
+      <label class="chk"><input type="checkbox" id="tLock" ${T.lockMode ? 'checked' : ''}> Lock the mode at <b>${st.mode}</b></label>
+      <div class="row"><span>Measurement scatter (Rf SD)</span><input type="range" id="tNoise" min="0" max="0.05" step="0.005" value="${T.noise}"><b id="tNoiseV">${fmt(T.noise, 3)}</b></div>
+      <p class="hint">With scatter on, each data set number gives its own realistic, reproducible data. Give each student a different number.</p>
+      <h3>Challenge</h3>
+      <div class="row"><span>Lane</span><select id="tChLane"><option value="">no challenge</option>${st.lanes.map((l, i) => `<option value="${i}" ${T.challenge && T.challenge.lane === i ? 'selected' : ''}>${esc(l.label)}</option>`).join('')}</select><span>min ΔRf</span><input type="number" id="tChMin" step="0.05" value="${T.challenge ? T.challenge.min : 0.15}" style="width:70px"></div>
+      <h3>Share this exact setup</h3>
+      <p class="hint">Copy this code to students. They paste it here, or open the app with it after #s= in the address.</p>
+      <textarea id="tCode" style="width:100%;height:70px">${code}</textarea>
+      <div class="row2"><button id="tCopy">Copy code</button><button id="tLoad">Load pasted code</button></div>
+      <p class="hint" id="tMsg"></p>`);
+    $('tHide').onchange = (e) => { T.hideNames = e.target.checked; buildAll(); };
+    $('tLock').onchange = (e) => { T.lockMode = e.target.checked; };
+    $('tNoise').oninput = (e) => { T.noise = +e.target.value; $('tNoiseV').textContent = fmt(T.noise, 3); compute(); drawPlate(); };
+    const ch = () => { const v = $('tChLane').value; T.challenge = v === '' ? null : { lane: +v, min: +$('tChMin').value || 0.15 }; checkChallenge(); };
+    $('tChLane').onchange = ch; $('tChMin').onchange = ch;
+    $('tCopy').onclick = () => { const ta = $('tCode'); ta.value = encodeSetup(); ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (e) { document.execCommand('copy'); } $('tMsg').textContent = 'Copied.'; };
+    $('tLoad').onclick = () => { try { decodeSetup($('tCode').value.trim()); $('tMsg').textContent = 'Loaded.'; } catch (e) { $('tMsg').textContent = 'That code did not load.'; } };
+  }
+  function encodeSetup() {
+    const o = { m: st.mode, e: st.expId, te: st.tech, p: st.phase, s: st.parts, n: st.salt, l: st.lanes, st: st.stain, g: st.gradient, T: st.teacher, w: [st.unsat, st.lowline, st.overload] };
+    return btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+  }
+  function decodeSetup(code) {
+    const o = JSON.parse(decodeURIComponent(escape(atob(code))));
+    Object.assign(st, { mode: o.m, expId: o.e, tech: o.te, phase: o.p, parts: o.s, salt: o.n, lanes: o.l, stain: o.st, gradient: o.g || [], teacher: Object.assign(st.teacher, o.T || {}) });
+    [st.unsat, st.lowline, st.overload] = o.w || [false, false, false];
+    $('unsat').checked = st.unsat; $('lowline').checked = st.lowline; $('overload').checked = st.overload;
+    st.t = 0; st.colV = 0; setMode(st.mode, true);
+  }
+
+  // ---------------- wire events ----------------
+  document.querySelectorAll('[data-setmode]').forEach(b => b.onclick = () => setMode(b.dataset.setmode));
+  $('experiment').onchange = (e) => loadExperiment(e.target.value);
+  document.querySelectorAll('#technique button').forEach(b => b.onclick = () => {
+    const t = b.dataset.tech; if (t === st.tech) return; st.tech = t;
+    if (t === 'paper') { st.phase = 'paper'; if (!st.parts.water) { st.parts = { water: 100 }; st.salt = 0.1; } }
+    else if (st.phase === 'paper') { st.phase = 'silica'; st.parts = { hexane: 80, etoac: 20 }; st.salt = 0; }
+    if (t === 'column') { st.lanes = [{ label: 'Mixture', comps: [...new Set(st.lanes.flatMap(l => l.comps))].slice(0, 5), amount: 1 }]; st.gradient = [{ parts: Object.assign({}, st.parts), mL: 120 }]; st.stain = 'visible'; }
+    st.t = 0; st.colV = 0; buildAll();
+  });
+  $('phase').onchange = (e) => { st.phase = e.target.value; if (st.phase === 'c18') st.parts = { methanol: 80, water: 20 }; else if (st.parts.water && st.tech !== 'paper') st.parts = { hexane: 80, etoac: 20 }; buildAll(); changed(); };
+  $('solventPreset').onchange = (e) => { const p = C.SOLVENT_PRESETS.find(x => x.id === e.target.value); if (!p) return; st.parts = Object.assign({}, p.parts); if (p.salt != null) st.salt = p.salt; changed(); };
+  $('salt').oninput = (e) => { st.salt = +e.target.value; $('saltVal').textContent = fmt(st.salt, 1) + '%'; st.t = 0; compute(); refreshMobileInfo(); bubbleInit(); drawPlate(); renderTab(); };
+  $('addLane').onclick = () => { st.lanes.push({ label: 'Lane ' + (st.lanes.length + 1), comps: [], amount: 1 }); buildLanes(); };
+  ['unsat', 'lowline', 'overload'].forEach(id => $(id).onchange = (e) => { st[id] = e.target.checked; changed(); });
+  $('run').onclick = () => {
+    if (st.running) return;
+    if (st.tech === 'column') { if (st.colV >= colTotal()) st.colV = 0; }
+    else if (st.t >= geo().tEnd * 0.999) st.t = 0;
+    if (st.lanes.every(l => !l.comps.length)) return;
+    st.running = true; $('run').textContent = 'Developing…';
+  };
+  $('pause').onclick = () => stop();
+  $('reset').onclick = () => { stop(); st.t = 0; st.colV = 0; st.marks = []; drawPlate(); renderTab(); renderPredict(); };
+  $('speed').onchange = (e) => st.speed = +e.target.value;
+  $('scrub').oninput = (e) => { stop(); const f = +e.target.value / 1000; if (st.tech === 'column') st.colV = f * colTotal(); else st.t = f * geo().tEnd; drawPlate(); if (activeTab === 'data') renderData(); if (f >= 0.999) onDone(); };
+  $('stain').onchange = (e) => { st.stain = e.target.value; drawPlate(); renderTab(); };
+  $('ruler').onchange = () => drawPlate();
+  $('predict').onchange = (e) => { st.predict = e.target.checked; renderPredict(); drawPlate(); };
+  $('flow').oninput = (e) => { st.flow = +e.target.value; $('flowVal').textContent = fmt(st.flow, 1) + ' mL/min'; colCache = null; drawPlate(); };
+  $('fracSize').oninput = (e) => { st.fracSize = +e.target.value; $('fracVal').textContent = st.fracSize + ' mL'; colCache = null; drawPlate(); };
+  $('addStep').onclick = () => { st.gradient.push({ parts: { hexane: 50, etoac: 50 }, mL: 50 }); colCache = null; changedCol(); };
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { activeTab = b.dataset.tab; renderTab(); });
+  $('zoomA').onchange = (e) => { st.zoomA = e.target.value; bubbleInit(); };
+  $('zoomB').onchange = (e) => { st.zoomB = e.target.value || null; bubbleInit(); };
+  $('molPick').onchange = renderMol; $('whyPick').onchange = renderWhy;
+  $('csv').onclick = csv; $('saveRun').onclick = saveRun;
+  $('btnAccuracy').onclick = accuracy; $('btnTeacher').onclick = teacher; $('howLink').onclick = (e) => { e.preventDefault(); howItWorks(); };
+  $('modalX').onclick = () => $('modal').classList.add('hidden');
+  $('modal').onclick = (e) => { if (e.target.id === 'modal') $('modal').classList.add('hidden'); };
+  cv.onclick = (e) => {
+    if (!view) return; const rect = cv.getBoundingClientRect(); const x = e.clientX - rect.left, y = e.clientY - rect.top;
+    if ($('ruler').checked) { const cm = (view.pyb - y) / view.s; if (cm > 0 && cm < view.g.len) { st.marks.push(cm); if (st.marks.length > 8) st.marks.shift(); drawPlate(); } return; }
+    let best = null, bd = 1e9;
+    for (const p of view.spots) { const d = Math.hypot(view.X(p.x) - x, view.Y(p.y) - y); if (d < bd) { bd = d; best = p; } }
+    if (best && bd < 40) {
+      st.sel = { li: best.li, id: best.s.id };
+      if (st.zoomA !== best.s.id) { st.zoomB = st.zoomA; st.zoomA = best.s.id; }
+      buildPickers(); bubbleInit(); drawPlate(); renderTab();
+    }
+  };
+  window.addEventListener('resize', () => drawPlate());
+
+  // ---------------- start ----------------
+  buildExperimentList();
+  const saved = store.get('state');
+  const hash = location.hash.match(/s=([^&]+)/);
+  if (hash) { try { buildExperimentList(); loadExperiment('dyes'); decodeSetup(decodeURIComponent(hash[1])); } catch (e) { loadExperiment('dyes'); } }
+  else { if (saved && saved.mode) { st.mode = saved.mode; document.body.dataset.mode = st.mode; document.querySelectorAll('[data-setmode]').forEach(b => b.classList.toggle('on', b.dataset.setmode === st.mode)); buildExperimentList(); }
+    const ok = saved && C.EXPERIMENTS.some(e => e.id === saved.expId && (e.levels === 'all' || LEVEL[st.mode] >= LEVEL[e.levels]));
+    loadExperiment(ok ? saved.expId : 'dyes'); }
+  requestAnimationFrame(tick);
+})();
+
+</script>
+</body>
+</html>

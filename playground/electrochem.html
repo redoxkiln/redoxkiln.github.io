@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Electrochemistry · Chem Lab Playground</title>
+<style>
+/* Chem Lab Playground shared look (all apps after chromatography). */
+:root{--bg:#f4f1ea;--panel:#fffdf8;--ink:#1d2430;--muted:#6b7280;--line:#e2ddd2;--acc:#0f6e6e;--acc2:#c2571a;--soft:#e9f3f2;--warn:#b45309;font-size:15px}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
+button.small{padding:4px 10px;font-size:.87rem}
+button:disabled{opacity:.5;cursor:default}
+select{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:100%}
+input[type=number]{border:1px solid var(--line);border-radius:6px;padding:5px;width:90px}
+.top{display:flex;align-items:center;gap:20px;padding:10px 18px;background:#14323a;color:#fff}
+.brand{display:flex;gap:10px;align-items:center;color:#fff;text-decoration:none}.brand small{display:block;opacity:.75;font-size:.8rem}
+.logo{font-size:1.6rem}
+.modes{display:flex;background:#0d252b;border-radius:10px;padding:3px;margin-left:auto}
+.modes button{background:transparent;border:0;color:#cfe;padding:6px 16px}
+.modes button.on{background:#fff;color:#14323a;font-weight:600}
+.topbtns{display:flex;gap:8px}.topbtns button{background:transparent;color:#fff;border-color:#3b5a62}
+.layout{display:grid;grid-template-columns:320px 1fr 390px;gap:12px;padding:12px;min-height:calc(100vh - 56px)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;overflow:auto;max-height:calc(100vh - 80px)}
+.panel section{margin-bottom:16px}
+.lbl{display:block;font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:6px 0 4px}
+.intro{font-size:.9rem;line-height:1.35;margin:6px 0 0}
+.hint{font-size:.82rem;color:var(--muted);margin:4px 0}
+.seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{flex:1}.seg button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}.row input[type=range]{flex:1}.row b{min-width:64px;text-align:right;font-size:.85rem}.row>span:first-child{min-width:92px;font-size:.88rem}
+.row2{display:flex;gap:6px;margin:6px 0}.row2>*{flex:1}
+.chk{display:block;font-size:.88rem;margin:4px 0}
+.stage{display:flex;flex-direction:column;gap:8px;min-width:0}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.toolbar select{width:auto}.toolbar .sp{flex:1}
+.clock{font-variant-numeric:tabular-nums;font-weight:600;min-width:48px}
+.canvaswrap{flex:1;background:radial-gradient(circle at 50% 30%,#fff,#ebe6db);border:1px solid var(--line);border-radius:12px;min-height:440px;position:relative;overflow:hidden}
+.canvaswrap canvas{display:block;width:100%;height:100%}
+.chartwrap{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px}
+.chartwrap canvas{display:block;width:100%}
+.foot{font-size:.78rem;color:var(--muted);margin:0 4px}
+.tabs{display:flex;gap:4px;margin-bottom:10px;flex-wrap:wrap}.tabs button{flex:1;padding:6px 4px;font-size:.88rem}.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.tab canvas{width:100%;height:auto;background:#fbfaf6;border:1px solid var(--line);border-radius:10px}
+.stat{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dashed var(--line);font-size:.88rem}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:.86rem;margin:8px 0}.kv span{color:var(--muted)}
+.note{background:#fff7e6;border-left:3px solid var(--acc2);padding:6px 8px;font-size:.85rem;margin:8px 0;border-radius:4px}
+.warnbox{background:#fdecea;border-left:3px solid #b91c1c;padding:6px 8px;font-size:.85rem;margin:8px 0;border-radius:4px}
+.est{font-size:.7rem;color:var(--warn);margin-left:3px}
+.whyrow{display:grid;grid-template-columns:1fr 110px 54px;gap:6px;align-items:center;font-size:.82rem;margin:4px 0}
+.whybar{height:12px;background:#f1efe9;position:relative;border-radius:3px}
+.whybar i{position:absolute;top:0;height:100%;border-radius:3px}
+.whybar:after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;border-left:1px solid #999}
+.big{font-size:1.35rem;font-weight:700;margin:8px 0}
+table{border-collapse:collapse;width:100%;font-size:.84rem}th,td{padding:4px 5px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted);font-weight:600}
+td i.sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;border:1px solid #0002}
+.modal{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:20}
+.modal .box{background:#fff;border-radius:14px;max-width:900px;width:92vw;max-height:88vh;overflow:auto;padding:22px;position:relative}
+.modal .x{position:absolute;right:12px;top:10px;border:0;font-size:1.4rem}
+.hidden{display:none!important}
+.pass{color:#15803d;font-weight:600}.fail{color:#b91c1c;font-weight:600}
+.pill{display:inline-block;font-size:.75rem;padding:1px 8px;border-radius:9px;background:var(--soft);margin:2px}
+body[data-mode=explore] [data-min=investigate],body[data-mode=explore] [data-min=research],body[data-mode=investigate] [data-min=research]{display:none!important}
+body[data-mode=investigate] [data-max=explore],body[data-mode=research] [data-max=explore]{display:none!important}
+@media (max-width:1200px){.layout{grid-template-columns:300px 1fr}.panel.right{grid-column:1/-1;max-height:none}}
+@media (max-width:800px){.layout{grid-template-columns:1fr}.panel{max-height:none}}
+
+</style>
+</head>
+<body data-mode="explore">
+<header class="top">
+  <a class="brand" href="index.html"><span class="logo">⚗</span><div><b>Chem Lab Playground</b><small>Electrochemistry</small></div></a>
+  <div class="modes"><button data-setmode="explore" class="on">Explore</button><button data-setmode="investigate">Investigate</button><button data-setmode="research">Research</button></div>
+  <div class="topbtns"><button id="btnAccuracy">Model accuracy</button><button id="btnTeacher">Teacher</button></div>
+</header>
+<main class="layout">
+  <aside class="panel left">
+    <section><label class="lbl">Cell type</label><div class="seg" id="kind"><button data-kind="galvanic">Battery (galvanic)</button><button data-kind="electrolytic">Electrolysis</button></div></section>
+    <section><label class="lbl">Experiment</label><select id="experiment"></select><p id="intro" class="intro"></p></section>
+    <div id="galSec">
+      <section><label class="lbl">Left half-cell</label><select id="hL"></select><div class="row"><span>[ion]</span><input type="range" id="cL" min="-3" max="0.3" step="0.1"><b id="cLV"></b></div></section>
+      <section><label class="lbl">Right half-cell</label><select id="hR"></select><div class="row"><span>[ion]</span><input type="range" id="cR" min="-3" max="0.3" step="0.1"><b id="cRV"></b></div></section>
+      <section><label class="lbl">Connections</label>
+        <div class="row"><span>Salt bridge</span><select id="bridge"><option value="kno3">KNO₃ salt bridge</option><option value="porous">Porous cup</option><option value="none">No bridge</option></select></div>
+        <div class="row"><span>Connected to</span><select id="load"><option value="meter">Voltmeter only (no current)</option><option value="bulb">Small bulb (10 Ω)</option><option value="motor">Motor (2 Ω)</option><option value="short">Wire (0.1 Ω)</option></select></div>
+      </section>
+    </div>
+    <div id="elSec" class="hidden">
+      <section><label class="lbl">Electrolyte</label><select id="elec"></select><div class="row"><span>Concentration</span><input type="range" id="eC" min="-2.5" max="0.75" step="0.05"><b id="eCV"></b></div></section>
+      <section><label class="lbl">Electrodes</label><div class="row"><span>Anode (+)</span><select id="anode"></select></div><div class="row"><span>Cathode (−)</span><select id="cathode"></select></div></section>
+      <section><label class="lbl">Power supply</label><div class="row"><span>Voltage</span><input type="range" id="volt" min="0" max="12" step="0.1"><b id="voltV"></b></div></section>
+    </div>
+    <section data-min="investigate"><div class="row"><span>Temperature</span><input type="range" id="temp" min="0" max="80" step="5"><b id="tempV"></b></div></section>
+  </aside>
+  <section class="stage">
+    <div class="toolbar"><button id="run" class="primary">▶ Run</button><button id="pause">❚❚</button><button id="reset">↺ Reset</button><label>Speed <select id="speed"><option value="60">1 min/s</option><option value="600" selected>10 min/s</option><option value="3600">1 h/s</option></select></label><span class="clock" id="clock">0:00</span><span class="sp"></span><span id="status" class="hint"></span></div>
+    <div class="canvaswrap"><canvas id="rig"></canvas></div>
+    <div class="row2"><div class="chartwrap"><canvas id="chart"></canvas></div><div class="chartwrap"><canvas id="chart2"></canvas></div></div>
+    <p class="foot">Predicted from published standard reduction potentials, the Nernst equation and Faraday's law. Model-predicted, not measured. <a href="#" id="howLink">How it works</a></p>
+  </section>
+  <aside class="panel right">
+    <div class="tabs"><button data-tab="cell" class="on">The cell</button><button data-tab="why">Why?</button><button data-tab="table">E° table</button><button data-tab="data">Data</button></div>
+    <div class="tab" id="tab-cell"><div id="cellInfo"></div></div>
+    <div class="tab hidden" id="tab-why"><div id="why"></div></div>
+    <div class="tab hidden" id="tab-table"><div id="etable"></div></div>
+    <div class="tab hidden" id="tab-data"><div id="dataT"></div><button id="csv" class="small">Download CSV</button></div>
+  </aside>
+</main>
+<script>
+/* Chem Lab Playground - shared chemistry helpers. */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  // Atomic masses and McGowan characteristic volume contributions (cm3/mol, Abraham & McGowan 1987).
+  const ATOM = {
+    H: [1.008, 8.71], C: [12.011, 16.35], N: [14.007, 14.39], O: [15.999, 12.43], F: [18.998, 10.48],
+    S: [32.06, 22.91], P: [30.974, 24.87], Cl: [35.45, 20.95], Br: [79.904, 26.21], I: [126.90, 34.53],
+    Na: [22.99, 32.0], Mg: [24.305, 30.0], Fe: [55.845, 31.0]
+  };
+  CLP.parseFormula = function (f) {
+    const out = {}; const re = /([A-Z][a-z]?)(\d*)/g; let m;
+    while ((m = re.exec(f))) { if (!m[1]) continue; out[m[1]] = (out[m[1]] || 0) + (m[2] ? +m[2] : 1); }
+    return out;
+  };
+  CLP.molarMass = function (f) {
+    const a = CLP.parseFormula(f); let s = 0;
+    for (const k in a) s += (ATOM[k] ? ATOM[k][0] : 0) * a[k];
+    return s;
+  };
+  // McGowan volume V in units of cm3/mol / 100. Bonds = atoms - 1 + rings.
+  CLP.mcgowanV = function (f, rings) {
+    const a = CLP.parseFormula(f); let s = 0, n = 0;
+    for (const k in a) { s += (ATOM[k] ? ATOM[k][1] : 20) * a[k]; n += a[k]; }
+    const bonds = n - 1 + (rings || 0);
+    return (s - 6.56 * bonds) / 100;
+  };
+  CLP.clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  CLP.round = (x, d) => { const p = Math.pow(10, d || 0); return Math.round(x * p) / p; };
+  // Seeded random so a teacher-set noise level gives every student a reproducible, different data set.
+  CLP.rng = function (seed) {
+    let s = (seed >>> 0) || 1;
+    return function () { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  };
+  CLP.gauss = function (r) { let u = 0, v = 0; while (!u) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+/* Chem Lab Playground shared UI kit: modes, tabs, modals, teacher panel, accuracy report, charts, CSV. */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  const UI = CLP.UI = {};
+  UI.$ = (id) => document.getElementById(id);
+  UI.esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  UI.fmt = (x, d) => (x == null || isNaN(x)) ? '' : (+x).toFixed(d == null ? 2 : d);
+  UI.sig = (x, n) => { if (x == null || isNaN(x)) return ''; if (x === 0) return '0'; const a = Math.abs(x); if (a >= 1e4 || a < 1e-3) return x.toExponential(n - 1); return (+x.toPrecision(n)).toString(); };
+  UI.LEVEL = { explore: 0, investigate: 1, research: 2 };
+  UI.store = (app) => ({
+    get(k) { try { return JSON.parse(localStorage.getItem('clp-' + app + '-' + k)); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem('clp-' + app + '-' + k, JSON.stringify(v)); } catch (e) { } }
+  });
+
+  // ---------- modal ----------
+  UI.modal = function (html) {
+    let m = UI.$('modal');
+    if (!m) { m = document.createElement('div'); m.id = 'modal'; m.className = 'modal hidden'; m.innerHTML = '<div class="box"><button class="x" id="modalX">×</button><div id="modalBody"></div></div>'; document.body.appendChild(m);
+      m.onclick = (e) => { if (e.target === m) m.classList.add('hidden'); }; UI.$('modalX').onclick = () => m.classList.add('hidden'); }
+    UI.$('modalBody').innerHTML = html; m.classList.remove('hidden');
+  };
+
+  // ---------- app shell: modes, teacher, accuracy ----------
+  UI.init = function (opt) {
+    const store = UI.store(opt.app);
+    const ctx = { mode: 'explore', teacher: { lockMode: false, noise: 0, hideNames: false }, dataSet: 1, store };
+    function setMode(m, force, silent) {
+      if (ctx.teacher.lockMode && !force) return;
+      ctx.mode = m; document.body.dataset.mode = m;
+      document.querySelectorAll('[data-setmode]').forEach(b => b.classList.toggle('on', b.dataset.setmode === m));
+      store.set('mode', m); if (!silent) opt.onMode && opt.onMode(m);
+    }
+    ctx.setMode = setMode;
+    document.querySelectorAll('[data-setmode]').forEach(b => b.onclick = () => setMode(b.dataset.setmode));
+    const acc = UI.$('btnAccuracy'); if (acc) acc.onclick = () => UI.accuracy(opt.app, opt.accuracyIntro);
+    const how = UI.$('howLink'); if (how) how.onclick = (e) => { e.preventDefault(); UI.modal(opt.howItWorks); };
+    const tb = UI.$('btnTeacher'); if (tb) tb.onclick = () => UI.teacher(ctx, opt);
+    // tabs
+    document.querySelectorAll('.tabs').forEach(tabs => {
+      tabs.querySelectorAll('button[data-tab]').forEach(b => b.onclick = () => { ctx.tab = b.dataset.tab; UI.showTab(tabs, ctx.tab); opt.onTab && opt.onTab(ctx.tab); });
+    });
+    const hash = location.hash.match(/s=([^&]+)/);
+    const saved = store.get('mode');
+    if (hash && opt.setSetup) {
+      try { const o = UI.decode(decodeURIComponent(hash[1])); Object.assign(ctx.teacher, o.T || {}); ctx.mode = o.m || 'explore'; setTimeout(() => { opt.setSetup(o.s); setMode(ctx.mode, true); }, 0); }
+      catch (e) { setMode(saved || 'explore', true, true); }
+    } else setMode(saved || 'explore', true, true);
+    return ctx;
+  };
+  UI.showTab = function (tabs, t) {
+    tabs.querySelectorAll('button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+    tabs.querySelectorAll('button[data-tab]').forEach(b => { const el = UI.$('tab-' + b.dataset.tab); if (el) el.classList.toggle('hidden', b.dataset.tab !== t); });
+  };
+  UI.encode = (o) => btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+  UI.decode = (s) => JSON.parse(decodeURIComponent(escape(atob(s))));
+
+  UI.teacher = function (ctx, opt) {
+    const T = ctx.teacher; const code = () => UI.encode({ m: ctx.mode, T, s: opt.getSetup ? opt.getSetup() : null });
+    UI.modal(`<h2>Teacher controls</h2>
+      <label class="chk"><input type="checkbox" id="tLock" ${T.lockMode ? 'checked' : ''}> Lock the mode at <b>${ctx.mode}</b></label>
+      ${opt.hideNames ? `<label class="chk"><input type="checkbox" id="tHide" ${T.hideNames ? 'checked' : ''}> Hide the identity of samples (students see Unknown A, B, ...)</label>` : ''}
+      <div class="row"><span>Measurement scatter</span><input type="range" id="tNoise" min="0" max="3" step="0.25" value="${T.noise}"><b id="tNoiseV">${T.noise ? T.noise + '×' : 'off'}</b></div>
+      <p class="hint">Scatter adds realistic instrument noise. Give each student a different data set number for their own reproducible data.</p>
+      <div class="row"><span>Data set #</span><input type="number" id="tSid" value="${ctx.dataSet}"></div>
+      ${opt.teacherExtra ? opt.teacherExtra() : ''}
+      <h3>Share this exact setup</h3>
+      <p class="hint">Copy the code to students, or add it after #s= at the end of the address.</p>
+      <textarea id="tCode" style="width:100%;height:64px">${code()}</textarea>
+      <div class="row2"><button id="tCopy">Copy code</button><button id="tLoad">Load pasted code</button></div><p class="hint" id="tMsg"></p>`);
+    UI.$('tLock').onchange = (e) => { T.lockMode = e.target.checked; };
+    const h = UI.$('tHide'); if (h) h.onchange = (e) => { T.hideNames = e.target.checked; opt.onTeacher && opt.onTeacher(); };
+    UI.$('tNoise').oninput = (e) => { T.noise = +e.target.value; UI.$('tNoiseV').textContent = T.noise ? T.noise + '×' : 'off'; opt.onTeacher && opt.onTeacher(); };
+    UI.$('tSid').onchange = (e) => { ctx.dataSet = +e.target.value || 1; opt.onTeacher && opt.onTeacher(); };
+    opt.teacherWire && opt.teacherWire();
+    UI.$('tCopy').onclick = () => { const ta = UI.$('tCode'); ta.value = code(); ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (e) { document.execCommand('copy'); } UI.$('tMsg').textContent = 'Copied.'; };
+    UI.$('tLoad').onclick = () => { try { const o = UI.decode(UI.$('tCode').value.trim()); Object.assign(T, o.T || {}); opt.setSetup && opt.setSetup(o.s); ctx.setMode(o.m || ctx.mode, true); UI.$('tMsg').textContent = 'Loaded.'; } catch (e) { UI.$('tMsg').textContent = 'That code did not load.'; } };
+  };
+
+  UI.accuracy = function (app, intro) {
+    const V = (CLP.VALIDATION_APPS || {})[app];
+    if (!V) return UI.modal('<p>No validation report found. Run <code>node validation/run-all.js</code>.</p>');
+    let h = `<h2>How well does the model match published data?</h2><p>${intro || 'The model is tested against published values every time it changes.'} Rerun with <code>node validation/run-all.js</code>.</p><div class="kv">`;
+    for (const k in V.summary) h += `<span>${UI.esc(k)}</span><b>${UI.esc(V.summary[k])}</b>`;
+    h += '</div>';
+    for (const t of V.tables) {
+      h += `<h3>${UI.esc(t.title)}</h3><table><tr>${t.cols.map(c => `<th>${UI.esc(c)}</th>`).join('')}<th></th></tr>`;
+      for (const r of t.rows) h += `<tr>${r.cells.map(c => `<td>${UI.esc(c)}</td>`).join('')}<td>${r.pass ? '<span class="pass">✓</span>' : '<span class="fail">miss</span>'}</td></tr>`;
+      h += '</table>';
+    }
+    UI.modal(h);
+  };
+
+  // ---------- noise ----------
+  UI.noiseRng = function (ctx, salt) { return CLP.rng(1000 + (+ctx.dataSet || 1) * 7919 + (salt || 0) * 104729); };
+
+  // ---------- charts ----------
+  UI.linfit = function (pts) {
+    const n = pts.length; if (n < 2) return null; let sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0;
+    for (const [x, y] of pts) { sx += x; sy += y; sxx += x * x; sxy += x * y; syy += y * y; }
+    const m = (n * sxy - sx * sy) / (n * sxx - sx * sx), b = (sy - m * sx) / n;
+    const ssr = pts.reduce((s, [x, y]) => s + Math.pow(y - (m * x + b), 2), 0), sst = syy - sy * sy / n;
+    return { m, b, r2: sst > 0 ? 1 - ssr / sst : 1 };
+  };
+  function niceStep(span, n) { const raw = span / n; const p = Math.pow(10, Math.floor(Math.log10(raw))); const f = raw / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
+  UI.chart = function (cv, o) {
+    const dpr = window.devicePixelRatio || 1; const W = Math.max(260, cv.clientWidth || cv.parentElement.clientWidth || 400), H = o.height || 260;
+    cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, W, H); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+    const pad = { l: 58, r: 14, t: o.title ? 26 : 12, b: 40 };
+    const all = o.series.flatMap(s => s.points || []).filter(p => isFinite(p[0]) && isFinite(p[1]));
+    let xmin = o.xmin != null ? o.xmin : Math.min(...all.map(p => p[0]), 0), xmax = o.xmax != null ? o.xmax : Math.max(...all.map(p => p[0]), 1);
+    let ymin = o.ymin != null ? o.ymin : Math.min(...all.map(p => p[1])), ymax = o.ymax != null ? o.ymax : Math.max(...all.map(p => p[1]));
+    if (!all.length) { ymin = 0; ymax = 1; }
+    if (o.ymin == null && o.ymax == null) { const sp = (ymax - ymin) || Math.abs(ymax) || 1; ymin -= sp * 0.05; ymax += sp * 0.08; }
+    else if (o.ymax == null) { const sp = (ymax - ymin) || Math.abs(ymax) || 1; ymax += sp * 0.08; }
+    if (xmax === xmin) xmax = xmin + 1; if (ymax === ymin) ymax = ymin + 1;
+    const X = (x) => pad.l + (x - xmin) / (xmax - xmin) * (W - pad.l - pad.r), Y = (y) => H - pad.b - (y - ymin) / (ymax - ymin) * (H - pad.t - pad.b);
+    c.strokeStyle = '#e5e1d8'; c.fillStyle = '#666'; c.font = '11px Segoe UI, sans-serif'; c.lineWidth = 1;
+    const xs = niceStep(xmax - xmin, 6), ys = niceStep(ymax - ymin, 5);
+    c.textAlign = 'center';
+    for (let x = Math.ceil(xmin / xs) * xs; x <= xmax + 1e-9; x += xs) { c.beginPath(); c.moveTo(X(x), pad.t); c.lineTo(X(x), H - pad.b); c.stroke(); c.fillText(+x.toPrecision(6) + '', X(x), H - pad.b + 14); }
+    c.textAlign = 'right';
+    for (let y = Math.ceil(ymin / ys) * ys; y <= ymax + 1e-9; y += ys) { c.beginPath(); c.moveTo(pad.l, Y(y)); c.lineTo(W - pad.r, Y(y)); c.stroke(); c.fillText(UI.sig(+y.toPrecision(6), 4), pad.l - 5, Y(y) + 4); }
+    c.strokeStyle = '#999'; c.strokeRect(pad.l, pad.t, W - pad.l - pad.r, H - pad.t - pad.b);
+    c.fillStyle = '#333'; c.textAlign = 'center'; c.font = '12px Segoe UI, sans-serif';
+    if (o.xlabel) c.fillText(o.xlabel, (pad.l + W - pad.r) / 2, H - 6);
+    if (o.ylabel) { c.save(); c.translate(13, (pad.t + H - pad.b) / 2); c.rotate(-Math.PI / 2); c.fillText(o.ylabel, 0, 0); c.restore(); }
+    if (o.title) { c.textAlign = 'left'; c.font = '600 12px Segoe UI, sans-serif'; c.fillText(o.title, pad.l, 16); }
+    for (const b of (o.bands || [])) { c.fillStyle = b.color; c.fillRect(X(b.x0), pad.t, X(b.x1) - X(b.x0), H - pad.t - pad.b); }
+    for (const v of (o.vlines || [])) { c.strokeStyle = v.color || '#c2571a'; c.setLineDash(v.dash || [4, 3]); c.beginPath(); c.moveTo(X(v.x), pad.t); c.lineTo(X(v.x), H - pad.b); c.stroke(); c.setLineDash([]); if (v.label) { c.fillStyle = v.color || '#c2571a'; c.textAlign = 'left'; c.fillText(v.label, X(v.x) + 3, pad.t + 12); } }
+    for (const v of (o.hlines || [])) { c.strokeStyle = v.color || '#c2571a'; c.setLineDash(v.dash || [4, 3]); c.beginPath(); c.moveTo(pad.l, Y(v.y)); c.lineTo(W - pad.r, Y(v.y)); c.stroke(); c.setLineDash([]); if (v.label) { c.fillStyle = v.color || '#c2571a'; c.textAlign = 'right'; c.fillText(v.label, W - pad.r - 3, Y(v.y) - 3); } }
+    c.save(); c.beginPath(); c.rect(pad.l, pad.t, W - pad.l - pad.r, H - pad.t - pad.b); c.clip();
+    for (const s of o.series) {
+      const pts = (s.points || []).filter(p => isFinite(p[0]) && isFinite(p[1])); if (!pts.length) continue;
+      c.strokeStyle = s.color || '#0f6e6e'; c.fillStyle = s.color || '#0f6e6e'; c.lineWidth = s.width || 2; c.setLineDash(s.dash || []);
+      if (!s.dotsOnly) { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1]))); c.stroke(); }
+      c.setLineDash([]);
+      if (s.dots || s.dotsOnly) for (const p of pts) { c.beginPath(); c.arc(X(p[0]), Y(p[1]), s.r || 3.5, 0, 7); c.fill(); }
+    }
+    for (const mk of (o.markers || [])) { c.fillStyle = mk.color || '#c2571a'; c.beginPath(); c.arc(X(mk.x), Y(mk.y), mk.r || 5, 0, 7); c.fill(); if (mk.label) { c.textAlign = 'left'; c.fillText(mk.label, X(mk.x) + 7, Y(mk.y) - 6); } }
+    c.restore();
+    // legend
+    const named = o.series.filter(s => s.name); if (named.length) {
+      c.font = '11px Segoe UI, sans-serif'; c.textAlign = 'left'; let lx = pad.l + 8, ly = pad.t + 14;
+      for (const s of named) { const w = c.measureText(s.name).width + 26; if (lx + w > W - pad.r) { lx = pad.l + 8; ly += 14; } c.fillStyle = s.color || '#0f6e6e'; c.fillRect(lx, ly - 7, 14, 3); c.fillStyle = '#333'; c.fillText(s.name, lx + 18, ly - 3); lx += w; }
+    }
+    return { X, Y };
+  };
+
+  // ---------- why bars ----------
+  UI.whyBars = function (terms, opt) {
+    opt = opt || {}; const mx = Math.max(0.5, ...terms.map(t => Math.abs(t.v)));
+    let h = opt.intro ? `<p class="hint">${opt.intro}</p>` : '';
+    for (const t of terms.slice().sort((a, b) => Math.abs(b.v) - Math.abs(a.v))) {
+      const w = Math.abs(t.v) / mx * 50;
+      h += `<div class="whyrow"><span>${UI.esc(t.label)}</span><div class="whybar"><i style="${t.v > 0 ? 'left:50%;background:' + (opt.pos || '#c2571a') : 'right:50%;background:' + (opt.neg || '#0f6e6e')};width:${w}%"></i></div><b>${t.v > 0 ? '+' : ''}${UI.fmt(t.v, opt.d == null ? 2 : opt.d)}</b></div>`;
+    }
+    return h;
+  };
+
+  UI.csv = function (name, rows) {
+    const blob = new Blob([rows.map(l => l.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  };
+  UI.table = function (cols, rows) {
+    return `<table><tr>${cols.map(c => `<th>${UI.esc(c)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(v => `<td>${v}</td>`).join('')}</tr>`).join('')}</table>`;
+  };
+  UI.sizeCanvas = function (cv) {
+    const dpr = window.devicePixelRatio || 1; const W = cv.parentElement.clientWidth, H = cv.parentElement.clientHeight;
+    cv.width = W * dpr; cv.height = H * dpr; const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); return { c, W, H };
+  };
+  UI.hexA = function (hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+/* Chem Lab Playground - electrochemistry model.
+ * Standard reduction potentials at 25 C (CRC Handbook; IUPAC Standard Potentials in Aqueous Solution, 1985), Nernst equation for
+ * non-standard concentrations and temperature, Ohm's law with an estimated internal resistance,
+ * Faraday's law for how much reacts. Electrolysis picks the products by comparing the potentials
+ * (with typical overpotentials for gas evolution on graphite) of every possible reaction at each electrode.
+ */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  const F = 96485, R = 8.314;
+  const E = CLP.ECHEM = { F, R };
+  // id: label, E0, n, ion (oxidized form), reduced form, metal molar mass, ion color
+  E.HALF = {
+    mg: { name: 'Mg²⁺ / Mg', E0: -2.37, n: 2, ion: 'Mg²⁺', red: 'Mg', metal: true, M: 24.31, color: null, el: '#c9c9c9' },
+    al: { name: 'Al³⁺ / Al', E0: -1.66, n: 3, ion: 'Al³⁺', red: 'Al', metal: true, M: 26.98, color: null, el: '#d5d8dc' },
+    zn: { name: 'Zn²⁺ / Zn', E0: -0.76, n: 2, ion: 'Zn²⁺', red: 'Zn', metal: true, M: 65.38, color: null, el: '#a9b3bb' },
+    fe: { name: 'Fe²⁺ / Fe', E0: -0.44, n: 2, ion: 'Fe²⁺', red: 'Fe', metal: true, M: 55.85, color: '#b8d8a0', el: '#7f8c8d' },
+    ni: { name: 'Ni²⁺ / Ni', E0: -0.257, n: 2, ion: 'Ni²⁺', red: 'Ni', metal: true, M: 58.69, color: '#7fc97f', el: '#95a5a6' },
+    sn: { name: 'Sn²⁺ / Sn', E0: -0.14, n: 2, ion: 'Sn²⁺', red: 'Sn', metal: true, M: 118.71, color: null, el: '#bdc3c7' },
+    pb: { name: 'Pb²⁺ / Pb', E0: -0.126, n: 2, ion: 'Pb²⁺', red: 'Pb', metal: true, M: 207.2, color: null, el: '#6c7a89' },
+    h: { name: 'H⁺ / H₂ (Pt, standard hydrogen electrode)', E0: 0.0, n: 2, ion: 'H⁺', red: 'H₂', gas: true, color: null, el: '#e5e4e2' },
+    cu: { name: 'Cu²⁺ / Cu', E0: 0.34, n: 2, ion: 'Cu²⁺', red: 'Cu', metal: true, M: 63.55, color: '#2f7fd8', el: '#c87533' },
+    fe3: { name: 'Fe³⁺ / Fe²⁺ (Pt)', E0: 0.771, n: 1, ion: 'Fe³⁺', red: 'Fe²⁺', redox: true, color: '#d4a017', el: '#e5e4e2' },
+    ag: { name: 'Ag⁺ / Ag', E0: 0.80, n: 1, ion: 'Ag⁺', red: 'Ag', metal: true, M: 107.87, color: null, el: '#d9d9d9' },
+    i2: { name: 'I₂ / I⁻ (Pt)', E0: 0.536, n: 2, ion: 'I₂', red: 'I⁻', redox: true, color: '#8e5a1e', el: '#e5e4e2' },
+    br2: { name: 'Br₂ / Br⁻ (Pt)', E0: 1.066, n: 2, ion: 'Br₂', red: 'Br⁻', redox: true, color: '#c0392b', el: '#e5e4e2' },
+    au: { name: 'Au³⁺ / Au', E0: 1.50, n: 3, ion: 'Au³⁺', red: 'Au', metal: true, M: 196.97, color: '#f4d03f', el: '#d4af37' }
+  };
+  // potential of a half-cell (as a reduction) with concentrations
+  E.halfE = function (h, c, T) {
+    const RT = R * (T + 273.15);
+    if (h.metal) return h.E0 + RT / (h.n * F) * Math.log(Math.max(c.ox, 1e-12));
+    if (h.gas) return h.E0 + RT / (2 * F) * Math.log(Math.max(c.ox, 1e-14) ** 2 / 1);
+    return h.E0 + RT / (h.n * F) * Math.log(Math.max(c.ox, 1e-12) / Math.max(c.red, 1e-12)); // Fe3+/Fe2+, I2/I-, Br2/Br- (activity approximation)
+  };
+  E.lcm = (a, b) => { const g = (x, y) => y ? g(y, x % y) : x; return a * b / g(a, b); };
+  E.cell = function (L, Rr, T) { // L, R: {h, c:{ox, red}}
+    const EL = E.halfE(L.h, L.c, T), ER = E.halfE(Rr.h, Rr.c, T);
+    const cathode = ER >= EL ? 'R' : 'L';
+    const Ecell = Math.abs(ER - EL);
+    const n = E.lcm(L.h.n, Rr.h.n), E0 = Math.abs(Rr.h.E0 - L.h.E0);
+    return { EL, ER, cathode, Ecell, E0, n, dG0: -n * F * E0 / 1000, dG: -n * F * Ecell / 1000, K: Math.exp(n * F * E0 / (R * (T + 273.15))) };
+  };
+  E.internalR = (cL, cR, bridge) => (bridge === 'none' ? Infinity : (bridge === 'porous' ? 8 : 40)) + 6 / (cL + 0.02) + 6 / (cR + 0.02);
+  // ---------- electrolysis ----------
+  E.ELECTROLYTES = {
+    cuso4: { name: 'Copper(II) sulfate, CuSO₄', ions: { 'Cu²⁺': 1, 'SO₄²⁻': 1 }, pH: 4, color: '#2f7fd8' },
+    nacl: { name: 'Sodium chloride, NaCl (brine)', ions: { 'Na⁺': 1, 'Cl⁻': 1 }, pH: 7 },
+    na2so4: { name: 'Sodium sulfate, Na₂SO₄ (water splitting)', ions: { 'Na⁺': 2, 'SO₄²⁻': 1 }, pH: 7 },
+    ki: { name: 'Potassium iodide, KI', ions: { 'K⁺': 1, 'I⁻': 1 }, pH: 7 },
+    agno3: { name: 'Silver nitrate, AgNO₃', ions: { 'Ag⁺': 1, 'NO₃⁻': 1 }, pH: 5 },
+    znbr2: { name: 'Zinc bromide, ZnBr₂', ions: { 'Zn²⁺': 1, 'Br⁻': 2 }, pH: 5 },
+    moltennacl: { name: 'Molten NaCl (801 °C)', ions: { 'Na⁺': 1, 'Cl⁻': 1 }, molten: true }
+  };
+  E.ELECTRODES = { graphite: 'Graphite (inert)', platinum: 'Platinum (inert)', copper: 'Copper', silver: 'Silver' };
+  // returns the winning cathode and anode reactions with their potentials
+  E.electrolysis = function (elId, conc, anodeMat, T) {
+    const el = E.ELECTROLYTES[elId], RT = R * (T + 273.15), ln = Math.log; const pH = el.pH || 7;
+    const cat = [], an = [];
+    const has = (ion) => el.ions[ion] ? el.ions[ion] * conc : 0;
+    if (el.molten) { cat.push({ r: 'Na⁺ + e⁻ → Na(l)', E: -2.71, prod: 'Na', n: 1, M: 22.99, kind: 'metal' }); an.push({ r: '2 Cl⁻ → Cl₂(g) + 2 e⁻', E: 1.36, prod: 'Cl₂', n: 2, kind: 'gas' }); }
+    else {
+      if (has('Cu²⁺')) cat.push({ r: 'Cu²⁺ + 2 e⁻ → Cu(s)', E: 0.34 + RT / (2 * F) * ln(has('Cu²⁺')), prod: 'Cu', n: 2, M: 63.55, kind: 'metal' });
+      if (has('Ag⁺')) cat.push({ r: 'Ag⁺ + e⁻ → Ag(s)', E: 0.80 + RT / F * ln(has('Ag⁺')), prod: 'Ag', n: 1, M: 107.87, kind: 'metal' });
+      if (has('Zn²⁺')) cat.push({ r: 'Zn²⁺ + 2 e⁻ → Zn(s)', E: -0.76 + RT / (2 * F) * ln(has('Zn²⁺')), prod: 'Zn', n: 2, M: 65.38, kind: 'metal', note: 'zinc beats water here because hydrogen has a large overpotential on zinc' , over: -0.0 });
+      if (has('Na⁺')) cat.push({ r: 'Na⁺ + e⁻ → Na(s)', E: -2.71, prod: 'Na', n: 1, M: 22.99, kind: 'metal' });
+      if (has('K⁺')) cat.push({ r: 'K⁺ + e⁻ → K(s)', E: -2.93, prod: 'K', n: 1, M: 39.10, kind: 'metal' });
+      const hOver = has('Zn²⁺') ? -0.75 : -0.1; // H2 overpotential (large on zinc)
+      cat.push({ r: '2 H₂O + 2 e⁻ → H₂(g) + 2 OH⁻', E: -0.0592 * pH + hOver, prod: 'H₂', n: 2, kind: 'gas', note: 'includes about ' + (-hOver).toFixed(2) + ' V overpotential' });
+      if (anodeMat === 'copper') an.push({ r: 'Cu(s) → Cu²⁺ + 2 e⁻ (anode dissolves)', E: 0.34 + RT / (2 * F) * ln(Math.max(has('Cu²⁺'), 0.001)), prod: 'Cu²⁺', n: 2, M: 63.55, kind: 'dissolve' });
+      if (anodeMat === 'silver') an.push({ r: 'Ag(s) → Ag⁺ + e⁻ (anode dissolves)', E: 0.80 + RT / F * ln(Math.max(has('Ag⁺'), 0.001)), prod: 'Ag⁺', n: 1, M: 107.87, kind: 'dissolve' });
+      if (has('Cl⁻')) { const ov = 0.1 + 0.15 * Math.max(0, -Math.log10(has('Cl⁻'))); an.push({ r: '2 Cl⁻ → Cl₂(g) + 2 e⁻', E: 1.36 - RT / F * ln(has('Cl⁻')) + ov, prod: 'Cl₂', n: 2, kind: 'gas', note: 'includes ' + ov.toFixed(2) + ' V overpotential (grows when Cl⁻ is dilute and must diffuse to the electrode)' }); }
+      if (has('Br⁻')) an.push({ r: '2 Br⁻ → Br₂ + 2 e⁻', E: 1.07 - RT / F * ln(has('Br⁻')), prod: 'Br₂', n: 2, kind: 'solution' });
+      if (has('I⁻')) an.push({ r: '2 I⁻ → I₂ + 2 e⁻', E: 0.54 - RT / F * ln(has('I⁻')), prod: 'I₂', n: 2, kind: 'solution' });
+      an.push({ r: '2 H₂O → O₂(g) + 4 H⁺ + 4 e⁻', E: 1.23 - 0.0592 * pH + 0.9, prod: 'O₂', n: 4, kind: 'gas', note: 'includes about 0.9 V overpotential for O₂ on graphite' });
+    }
+    cat.sort((a, b) => b.E - a.E); an.sort((a, b) => a.E - b.E);
+    return { cathode: cat[0], anode: an[0], cat, an, Emin: Math.max(0, an[0].E - cat[0].E) };
+  };
+  E.faraday = (I, t, n) => I * t / (n * F); // moles of product
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"distillation":{"summary":{"Boiling points within 1 C":"13 / 13","Published VLE points (y within 0.035, T within 1.5 C)":"15 / 15","Behavior checks":"6 / 6"},"tables":[{"title":"Normal boiling points (vapor-pressure equation vs handbook)","cols":["Compound","Handbook bp","Model bp","Difference"],"rows":[{"cells":["Water","100.0","100.0","-0.0"],"pass":true},{"cells":["Ethanol","78.4","78.3","-0.1"],"pass":true},{"cells":["Methanol","64.7","64.5","-0.2"],"pass":true},{"cells":["1-Propanol","97.2","97.2","-0.0"],"pass":true},{"cells":["Isopropanol","82.5","82.3","-0.2"],"pass":true},{"cells":["Acetone","56.0","56.1","0.1"],"pass":true},{"cells":["Ethyl acetate","77.1","77.1","-0.0"],"pass":true},{"cells":["Hexane","68.7","68.7","0.0"],"pass":true},{"cells":["Heptane","98.4","98.4","0.0"],"pass":true},{"cells":["Cyclohexane","80.7","80.7","0.0"],"pass":true},{"cells":["Toluene","110.6","110.6","0.0"],"pass":true},{"cells":["Acetic acid","118.1","117.9","-0.2"],"pass":true},{"cells":["Dichloromethane","39.6","39.8","0.2"],"pass":true}]},{"title":"Vapor-liquid equilibrium at 1 atm (points not used for fitting)","cols":["Pair","x (liquid)","Published y","Model y"],"rows":[{"cells":["Ethanol / Water",0.019,"0.17 at 95.5 C","0.172 at 95.3 C"],"pass":true},{"cells":["Ethanol / Water",0.0721,"0.3891 at 89 C","0.389 at 88.4 C"],"pass":true},{"cells":["Ethanol / Water",0.1238,"0.4704 at 85.3 C","0.476 at 85.3 C"],"pass":true},{"cells":["Ethanol / Water",0.2337,"0.5445 at 82.7 C","0.558 at 82.4 C"],"pass":true},{"cells":["Ethanol / Water",0.3273,"0.5826 at 81.5 C","0.597 at 81.2 C"],"pass":true},{"cells":["Ethanol / Water",0.5079,"0.6564 at 79.8 C","0.663 at 79.7 C"],"pass":true},{"cells":["Ethanol / Water",0.7472,"0.7815 at 78.41 C","0.784 at 78.4 C"],"pass":true},{"cells":["Methanol / Water",0.02,"0.134 at 96.4 C","0.155 at 95.9 C"],"pass":true},{"cells":["Methanol / Water",0.06,"0.304 at 91.2 C","0.337 at 90.4 C"],"pass":true},{"cells":["Methanol / Water",0.1,"0.418 at 87.7 C","0.442 at 86.8 C"],"pass":true},{"cells":["Methanol / Water",0.2,"0.579 at 81.7 C","0.583 at 81.3 C"],"pass":true},{"cells":["Methanol / Water",0.4,"0.729 at 75.3 C","0.727 at 75.4 C"],"pass":true},{"cells":["Methanol / Water",0.5,"0.779 at 73.1 C","0.779 at 73.3 C"],"pass":true},{"cells":["Methanol / Water",0.7,"0.87 at 69.3 C","0.874 at 69.5 C"],"pass":true},{"cells":["Methanol / Water",0.9,"0.958 at 66 C","0.960 at 66.1 C"],"pass":true}]},{"title":"Behavior","cols":["Check","Expected","Model"],"rows":[{"cells":["Steam distillation of limonene boils just below 100 C","about 97 C (published)","96.9 C"],"pass":true},{"cells":["Water boils at 0.5 atm (380 mmHg)","81.7 C","81.7 C"],"pass":true},{"cells":["Water boils at 0.25 atm (190 mmHg)","65.4 C","65.3 C"],"pass":true},{"cells":["Hexane/toluene 50:50 (mol) boiling point","about 80 C (near-ideal pair)","80.3 C"],"pass":true},{"cells":["Above the azeotrope, vapor is poorer in ethanol than the liquid","y < x at x = 0.95","y = 0.947"],"pass":true},{"cells":["No column can distill ethanol past the azeotrope","top vapor stalls at 0.894","0.892"],"pass":true}]}]},"electrochem":{"summary":{"Cell potentials (standard and Nernst)":"6 / 6","Thermodynamics, Faraday and electrolysis products":"10 / 10"},"tables":[{"title":"Cell potentials at 25 °C","cols":["Cell","Published","Model"],"rows":[{"cells":["Daniell cell Zn | Zn²⁺ (1 M) || Cu²⁺ (1 M) | Cu","1.100 V","1.100 V"],"pass":true},{"cells":["Zn | Zn²⁺ || Ag⁺ | Ag","1.560 V","1.560 V"],"pass":true},{"cells":["Mg | Mg²⁺ || Cu²⁺ | Cu","2.710 V","2.710 V"],"pass":true},{"cells":["Cu | Cu²⁺ || Ag⁺ | Ag","0.460 V","0.460 V"],"pass":true},{"cells":["Daniell with [Cu²⁺] = 0.010 M (Nernst)","1.041 V","1.041 V"],"pass":true},{"cells":["Copper concentration cell, 1 M vs 0.001 M","0.089 V","0.089 V"],"pass":true}]},{"title":"Other checks","cols":["Check","Expected","Model"],"rows":[{"cells":["ΔG° of the Daniell cell","−212 kJ","-212 kJ"],"pass":true},{"cells":["K of the Daniell cell","≈ 1.5 × 10³⁷","1.5e+37"],"pass":true},{"cells":["Copper plated by 1.00 A for 1 hour","1.185 g","1.186 g"],"pass":true},{"cells":["Silver plated by 0.50 A for 30 min","1.006 g","1.006 g"],"pass":true},{"cells":["Concentrated brine (5 M NaCl): anode product","Cl₂","Cl₂"],"pass":true},{"cells":["Very dilute NaCl (0.005 M): anode product","O₂","O₂"],"pass":true},{"cells":["Brine: cathode product","H₂ (not Na)","H₂"],"pass":true},{"cells":["CuSO₄ with copper anode: copper plating (anode dissolves)","Cu²⁺ at anode, Cu at cathode","Cu²⁺, Cu"],"pass":true},{"cells":["KI solution: anode product","I₂","I₂"],"pass":true},{"cells":["Na₂SO₄: water splits into H₂ and O₂","H₂ and O₂","H₂ and O₂"],"pass":true}]}]},"equilibrium":{"summary":{"pH values within 0.03":"13 / 13","Solubility, complexes and gas equilibrium":"8 / 8"},"tables":[{"title":"pH (full charge-balance solution) vs textbook values","cols":["Solution","Textbook pH","Model pH"],"rows":[{"cells":["0.10 M HCl","1.00","1.00"],"pass":true},{"cells":["0.10 M acetic acid","2.88","2.88"],"pass":true},{"cells":["0.10 M NaOH","13.00","13.00"],"pass":true},{"cells":["0.10 M ammonia","11.13","11.12"],"pass":true},{"cells":["0.10 M NH₄Cl","5.13","5.12"],"pass":true},{"cells":["0.10 M sodium acetate","8.88","8.88"],"pass":true},{"cells":["Acetic acid / acetate buffer, 0.10 M each","4.76","4.76"],"pass":true},{"cells":["Phosphate buffer, NaH₂PO₄ / Na₂HPO₄ 0.05 M each","7.20","7.20"],"pass":true},{"cells":["0.10 M Na₂CO₃","11.66","11.65"],"pass":true},{"cells":["Equivalence point: 25 mL 0.10 M acetic acid + 25 mL 0.10 M NaOH","8.72","8.73"],"pass":true},{"cells":["Equivalence point: 0.10 M HCl + 0.10 M NaOH","7.00","7.00"],"pass":true},{"cells":["Half-equivalence of acetic acid titration = pKa","4.76","4.76"],"pass":true},{"cells":["Equivalence point: 0.10 M NH₃ titrated with 0.10 M HCl","5.28","5.28"],"pass":true}]},{"title":"Other checks","cols":["Check","Expected","Model"],"rows":[{"cells":["Molar solubility of AgCl","1.34 × 10⁻⁵ M","1.34e-5"],"pass":true},{"cells":["Molar solubility of PbI₂","1.35 × 10⁻³ M","1.35e-3"],"pass":true},{"cells":["Ag⁺ + Cl⁻ gives a white precipitate","AgCl","AgCl"],"pass":true},{"cells":["Excess ammonia dissolves AgCl","no solid, Ag(NH₃)₂⁺","no solid; Ag(NH₃)₂⁺"],"pass":true},{"cells":["Excess ammonia with Cu²⁺","deep blue Cu(NH₃)₄²⁺","Cu(NH₃)₄²⁺"],"pass":true},{"cells":["Zn(OH)₂ redissolves in excess NaOH (amphoteric)","no solid","no solid"],"pass":true},{"cells":["Fe³⁺ in excess NaOH","rust-brown Fe(OH)₃","Fe(OH)₃"],"pass":true},{"cells":["N₂O₄ dissociation at 25 °C and 1 atm","α = 0.19","α = 0.189"],"pass":true}]}]},"extraction":{"summary":{"Octanol-water logP within 0.45 (published descriptors)":"22 / 22","Partition and recrystallization behavior":"6 / 6"},"tables":[{"title":"Octanol-water logP: Abraham model vs published (Hansch & Leo, Sangster)","cols":["Compound","Published","Model","Difference"],"rows":[{"cells":["Benzene","2.13","2.13","0.00"],"pass":true},{"cells":["Naphthalene","3.30","3.32","0.02"],"pass":true},{"cells":["Anthracene","4.45","4.61","0.16"],"pass":true},{"cells":["Biphenyl","4.01","3.96","-0.05"],"pass":true},{"cells":["Fluorene","4.18","4.35","0.17"],"pass":true},{"cells":["Phenol","1.46","1.54","0.08"],"pass":true},{"cells":["Benzyl alcohol","1.10","1.19","0.09"],"pass":true},{"cells":["Benzaldehyde","1.48","1.48","-0.00"],"pass":true},{"cells":["Acetophenone","1.58","1.69","0.11"],"pass":true},{"cells":["Benzophenone","3.18","3.24","0.06"],"pass":true},{"cells":["Nitrobenzene","1.85","1.83","-0.02"],"pass":true},{"cells":["Aniline","0.90","1.32","0.42"],"pass":true},{"cells":["Benzoic acid","1.87","1.74","-0.13"],"pass":true},{"cells":["2-Nitroaniline","1.85","1.85","-0.00"],"pass":true},{"cells":["3-Nitroaniline","1.37","1.54","0.17"],"pass":true},{"cells":["4-Nitroaniline","1.39","1.24","-0.15"],"pass":true},{"cells":["Caffeine","-0.07","-0.16","-0.09"],"pass":true},{"cells":["Acetaminophen","0.46","0.50","0.04"],"pass":true},{"cells":["Aspirin","1.19","1.36","0.17"],"pass":true},{"cells":["Salicylic acid","2.26","2.22","-0.04"],"pass":true},{"cells":["Ibuprofen","3.97","3.82","-0.15"],"pass":true},{"cells":["2-Naphthol","2.70","2.80","0.10"],"pass":true}]},{"title":"Behavior","cols":["Check","Expected","Model"],"rows":[{"cells":["Benzoic acid moves into 5% NaHCO3 from ether","> 99% in water","99.5% in water"],"pass":true},{"cells":["Benzoic acid stays in ether against 1 M HCl","> 95% in ether","97.5% in ether"],"pass":true},{"cells":["Aniline moves into 1 M HCl","> 99% in water","99.9% in water"],"pass":true},{"cells":["Acetaminophen (phenol, pKa 9.5) is not pulled out by NaHCO3","partition almost unchanged vs water","116% of its partition in water"],"pass":true},{"cells":["Three 10 mL extractions beat one 30 mL extraction (caffeine into DCM)","less left behind with three","one: 27% left; three: 15% left"],"pass":true},{"cells":["Benzoic acid from water, 95 C to 0 C, minimum solvent","97.5% recovery, 14.7 mL per g","97.5%, 14.7 mL"],"pass":true}]}]},"kinetics":{"summary":{"Arrhenius predictions vs independent published data":"4 / 4","Rate-law behavior":"5 / 5"},"tables":[{"title":"Rate constants at other temperatures (Arrhenius vs published)","cols":["Check","Published","Model"],"rows":[{"cells":["N₂O₅ k at 45 °C","4.98 × 10⁻⁴ s⁻¹","4.72e-4"],"pass":true},{"cells":["N₂O₅ k at 65 °C","4.87 × 10⁻³ s⁻¹","4.72e-3"],"pass":true},{"cells":["N₂O₅ half-life at 25 °C","about 5.6 h","5.6 h"],"pass":true},{"cells":["NO₂ k at 330 °C","1.8 M⁻¹ s⁻¹ (from published Ea)","1.72"],"pass":true}]},{"title":"Behavior","cols":["Check","Expected","Model"],"rows":[{"cells":["Doubling [I⁻] halves the clock time (first order in I⁻)","ratio 0.50","0.50"],"pass":true},{"cells":["Crystal violet half-life at 0.05 M OH⁻ = ln2 / (k[OH⁻])","69.3 s","70.0 s"],"pass":true},{"cells":["Iodide speeds H₂O₂ decomposition (Ea 75 → 56 kJ/mol)","about 2,000 times","2,132 times"],"pass":true},{"cells":["BAC falls from 0.08 to 0.02 g/dL at a steady 0.015 g/dL per hour","about 4.0 h","4.2 h"],"pass":true},{"cells":["N₂O₅ pressure rises to 2.5× (2 N₂O₅ → 4 NO₂ + O₂)","2.5","2.47"],"pass":true}]}]},"spectroscopy":{"summary":{"Predicted solution colors match what chemists see":"13 / 14","Beer's law and instrument behavior":"7 / 7"},"tables":[{"title":"Color computed from the absorption bands (CIE 1931)","cols":["Solution","Seen in the lab","Model"],"rows":[{"cells":["FD&C Blue 1 (sports drinks, candy)","blue (sports drink)","hue 184°, cyan / blue-green"],"pass":true},{"cells":["FD&C Red 40","red","hue 348°, red"],"pass":true},{"cells":["FD&C Yellow 5 (tartrazine)","yellow","hue 54°, yellow"],"pass":true},{"cells":["FD&C Yellow 6","orange","hue 24°, orange"],"pass":true},{"cells":["Potassium permanganate, KMnO₄","purple / magenta","hue 302°, purple / magenta"],"pass":true},{"cells":["Copper(II) sulfate, Cu²⁺(aq)","pale blue","hue 207°, blue"],"pass":true},{"cells":["Tetraamminecopper(II), Cu(NH₃)₄²⁺","deep blue / violet","hue 245°, blue"],"pass":true},{"cells":["Iron(III) thiocyanate, FeSCN²⁺","blood red / orange-red","hue 22°, orange"],"pass":true},{"cells":["beta-Carotene (in hexane)","yellow-orange","hue 60°, yellow"],"pass":true},{"cells":["Chlorophyll a (in ether)","green","hue 83°, green"],"pass":true},{"cells":["Crystal violet","blue-violet","hue 220°, blue"],"pass":true},{"cells":["Iodine in hexane","violet (iodine in hexane)","hue 319°, purple / magenta"],"pass":true},{"cells":["Tetrachlorocobaltate, CoCl₄²⁻","blue","hue 188°, cyan / blue-green"],"pass":false},{"cells":["Cobalt(II), Co(H₂O)₆²⁺","pink","hue 337°, purple / magenta"],"pass":true}]},{"title":"Beer's law and the spectrometer","cols":["Check","Expected","Model"],"rows":[{"cells":["Beer's law: doubling concentration doubles A (Blue 1 at 630 nm)","ratio 2.00","2.000"],"pass":true},{"cells":["A of 5.0 µM Blue 1 at 630 nm, 1 cm (ε = 1.30 × 10⁵)","0.650","0.650"],"pass":true},{"cells":["Stray light (1%) flattens a true A of 3.00","1.96","1.96"],"pass":true},{"cells":["λmax of KMnO₄ (fine structure)","525 nm","524 nm"],"pass":true},{"cells":["λmax of caffeine in the UV","273 nm","205 / 273 nm"],"pass":true},{"cells":["A wide slit (20 nm) washes out the KMnO₄ fine structure","dip between peaks shrinks","dip 3.7% → 1.2%"],"pass":true},{"cells":["Plastic cuvette blocks the caffeine UV band","reading off the scale","3.0"],"pass":true}]}]}};
+</script>
+<script>
+/* Chem Lab Playground - Electrochemistry app. Numbers come from CLP.ECHEM (core/electrochem-model.js). */
+(function () {
+  'use strict';
+  const C = window.CLP, E = C.ECHEM, H = E.HALF, UI = C.UI, $ = UI.$, fmt = UI.fmt, esc = UI.esc, sig = UI.sig;
+  const EXPS = [
+    { id: 'daniell', name: 'Daniell cell (zinc and copper)', kind: 'galvanic', L: 'zn', cL: 1, R: 'cu', cR: 1, bridge: 'kno3', load: 'bulb', intro: 'The classic battery. Which metal is the anode? Run it and watch the electrodes and the blue color.', ask: ['Which electrode gains mass and which loses it?', 'Remove the salt bridge. Why does the current stop?'] },
+    { id: 'series', name: 'Build the strongest battery', kind: 'galvanic', L: 'mg', cL: 1, R: 'ag', cR: 1, bridge: 'kno3', load: 'meter', intro: 'Pick any two half-cells. Use the E° table to predict the voltage first.', ask: ['Which pair gives the biggest voltage? Why are the two ends of the table the best pair?'] },
+    { id: 'nernst', name: 'Concentration changes the voltage', kind: 'galvanic', L: 'zn', cL: 1, R: 'cu', cR: 0.01, bridge: 'kno3', load: 'meter', intro: 'Same metals, different concentrations. Slide [Cu²⁺] down and watch the voltage fall.', ask: ['How much does the voltage change for every tenfold drop in [Cu²⁺]? Is that what the Nernst equation predicts?'], level: 'investigate' },
+    { id: 'conc', name: 'Concentration cell (copper and copper)', kind: 'galvanic', L: 'cu', cL: 0.001, R: 'cu', cR: 1, bridge: 'kno3', load: 'bulb', intro: 'Both sides are copper. Yet there is a voltage. Where does the energy come from?', ask: ['Run it until the voltage reaches zero. What are the two concentrations then?'], level: 'investigate' },
+    { id: 'dead', name: 'Why batteries die', kind: 'galvanic', L: 'zn', cL: 0.1, R: 'cu', cR: 0.1, bridge: 'kno3', load: 'motor', intro: 'Run a small Daniell cell with a motor and watch the voltage and current with time.', ask: ['What runs out first? How long did the cell last, and how much charge did it deliver?'] },
+    { id: 'plating', name: 'Copper plating', kind: 'electrolytic', el: 'cuso4', ec: 1, anode: 'copper', cathode: 'graphite', volt: 1.5, intro: 'A copper anode dissolves while copper plates onto the cathode. The blue color stays the same. Why?', ask: ['Use Faraday\'s law: how much copper should 1 A deposit in 30 minutes?'] },
+    { id: 'brine', name: 'Electrolysis of brine', kind: 'electrolytic', el: 'nacl', ec: 5, anode: 'graphite', cathode: 'graphite', volt: 4, intro: 'Salt water: chlorine at one electrode, hydrogen at the other. Then make the salt water very dilute.', ask: ['Why does sodium metal never form here?', 'Why does dilute salt water give oxygen instead of chlorine?'] },
+    { id: 'water', name: 'Splitting water', kind: 'electrolytic', el: 'na2so4', ec: 0.5, anode: 'platinum', cathode: 'platinum', volt: 3, intro: 'Sodium sulfate just carries the current. Water is what reacts. Compare the gas volumes.', ask: ['Why is there twice as much hydrogen as oxygen?'] },
+    { id: 'ki', name: 'Electrolysis of potassium iodide', kind: 'electrolytic', el: 'ki', ec: 0.5, anode: 'graphite', cathode: 'graphite', volt: 3, intro: 'Brown iodine swirls off one electrode.', ask: ['Which electrode makes the iodine, and is that oxidation or reduction?'] }
+  ];
+  const st = { kind: 'galvanic', expId: 'daniell', L: 'zn', cL: 1, R: 'cu', cR: 1, bridge: 'kno3', load: 'bulb', el: 'cuso4', ec: 1, anode: 'copper', cathode: 'graphite', volt: 1.5, T: 25, speed: 600 };
+  const LOADS = { meter: Infinity, bulb: 10, motor: 2, short: 0.1 };
+  const VOL = 0.1; // L per half-cell
+  let sim = null, running = false;
+
+  function resetSim() {
+    running = false; $('run').textContent = '▶ Run';
+    if (st.kind === 'galvanic') sim = { t: 0, L: { ox: st.cL, red: st.cL }, R: { ox: st.cR, red: st.cR }, mL: 20, mR: 20, q: 0, hist: [] };
+    else sim = { t: 0, q: 0, prod: {}, hist: [], conc: st.ec };
+    $('status').textContent = ''; draw(); renderAll();
+  }
+  function galNow() {
+    const c = E.cell({ h: H[st.L], c: sim.L }, { h: H[st.R], c: sim.R }, st.T);
+    const Rint = E.internalR(sim.L.ox, sim.R.ox, st.bridge); const Rx = LOADS[st.load];
+    let I = (st.bridge === 'none' || Rx === Infinity) ? 0 : c.Ecell / (Rx + Rint);
+    return { c, I, V: Rx === Infinity ? c.Ecell : I * Rx, Rint };
+  }
+  function elNow() {
+    const r = E.electrolysis(st.el, sim.conc, st.anode, st.T); const Rcell = 2 + 1.5 / (sim.conc + 0.01);
+    const I = Math.max(0, (st.volt - r.Emin) / Rcell); return { r, I, Rcell };
+  }
+  function step(dts) {
+    const sub = 40, h = dts / sub;
+    for (let i = 0; i < sub; i++) {
+      if (st.kind === 'galvanic') {
+        const g = galNow(); if (g.I <= 0) { sim.t += h; continue; }
+        const ne = g.I * h / E.F; sim.q += g.I * h; sim.t += h;
+        const an = g.c.cathode === 'R' ? 'L' : 'R', ca = g.c.cathode;
+        const ha = H[st[an]], hc = H[st[ca]];
+        const A = sim[an], Cc = sim[ca];
+        if (ha.metal || ha.gas) { A.ox += ne / ha.n / VOL; if (ha.metal) sim['m' + an] -= ne / ha.n * ha.M; } else { A.ox += ne / ha.n / VOL; A.red = Math.max(1e-9, A.red - ne / ha.n / VOL); }
+        if (hc.metal || hc.gas) { Cc.ox = Math.max(1e-9, Cc.ox - ne / hc.n / VOL); if (hc.metal) sim['m' + ca] += ne / hc.n * hc.M; } else { Cc.ox = Math.max(1e-9, Cc.ox - ne / hc.n / VOL); Cc.red += ne / hc.n / VOL; }
+        if (sim['m' + an] <= 0) { sim['m' + an] = 0; running = false; $('status').textContent = 'The anode metal is used up.'; break; }
+        if (galNow().c.Ecell < 0.002) { running = false; $('status').textContent = 'The cell is dead: it reached equilibrium (E = 0).'; break; }
+      } else {
+        const e = elNow(); sim.t += h; if (e.I <= 0) continue; sim.q += e.I * h;
+        for (const side of ['cathode', 'anode']) { const rx = e.r[side]; sim.prod[rx.prod] = (sim.prod[rx.prod] || 0) + E.faraday(e.I, h, rx.n); }
+        if (e.r.cathode.prod === 'Cu' && st.anode !== 'copper') sim.conc = Math.max(1e-4, sim.conc - E.faraday(e.I, h, 2) / VOL);
+        if (e.r.cathode.prod === 'Ag' && st.anode !== 'silver') sim.conc = Math.max(1e-4, sim.conc - E.faraday(e.I, h, 1) / VOL);
+        if (['Cl₂', 'I₂', 'Br₂'].includes(e.r.anode.prod)) sim.conc = Math.max(1e-4, sim.conc - E.faraday(e.I, h, 2) * 2 / VOL / (E.ELECTROLYTES[st.el].ions['Br⁻'] || 1));
+      }
+    }
+    const nz = ctx.teacher.noise ? C.gauss(UI.noiseRng(ctx, sim.hist.length)) * 0.002 * ctx.teacher.noise : 0;
+    if (st.kind === 'galvanic') { const g = galNow(); sim.hist.push({ t: sim.t, V: g.V + nz, I: g.I, q: sim.q }); }
+    else { const e = elNow(); sim.hist.push({ t: sim.t, V: st.volt, I: e.I * (1 + nz), q: sim.q }); }
+  }
+
+  // ---------------- drawing ----------------
+  const rig = $('rig'); let eDots = 0, bub = [];
+  function draw() {
+    const { c, W, H: Hh } = UI.sizeCanvas(rig); c.clearRect(0, 0, W, Hh);
+    const s = Math.min(W / 760, Hh / 440); c.save(); c.translate((W - 760 * s) / 2, (Hh - 440 * s) / 2); c.scale(s, s);
+    c.font = '13px Segoe UI'; c.textAlign = 'center';
+    if (st.kind === 'galvanic') drawGal(c); else drawEl(c);
+    c.restore();
+    const t = sim.t; $('clock').textContent = t > 3600 ? Math.floor(t / 3600) + ' h ' + String(Math.floor(t % 3600 / 60)).padStart(2, '0') + ' min' : Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+  }
+  function beaker(c, x, y, w, h, col) { c.fillStyle = col; c.fillRect(x + 3, y + h * 0.25, w - 6, h * 0.75 - 3); c.strokeStyle = '#7a9aa5'; c.lineWidth = 3; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + h); c.lineTo(x + w, y + h); c.lineTo(x + w, y); c.stroke(); }
+  function ionColor(h, conc) { return h.color ? UI.hexA(h.color, Math.min(0.75, 0.12 + conc * 0.55)) : 'rgba(190,215,240,0.45)'; }
+  function drawGal(c) {
+    const g = galNow(), hL = H[st.L], hR = H[st.R];
+    beaker(c, 80, 200, 220, 200, ionColor(hL, hL.redox ? sim.L.ox : sim.L.ox)); beaker(c, 460, 200, 220, 200, ionColor(hR, sim.R.ox));
+    // electrodes
+    const ew = (m, h) => h.metal ? 10 + Math.max(0, m) * 0.6 : 10;
+    c.fillStyle = hL.el; const wl = ew(sim.mL, hL); c.fillRect(190 - wl / 2, 130, wl, 230); c.fillStyle = hR.el; const wr = ew(sim.mR, hR); c.fillRect(570 - wr / 2, 130, wr, 230);
+    // bridge
+    if (st.bridge !== 'none') { c.strokeStyle = 'rgba(200,200,200,0.9)'; c.lineWidth = 22; c.beginPath(); c.moveTo(260, 300); c.lineTo(260, 170); c.lineTo(500, 170); c.lineTo(500, 300); c.stroke(); c.lineWidth = 1; c.fillStyle = '#666'; c.fillText(st.bridge === 'porous' ? 'porous barrier' : 'KNO₃ salt bridge', 380, 160); }
+    // wire + load
+    c.strokeStyle = '#333'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(190, 130); c.lineTo(190, 60); c.lineTo(570, 60); c.lineTo(570, 130); c.stroke();
+    if (st.load === 'meter') { c.fillStyle = '#14323a'; c.fillRect(320, 35, 120, 50); c.fillStyle = '#7fffd4'; c.font = 'bold 20px Consolas, monospace'; c.fillText(fmt(g.V, 3) + ' V', 380, 68); }
+    else { const P = g.I * g.V; c.fillStyle = st.load === 'bulb' ? `rgba(255,${200 + 55 * Math.min(1, P * 20)},80,${0.2 + Math.min(0.8, P * 30)})` : '#bbb'; c.beginPath(); c.arc(380, 60, 24, 0, 7); c.fill(); c.strokeStyle = '#555'; c.stroke(); c.fillStyle = '#333'; c.font = '12px Segoe UI'; c.fillText(fmt(g.V, 3) + ' V, ' + fmt(g.I * 1000, 1) + ' mA', 380, 104); }
+    // electrons
+    if (g.I > 0 && running) eDots = (eDots + Math.min(6, g.I * 200)) % 380;
+    if (g.I > 0) { const anL = g.c.cathode === 'R'; c.fillStyle = '#f1c40f'; for (let k = 0; k < 6; k++) { let d = (eDots + k * 63) % 380; const x = anL ? 190 + d : 570 - d; c.beginPath(); c.arc(x, 60, 4, 0, 7); c.fill(); } c.fillStyle = '#333'; c.font = '12px Segoe UI'; c.fillText('e⁻ flow →'.replace('→', anL ? '→' : '←'), 380, 24); }
+    // labels
+    const anL = g.c.cathode === 'R';
+    c.font = 'bold 14px Segoe UI'; c.fillStyle = '#c2571a'; c.fillText(anL ? 'ANODE (−) oxidation' : 'CATHODE (+) reduction', 190, 425); c.fillStyle = '#0f6e6e'; c.fillText(anL ? 'CATHODE (+) reduction' : 'ANODE (−) oxidation', 570, 425);
+    c.font = '12px Segoe UI'; c.fillStyle = '#333';
+    c.fillText(hL.red + ' | ' + hL.ion + ' ' + sig(sim.L.ox, 3) + ' M' + (hL.metal ? '  (' + fmt(sim.mL, 2) + ' g)' : ''), 190, 120); c.fillText(hR.red + ' | ' + hR.ion + ' ' + sig(sim.R.ox, 3) + ' M' + (hR.metal ? '  (' + fmt(sim.mR, 2) + ' g)' : ''), 570, 120);
+    if (st.bridge === 'none') { c.fillStyle = '#b91c1c'; c.fillText('No salt bridge: the circuit is open, so no current flows.', 380, 200); }
+  }
+  function drawEl(c) {
+    const e = elNow(), el = E.ELECTROLYTES[st.el];
+    let col = el.molten ? 'rgba(255,170,90,0.45)' : 'rgba(190,215,240,0.45)';
+    if (st.el === 'cuso4') col = UI.hexA('#2f7fd8', Math.min(0.75, 0.12 + sim.conc * 0.55));
+    const iod = sim.prod['I₂'] || 0, br = sim.prod['Br₂'] || 0;
+    beaker(c, 200, 180, 360, 220, col);
+    if (iod > 0) { c.fillStyle = UI.hexA('#8e5a1e', Math.min(0.6, iod * 40)); c.fillRect(203, 240, 120, 155); }
+    if (br > 0) { c.fillStyle = UI.hexA('#c0392b', Math.min(0.5, br * 40)); c.fillRect(203, 240, 120, 155); }
+    c.fillStyle = st.anode === 'copper' ? '#c87533' : st.anode === 'silver' ? '#d9d9d9' : '#444'; c.fillRect(270, 120, 16, 240);
+    const dep = Object.entries(sim.prod).find(([k]) => ['Cu', 'Ag', 'Zn', 'Na'].includes(k));
+    c.fillStyle = st.cathode === 'graphite' ? '#444' : st.cathode === 'copper' ? '#c87533' : '#e5e4e2'; c.fillRect(474, 120, 16, 240);
+    if (dep && e.r.cathode.kind === 'metal') { c.fillStyle = { Cu: '#c87533', Ag: '#e0e0e0', Zn: '#a9b3bb', Na: '#bbb' }[dep[0]]; const th = Math.min(8, dep[1] * 300); c.fillRect(474 - th, 230, 16 + 2 * th, 130); }
+    // battery
+    c.strokeStyle = '#333'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(278, 120); c.lineTo(278, 60); c.lineTo(350, 60); c.moveTo(410, 60); c.lineTo(482, 60); c.lineTo(482, 120); c.stroke();
+    c.fillStyle = '#14323a'; c.fillRect(350, 38, 60, 44); c.fillStyle = '#7fffd4'; c.font = 'bold 16px Consolas, monospace'; c.fillText(fmt(st.volt, 1) + ' V', 380, 66);
+    c.fillStyle = '#333'; c.font = '12px Segoe UI'; c.fillText(fmt(e.I, 3) + ' A', 380, 100);
+    // bubbles
+    if (running && e.I > 0) { if (e.r.anode.kind === 'gas') bub.push({ x: 270 + Math.random() * 16, y: 360, side: 'a' }); if (e.r.cathode.kind === 'gas') bub.push({ x: 474 + Math.random() * 16, y: 360, side: 'c' }); }
+    c.fillStyle = 'rgba(255,255,255,0.9)'; bub = bub.filter(b => b.y > 240); for (const b of bub) { b.y -= 3; c.beginPath(); c.arc(b.x + (b.side === 'a' ? -6 : 22), b.y, 3, 0, 7); c.fill(); }
+    c.font = 'bold 14px Segoe UI'; c.fillStyle = '#c2571a'; c.fillText('ANODE (+): ' + e.r.anode.prod, 278, 425); c.fillStyle = '#0f6e6e'; c.fillText('CATHODE (−): ' + e.r.cathode.prod, 482, 425);
+    if (e.I <= 0) { c.fillStyle = '#b91c1c'; c.font = '13px Segoe UI'; c.fillText('Below ' + fmt(e.r.Emin, 2) + ' V nothing happens. Turn up the voltage.', 380, 170); }
+  }
+  function drawChart() {
+    const h = sim.hist; const scale = h.length && h[h.length - 1].t > 7200 ? 3600 : 60, un = scale === 3600 ? 'h' : 'min';
+    UI.chart($('chart'), { series: [{ color: '#c2571a', points: h.map(p => [p.t / scale, p.V]) }], title: st.kind === 'galvanic' ? 'Voltage across the load' : 'Applied voltage', xlabel: 'time (' + un + ')', ylabel: 'V', xmin: 0, ymin: 0, height: 190 });
+    UI.chart($('chart2'), { series: [{ color: '#0f6e6e', points: h.map(p => [p.t / scale, p.I * 1000]) }], title: 'Current', xlabel: 'time (' + un + ')', ylabel: 'mA', xmin: 0, ymin: 0, height: 190 });
+  }
+  function renderCell() {
+    let h = '';
+    if (st.kind === 'galvanic') {
+      const g = galNow(), an = g.c.cathode === 'R' ? 'L' : 'R', ca = g.c.cathode, ha = H[st[an]], hc = H[st[ca]], ca2 = sim[ca], an2 = sim[an];
+      const note = (hh, cc) => hh.metal ? `${hh.red}(s) | ${hh.ion}(${sig(cc.ox, 3)} M)` : `Pt | ${hh.ion}, ${hh.red}`;
+      h += `<div class="big">E = ${fmt(g.c.Ecell, 3)} V</div><p><b>Cell notation:</b> ${note(ha, an2)} || ${note(hc, ca2)}</p>`;
+      h += `<div class="kv"><span>Anode (oxidation)</span><b>${esc(ha.red)} → ${esc(ha.ion)}</b><span>Cathode (reduction)</span><b>${esc(hc.ion)} → ${esc(hc.red)}</b>${ctx.mode !== 'explore' ? `<span>E°cell</span><b>${fmt(g.c.E0, 3)} V</b><span>Current</span><b>${fmt(g.I * 1000, 2)} mA</b><span>Internal resistance</span><b>${isFinite(g.Rint) ? fmt(g.Rint, 0) + ' Ω' : 'infinite (open)'}</b><span>Charge delivered</span><b>${sig(sim.q, 3)} C (${sig(sim.q / E.F * 1000, 3)} mmol e⁻)</b>` : ''}</div>`;
+      if (ctx.mode !== 'explore') h += `<h4>Energy and equilibrium</h4><div class="kv"><span>ΔG° = −nFE°</span><b>${fmt(g.c.dG0, 1)} kJ (n = ${g.c.n})</b><span>ΔG now = −nFE</span><b>${fmt(g.c.dG, 1)} kJ</b><span>K = e^(nFE°/RT)</span><b>${sig(g.c.K, 3)}</b></div><p class="hint">A large positive E° means a large negative ΔG° and a huge K: the reaction runs until almost all the cathode ions are used up.</p>`;
+    } else {
+      const e = elNow(); h += `<div class="big">${esc(e.r.cathode.prod)} at the cathode, ${esc(e.r.anode.prod)} at the anode</div><div class="kv"><span>Cathode</span><b>${esc(e.r.cathode.r)}</b><span>Anode</span><b>${esc(e.r.anode.r)}</b><span>Minimum voltage</span><b>${fmt(e.r.Emin, 2)} V</b><span>Current</span><b>${fmt(e.I, 3)} A</b><span>Charge passed</span><b>${sig(sim.q, 3)} C</b></div><h4>Products so far (Faraday's law)</h4>`;
+      h += Object.entries(sim.prod).map(([k, mol]) => { const gas = ['H₂', 'O₂', 'Cl₂'].includes(k); const M = { Cu: 63.55, Ag: 107.87, Zn: 65.38, Na: 22.99, 'Cu²⁺': 63.55, 'Ag⁺': 107.87 }[k]; return `<div class="stat"><span>${esc(k)}${k.includes('⁺') ? ' (dissolved from anode)' : ''}</span><b>${sig(mol * 1000, 3)} mmol${gas ? ' = ' + fmt(mol * 24465, 1) + ' mL gas' : M ? ' = ' + fmt(mol * M * 1000, 1) + ' mg' : ''}</b></div>`; }).join('') || '<p class="hint">Run to collect products.</p>';
+    }
+    $('cellInfo').innerHTML = h;
+  }
+  function renderWhy() {
+    let h = '';
+    if (st.kind === 'galvanic') {
+      const g = galNow(), T = st.T;
+      const row = (side) => { const hh = H[st[side]], cc = sim[side], Ev = side === 'L' ? g.c.EL : g.c.ER; return `<tr><td>${esc(hh.name)}</td><td>${fmt(hh.E0, 3)}</td><td>${sig(cc.ox, 3)}</td><td>${fmt(Ev - hh.E0, 4)}</td><td><b>${fmt(Ev, 3)}</b></td></tr>`; };
+      if (ctx.mode === 'explore') h = `<p>Each half-cell has a "pull" for electrons, its reduction potential. The side with the stronger pull (higher E) takes electrons and becomes the cathode. The voltage is the difference in pull: <b>${fmt(g.c.ER > g.c.EL ? g.c.ER : g.c.EL, 2)} − (${fmt(g.c.ER > g.c.EL ? g.c.EL : g.c.ER, 2)}) = ${fmt(g.c.Ecell, 2)} V</b>.</p><p>As the battery runs, the cathode's ions get used up and the anode's ions pile up, so the difference shrinks until the battery is dead.</p>`;
+      else h = `<p>Nernst equation for each half-cell (written as a reduction): E = E° − (RT/nF) ln Q, at ${T} °C.</p><table><tr><th>Half-cell</th><th>E° (V)</th><th>[ion] M</th><th>Nernst shift</th><th>E (V)</th></tr>${row('L')}${row('R')}</table><p>E<sub>cell</sub> = E<sub>cathode</sub> − E<sub>anode</sub> = ${fmt(g.c.Ecell, 4)} V. At 25 °C each tenfold change in concentration shifts a 2-electron half-cell by 0.0296 V.</p>`;
+    } else {
+      const e = elNow();
+      h = `<p>At each electrode, every possible reaction competes. The cathode does the easiest <b>reduction</b> (highest E); the anode does the easiest <b>oxidation</b> (lowest E). Gas evolution needs extra voltage (overpotential).</p><h4>Cathode candidates</h4>${UI.table(['Reaction', 'E (V)'], e.r.cat.map((x, i) => [(i ? '' : '✓ ') + esc(x.r) + (x.note && ctx.mode !== 'explore' ? '<br><span class="hint">' + esc(x.note) + '</span>' : ''), fmt(x.E, 2)]))}<h4>Anode candidates</h4>${UI.table(['Reaction', 'E (V)'], e.r.an.map((x, i) => [(i ? '' : '✓ ') + esc(x.r) + (x.note && ctx.mode !== 'explore' ? '<br><span class="hint">' + esc(x.note) + '</span>' : ''), fmt(x.E, 2)]))}<p>Minimum voltage = E(anode) − E(cathode) = ${fmt(e.r.Emin, 2)} V, plus I × R to push current through the solution.</p>`;
+    }
+    $('why').innerHTML = h;
+  }
+  function renderTable() {
+    const rows = Object.values(H).sort((a, b) => b.E0 - a.E0).map(h => [esc(h.name), fmt(h.E0, 3)]);
+    $('etable').innerHTML = '<p class="hint">Standard reduction potentials at 25 °C. Higher = stronger pull for electrons (better oxidizing agent on the left).</p>' + UI.table(['Half-reaction', 'E° (V)'], rows);
+  }
+  function renderData() {
+    const h = sim.hist.filter((p, i) => i % Math.max(1, Math.floor(sim.hist.length / 15)) === 0);
+    $('dataT').innerHTML = h.length ? UI.table(['time (min)', 'V', 'I (mA)', 'charge (C)'], h.map(p => [fmt(p.t / 60, 1), fmt(p.V, 3), fmt(p.I * 1000, 2), sig(p.q, 3)])) : '<p class="hint">Run to record data.</p>';
+  }
+  function renderAll() { drawChart(); renderCell(); renderWhy(); renderTable(); renderData(); }
+
+  // ---------------- controls ----------------
+  const logC = (v) => +Math.pow(10, v).toPrecision(2);
+  function fill() {
+    document.querySelectorAll('#kind button').forEach(b => b.classList.toggle('on', b.dataset.kind === st.kind));
+    $('galSec').classList.toggle('hidden', st.kind !== 'galvanic'); $('elSec').classList.toggle('hidden', st.kind !== 'electrolytic');
+    $('experiment').innerHTML = EXPS.filter(e => e.kind === st.kind && (!e.level || UI.LEVEL[ctx.mode] >= UI.LEVEL[e.level])).map(e => `<option value="${e.id}">${esc(e.name)}</option>`).join('') + '<option value="custom">Build your own</option>';
+    $('experiment').value = st.expId;
+    const e = EXPS.find(x => x.id === st.expId); $('intro').innerHTML = e ? esc(e.intro) + '<br><br><b>Think about:</b><br>' + e.ask.map(a => '• ' + esc(a)).join('<br>') : 'Choose the half-cells or the electrolyte.';
+    const hopt = (sel) => Object.entries(H).filter(([k, h]) => ctx.mode !== 'explore' || ['mg', 'zn', 'fe', 'pb', 'cu', 'ag', 'h'].includes(k) || k === sel).map(([k, h]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(h.name)} (E° ${h.E0 > 0 ? '+' : ''}${h.E0} V)</option>`).join('');
+    $('hL').innerHTML = hopt(st.L); $('hR').innerHTML = hopt(st.R);
+    $('cL').value = Math.log10(st.cL); $('cR').value = Math.log10(st.cR); $('cLV').textContent = sig(st.cL, 2) + ' M'; $('cRV').textContent = sig(st.cR, 2) + ' M';
+    $('bridge').value = st.bridge; $('load').value = st.load;
+    $('elec').innerHTML = Object.entries(E.ELECTROLYTES).map(([k, v]) => `<option value="${k}" ${k === st.el ? 'selected' : ''}>${esc(v.name)}</option>`).join('');
+    $('anode').innerHTML = Object.entries(E.ELECTRODES).map(([k, v]) => `<option value="${k}" ${k === st.anode ? 'selected' : ''}>${esc(v)}</option>`).join('');
+    $('cathode').innerHTML = Object.entries(E.ELECTRODES).map(([k, v]) => `<option value="${k}" ${k === st.cathode ? 'selected' : ''}>${esc(v)}</option>`).join('');
+    $('eC').value = Math.log10(st.ec); $('eCV').textContent = sig(st.ec, 2) + ' M'; $('volt').value = st.volt; $('voltV').textContent = fmt(st.volt, 1) + ' V';
+    $('temp').value = st.T; $('tempV').textContent = st.T + ' °C';
+  }
+  function load(id) {
+    st.expId = id; const e = EXPS.find(x => x.id === id);
+    if (e) { if (e.kind === 'galvanic') Object.assign(st, { kind: e.kind, L: e.L, cL: e.cL, R: e.R, cR: e.cR, bridge: e.bridge, load: e.load }); else Object.assign(st, { kind: e.kind, el: e.el, ec: e.ec, anode: e.anode, cathode: e.cathode, volt: e.volt }); }
+    fill(); resetSim();
+  }
+  const on = (id, ev, f) => $(id).addEventListener(ev, f);
+  document.querySelectorAll('#kind button').forEach(b => b.onclick = () => { st.kind = b.dataset.kind; const first = EXPS.find(e => e.kind === st.kind); load(first.id); });
+  on('experiment', 'change', e => load(e.target.value));
+  const custom = () => { st.expId = 'custom'; fill(); resetSim(); };
+  on('hL', 'change', e => { st.L = e.target.value; custom(); }); on('hR', 'change', e => { st.R = e.target.value; custom(); });
+  on('cL', 'input', e => { st.cL = logC(+e.target.value); $('cLV').textContent = sig(st.cL, 2) + ' M'; resetSim(); });
+  on('cR', 'input', e => { st.cR = logC(+e.target.value); $('cRV').textContent = sig(st.cR, 2) + ' M'; resetSim(); });
+  on('bridge', 'change', e => { st.bridge = e.target.value; draw(); renderAll(); }); on('load', 'change', e => { st.load = e.target.value; draw(); renderAll(); });
+  on('elec', 'change', e => { st.el = e.target.value; custom(); }); on('anode', 'change', e => { st.anode = e.target.value; custom(); }); on('cathode', 'change', e => { st.cathode = e.target.value; custom(); });
+  on('eC', 'input', e => { st.ec = logC(+e.target.value); $('eCV').textContent = sig(st.ec, 2) + ' M'; resetSim(); });
+  on('volt', 'input', e => { st.volt = +e.target.value; $('voltV').textContent = fmt(st.volt, 1) + ' V'; draw(); renderAll(); });
+  on('temp', 'input', e => { st.T = +e.target.value; $('tempV').textContent = st.T + ' °C'; draw(); renderAll(); });
+  on('run', 'click', () => { running = true; $('run').textContent = 'Running…'; $('status').textContent = ''; });
+  on('pause', 'click', () => { running = false; $('run').textContent = '▶ Run'; });
+  on('reset', 'click', resetSim); on('speed', 'change', e => st.speed = +e.target.value);
+  on('csv', 'click', () => { const rows = [['time_s', 'voltage_V', 'current_A', 'charge_C']]; for (const p of sim.hist) rows.push([fmt(p.t, 1), fmt(p.V, 4), sig(p.I, 4), sig(p.q, 5)]); UI.csv('electrochemistry-data.csv', rows); });
+  window.addEventListener('resize', () => { draw(); renderAll(); });
+  const ctx = UI.init({
+    app: 'electrochem',
+    onMode: () => { fill(); draw(); renderAll(); }, onTab: () => renderAll(), onTeacher: () => {},
+    getSetup: () => Object.assign({}, st), setSetup: (s) => { if (s) Object.assign(st, s); fill(); resetSim(); },
+    accuracyIntro: 'Potentials come from standard reduction potential tables and the Nernst equation; amounts from Faraday\'s law.',
+    howItWorks: `<h2>How the predictions are made</h2>
+      <p><b>Standard reduction potentials</b> (CRC Handbook values) measure each half-reaction's pull for electrons. The half-cell with the higher potential is the cathode; the voltage is the difference.</p>
+      <p><b>The Nernst equation</b> adjusts each half-cell for concentration and temperature: E = E° − (RT/nF) ln Q. That is why voltage falls as a battery runs and why a concentration cell works at all.</p>
+      <p><b>Current</b> follows Ohm's law, I = E / (R<sub>load</sub> + R<sub>internal</sub>). The internal resistance is estimated from the salt bridge and the ion concentrations, so dilute cells deliver less current.</p>
+      <p><b>Faraday's law</b> converts charge to moles: n = It/(zF). Masses of electrodes and concentrations update as the cell runs.</p>
+      <p><b>Electrolysis</b> compares every possible reduction at the cathode and every oxidation at the anode, including water, and picks the easiest. Gas evolution on graphite needs extra voltage (overpotential, typical values), which is why concentrated brine gives chlorine instead of oxygen.</p>
+      <p><b>Honest limits:</b> activities are approximated by concentrations; overpotentials and internal resistance are typical values; polarization at high current is ignored.</p>`
+  });
+  load(st.expId);
+  let last = 0; function tick(ts) { const dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts; if (running) { step(dt * st.speed); draw(); if (Math.floor(ts / 300) !== Math.floor((ts - dt * 1000) / 300)) renderAll(); if (!running) $('run').textContent = '▶ Run'; } else draw(); requestAnimationFrame(tick); }
+  requestAnimationFrame(tick);
+})();
+
+</script>
+</body>
+</html>

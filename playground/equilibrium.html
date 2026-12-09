@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acid-base and equilibrium · Chem Lab Playground</title>
+<style>
+/* Chem Lab Playground shared look (all apps after chromatography). */
+:root{--bg:#f4f1ea;--panel:#fffdf8;--ink:#1d2430;--muted:#6b7280;--line:#e2ddd2;--acc:#0f6e6e;--acc2:#c2571a;--soft:#e9f3f2;--warn:#b45309;font-size:15px}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
+button.small{padding:4px 10px;font-size:.87rem}
+button:disabled{opacity:.5;cursor:default}
+select{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:100%}
+input[type=number]{border:1px solid var(--line);border-radius:6px;padding:5px;width:90px}
+.top{display:flex;align-items:center;gap:20px;padding:10px 18px;background:#14323a;color:#fff}
+.brand{display:flex;gap:10px;align-items:center;color:#fff;text-decoration:none}.brand small{display:block;opacity:.75;font-size:.8rem}
+.logo{font-size:1.6rem}
+.modes{display:flex;background:#0d252b;border-radius:10px;padding:3px;margin-left:auto}
+.modes button{background:transparent;border:0;color:#cfe;padding:6px 16px}
+.modes button.on{background:#fff;color:#14323a;font-weight:600}
+.topbtns{display:flex;gap:8px}.topbtns button{background:transparent;color:#fff;border-color:#3b5a62}
+.layout{display:grid;grid-template-columns:320px 1fr 390px;gap:12px;padding:12px;min-height:calc(100vh - 56px)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;overflow:auto;max-height:calc(100vh - 80px)}
+.panel section{margin-bottom:16px}
+.lbl{display:block;font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:6px 0 4px}
+.intro{font-size:.9rem;line-height:1.35;margin:6px 0 0}
+.hint{font-size:.82rem;color:var(--muted);margin:4px 0}
+.seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{flex:1}.seg button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}.row input[type=range]{flex:1}.row b{min-width:64px;text-align:right;font-size:.85rem}.row>span:first-child{min-width:92px;font-size:.88rem}
+.row2{display:flex;gap:6px;margin:6px 0}.row2>*{flex:1}
+.chk{display:block;font-size:.88rem;margin:4px 0}
+.stage{display:flex;flex-direction:column;gap:8px;min-width:0}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.toolbar select{width:auto}.toolbar .sp{flex:1}
+.clock{font-variant-numeric:tabular-nums;font-weight:600;min-width:48px}
+.canvaswrap{flex:1;background:radial-gradient(circle at 50% 30%,#fff,#ebe6db);border:1px solid var(--line);border-radius:12px;min-height:440px;position:relative;overflow:hidden}
+.canvaswrap canvas{display:block;width:100%;height:100%}
+.chartwrap{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px}
+.chartwrap canvas{display:block;width:100%}
+.foot{font-size:.78rem;color:var(--muted);margin:0 4px}
+.tabs{display:flex;gap:4px;margin-bottom:10px;flex-wrap:wrap}.tabs button{flex:1;padding:6px 4px;font-size:.88rem}.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.tab canvas{width:100%;height:auto;background:#fbfaf6;border:1px solid var(--line);border-radius:10px}
+.stat{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dashed var(--line);font-size:.88rem}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:.86rem;margin:8px 0}.kv span{color:var(--muted)}
+.note{background:#fff7e6;border-left:3px solid var(--acc2);padding:6px 8px;font-size:.85rem;margin:8px 0;border-radius:4px}
+.warnbox{background:#fdecea;border-left:3px solid #b91c1c;padding:6px 8px;font-size:.85rem;margin:8px 0;border-radius:4px}
+.est{font-size:.7rem;color:var(--warn);margin-left:3px}
+.whyrow{display:grid;grid-template-columns:1fr 110px 54px;gap:6px;align-items:center;font-size:.82rem;margin:4px 0}
+.whybar{height:12px;background:#f1efe9;position:relative;border-radius:3px}
+.whybar i{position:absolute;top:0;height:100%;border-radius:3px}
+.whybar:after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;border-left:1px solid #999}
+.big{font-size:1.35rem;font-weight:700;margin:8px 0}
+table{border-collapse:collapse;width:100%;font-size:.84rem}th,td{padding:4px 5px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted);font-weight:600}
+td i.sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;border:1px solid #0002}
+.modal{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:20}
+.modal .box{background:#fff;border-radius:14px;max-width:900px;width:92vw;max-height:88vh;overflow:auto;padding:22px;position:relative}
+.modal .x{position:absolute;right:12px;top:10px;border:0;font-size:1.4rem}
+.hidden{display:none!important}
+.pass{color:#15803d;font-weight:600}.fail{color:#b91c1c;font-weight:600}
+.pill{display:inline-block;font-size:.75rem;padding:1px 8px;border-radius:9px;background:var(--soft);margin:2px}
+body[data-mode=explore] [data-min=investigate],body[data-mode=explore] [data-min=research],body[data-mode=investigate] [data-min=research]{display:none!important}
+body[data-mode=investigate] [data-max=explore],body[data-mode=research] [data-max=explore]{display:none!important}
+@media (max-width:1200px){.layout{grid-template-columns:300px 1fr}.panel.right{grid-column:1/-1;max-height:none}}
+@media (max-width:800px){.layout{grid-template-columns:1fr}.panel{max-height:none}}
+
+</style>
+</head>
+<body data-mode="explore">
+<header class="top">
+  <a class="brand" href="index.html"><span class="logo">⚗</span><div><b>Chem Lab Playground</b><small>Acid-base and equilibrium</small></div></a>
+  <div class="modes"><button data-setmode="explore" class="on">Explore</button><button data-setmode="investigate">Investigate</button><button data-setmode="research">Research</button></div>
+  <div class="topbtns"><button id="btnAccuracy">Model accuracy</button><button id="btnTeacher">Teacher</button></div>
+</header>
+<main class="layout">
+  <aside class="panel left">
+    <section><label class="lbl">Activity</label><div class="seg" id="tech"><button data-tech="titr">Titration</button><button data-tech="buf">Buffers</button><button data-tech="ppt">Precipitates</button><button data-tech="gas">Le Chatelier</button></div></section>
+    <div id="sec-titr">
+      <section><label class="lbl">In the flask</label><select id="analyte"></select>
+        <div class="row"><span>Concentration</span><input type="range" id="aC" min="0.01" max="0.5" step="0.01"><b id="aCV"></b></div>
+        <div class="row"><span>Volume</span><input type="range" id="aV" min="10" max="50" step="5"><b id="aVV"></b></div></section>
+      <section><label class="lbl">In the buret</label><div class="row"><span>Titrant</span><b id="titrName" style="text-align:left"></b></div>
+        <div class="row"><span>Concentration</span><input type="range" id="tC" min="0.01" max="0.5" step="0.01"><b id="tCV"></b></div></section>
+      <section><label class="lbl">Indicator</label><select id="ind"></select></section>
+    </div>
+    <div id="sec-buf" class="hidden">
+      <section><label class="lbl">Buffer</label><select id="bAcid"></select>
+        <div class="row"><span>Base : acid ratio</span><input type="range" id="bRatio" min="-1.5" max="1.5" step="0.1"><b id="bRatioV"></b></div>
+        <div class="row"><span>Total conc.</span><input type="range" id="bC" min="0.01" max="1" step="0.01"><b id="bCV"></b></div>
+        <p class="hint" id="bNote"></p></section>
+      <section><label class="lbl">Challenge it (to 100 mL)</label><div class="row"><span>Add</span><select id="bAdd"><option value="hcl">1.0 M HCl</option><option value="naoh">1.0 M NaOH</option></select></div>
+        <div class="row"><span>Volume added</span><input type="range" id="bAddV" min="0" max="20" step="0.5"><b id="bAddVV"></b></div></section>
+    </div>
+    <div id="sec-ppt" class="hidden">
+      <section><label class="lbl">Ions in the test tube (0.05 M each)</label><div id="cats"></div><button id="unknown" class="small" data-min="investigate">New unknown</button></section>
+      <section><label class="lbl">Add a reagent (1 mL at a time)</label><select id="reag"></select><div class="row2"><button id="addReag" class="primary">Add 1 mL</button><button id="decant">Centrifuge &amp; pour off liquid</button></div><button id="pptReset" class="small">Empty tube</button></section>
+    </div>
+    <div id="sec-gas" class="hidden">
+      <section><label class="lbl">N₂O₄ (colorless) ⇌ 2 NO₂ (brown)</label>
+        <div class="row"><span>Temperature</span><input type="range" id="gT" min="-20" max="100" step="5"><b id="gTV"></b></div>
+        <div class="row"><span>Pressure</span><input type="range" id="gP" min="0.25" max="4" step="0.25"><b id="gPV"></b></div>
+        <p class="hint">Push the syringe in (higher pressure) or warm it, and watch the color shift.</p></section>
+    </div>
+  </aside>
+  <section class="stage">
+    <div class="toolbar" id="titrTools"><button id="drop" class="small">+1 drop</button><button id="ml1" class="small">+1 mL</button><button id="flow" class="primary">▶ Open stopcock</button><button id="tReset">↺ Refill</button><span class="clock" id="vol">0.00 mL</span><span class="sp"></span><span id="status" class="hint"></span></div>
+    <div class="canvaswrap" style="min-height:330px"><canvas id="rig"></canvas></div>
+    <div class="chartwrap"><canvas id="chart"></canvas></div>
+    <p class="foot">pH is solved exactly from published pKa values; precipitates from published Ksp and formation constants. Model-predicted, not measured. <a href="#" id="howLink">How it works</a></p>
+  </section>
+  <aside class="panel right">
+    <div class="tabs"><button data-tab="why" class="on">Why?</button><button data-tab="species" data-min="investigate">Species</button><button data-tab="data">Data</button></div>
+    <div class="tab" id="tab-why"><div id="why"></div></div>
+    <div class="tab hidden" id="tab-species"><canvas id="spec"></canvas><p class="hint" id="specNote"></p></div>
+    <div class="tab hidden" id="tab-data"><div id="dataT"></div><button id="csv" class="small">Download CSV</button></div>
+  </aside>
+</main>
+<script>
+/* Chem Lab Playground - shared chemistry helpers. */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  // Atomic masses and McGowan characteristic volume contributions (cm3/mol, Abraham & McGowan 1987).
+  const ATOM = {
+    H: [1.008, 8.71], C: [12.011, 16.35], N: [14.007, 14.39], O: [15.999, 12.43], F: [18.998, 10.48],
+    S: [32.06, 22.91], P: [30.974, 24.87], Cl: [35.45, 20.95], Br: [79.904, 26.21], I: [126.90, 34.53],
+    Na: [22.99, 32.0], Mg: [24.305, 30.0], Fe: [55.845, 31.0]
+  };
+  CLP.parseFormula = function (f) {
+    const out = {}; const re = /([A-Z][a-z]?)(\d*)/g; let m;
+    while ((m = re.exec(f))) { if (!m[1]) continue; out[m[1]] = (out[m[1]] || 0) + (m[2] ? +m[2] : 1); }
+    return out;
+  };
+  CLP.molarMass = function (f) {
+    const a = CLP.parseFormula(f); let s = 0;
+    for (const k in a) s += (ATOM[k] ? ATOM[k][0] : 0) * a[k];
+    return s;
+  };
+  // McGowan volume V in units of cm3/mol / 100. Bonds = atoms - 1 + rings.
+  CLP.mcgowanV = function (f, rings) {
+    const a = CLP.parseFormula(f); let s = 0, n = 0;
+    for (const k in a) { s += (ATOM[k] ? ATOM[k][1] : 20) * a[k]; n += a[k]; }
+    const bonds = n - 1 + (rings || 0);
+    return (s - 6.56 * bonds) / 100;
+  };
+  CLP.clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  CLP.round = (x, d) => { const p = Math.pow(10, d || 0); return Math.round(x * p) / p; };
+  // Seeded random so a teacher-set noise level gives every student a reproducible, different data set.
+  CLP.rng = function (seed) {
+    let s = (seed >>> 0) || 1;
+    return function () { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  };
+  CLP.gauss = function (r) { let u = 0, v = 0; while (!u) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+/* Chem Lab Playground shared UI kit: modes, tabs, modals, teacher panel, accuracy report, charts, CSV. */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  const UI = CLP.UI = {};
+  UI.$ = (id) => document.getElementById(id);
+  UI.esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  UI.fmt = (x, d) => (x == null || isNaN(x)) ? '' : (+x).toFixed(d == null ? 2 : d);
+  UI.sig = (x, n) => { if (x == null || isNaN(x)) return ''; if (x === 0) return '0'; const a = Math.abs(x); if (a >= 1e4 || a < 1e-3) return x.toExponential(n - 1); return (+x.toPrecision(n)).toString(); };
+  UI.LEVEL = { explore: 0, investigate: 1, research: 2 };
+  UI.store = (app) => ({
+    get(k) { try { return JSON.parse(localStorage.getItem('clp-' + app + '-' + k)); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem('clp-' + app + '-' + k, JSON.stringify(v)); } catch (e) { } }
+  });
+
+  // ---------- modal ----------
+  UI.modal = function (html) {
+    let m = UI.$('modal');
+    if (!m) { m = document.createElement('div'); m.id = 'modal'; m.className = 'modal hidden'; m.innerHTML = '<div class="box"><button class="x" id="modalX">×</button><div id="modalBody"></div></div>'; document.body.appendChild(m);
+      m.onclick = (e) => { if (e.target === m) m.classList.add('hidden'); }; UI.$('modalX').onclick = () => m.classList.add('hidden'); }
+    UI.$('modalBody').innerHTML = html; m.classList.remove('hidden');
+  };
+
+  // ---------- app shell: modes, teacher, accuracy ----------
+  UI.init = function (opt) {
+    const store = UI.store(opt.app);
+    const ctx = { mode: 'explore', teacher: { lockMode: false, noise: 0, hideNames: false }, dataSet: 1, store };
+    function setMode(m, force, silent) {
+      if (ctx.teacher.lockMode && !force) return;
+      ctx.mode = m; document.body.dataset.mode = m;
+      document.querySelectorAll('[data-setmode]').forEach(b => b.classList.toggle('on', b.dataset.setmode === m));
+      store.set('mode', m); if (!silent) opt.onMode && opt.onMode(m);
+    }
+    ctx.setMode = setMode;
+    document.querySelectorAll('[data-setmode]').forEach(b => b.onclick = () => setMode(b.dataset.setmode));
+    const acc = UI.$('btnAccuracy'); if (acc) acc.onclick = () => UI.accuracy(opt.app, opt.accuracyIntro);
+    const how = UI.$('howLink'); if (how) how.onclick = (e) => { e.preventDefault(); UI.modal(opt.howItWorks); };
+    const tb = UI.$('btnTeacher'); if (tb) tb.onclick = () => UI.teacher(ctx, opt);
+    // tabs
+    document.querySelectorAll('.tabs').forEach(tabs => {
+      tabs.querySelectorAll('button[data-tab]').forEach(b => b.onclick = () => { ctx.tab = b.dataset.tab; UI.showTab(tabs, ctx.tab); opt.onTab && opt.onTab(ctx.tab); });
+    });
+    const hash = location.hash.match(/s=([^&]+)/);
+    const saved = store.get('mode');
+    if (hash && opt.setSetup) {
+      try { const o = UI.decode(decodeURIComponent(hash[1])); Object.assign(ctx.teacher, o.T || {}); ctx.mode = o.m || 'explore'; setTimeout(() => { opt.setSetup(o.s); setMode(ctx.mode, true); }, 0); }
+      catch (e) { setMode(saved || 'explore', true, true); }
+    } else setMode(saved || 'explore', true, true);
+    return ctx;
+  };
+  UI.showTab = function (tabs, t) {
+    tabs.querySelectorAll('button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+    tabs.querySelectorAll('button[data-tab]').forEach(b => { const el = UI.$('tab-' + b.dataset.tab); if (el) el.classList.toggle('hidden', b.dataset.tab !== t); });
+  };
+  UI.encode = (o) => btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+  UI.decode = (s) => JSON.parse(decodeURIComponent(escape(atob(s))));
+
+  UI.teacher = function (ctx, opt) {
+    const T = ctx.teacher; const code = () => UI.encode({ m: ctx.mode, T, s: opt.getSetup ? opt.getSetup() : null });
+    UI.modal(`<h2>Teacher controls</h2>
+      <label class="chk"><input type="checkbox" id="tLock" ${T.lockMode ? 'checked' : ''}> Lock the mode at <b>${ctx.mode}</b></label>
+      ${opt.hideNames ? `<label class="chk"><input type="checkbox" id="tHide" ${T.hideNames ? 'checked' : ''}> Hide the identity of samples (students see Unknown A, B, ...)</label>` : ''}
+      <div class="row"><span>Measurement scatter</span><input type="range" id="tNoise" min="0" max="3" step="0.25" value="${T.noise}"><b id="tNoiseV">${T.noise ? T.noise + '×' : 'off'}</b></div>
+      <p class="hint">Scatter adds realistic instrument noise. Give each student a different data set number for their own reproducible data.</p>
+      <div class="row"><span>Data set #</span><input type="number" id="tSid" value="${ctx.dataSet}"></div>
+      ${opt.teacherExtra ? opt.teacherExtra() : ''}
+      <h3>Share this exact setup</h3>
+      <p class="hint">Copy the code to students, or add it after #s= at the end of the address.</p>
+      <textarea id="tCode" style="width:100%;height:64px">${code()}</textarea>
+      <div class="row2"><button id="tCopy">Copy code</button><button id="tLoad">Load pasted code</button></div><p class="hint" id="tMsg"></p>`);
+    UI.$('tLock').onchange = (e) => { T.lockMode = e.target.checked; };
+    const h = UI.$('tHide'); if (h) h.onchange = (e) => { T.hideNames = e.target.checked; opt.onTeacher && opt.onTeacher(); };
+    UI.$('tNoise').oninput = (e) => { T.noise = +e.target.value; UI.$('tNoiseV').textContent = T.noise ? T.noise + '×' : 'off'; opt.onTeacher && opt.onTeacher(); };
+    UI.$('tSid').onchange = (e) => { ctx.dataSet = +e.target.value || 1; opt.onTeacher && opt.onTeacher(); };
+    opt.teacherWire && opt.teacherWire();
+    UI.$('tCopy').onclick = () => { const ta = UI.$('tCode'); ta.value = code(); ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (e) { document.execCommand('copy'); } UI.$('tMsg').textContent = 'Copied.'; };
+    UI.$('tLoad').onclick = () => { try { const o = UI.decode(UI.$('tCode').value.trim()); Object.assign(T, o.T || {}); opt.setSetup && opt.setSetup(o.s); ctx.setMode(o.m || ctx.mode, true); UI.$('tMsg').textContent = 'Loaded.'; } catch (e) { UI.$('tMsg').textContent = 'That code did not load.'; } };
+  };
+
+  UI.accuracy = function (app, intro) {
+    const V = (CLP.VALIDATION_APPS || {})[app];
+    if (!V) return UI.modal('<p>No validation report found. Run <code>node validation/run-all.js</code>.</p>');
+    let h = `<h2>How well does the model match published data?</h2><p>${intro || 'The model is tested against published values every time it changes.'} Rerun with <code>node validation/run-all.js</code>.</p><div class="kv">`;
+    for (const k in V.summary) h += `<span>${UI.esc(k)}</span><b>${UI.esc(V.summary[k])}</b>`;
+    h += '</div>';
+    for (const t of V.tables) {
+      h += `<h3>${UI.esc(t.title)}</h3><table><tr>${t.cols.map(c => `<th>${UI.esc(c)}</th>`).join('')}<th></th></tr>`;
+      for (const r of t.rows) h += `<tr>${r.cells.map(c => `<td>${UI.esc(c)}</td>`).join('')}<td>${r.pass ? '<span class="pass">✓</span>' : '<span class="fail">miss</span>'}</td></tr>`;
+      h += '</table>';
+    }
+    UI.modal(h);
+  };
+
+  // ---------- noise ----------
+  UI.noiseRng = function (ctx, salt) { return CLP.rng(1000 + (+ctx.dataSet || 1) * 7919 + (salt || 0) * 104729); };
+
+  // ---------- charts ----------
+  UI.linfit = function (pts) {
+    const n = pts.length; if (n < 2) return null; let sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0;
+    for (const [x, y] of pts) { sx += x; sy += y; sxx += x * x; sxy += x * y; syy += y * y; }
+    const m = (n * sxy - sx * sy) / (n * sxx - sx * sx), b = (sy - m * sx) / n;
+    const ssr = pts.reduce((s, [x, y]) => s + Math.pow(y - (m * x + b), 2), 0), sst = syy - sy * sy / n;
+    return { m, b, r2: sst > 0 ? 1 - ssr / sst : 1 };
+  };
+  function niceStep(span, n) { const raw = span / n; const p = Math.pow(10, Math.floor(Math.log10(raw))); const f = raw / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
+  UI.chart = function (cv, o) {
+    const dpr = window.devicePixelRatio || 1; const W = Math.max(260, cv.clientWidth || cv.parentElement.clientWidth || 400), H = o.height || 260;
+    cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, W, H); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+    const pad = { l: 58, r: 14, t: o.title ? 26 : 12, b: 40 };
+    const all = o.series.flatMap(s => s.points || []).filter(p => isFinite(p[0]) && isFinite(p[1]));
+    let xmin = o.xmin != null ? o.xmin : Math.min(...all.map(p => p[0]), 0), xmax = o.xmax != null ? o.xmax : Math.max(...all.map(p => p[0]), 1);
+    let ymin = o.ymin != null ? o.ymin : Math.min(...all.map(p => p[1])), ymax = o.ymax != null ? o.ymax : Math.max(...all.map(p => p[1]));
+    if (!all.length) { ymin = 0; ymax = 1; }
+    if (o.ymin == null && o.ymax == null) { const sp = (ymax - ymin) || Math.abs(ymax) || 1; ymin -= sp * 0.05; ymax += sp * 0.08; }
+    else if (o.ymax == null) { const sp = (ymax - ymin) || Math.abs(ymax) || 1; ymax += sp * 0.08; }
+    if (xmax === xmin) xmax = xmin + 1; if (ymax === ymin) ymax = ymin + 1;
+    const X = (x) => pad.l + (x - xmin) / (xmax - xmin) * (W - pad.l - pad.r), Y = (y) => H - pad.b - (y - ymin) / (ymax - ymin) * (H - pad.t - pad.b);
+    c.strokeStyle = '#e5e1d8'; c.fillStyle = '#666'; c.font = '11px Segoe UI, sans-serif'; c.lineWidth = 1;
+    const xs = niceStep(xmax - xmin, 6), ys = niceStep(ymax - ymin, 5);
+    c.textAlign = 'center';
+    for (let x = Math.ceil(xmin / xs) * xs; x <= xmax + 1e-9; x += xs) { c.beginPath(); c.moveTo(X(x), pad.t); c.lineTo(X(x), H - pad.b); c.stroke(); c.fillText(+x.toPrecision(6) + '', X(x), H - pad.b + 14); }
+    c.textAlign = 'right';
+    for (let y = Math.ceil(ymin / ys) * ys; y <= ymax + 1e-9; y += ys) { c.beginPath(); c.moveTo(pad.l, Y(y)); c.lineTo(W - pad.r, Y(y)); c.stroke(); c.fillText(UI.sig(+y.toPrecision(6), 4), pad.l - 5, Y(y) + 4); }
+    c.strokeStyle = '#999'; c.strokeRect(pad.l, pad.t, W - pad.l - pad.r, H - pad.t - pad.b);
+    c.fillStyle = '#333'; c.textAlign = 'center'; c.font = '12px Segoe UI, sans-serif';
+    if (o.xlabel) c.fillText(o.xlabel, (pad.l + W - pad.r) / 2, H - 6);
+    if (o.ylabel) { c.save(); c.translate(13, (pad.t + H - pad.b) / 2); c.rotate(-Math.PI / 2); c.fillText(o.ylabel, 0, 0); c.restore(); }
+    if (o.title) { c.textAlign = 'left'; c.font = '600 12px Segoe UI, sans-serif'; c.fillText(o.title, pad.l, 16); }
+    for (const b of (o.bands || [])) { c.fillStyle = b.color; c.fillRect(X(b.x0), pad.t, X(b.x1) - X(b.x0), H - pad.t - pad.b); }
+    for (const v of (o.vlines || [])) { c.strokeStyle = v.color || '#c2571a'; c.setLineDash(v.dash || [4, 3]); c.beginPath(); c.moveTo(X(v.x), pad.t); c.lineTo(X(v.x), H - pad.b); c.stroke(); c.setLineDash([]); if (v.label) { c.fillStyle = v.color || '#c2571a'; c.textAlign = 'left'; c.fillText(v.label, X(v.x) + 3, pad.t + 12); } }
+    for (const v of (o.hlines || [])) { c.strokeStyle = v.color || '#c2571a'; c.setLineDash(v.dash || [4, 3]); c.beginPath(); c.moveTo(pad.l, Y(v.y)); c.lineTo(W - pad.r, Y(v.y)); c.stroke(); c.setLineDash([]); if (v.label) { c.fillStyle = v.color || '#c2571a'; c.textAlign = 'right'; c.fillText(v.label, W - pad.r - 3, Y(v.y) - 3); } }
+    c.save(); c.beginPath(); c.rect(pad.l, pad.t, W - pad.l - pad.r, H - pad.t - pad.b); c.clip();
+    for (const s of o.series) {
+      const pts = (s.points || []).filter(p => isFinite(p[0]) && isFinite(p[1])); if (!pts.length) continue;
+      c.strokeStyle = s.color || '#0f6e6e'; c.fillStyle = s.color || '#0f6e6e'; c.lineWidth = s.width || 2; c.setLineDash(s.dash || []);
+      if (!s.dotsOnly) { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1]))); c.stroke(); }
+      c.setLineDash([]);
+      if (s.dots || s.dotsOnly) for (const p of pts) { c.beginPath(); c.arc(X(p[0]), Y(p[1]), s.r || 3.5, 0, 7); c.fill(); }
+    }
+    for (const mk of (o.markers || [])) { c.fillStyle = mk.color || '#c2571a'; c.beginPath(); c.arc(X(mk.x), Y(mk.y), mk.r || 5, 0, 7); c.fill(); if (mk.label) { c.textAlign = 'left'; c.fillText(mk.label, X(mk.x) + 7, Y(mk.y) - 6); } }
+    c.restore();
+    // legend
+    const named = o.series.filter(s => s.name); if (named.length) {
+      c.font = '11px Segoe UI, sans-serif'; c.textAlign = 'left'; let lx = pad.l + 8, ly = pad.t + 14;
+      for (const s of named) { const w = c.measureText(s.name).width + 26; if (lx + w > W - pad.r) { lx = pad.l + 8; ly += 14; } c.fillStyle = s.color || '#0f6e6e'; c.fillRect(lx, ly - 7, 14, 3); c.fillStyle = '#333'; c.fillText(s.name, lx + 18, ly - 3); lx += w; }
+    }
+    return { X, Y };
+  };
+
+  // ---------- why bars ----------
+  UI.whyBars = function (terms, opt) {
+    opt = opt || {}; const mx = Math.max(0.5, ...terms.map(t => Math.abs(t.v)));
+    let h = opt.intro ? `<p class="hint">${opt.intro}</p>` : '';
+    for (const t of terms.slice().sort((a, b) => Math.abs(b.v) - Math.abs(a.v))) {
+      const w = Math.abs(t.v) / mx * 50;
+      h += `<div class="whyrow"><span>${UI.esc(t.label)}</span><div class="whybar"><i style="${t.v > 0 ? 'left:50%;background:' + (opt.pos || '#c2571a') : 'right:50%;background:' + (opt.neg || '#0f6e6e')};width:${w}%"></i></div><b>${t.v > 0 ? '+' : ''}${UI.fmt(t.v, opt.d == null ? 2 : opt.d)}</b></div>`;
+    }
+    return h;
+  };
+
+  UI.csv = function (name, rows) {
+    const blob = new Blob([rows.map(l => l.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  };
+  UI.table = function (cols, rows) {
+    return `<table><tr>${cols.map(c => `<th>${UI.esc(c)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(v => `<td>${v}</td>`).join('')}</tr>`).join('')}</table>`;
+  };
+  UI.sizeCanvas = function (cv) {
+    const dpr = window.devicePixelRatio || 1; const W = cv.parentElement.clientWidth, H = cv.parentElement.clientHeight;
+    cv.width = W * dpr; cv.height = H * dpr; const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); return { c, W, H };
+  };
+  UI.hexA = function (hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+/* Chem Lab Playground - acid-base and equilibrium model.
+ * pH is found by solving the full charge balance (every species of every acid, plus water) numerically,
+ * using published pKa values (CRC Handbook, 25 C). That handles strong, weak and polyprotic acids,
+ * buffers and titrations with no shortcut formulas. Activities are taken as concentrations.
+ * Precipitation compares the ion product Q with published Ksp values, including complex formation
+ * (Kf) for ammonia and hydroxide complexes. Gas equilibrium uses Kp(T) from the van 't Hoff equation.
+ */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  const Q = CLP.EQ = {};
+  const Kw = 1.0e-14;
+  // z0 = charge of the fully protonated form
+  Q.ACIDS = {
+    hcl: { name: 'Hydrochloric acid, HCl', strong: true, pKa: [], z0: 0 },
+    hno3: { name: 'Nitric acid, HNO₃', strong: true, pKa: [], z0: 0 },
+    h2so4: { name: 'Sulfuric acid, H₂SO₄', pKa: [-3, 1.99], z0: 0 },
+    acetic: { name: 'Acetic acid, CH₃COOH', pKa: [4.76], z0: 0 },
+    formic: { name: 'Formic acid, HCOOH', pKa: [3.75], z0: 0 },
+    hf: { name: 'Hydrofluoric acid, HF', pKa: [3.17], z0: 0 },
+    benzoic: { name: 'Benzoic acid', pKa: [4.20], z0: 0 },
+    lactic: { name: 'Lactic acid', pKa: [3.86], z0: 0 },
+    ascorbic: { name: 'Ascorbic acid (vitamin C)', pKa: [4.10, 11.6], z0: 0 },
+    oxalic: { name: 'Oxalic acid', pKa: [1.25, 4.27], z0: 0 },
+    carbonic: { name: 'Carbonic acid (CO₂ + H₂O)', pKa: [6.35, 10.33], z0: 0 },
+    phosphoric: { name: 'Phosphoric acid, H₃PO₄', pKa: [2.15, 7.20, 12.35], z0: 0 },
+    citric: { name: 'Citric acid', pKa: [3.13, 4.76, 6.40], z0: 0 },
+    ammonium: { name: 'Ammonium, NH₄⁺ (ammonia)', pKa: [9.25], z0: 1 },
+    methylammonium: { name: 'Methylammonium (methylamine)', pKa: [10.64], z0: 1 }
+  };
+  // fractions of each protonation state, alpha_j = species having lost j protons
+  Q.alphas = function (pKa, h) {
+    const n = pKa.length; const terms = [1]; let prod = 1;
+    for (let j = 0; j < n; j++) { prod *= Math.pow(10, -pKa[j]) / h; terms.push(prod); }
+    const s = terms.reduce((a, b) => a + b, 0); return terms.map(t => t / s);
+  };
+  // solution: { systems: [{acid, C}], Na: M, Cl: M }  (Na from strong base / salts, Cl from strong acid)
+  Q.pH = function (sol) {
+    const f = (pH) => {
+      const h = Math.pow(10, -pH); let pos = h + (sol.Na || 0), neg = Kw / h + (sol.Cl || 0);
+      for (const s of sol.systems) {
+        const a = Q.ACIDS[s.acid]; if (a.strong) { neg += s.C; continue; }
+        const al = Q.alphas(a.pKa, h); let charge = 0; al.forEach((x, j) => charge += x * (a.z0 - j));
+        if (charge > 0) pos += s.C * charge; else neg -= s.C * charge;
+      }
+      return pos - neg;
+    };
+    let lo = -2, hi = 16;
+    for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (f(m) > 0) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+  };
+  Q.speciesAt = function (acid, pH) { const a = Q.ACIDS[acid]; return a.strong ? [0, 1] : Q.alphas(a.pKa, Math.pow(10, -pH)); };
+  // titration: analyte {kind:'acid'|'base', acid id (or 'naoh'), C, V mL}, titrant {kind, C}
+  Q.ANALYTES = {
+    hcl: { label: 'HCl (strong acid)', acid: 'hcl', type: 'acid' }, acetic: { label: 'Acetic acid (vinegar)', acid: 'acetic', type: 'acid' }, formic: { label: 'Formic acid', acid: 'formic', type: 'acid' },
+    hf: { label: 'Hydrofluoric acid', acid: 'hf', type: 'acid' }, benzoic: { label: 'Benzoic acid', acid: 'benzoic', type: 'acid' }, lactic: { label: 'Lactic acid', acid: 'lactic', type: 'acid' },
+    ascorbic: { label: 'Ascorbic acid (vitamin C)', acid: 'ascorbic', type: 'acid' }, oxalic: { label: 'Oxalic acid (diprotic)', acid: 'oxalic', type: 'acid' }, phosphoric: { label: 'Phosphoric acid (triprotic)', acid: 'phosphoric', type: 'acid' },
+    citric: { label: 'Citric acid (triprotic)', acid: 'citric', type: 'acid' }, h2so4: { label: 'Sulfuric acid', acid: 'h2so4', type: 'acid' },
+    naoh: { label: 'NaOH (strong base)', type: 'base', strongBase: true }, nh3: { label: 'Ammonia (weak base)', acid: 'ammonium', type: 'base' }, na2co3: { label: 'Sodium carbonate (washing soda)', acid: 'carbonic', type: 'base', Na: 2 }
+  };
+  Q.titrationPH = function (an, Ca, Va, titr, Ct, Vt) {
+    const A = Q.ANALYTES[an], V = (Va + Vt) / 1000; const na = Ca * Va / 1000, nt = Ct * Vt / 1000;
+    const sol = { systems: [], Na: 0, Cl: 0 };
+    if (A.type === 'acid') sol.systems.push({ acid: A.acid, C: na / V });
+    else if (A.strongBase) sol.Na += na / V;
+    else { sol.systems.push({ acid: A.acid, C: na / V }); if (A.Na) sol.Na += A.Na * na / V; else if (Q.ACIDS[A.acid].z0 === 0) sol.Na += 0; }
+    // weak base given as its neutral base form: e.g. NH3 (deprotonated NH4+) needs no counter-ion; carbonate brings 2 Na+
+    if (titr === 'naoh') sol.Na += nt / V; else sol.Cl += nt / V;
+    if (A.type === 'base' && !A.strongBase && Q.ACIDS[A.acid].z0 === 0 && !A.Na) sol.Na += Q.ACIDS[A.acid].pKa.length * na / V;
+    return Q.pH(sol);
+  };
+  Q.INDICATORS = {
+    thymolblue1: { name: 'Thymol blue (acid range)', pK: 1.7, a: '#d63031', b: '#f1c40f' },
+    methylorange: { name: 'Methyl orange', pK: 3.7, a: '#e74c3c', b: '#f39c12' },
+    bromocresol: { name: 'Bromocresol green', pK: 4.7, a: '#f1c40f', b: '#2e86de' },
+    methylred: { name: 'Methyl red', pK: 5.1, a: '#e84393', b: '#f1c40f' },
+    bromothymol: { name: 'Bromothymol blue', pK: 7.1, a: '#f1c40f', b: '#1e5fbf' },
+    phenolred: { name: 'Phenol red', pK: 7.9, a: '#f1c40f', b: '#e84393' },
+    phenolphthalein: { name: 'Phenolphthalein', pK: 9.4, a: '#ffffff', b: '#e84393', clear: true },
+    thymolphthalein: { name: 'Thymolphthalein', pK: 9.9, a: '#ffffff', b: '#2e86de', clear: true },
+    alizarin: { name: 'Alizarin yellow R', pK: 11.0, a: '#f1c40f', b: '#c0392b' },
+    universal: { name: 'Universal indicator', universal: true }
+  };
+  Q.indicatorColor = function (id, pH) {
+    const I = Q.INDICATORS[id]; if (!I) return 'rgba(220,235,250,0.5)';
+    if (I.universal) { const stops = [[1, [220, 40, 40]], [3, [240, 120, 40]], [5, [240, 210, 40]], [7, [60, 170, 60]], [9, [40, 120, 200]], [11, [70, 50, 160]], [13, [110, 30, 130]]]; let c = stops[0][1];
+      for (let i = 1; i < stops.length; i++) if (pH <= stops[i][0]) { const f = C(0, 1, (pH - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0])); c = stops[i - 1][1].map((v, k) => v + f * (stops[i][1][k] - v)); break; } else c = stops[i][1];
+      return `rgba(${c.map(Math.round).join(',')},0.75)`; }
+    const fb = 1 / (1 + Math.pow(10, I.pK - pH)); const pa = hex(I.a), pb = hex(I.b);
+    const col = pa.map((v, k) => v * (1 - fb) + pb[k] * fb); const alpha = I.clear ? 0.08 + 0.6 * fb : 0.7;
+    return `rgba(${col.map(Math.round).join(',')},${alpha})`;
+  };
+  function hex(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+  function C(a, b, x) { return Math.max(a, Math.min(b, x)); }
+
+  // ---------- precipitation and complexes ----------
+  Q.CATIONS = {
+    'Ag⁺': { z: 1, color: null }, 'Pb²⁺': { z: 2 }, 'Cu²⁺': { z: 2, color: '#5dade2' }, 'Fe³⁺': { z: 3, color: '#d4ac0d' }, 'Fe²⁺': { z: 2, color: '#a9dfbf' }, 'Zn²⁺': { z: 2 },
+    'Ba²⁺': { z: 2 }, 'Ca²⁺': { z: 2 }, 'Mg²⁺': { z: 2 }, 'Al³⁺': { z: 3 }, 'Ni²⁺': { z: 2, color: '#58d68d' }
+  };
+  // reagents add anions or ligands
+  Q.REAGENTS = {
+    hcl: { name: '6 M HCl (chloride)', anion: 'Cl⁻', C: 6 }, nacl: { name: '1 M NaCl', anion: 'Cl⁻', C: 1 }, ki: { name: '0.5 M KI (iodide)', anion: 'I⁻', C: 0.5 }, kbr: { name: '0.5 M KBr', anion: 'Br⁻', C: 0.5 },
+    naoh: { name: '6 M NaOH (hydroxide)', anion: 'OH⁻', C: 6 }, nh3: { name: '6 M NH₃ (ammonia)', ligand: 'NH₃', C: 6 }, h2so4: { name: '3 M H₂SO₄ (sulfate)', anion: 'SO₄²⁻', C: 3 },
+    na2co3: { name: '1 M Na₂CO₃ (carbonate)', anion: 'CO₃²⁻', C: 1 }, k2cro4: { name: '0.5 M K₂CrO₄ (chromate)', anion: 'CrO₄²⁻', C: 0.5 }, kscn: { name: '0.1 M KSCN (thiocyanate)', ligand: 'SCN⁻', C: 0.1 }
+  };
+  // [cation, anion, a, b, Ksp, color, name] (Ksp at 25 C, CRC Handbook)
+  Q.SOLIDS = [
+    ['Ag⁺', 'Cl⁻', 1, 1, 1.8e-10, '#f8f8f8', 'AgCl'], ['Ag⁺', 'Br⁻', 1, 1, 5.0e-13, '#f3ecc8', 'AgBr'], ['Ag⁺', 'I⁻', 1, 1, 8.3e-17, '#f4e04d', 'AgI'], ['Ag⁺', 'CrO₄²⁻', 2, 1, 1.1e-12, '#a93226', 'Ag₂CrO₄'], ['Ag⁺', 'OH⁻', 1, 1, 2.0e-8, '#5d4037', 'Ag₂O'], ['Ag⁺', 'CO₃²⁻', 2, 1, 8.5e-12, '#f5f0e0', 'Ag₂CO₃'],
+    ['Pb²⁺', 'Cl⁻', 1, 2, 1.7e-5, '#f8f8f8', 'PbCl₂'], ['Pb²⁺', 'I⁻', 1, 2, 9.8e-9, '#f9d71c', 'PbI₂'], ['Pb²⁺', 'SO₄²⁻', 1, 1, 2.5e-8, '#f8f8f8', 'PbSO₄'], ['Pb²⁺', 'CrO₄²⁻', 1, 1, 2.8e-13, '#f4d03f', 'PbCrO₄'], ['Pb²⁺', 'OH⁻', 1, 2, 1.4e-20, '#f0f0f0', 'Pb(OH)₂'], ['Pb²⁺', 'CO₃²⁻', 1, 1, 7.4e-14, '#f8f8f8', 'PbCO₃'], ['Pb²⁺', 'Br⁻', 1, 2, 6.6e-6, '#f8f8f8', 'PbBr₂'],
+    ['Cu²⁺', 'OH⁻', 1, 2, 2.2e-20, '#5dade2', 'Cu(OH)₂'], ['Cu²⁺', 'CO₃²⁻', 1, 1, 1.4e-10, '#76d7c4', 'CuCO₃'],
+    ['Fe³⁺', 'OH⁻', 1, 3, 2.8e-39, '#a04000', 'Fe(OH)₃'], ['Fe²⁺', 'OH⁻', 1, 2, 4.9e-17, '#7dcea0', 'Fe(OH)₂'],
+    ['Zn²⁺', 'OH⁻', 1, 2, 3.0e-17, '#f8f8f8', 'Zn(OH)₂'], ['Zn²⁺', 'CO₃²⁻', 1, 1, 1.5e-10, '#f8f8f8', 'ZnCO₃'],
+    ['Ba²⁺', 'SO₄²⁻', 1, 1, 1.1e-10, '#f8f8f8', 'BaSO₄'], ['Ba²⁺', 'CO₃²⁻', 1, 1, 2.6e-9, '#f8f8f8', 'BaCO₃'], ['Ba²⁺', 'CrO₄²⁻', 1, 1, 1.2e-10, '#f7dc6f', 'BaCrO₄'],
+    ['Ca²⁺', 'SO₄²⁻', 1, 1, 4.9e-5, '#f8f8f8', 'CaSO₄'], ['Ca²⁺', 'CO₃²⁻', 1, 1, 3.4e-9, '#f8f8f8', 'CaCO₃'], ['Ca²⁺', 'OH⁻', 1, 2, 5.0e-6, '#f8f8f8', 'Ca(OH)₂'],
+    ['Mg²⁺', 'OH⁻', 1, 2, 5.6e-12, '#f8f8f8', 'Mg(OH)₂'], ['Mg²⁺', 'CO₃²⁻', 1, 1, 6.8e-6, '#f8f8f8', 'MgCO₃'],
+    ['Al³⁺', 'OH⁻', 1, 3, 1.3e-33, '#f2f3f4', 'Al(OH)₃'], ['Ni²⁺', 'OH⁻', 1, 2, 5.5e-16, '#58d68d', 'Ni(OH)₂'], ['Ni²⁺', 'CO₃²⁻', 1, 1, 1.4e-7, '#82e0aa', 'NiCO₃']
+  ];
+  // overall formation constants beta_n for the common complexes (CRC / Martell & Smith)
+  Q.COMPLEXES = [
+    ['Ag⁺', 'NH₃', 2, 1.7e7, null, 'Ag(NH₃)₂⁺'], ['Cu²⁺', 'NH₃', 4, 2.1e13, '#1f3a93', 'Cu(NH₃)₄²⁺'], ['Zn²⁺', 'NH₃', 4, 2.9e9, null, 'Zn(NH₃)₄²⁺'], ['Ni²⁺', 'NH₃', 6, 5.5e8, '#5b2c6f', 'Ni(NH₃)₆²⁺'],
+    ['Zn²⁺', 'OH⁻', 4, 4.6e17, null, 'Zn(OH)₄²⁻'], ['Al³⁺', 'OH⁻', 4, 1.1e33, null, 'Al(OH)₄⁻'], ['Pb²⁺', 'OH⁻', 3, 3.8e14, null, 'Pb(OH)₃⁻'],
+    ['Fe³⁺', 'SCN⁻', 1, 1.4e2, '#922b21', 'FeSCN²⁺'], ['Ag⁺', 'Cl⁻', 2, 1.1e5, null, 'AgCl₂⁻']
+  ];
+  // Equilibrium of a tube: cations {ion: M}, added reagents (moles in total volume). Returns solids and complexes.
+  Q.tube = function (cat, anions, ligands) {
+    const free = Object.assign({}, cat), out = { solids: [], complexes: [] };
+    const totalLig = Object.assign({}, ligands); // NH3 from ammonia also raises OH-
+    if (totalLig['NH₃']) { const oh = Math.sqrt(1.8e-5 * totalLig['NH₃']); anions['OH⁻'] = Math.max(anions['OH⁻'] || 0, oh); }
+    // complexation first: fraction of metal that stays free
+    for (const m in free) {
+      let denom = 1; const parts = [];
+      for (const [mm, L, n, beta, col, name] of Q.COMPLEXES) { if (mm !== m) continue; const conc = L === 'OH⁻' ? anions['OH⁻'] || 0 : L === 'Cl⁻' ? anions['Cl⁻'] || 0 : totalLig[L] || 0; if (!conc) continue; const t = beta * Math.pow(conc, n); denom += t; parts.push({ name, t, col }); }
+      for (const p of parts) if (p.t / denom > 0.5) out.complexes.push({ metal: m, name: p.name, color: p.col, frac: p.t / denom });
+      free[m] = cat[m] / denom; free[m + '_frac'] = 1 / denom;
+    }
+    // precipitates: sort candidate solids by how far Q exceeds Ksp
+    const cands = [];
+    for (const [m, x, a, b, Ksp, col, name] of Q.SOLIDS) {
+      if (!free[m] || !anions[x]) continue;
+      const Qv = Math.pow(free[m], a) * Math.pow(anions[x], b);
+      if (Qv > Ksp) cands.push({ m, x, a, b, Ksp, color: col, name, ratio: Qv / Ksp, fracPrecip: C(0, 1, 1 - Math.pow(Ksp / Math.pow(anions[x], b), 1 / a) / free[m]) });
+    }
+    cands.sort((p, q) => q.ratio - p.ratio);
+    const usedMetal = {};
+    for (const c of cands) { if (usedMetal[c.m]) continue; usedMetal[c.m] = 1; out.solids.push(c); }
+    out.free = free;
+    return out;
+  };
+  Q.molarSolubility = function (a, b, Ksp) { return Math.pow(Ksp / (Math.pow(a, a) * Math.pow(b, b)), 1 / (a + b)); };
+  // N2O4 <-> 2 NO2, Kp(298) = 0.148 atm, dH = +57.2 kJ/mol
+  Q.n2o4 = function (T, P) { const Kp = 0.148 * Math.exp(-57200 / 8.314 * (1 / (T + 273.15) - 1 / 298.15)); const a = Math.sqrt(Kp / (4 * P + Kp)); return { Kp, alpha: a, xNO2: 2 * a / (1 + a), pNO2: 2 * a / (1 + a) * P }; };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"distillation":{"summary":{"Boiling points within 1 C":"13 / 13","Published VLE points (y within 0.035, T within 1.5 C)":"15 / 15","Behavior checks":"6 / 6"},"tables":[{"title":"Normal boiling points (vapor-pressure equation vs handbook)","cols":["Compound","Handbook bp","Model bp","Difference"],"rows":[{"cells":["Water","100.0","100.0","-0.0"],"pass":true},{"cells":["Ethanol","78.4","78.3","-0.1"],"pass":true},{"cells":["Methanol","64.7","64.5","-0.2"],"pass":true},{"cells":["1-Propanol","97.2","97.2","-0.0"],"pass":true},{"cells":["Isopropanol","82.5","82.3","-0.2"],"pass":true},{"cells":["Acetone","56.0","56.1","0.1"],"pass":true},{"cells":["Ethyl acetate","77.1","77.1","-0.0"],"pass":true},{"cells":["Hexane","68.7","68.7","0.0"],"pass":true},{"cells":["Heptane","98.4","98.4","0.0"],"pass":true},{"cells":["Cyclohexane","80.7","80.7","0.0"],"pass":true},{"cells":["Toluene","110.6","110.6","0.0"],"pass":true},{"cells":["Acetic acid","118.1","117.9","-0.2"],"pass":true},{"cells":["Dichloromethane","39.6","39.8","0.2"],"pass":true}]},{"title":"Vapor-liquid equilibrium at 1 atm (points not used for fitting)","cols":["Pair","x (liquid)","Published y","Model y"],"rows":[{"cells":["Ethanol / Water",0.019,"0.17 at 95.5 C","0.172 at 95.3 C"],"pass":true},{"cells":["Ethanol / Water",0.0721,"0.3891 at 89 C","0.389 at 88.4 C"],"pass":true},{"cells":["Ethanol / Water",0.1238,"0.4704 at 85.3 C","0.476 at 85.3 C"],"pass":true},{"cells":["Ethanol / Water",0.2337,"0.5445 at 82.7 C","0.558 at 82.4 C"],"pass":true},{"cells":["Ethanol / Water",0.3273,"0.5826 at 81.5 C","0.597 at 81.2 C"],"pass":true},{"cells":["Ethanol / Water",0.5079,"0.6564 at 79.8 C","0.663 at 79.7 C"],"pass":true},{"cells":["Ethanol / Water",0.7472,"0.7815 at 78.41 C","0.784 at 78.4 C"],"pass":true},{"cells":["Methanol / Water",0.02,"0.134 at 96.4 C","0.155 at 95.9 C"],"pass":true},{"cells":["Methanol / Water",0.06,"0.304 at 91.2 C","0.337 at 90.4 C"],"pass":true},{"cells":["Methanol / Water",0.1,"0.418 at 87.7 C","0.442 at 86.8 C"],"pass":true},{"cells":["Methanol / Water",0.2,"0.579 at 81.7 C","0.583 at 81.3 C"],"pass":true},{"cells":["Methanol / Water",0.4,"0.729 at 75.3 C","0.727 at 75.4 C"],"pass":true},{"cells":["Methanol / Water",0.5,"0.779 at 73.1 C","0.779 at 73.3 C"],"pass":true},{"cells":["Methanol / Water",0.7,"0.87 at 69.3 C","0.874 at 69.5 C"],"pass":true},{"cells":["Methanol / Water",0.9,"0.958 at 66 C","0.960 at 66.1 C"],"pass":true}]},{"title":"Behavior","cols":["Check","Expected","Model"],"rows":[{"cells":["Steam distillation of limonene boils just below 100 C","about 97 C (published)","96.9 C"],"pass":true},{"cells":["Water boils at 0.5 atm (380 mmHg)","81.7 C","81.7 C"],"pass":true},{"cells":["Water boils at 0.25 atm (190 mmHg)","65.4 C","65.3 C"],"pass":true},{"cells":["Hexane/toluene 50:50 (mol) boiling point","about 80 C (near-ideal pair)","80.3 C"],"pass":true},{"cells":["Above the azeotrope, vapor is poorer in ethanol than the liquid","y < x at x = 0.95","y = 0.947"],"pass":true},{"cells":["No column can distill ethanol past the azeotrope","top vapor stalls at 0.894","0.892"],"pass":true}]}]},"electrochem":{"summary":{"Cell potentials (standard and Nernst)":"6 / 6","Thermodynamics, Faraday and electrolysis products":"10 / 10"},"tables":[{"title":"Cell potentials at 25 °C","cols":["Cell","Published","Model"],"rows":[{"cells":["Daniell cell Zn | Zn²⁺ (1 M) || Cu²⁺ (1 M) | Cu","1.100 V","1.100 V"],"pass":true},{"cells":["Zn | Zn²⁺ || Ag⁺ | Ag","1.560 V","1.560 V"],"pass":true},{"cells":["Mg | Mg²⁺ || Cu²⁺ | Cu","2.710 V","2.710 V"],"pass":true},{"cells":["Cu | Cu²⁺ || Ag⁺ | Ag","0.460 V","0.460 V"],"pass":true},{"cells":["Daniell with [Cu²⁺] = 0.010 M (Nernst)","1.041 V","1.041 V"],"pass":true},{"cells":["Copper concentration cell, 1 M vs 0.001 M","0.089 V","0.089 V"],"pass":true}]},{"title":"Other checks","cols":["Check","Expected","Model"],"rows":[{"cells":["ΔG° of the Daniell cell","−212 kJ","-212 kJ"],"pass":true},{"cells":["K of the Daniell cell","≈ 1.5 × 10³⁷","1.5e+37"],"pass":true},{"cells":["Copper plated by 1.00 A for 1 hour","1.185 g","1.186 g"],"pass":true},{"cells":["Silver plated by 0.50 A for 30 min","1.006 g","1.006 g"],"pass":true},{"cells":["Concentrated brine (5 M NaCl): anode product","Cl₂","Cl₂"],"pass":true},{"cells":["Very dilute NaCl (0.005 M): anode product","O₂","O₂"],"pass":true},{"cells":["Brine: cathode product","H₂ (not Na)","H₂"],"pass":true},{"cells":["CuSO₄ with copper anode: copper plating (anode dissolves)","Cu²⁺ at anode, Cu at cathode","Cu²⁺, Cu"],"pass":true},{"cells":["KI solution: anode product","I₂","I₂"],"pass":true},{"cells":["Na₂SO₄: water splits into H₂ and O₂","H₂ and O₂","H₂ and O₂"],"pass":true}]}]},"equilibrium":{"summary":{"pH values within 0.03":"13 / 13","Solubility, complexes and gas equilibrium":"8 / 8"},"tables":[{"title":"pH (full charge-balance solution) vs textbook values","cols":["Solution","Textbook pH","Model pH"],"rows":[{"cells":["0.10 M HCl","1.00","1.00"],"pass":true},{"cells":["0.10 M acetic acid","2.88","2.88"],"pass":true},{"cells":["0.10 M NaOH","13.00","13.00"],"pass":true},{"cells":["0.10 M ammonia","11.13","11.12"],"pass":true},{"cells":["0.10 M NH₄Cl","5.13","5.12"],"pass":true},{"cells":["0.10 M sodium acetate","8.88","8.88"],"pass":true},{"cells":["Acetic acid / acetate buffer, 0.10 M each","4.76","4.76"],"pass":true},{"cells":["Phosphate buffer, NaH₂PO₄ / Na₂HPO₄ 0.05 M each","7.20","7.20"],"pass":true},{"cells":["0.10 M Na₂CO₃","11.66","11.65"],"pass":true},{"cells":["Equivalence point: 25 mL 0.10 M acetic acid + 25 mL 0.10 M NaOH","8.72","8.73"],"pass":true},{"cells":["Equivalence point: 0.10 M HCl + 0.10 M NaOH","7.00","7.00"],"pass":true},{"cells":["Half-equivalence of acetic acid titration = pKa","4.76","4.76"],"pass":true},{"cells":["Equivalence point: 0.10 M NH₃ titrated with 0.10 M HCl","5.28","5.28"],"pass":true}]},{"title":"Other checks","cols":["Check","Expected","Model"],"rows":[{"cells":["Molar solubility of AgCl","1.34 × 10⁻⁵ M","1.34e-5"],"pass":true},{"cells":["Molar solubility of PbI₂","1.35 × 10⁻³ M","1.35e-3"],"pass":true},{"cells":["Ag⁺ + Cl⁻ gives a white precipitate","AgCl","AgCl"],"pass":true},{"cells":["Excess ammonia dissolves AgCl","no solid, Ag(NH₃)₂⁺","no solid; Ag(NH₃)₂⁺"],"pass":true},{"cells":["Excess ammonia with Cu²⁺","deep blue Cu(NH₃)₄²⁺","Cu(NH₃)₄²⁺"],"pass":true},{"cells":["Zn(OH)₂ redissolves in excess NaOH (amphoteric)","no solid","no solid"],"pass":true},{"cells":["Fe³⁺ in excess NaOH","rust-brown Fe(OH)₃","Fe(OH)₃"],"pass":true},{"cells":["N₂O₄ dissociation at 25 °C and 1 atm","α = 0.19","α = 0.189"],"pass":true}]}]},"extraction":{"summary":{"Octanol-water logP within 0.45 (published descriptors)":"22 / 22","Partition and recrystallization behavior":"6 / 6"},"tables":[{"title":"Octanol-water logP: Abraham model vs published (Hansch & Leo, Sangster)","cols":["Compound","Published","Model","Difference"],"rows":[{"cells":["Benzene","2.13","2.13","0.00"],"pass":true},{"cells":["Naphthalene","3.30","3.32","0.02"],"pass":true},{"cells":["Anthracene","4.45","4.61","0.16"],"pass":true},{"cells":["Biphenyl","4.01","3.96","-0.05"],"pass":true},{"cells":["Fluorene","4.18","4.35","0.17"],"pass":true},{"cells":["Phenol","1.46","1.54","0.08"],"pass":true},{"cells":["Benzyl alcohol","1.10","1.19","0.09"],"pass":true},{"cells":["Benzaldehyde","1.48","1.48","-0.00"],"pass":true},{"cells":["Acetophenone","1.58","1.69","0.11"],"pass":true},{"cells":["Benzophenone","3.18","3.24","0.06"],"pass":true},{"cells":["Nitrobenzene","1.85","1.83","-0.02"],"pass":true},{"cells":["Aniline","0.90","1.32","0.42"],"pass":true},{"cells":["Benzoic acid","1.87","1.74","-0.13"],"pass":true},{"cells":["2-Nitroaniline","1.85","1.85","-0.00"],"pass":true},{"cells":["3-Nitroaniline","1.37","1.54","0.17"],"pass":true},{"cells":["4-Nitroaniline","1.39","1.24","-0.15"],"pass":true},{"cells":["Caffeine","-0.07","-0.16","-0.09"],"pass":true},{"cells":["Acetaminophen","0.46","0.50","0.04"],"pass":true},{"cells":["Aspirin","1.19","1.36","0.17"],"pass":true},{"cells":["Salicylic acid","2.26","2.22","-0.04"],"pass":true},{"cells":["Ibuprofen","3.97","3.82","-0.15"],"pass":true},{"cells":["2-Naphthol","2.70","2.80","0.10"],"pass":true}]},{"title":"Behavior","cols":["Check","Expected","Model"],"rows":[{"cells":["Benzoic acid moves into 5% NaHCO3 from ether","> 99% in water","99.5% in water"],"pass":true},{"cells":["Benzoic acid stays in ether against 1 M HCl","> 95% in ether","97.5% in ether"],"pass":true},{"cells":["Aniline moves into 1 M HCl","> 99% in water","99.9% in water"],"pass":true},{"cells":["Acetaminophen (phenol, pKa 9.5) is not pulled out by NaHCO3","partition almost unchanged vs water","116% of its partition in water"],"pass":true},{"cells":["Three 10 mL extractions beat one 30 mL extraction (caffeine into DCM)","less left behind with three","one: 27% left; three: 15% left"],"pass":true},{"cells":["Benzoic acid from water, 95 C to 0 C, minimum solvent","97.5% recovery, 14.7 mL per g","97.5%, 14.7 mL"],"pass":true}]}]},"kinetics":{"summary":{"Arrhenius predictions vs independent published data":"4 / 4","Rate-law behavior":"5 / 5"},"tables":[{"title":"Rate constants at other temperatures (Arrhenius vs published)","cols":["Check","Published","Model"],"rows":[{"cells":["N₂O₅ k at 45 °C","4.98 × 10⁻⁴ s⁻¹","4.72e-4"],"pass":true},{"cells":["N₂O₅ k at 65 °C","4.87 × 10⁻³ s⁻¹","4.72e-3"],"pass":true},{"cells":["N₂O₅ half-life at 25 °C","about 5.6 h","5.6 h"],"pass":true},{"cells":["NO₂ k at 330 °C","1.8 M⁻¹ s⁻¹ (from published Ea)","1.72"],"pass":true}]},{"title":"Behavior","cols":["Check","Expected","Model"],"rows":[{"cells":["Doubling [I⁻] halves the clock time (first order in I⁻)","ratio 0.50","0.50"],"pass":true},{"cells":["Crystal violet half-life at 0.05 M OH⁻ = ln2 / (k[OH⁻])","69.3 s","70.0 s"],"pass":true},{"cells":["Iodide speeds H₂O₂ decomposition (Ea 75 → 56 kJ/mol)","about 2,000 times","2,132 times"],"pass":true},{"cells":["BAC falls from 0.08 to 0.02 g/dL at a steady 0.015 g/dL per hour","about 4.0 h","4.2 h"],"pass":true},{"cells":["N₂O₅ pressure rises to 2.5× (2 N₂O₅ → 4 NO₂ + O₂)","2.5","2.47"],"pass":true}]}]},"spectroscopy":{"summary":{"Predicted solution colors match what chemists see":"13 / 14","Beer's law and instrument behavior":"7 / 7"},"tables":[{"title":"Color computed from the absorption bands (CIE 1931)","cols":["Solution","Seen in the lab","Model"],"rows":[{"cells":["FD&C Blue 1 (sports drinks, candy)","blue (sports drink)","hue 184°, cyan / blue-green"],"pass":true},{"cells":["FD&C Red 40","red","hue 348°, red"],"pass":true},{"cells":["FD&C Yellow 5 (tartrazine)","yellow","hue 54°, yellow"],"pass":true},{"cells":["FD&C Yellow 6","orange","hue 24°, orange"],"pass":true},{"cells":["Potassium permanganate, KMnO₄","purple / magenta","hue 302°, purple / magenta"],"pass":true},{"cells":["Copper(II) sulfate, Cu²⁺(aq)","pale blue","hue 207°, blue"],"pass":true},{"cells":["Tetraamminecopper(II), Cu(NH₃)₄²⁺","deep blue / violet","hue 245°, blue"],"pass":true},{"cells":["Iron(III) thiocyanate, FeSCN²⁺","blood red / orange-red","hue 22°, orange"],"pass":true},{"cells":["beta-Carotene (in hexane)","yellow-orange","hue 60°, yellow"],"pass":true},{"cells":["Chlorophyll a (in ether)","green","hue 83°, green"],"pass":true},{"cells":["Crystal violet","blue-violet","hue 220°, blue"],"pass":true},{"cells":["Iodine in hexane","violet (iodine in hexane)","hue 319°, purple / magenta"],"pass":true},{"cells":["Tetrachlorocobaltate, CoCl₄²⁻","blue","hue 188°, cyan / blue-green"],"pass":false},{"cells":["Cobalt(II), Co(H₂O)₆²⁺","pink","hue 337°, purple / magenta"],"pass":true}]},{"title":"Beer's law and the spectrometer","cols":["Check","Expected","Model"],"rows":[{"cells":["Beer's law: doubling concentration doubles A (Blue 1 at 630 nm)","ratio 2.00","2.000"],"pass":true},{"cells":["A of 5.0 µM Blue 1 at 630 nm, 1 cm (ε = 1.30 × 10⁵)","0.650","0.650"],"pass":true},{"cells":["Stray light (1%) flattens a true A of 3.00","1.96","1.96"],"pass":true},{"cells":["λmax of KMnO₄ (fine structure)","525 nm","524 nm"],"pass":true},{"cells":["λmax of caffeine in the UV","273 nm","205 / 273 nm"],"pass":true},{"cells":["A wide slit (20 nm) washes out the KMnO₄ fine structure","dip between peaks shrinks","dip 3.7% → 1.2%"],"pass":true},{"cells":["Plastic cuvette blocks the caffeine UV band","reading off the scale","3.0"],"pass":true}]}]}};
+</script>
+<script>
+/* Chem Lab Playground - Acid-base and equilibrium app. Numbers come from CLP.EQ (core/equilibrium-model.js). */
+(function () {
+  'use strict';
+  const C = window.CLP, Q = C.EQ, UI = C.UI, $ = UI.$, fmt = UI.fmt, esc = UI.esc, sig = UI.sig;
+  const st = { tech: 'titr', an: 'acetic', aC: 0.1, aV: 25, tC: 0.1, ind: 'phenolphthalein', Vt: 0, pts: [], flowing: false,
+    bAcid: 'acetic', bRatio: 0, bC: 0.2, bAdd: 'hcl', bAddV: 0,
+    cats: ['Ag⁺', 'Cu²⁺'], tube: null, tubes: [], reag: 'hcl', hidden: false,
+    gT: 25, gP: 1, gShown: null };
+  const titrant = () => Q.ANALYTES[st.an].type === 'acid' ? 'naoh' : 'hcl';
+  const pHnow = (V) => Q.titrationPH(st.an, st.aC, st.aV, titrant(), st.tC, V == null ? st.Vt : V);
+  const noise = (salt) => ctx.teacher.noise ? C.gauss(UI.noiseRng(ctx, salt)) * 0.02 * ctx.teacher.noise : 0;
+  function eqVolumes() {
+    const A = Q.ANALYTES[st.an]; const n = A.type === 'acid' ? (Q.ACIDS[A.acid].strong ? 1 : Q.ACIDS[A.acid].pKa.filter(p => p < 12).length) : (A.strongBase ? 1 : A.Na || 1);
+    const v1 = st.aC * st.aV / st.tC; const out = []; for (let i = 1; i <= n; i++) out.push(v1 * i); return out;
+  }
+  function addVol(dv) { st.Vt = Math.round((st.Vt + dv) * 100) / 100; st.pts.push([st.Vt, pHnow() + noise(st.pts.length)]); }
+
+  // ---------------- drawing ----------------
+  const rig = $('rig');
+  function draw() { const { c, W, H } = UI.sizeCanvas(rig); c.clearRect(0, 0, W, H); const s = Math.min(W / 760, H / 360); c.save(); c.translate((W - 760 * s) / 2, (H - 360 * s) / 2); c.scale(s, s); c.font = '13px Segoe UI'; c.textAlign = 'center';
+    ({ titr: drawTitr, buf: drawBuf, ppt: drawPpt, gas: drawGas })[st.tech](c); c.restore(); }
+  function flask(c, x, y, col, level) {
+    c.fillStyle = col; c.beginPath(); c.moveTo(x - 18, y - 70); c.lineTo(x - 18, y - 40); c.lineTo(x - 80, y + 60); c.lineTo(x + 80, y + 60); c.lineTo(x + 18, y - 40); c.lineTo(x + 18, y - 70); c.closePath();
+    c.save(); c.clip(); c.fillRect(x - 90, y + 60 - level, 180, level); c.restore();
+    c.strokeStyle = '#7a9aa5'; c.lineWidth = 3; c.stroke();
+  }
+  function meter(c, x, y, txt, sub) { c.fillStyle = '#14323a'; c.fillRect(x - 70, y - 26, 140, 52); c.fillStyle = '#7fffd4'; c.font = 'bold 22px Consolas, monospace'; c.fillText(txt, x, y + 6); if (sub) { c.font = '11px Segoe UI'; c.fillStyle = '#cfe'; c.fillText(sub, x, y + 20); } c.font = '13px Segoe UI'; }
+  function drawTitr(c) {
+    const pH = pHnow() + noise(999), Vmax = 50;
+    c.strokeStyle = '#7a9aa5'; c.lineWidth = 3; c.strokeRect(370, 10, 20, 200); const left = Math.max(0, Vmax - st.Vt) / Vmax;
+    c.fillStyle = 'rgba(200,220,240,0.7)'; c.fillRect(372, 12 + 196 * (1 - left), 16, 196 * left); for (let i = 0; i <= 10; i++) { c.beginPath(); c.moveTo(370, 12 + i * 19.6); c.lineTo(378, 12 + i * 19.6); c.stroke(); }
+    c.fillStyle = '#333'; c.fillText(Q.ANALYTES[st.an].type === 'acid' ? st.tC + ' M NaOH' : st.tC + ' M HCl', 380, 228 - 0);
+    c.strokeStyle = '#7a9aa5'; c.beginPath(); c.moveTo(380, 210); c.lineTo(380, 240); c.stroke();
+    if (st.flowing) { c.fillStyle = 'rgba(160,200,240,0.9)'; c.beginPath(); c.arc(380, 250 + (Date.now() / 5 % 20), 3, 0, 7); c.fill(); }
+    const V = st.aV + st.Vt; flask(c, 380, 290, Q.indicatorColor(st.ind, pH), Math.min(95, 20 + V * 0.9));
+    meter(c, 600, 120, 'pH ' + fmt(pH, 2), fmt(st.Vt, 2) + ' mL added');
+    c.fillStyle = '#333'; c.textAlign = 'left'; c.fillText(Q.ANALYTES[st.an].label + ', ' + st.aC + ' M, ' + st.aV + ' mL', 20, 30); c.fillText('Indicator: ' + Q.INDICATORS[st.ind].name, 20, 50);
+    $('vol').textContent = fmt(st.Vt, 2) + ' mL';
+  }
+  function bufState() {
+    const a = Q.ACIDS[st.bAcid], pKa = a.pKa.find(p => p > 0) || a.pKa[0]; const j = a.pKa.indexOf(pKa);
+    const r = Math.pow(10, st.bRatio), Ct = st.bC; const Cacid = Ct / (1 + r), Cbase = Ct * r / (1 + r);
+    // base form has lost j+1 protons; Na+ balances: Na = Ct * j + Cbase (for z0 = 0); ammonium: Cl balances acid form
+    const V = 0.1 + st.bAddV / 1000, f = 0.1 / V; const add = st.bAddV / 1000 * 1.0 / V;
+    const sys = [{ acid: st.bAcid, C: Ct * f }];
+    let Na = 0, Cl = 0; if (a.z0 === 0) Na = (Ct * j + Cbase) * f; else Cl = Cacid * f;
+    if (st.bAdd === 'hcl') Cl += add; else Na += add;
+    const pH = Q.pH({ systems: sys, Na, Cl });
+    const water = st.bAdd === 'hcl' ? Q.pH({ systems: [], Na: 0, Cl: add }) : Q.pH({ systems: [], Na: add, Cl: 0 });
+    return { pH, pKa, Cacid, Cbase, water, start: Q.pH({ systems: [{ acid: st.bAcid, C: Ct }], Na: a.z0 === 0 ? Ct * j + Cbase : 0, Cl: a.z0 === 0 ? 0 : Cacid }) };
+  }
+  function drawBuf(c) {
+    const b = bufState(); flask(c, 220, 260, Q.indicatorColor('universal', b.pH), 80); flask(c, 540, 260, Q.indicatorColor('universal', b.water), 80);
+    meter(c, 220, 90, 'pH ' + fmt(b.pH, 2), 'buffer'); meter(c, 540, 90, 'pH ' + fmt(b.water, 2), 'plain water');
+    c.fillStyle = '#333'; c.fillText('Both get ' + st.bAddV + ' mL of 1.0 M ' + (st.bAdd === 'hcl' ? 'HCl' : 'NaOH') + ' (universal indicator)', 380, 30);
+  }
+  function tubeConc(t) { const V = t.V / 1000; const cat = {}, an = {}, lig = {}; for (const k in t.cat) cat[k] = t.cat[k] / V; for (const k in t.an) an[k] = t.an[k] / V; for (const k in t.lig) lig[k] = t.lig[k] / V; return { cat, an, lig }; }
+  function pptResult() { if (!st.tube) return null; const c = tubeConc(st.tube); return Q.tube(c.cat, Object.assign({}, c.an), c.lig); }
+  function drawPpt(c) {
+    const r = pptResult(); const all = st.tubes.concat(st.tube ? [st.tube] : []);
+    all.forEach((t, i) => {
+      const x = 120 + i * 130, y = 60, isCur = t === st.tube; const res = isCur ? r : t.res;
+      let col = 'rgba(210,230,250,0.6)'; for (const k in t.cat) { const cc = Q.CATIONS[k]; if (cc && cc.color && t.cat[k] / (t.V / 1000) > 0.002) col = UI.hexA(cc.color, 0.45); }
+      if (res) for (const cx of res.complexes) if (cx.color) col = UI.hexA(cx.color, 0.7);
+      c.fillStyle = col; const h = Math.min(220, 40 + t.V * 18); c.fillRect(x - 22, y + 250 - h, 44, h);
+      if (res && res.solids.length) { let yy = y + 250; for (const s of res.solids) { const th = Math.max(8, 30 * s.fracPrecip); c.fillStyle = s.color; c.fillRect(x - 22, yy - th, 44, th); c.strokeStyle = '#ccc'; c.strokeRect(x - 22, yy - th, 44, th); yy -= th; } }
+      c.strokeStyle = '#7a9aa5'; c.lineWidth = 3; c.beginPath(); c.moveTo(x - 24, y); c.lineTo(x - 24, y + 250); c.arc(x, y + 250, 24, Math.PI, 0, true); c.lineTo(x + 24, y); c.stroke();
+      c.fillStyle = '#333'; c.font = '12px Segoe UI'; c.fillText(isCur ? 'current tube' : 'tube ' + (i + 1), x, y + 300);
+      if (res && res.solids.length) c.fillText(res.solids.map(s => ctx.mode === 'explore' ? colorWord(s.color) + ' solid' : s.name).join(', '), x, y + 316);
+    });
+    if (!st.tube) { c.fillStyle = '#777'; c.fillText('Pick ions, then add a reagent.', 380, 180); }
+  }
+  function colorWord(hex) { const m = { '#f8f8f8': 'white', '#f3ecc8': 'cream', '#f4e04d': 'yellow', '#a93226': 'red-brown', '#f9d71c': 'bright yellow', '#5dade2': 'pale blue', '#a04000': 'rust-brown', '#7dcea0': 'green', '#f4d03f': 'yellow', '#f7dc6f': 'yellow', '#58d68d': 'green', '#f2f3f4': 'white gel', '#5d4037': 'brown', '#76d7c4': 'blue-green', '#82e0aa': 'green', '#f0f0f0': 'white', '#f5f0e0': 'off-white' }; return m[hex] || 'colored'; }
+  function drawGas(c) {
+    const target = Q.n2o4(st.gT, st.gP); if (!st.gShown) st.gShown = { x: target.xNO2, P: st.gP };
+    const g = st.gShown; const pNO2 = g.x * g.P;
+    const len = 300 / st.gP * 0.9; c.strokeStyle = '#7a9aa5'; c.lineWidth = 3; c.strokeRect(150, 120, 420, 110);
+    c.fillStyle = `rgba(150,75,20,${Math.min(0.92, pNO2 * 0.55)})`; c.fillRect(152, 122, Math.min(416, len + 40), 106);
+    c.fillStyle = '#ccc'; c.fillRect(152 + Math.min(416, len + 40), 115, 14, 120); c.fillRect(166 + Math.min(416, len + 40), 168, 200, 14);
+    meter(c, 380, 60, 'P(NO₂) ' + fmt(pNO2, 2), 'atm (total ' + fmt(st.gP, 2) + ' atm)');
+    c.fillStyle = '#333'; c.fillText(st.gT + ' °C', 360, 270);
+  }
+  // ---------------- side panels ----------------
+  function renderChart() {
+    $('chart').parentElement.classList.toggle('hidden', st.tech === 'ppt');
+    if (st.tech === 'titr') {
+      const eq = eqVolumes(); const series = [{ name: 'your data', color: '#0f6e6e', dots: true, r: 2.5, points: st.pts }];
+      if (ctx.mode === 'research') { const pr = []; for (let v = 0; v <= Math.max(50, eq[eq.length - 1] * 1.4); v += 0.25) pr.push([v, pHnow(v)]); series.unshift({ name: 'model curve', color: '#bbb', dash: [4, 3], width: 1.5, points: pr }); }
+      const vl = ctx.mode !== 'explore' ? eq.filter(v => v <= 60).map((v, i) => ({ x: v, label: 'equivalence ' + (eq.length > 1 ? i + 1 : ''), color: '#c2571a' })) : [];
+      UI.chart($('chart'), { series, xlabel: 'Volume of titrant added (mL)', ylabel: 'pH', xmin: 0, xmax: Math.max(50, eq[0] * 2.2 > 60 ? 60 : 50), ymin: 0, ymax: 14, vlines: vl, height: 230 });
+    } else if (st.tech === 'buf') {
+      const a = [], w = []; const save = st.bAddV;
+      for (let v = 0; v <= 20; v += 0.5) { st.bAddV = v; const b = bufState(); a.push([v, b.pH]); w.push([v, b.water]); } st.bAddV = save;
+      UI.chart($('chart'), { series: [{ name: 'buffer', color: '#0f6e6e', points: a }, { name: 'plain water', color: '#c2571a', dash: [5, 4], points: w }], vlines: [{ x: st.bAddV, label: 'now' }], xlabel: 'mL of 1.0 M ' + (st.bAdd === 'hcl' ? 'HCl' : 'NaOH') + ' added to 100 mL', ylabel: 'pH', ymin: 0, ymax: 14, xmin: 0, xmax: 20, height: 230 });
+    } else if (st.tech === 'gas') {
+      const pts = []; for (let T = -20; T <= 100; T += 2) pts.push([T, Q.n2o4(T, st.gP).alpha * 100]);
+      UI.chart($('chart'), { series: [{ name: 'N₂O₄ dissociated at ' + st.gP + ' atm (%)', color: '#b5651d', points: pts }], markers: [{ x: st.gT, y: Q.n2o4(st.gT, st.gP).alpha * 100, label: 'now' }], xlabel: 'Temperature (°C)', ylabel: '% dissociated', ymin: 0, height: 230 });
+    } else UI.chart($('chart'), { series: [], height: 40 });
+  }
+  function renderWhy() {
+    let h = '';
+    if (st.tech === 'titr') {
+      const pH = pHnow(), A = Q.ANALYTES[st.an], eq = eqVolumes(), frac = st.Vt / eq[0];
+      const region = st.Vt === 0 ? 'start: only the ' + (A.type === 'acid' ? 'acid' : 'base') + ' in water' : frac < 0.95 ? (A.strongBase || (A.acid && Q.ACIDS[A.acid].strong) ? 'strong ' + A.type + ' is being neutralized' : 'buffer region: weak ' + A.type + ' and its conjugate both present') : frac < 1.05 ? 'equivalence point: all the ' + A.type + ' has reacted' : 'past equivalence: excess titrant controls the pH';
+      h = `<div class="big">pH ${fmt(pH, 2)}</div><p><b>Where you are:</b> ${region}.</p>`;
+      if (A.acid && !Q.ACIDS[A.acid].strong && ctx.mode !== 'explore') { const p = Q.ACIDS[A.acid].pKa; h += `<p>pKa${p.length > 1 ? ' values' : ''}: ${p.join(', ')}. At half-equivalence (${fmt(eq[0] / 2, 2)} mL) pH = pKa${A.type === 'base' ? ' of the conjugate acid' : ''}.</p>`; }
+      const I = Q.INDICATORS[st.ind]; if (!I.universal) h += `<p><b>${esc(I.name)}</b> changes color around pH ${fmt(I.pK - 1, 1)} to ${fmt(I.pK + 1, 1)}. The equivalence pH here is ${fmt(pHnow(eq[0]), 2)}, so it is ${Math.abs(I.pK - pHnow(eq[0])) < 1.3 ? '<span class="pass">a good choice</span>' : '<span class="fail">a poor choice: it will change color too early or too late</span>'}.</p>`;
+      if (ctx.mode === 'research') h += '<div class="note">pH from the full charge balance: [H⁺] + [Na⁺] + Σ cations = [OH⁻] + [Cl⁻] + Σ anions, with every species fraction from the pKa values. No buffer or weak-acid shortcuts.</div>';
+    } else if (st.tech === 'buf') {
+      const b = bufState(); h = `<div class="big">pH ${fmt(b.pH, 2)} (started at ${fmt(b.start, 2)})</div><p>Henderson-Hasselbalch estimate: pH = pKa + log([base]/[acid]) = ${fmt(b.pKa, 2)} + ${fmt(st.bRatio, 2)} = ${fmt(b.pKa + st.bRatio, 2)}.</p><p>Added ${st.bAdd === 'hcl' ? 'acid reacts with the base form' : 'base reacts with the acid form'}, so the ratio changes only a little. Plain water has nothing to react with, so its pH jumps to ${fmt(b.water, 2)}.</p>${Math.abs(st.bRatio) > 1 ? '<div class="warnbox">The ratio is far from 1:1, so one form runs out quickly: weak buffer.</div>' : ''}`;
+    } else if (st.tech === 'ppt') {
+      const r = pptResult(); if (!r) { $('why').innerHTML = '<p>Add ions and a reagent.</p>'; return; }
+      h = '<p>A solid forms when the ion product Q is larger than Ksp. Ligands such as NH₃ or excess OH⁻ can grab the metal ion and keep it dissolved.</p>';
+      h += r.solids.length ? UI.table(['Solid', 'Q / Ksp', 'Ksp', '% precipitated'], r.solids.map(s => [s.name, sig(s.ratio, 2), sig(s.Ksp, 2), fmt(s.fracPrecip * 100, 1)])) : '<p>No solid: every Q is below its Ksp.</p>';
+      if (r.complexes.length) h += '<h4>Complex ions in solution</h4>' + r.complexes.map(cx => `<div class="stat"><span>${esc(cx.name)}</span><b>${fmt(cx.frac * 100, 1)}% of the metal</b></div>`).join('');
+      if (st.hidden) h += '<p class="hint">Unknown mode: identify the ions from what you see.</p>';
+    } else {
+      const t = Q.n2o4(st.gT, st.gP), g = st.gShown; const Qp = g ? Math.pow(g.x * g.P, 2) / ((1 - g.x) * g.P) : t.Kp;
+      h = `<div class="big">Kp = ${sig(t.Kp, 3)} atm at ${st.gT} °C</div><div class="kv"><span>Qp right now</span><b>${sig(Qp, 3)}</b><span>Direction</span><b>${Math.abs(Qp / t.Kp - 1) < 0.02 ? 'at equilibrium' : Qp < t.Kp ? 'shifting right (more NO₂)' : 'shifting left (more N₂O₄)'}</b><span>% dissociated</span><b>${fmt(t.alpha * 100, 1)}%</b></div><p>Higher pressure favors the side with fewer gas molecules (N₂O₄). The reaction absorbs heat (ΔH° = +57.2 kJ/mol), so warming it shifts right and raises K (van 't Hoff).</p>`;
+    }
+    $('why').innerHTML = h;
+  }
+  function renderSpecies() {
+    if (st.tech !== 'titr' && st.tech !== 'buf') { UI.chart($('spec'), { series: [], height: 40 }); $('specNote').textContent = ''; return; }
+    const acid = st.tech === 'titr' ? Q.ANALYTES[st.an].acid : st.bAcid; if (!acid || Q.ACIDS[acid].strong) { UI.chart($('spec'), { series: [], height: 40 }); $('specNote').textContent = 'Strong acids and bases are completely ionized at every pH.'; return; }
+    const a = Q.ACIDS[acid], n = a.pKa.length; const series = []; const cols = ['#0f6e6e', '#c2571a', '#6c5ce7', '#2d3436'];
+    for (let j = 0; j <= n; j++) { const pts = []; for (let p = 0; p <= 14; p += 0.1) pts.push([p, Q.alphas(a.pKa, Math.pow(10, -p))[j]]); series.push({ name: j === 0 ? 'fully protonated' : 'lost ' + j + ' H⁺', color: cols[j], points: pts }); }
+    const now = st.tech === 'titr' ? pHnow() : bufState().pH;
+    UI.chart($('spec'), { series, vlines: [{ x: now, label: 'now' }], xlabel: 'pH', ylabel: 'fraction', ymin: 0, ymax: 1.05, xmin: 0, xmax: 14, height: 260 });
+    $('specNote').textContent = 'Each curve is the fraction of the acid in one form. The curves cross at pH = pKa.';
+  }
+  function renderData() {
+    if (st.tech === 'titr') $('dataT').innerHTML = st.pts.length ? UI.table(['mL', 'pH'], st.pts.filter((p, i) => i % Math.max(1, Math.floor(st.pts.length / 25)) === 0 || i === st.pts.length - 1).map(p => [fmt(p[0], 2), fmt(p[1], 2)])) : '<p class="hint">Add titrant to record data.</p>';
+    else $('dataT').innerHTML = '<p class="hint">Data are recorded in titration mode.</p>';
+  }
+  function renderAll() { draw(); renderChart(); renderWhy(); renderSpecies(); renderData(); }
+
+  // ---------------- controls ----------------
+  function fill() {
+    document.querySelectorAll('#tech button').forEach(b => b.classList.toggle('on', b.dataset.tech === st.tech));
+    ['titr', 'buf', 'ppt', 'gas'].forEach(t => $('sec-' + t).classList.toggle('hidden', t !== st.tech)); $('titrTools').classList.toggle('hidden', st.tech !== 'titr');
+    $('analyte').innerHTML = Object.entries(Q.ANALYTES).filter(([k]) => ctx.mode !== 'explore' || ['hcl', 'acetic', 'naoh', 'nh3', 'ascorbic', 'phosphoric'].includes(k) || k === st.an).map(([k, v]) => `<option value="${k}" ${k === st.an ? 'selected' : ''}>${esc(v.label)}</option>`).join('');
+    $('titrName').textContent = Q.ANALYTES[st.an].type === 'acid' ? 'NaOH (strong base)' : 'HCl (strong acid)';
+    for (const [id, k, u] of [['aC', 'aC', ' M'], ['aV', 'aV', ' mL'], ['tC', 'tC', ' M']]) { $(id).value = st[k]; $(id + 'V').textContent = st[k] + u; }
+    $('ind').innerHTML = Object.entries(Q.INDICATORS).map(([k, v]) => `<option value="${k}" ${k === st.ind ? 'selected' : ''}>${esc(v.name)}${v.pK ? ' (pKIn ' + v.pK + ')' : ''}</option>`).join('');
+    $('bAcid').innerHTML = Object.entries(Q.ACIDS).filter(([k, v]) => !v.strong && k !== 'h2so4').map(([k, v]) => `<option value="${k}" ${k === st.bAcid ? 'selected' : ''}>${esc(v.name)} (pKa ${v.pKa.filter(p => p > 0)[0]})</option>`).join('');
+    $('bRatio').value = st.bRatio; $('bRatioV').textContent = sig(Math.pow(10, st.bRatio), 2) + ' : 1'; $('bC').value = st.bC; $('bCV').textContent = st.bC + ' M'; $('bAdd').value = st.bAdd; $('bAddV').value = st.bAddV; $('bAddVV').textContent = st.bAddV + ' mL';
+    $('bNote').textContent = ctx.mode === 'explore' ? '' : 'Buffer = a weak acid and its conjugate base together.';
+    $('cats').innerHTML = Object.keys(Q.CATIONS).map(k => `<label class="chk" style="display:inline-block;width:32%"><input type="checkbox" data-cat="${k}" ${st.cats.includes(k) ? 'checked' : ''} ${st.hidden ? 'disabled' : ''}> ${st.hidden ? '?' : k}</label>`).join('');
+    $('cats').querySelectorAll('[data-cat]').forEach(b => b.onchange = () => { st.cats = [...$('cats').querySelectorAll('[data-cat]:checked')].map(x => x.dataset.cat); newTube(); });
+    $('reag').innerHTML = Object.entries(Q.REAGENTS).map(([k, v]) => `<option value="${k}" ${k === st.reag ? 'selected' : ''}>${esc(v.name)}</option>`).join('');
+    $('gT').value = st.gT; $('gTV').textContent = st.gT + ' °C'; $('gP').value = st.gP; $('gPV').textContent = st.gP + ' atm';
+  }
+  function newTube() { st.tubes = []; const cat = {}; for (const k of st.cats) cat[k] = 0.05 * 0.005; st.tube = st.cats.length ? { cat, an: {}, lig: {}, V: 5 } : null; renderAll(); }
+  function resetTitr() { st.Vt = 0; st.pts = [[0, pHnow() + noise(0)]]; st.flowing = false; $('flow').textContent = '▶ Open stopcock'; $('status').textContent = ''; renderAll(); }
+  const on = (id, ev, f) => $(id).addEventListener(ev, f);
+  document.querySelectorAll('#tech button').forEach(b => b.onclick = () => { st.tech = b.dataset.tech; fill(); if (st.tech === 'ppt' && !st.tube) newTube(); renderAll(); });
+  on('analyte', 'change', e => { st.an = e.target.value; fill(); resetTitr(); });
+  for (const [id, k, u] of [['aC', 'aC', ' M'], ['aV', 'aV', ' mL'], ['tC', 'tC', ' M']]) on(id, 'input', e => { st[k] = +e.target.value; $(id + 'V').textContent = st[k] + u; resetTitr(); });
+  on('ind', 'change', e => { st.ind = e.target.value; renderAll(); });
+  on('drop', 'click', () => { addVol(0.05); renderAll(); }); on('ml1', 'click', () => { addVol(1); renderAll(); });
+  on('flow', 'click', () => { st.flowing = !st.flowing; $('flow').textContent = st.flowing ? '❚❚ Close stopcock' : '▶ Open stopcock'; });
+  on('tReset', 'click', resetTitr);
+  on('bAcid', 'change', e => { st.bAcid = e.target.value; renderAll(); });
+  on('bRatio', 'input', e => { st.bRatio = +e.target.value; $('bRatioV').textContent = sig(Math.pow(10, st.bRatio), 2) + ' : 1'; renderAll(); });
+  on('bC', 'input', e => { st.bC = +e.target.value; $('bCV').textContent = st.bC + ' M'; renderAll(); });
+  on('bAdd', 'change', e => { st.bAdd = e.target.value; renderAll(); }); on('bAddV', 'input', e => { st.bAddV = +e.target.value; $('bAddVV').textContent = st.bAddV + ' mL'; renderAll(); });
+  on('reag', 'change', e => st.reag = e.target.value);
+  on('addReag', 'click', () => { if (!st.tube) return; const R = Q.REAGENTS[st.reag]; const mol = R.C * 0.001; if (R.anion) st.tube.an[R.anion] = (st.tube.an[R.anion] || 0) + mol; if (R.ligand) st.tube.lig[R.ligand] = (st.tube.lig[R.ligand] || 0) + mol; if (R.anion === 'OH⁻') { } st.tube.V += 1; renderAll(); });
+  on('decant', 'click', () => { if (!st.tube) return; const r = pptResult(); const old = st.tube; old.res = r; const cat = {}; for (const k in old.cat) { const s = r.solids.find(x => x.m === k); cat[k] = old.cat[k] * (s ? 1 - s.fracPrecip : 1); if (cat[k] < 1e-9) delete cat[k]; }
+    const an = Object.assign({}, old.an); for (const s of r.solids) if (an[s.x]) an[s.x] = Math.max(0, an[s.x] - (old.cat[s.m] * s.fracPrecip) * s.b / s.a);
+    st.tubes.push(old); if (st.tubes.length > 4) st.tubes.shift(); st.tube = { cat, an, lig: Object.assign({}, old.lig), V: old.V * 0.9 }; renderAll(); });
+  on('pptReset', 'click', () => { st.hidden = false; fill(); newTube(); });
+  on('unknown', 'click', () => { const all = Object.keys(Q.CATIONS); const r = C.rng(Date.now() % 100000); const n = 1 + Math.floor(r() * 3); const pick = []; while (pick.length < n) { const k = all[Math.floor(r() * all.length)]; if (!pick.includes(k)) pick.push(k); } st.cats = pick; st.hidden = true; fill(); newTube(); });
+  on('gT', 'input', e => { st.gT = +e.target.value; $('gTV').textContent = st.gT + ' °C'; renderChart(); });
+  on('gP', 'input', e => { const old = st.gP; st.gP = +e.target.value; $('gPV').textContent = st.gP + ' atm'; if (st.gShown) st.gShown.P = st.gP; renderChart(); });
+  on('csv', 'click', () => UI.csv('titration-data.csv', [['volume_mL', 'pH']].concat(st.pts.map(p => [fmt(p[0], 2), fmt(p[1], 3)]))));
+  window.addEventListener('resize', renderAll);
+  const ctx = UI.init({
+    app: 'equilibrium',
+    onMode: () => { fill(); renderAll(); }, onTab: () => renderAll(), onTeacher: () => renderAll(),
+    getSetup: () => JSON.parse(JSON.stringify(st)), setSetup: (s) => { if (s) Object.assign(st, s); fill(); renderAll(); },
+    accuracyIntro: 'pH values are solved from the full charge balance with published pKa values and compared with standard textbook answers.',
+    howItWorks: `<h2>How the predictions are made</h2>
+      <p><b>pH</b> is found by solving the full charge balance numerically: every protonation state of every acid (from published pKa values), the sodium and chloride from strong bases and acids, and water's own H⁺ and OH⁻. No shortcut formulas, so the same solver handles strong, weak and polyprotic acids, buffers and every point of a titration curve.</p>
+      <p><b>Indicators</b> are weak acids themselves; their color is the mix of their acid and base colors, set by their pKIn.</p>
+      <p><b>Precipitates</b> form when the ion product Q exceeds the published Ksp. Complex ions (Kf values) such as Ag(NH₃)₂⁺, Cu(NH₃)₄²⁺ and Zn(OH)₄²⁻ lower the free metal ion concentration, which is why some precipitates dissolve in excess ammonia or hydroxide.</p>
+      <p><b>Le Chatelier</b>: N₂O₄ ⇌ 2 NO₂ uses Kp = 0.148 atm at 25 °C and ΔH° = +57.2 kJ/mol (van 't Hoff equation). After a sudden change, Q relaxes toward the new K.</p>
+      <p><b>Honest limits:</b> activities are approximated by concentrations (real pH values at high ionic strength differ by up to about 0.1); the precipitate scheme handles one solid per metal at a time.</p>`
+  });
+  fill(); resetTitr();
+  let last = 0; function tick(ts) { const dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts;
+    if (st.tech === 'titr' && st.flowing) { const eq = eqVolumes()[0]; const near = Math.abs(st.Vt - eq) < 1.5; addVol(near ? 0.05 : 0.25); if (st.Vt >= 50) { st.flowing = false; $('flow').textContent = '▶ Open stopcock'; $('status').textContent = 'Buret empty.'; } renderAll(); }
+    if (st.tech === 'gas') { const t = Q.n2o4(st.gT, st.gP); if (!st.gShown) st.gShown = { x: t.xNO2, P: st.gP }; st.gShown.x += (t.xNO2 - st.gShown.x) * Math.min(1, dt * 1.5); draw(); if (Math.floor(ts / 300) !== Math.floor((ts - dt * 1000) / 300)) renderWhy(); }
+    requestAnimationFrame(tick); }
+  requestAnimationFrame(tick);
+})();
+
+</script>
+</body>
+</html>

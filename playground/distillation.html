@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Distillation · Chem Lab Playground</title>
+<style>
+/* Chem Lab Playground shared look (all apps after chromatography). */
+:root{--bg:#f4f1ea;--panel:#fffdf8;--ink:#1d2430;--muted:#6b7280;--line:#e2ddd2;--acc:#0f6e6e;--acc2:#c2571a;--soft:#e9f3f2;--warn:#b45309;font-size:15px}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
+button.small{padding:4px 10px;font-size:.87rem}
+button:disabled{opacity:.5;cursor:default}
+select{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:100%}
+input[type=number]{border:1px solid var(--line);border-radius:6px;padding:5px;width:90px}
+.top{display:flex;align-items:center;gap:20px;padding:10px 18px;background:#14323a;color:#fff}
+.brand{display:flex;gap:10px;align-items:center;color:#fff;text-decoration:none}.brand small{display:block;opacity:.75;font-size:.8rem}
+.logo{font-size:1.6rem}
+.modes{display:flex;background:#0d252b;border-radius:10px;padding:3px;margin-left:auto}
+.modes button{background:transparent;border:0;color:#cfe;padding:6px 16px}
+.modes button.on{background:#fff;color:#14323a;font-weight:600}
+.topbtns{display:flex;gap:8px}.topbtns button{background:transparent;color:#fff;border-color:#3b5a62}
+.layout{display:grid;grid-template-columns:320px 1fr 390px;gap:12px;padding:12px;min-height:calc(100vh - 56px)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;overflow:auto;max-height:calc(100vh - 80px)}
+.panel section{margin-bottom:16px}
+.lbl{display:block;font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:6px 0 4px}
+.intro{font-size:.9rem;line-height:1.35;margin:6px 0 0}
+.hint{font-size:.82rem;color:var(--muted);margin:4px 0}
+.seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{flex:1}.seg button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}.row input[type=range]{flex:1}.row b{min-width:64px;text-align:right;font-size:.85rem}.row>span:first-child{min-width:92px;font-size:.88rem}
+.row2{display:flex;gap:6px;margin:6px 0}.row2>*{flex:1}
+.chk{display:block;font-size:.88rem;margin:4px 0}
+.stage{display:flex;flex-direction:column;gap:8px;min-width:0}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.toolbar select{width:auto}.toolbar .sp{flex:1}
+.clock{font-variant-numeric:tabular-nums;font-weight:600;min-width:48px}
+.canvaswrap{flex:1;background:radial-gradient(circle at 50% 30%,#fff,#ebe6db);border:1px solid var(--line);border-radius:12px;min-height:440px;position:relative;overflow:hidden}
+.canvaswrap canvas{display:block;width:100%;height:100%}
+.chartwrap{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px}
+.chartwrap canvas{display:block;width:100%}
+.foot{font-size:.78rem;color:var(--muted);margin:0 4px}
+.tabs{display:flex;gap:4px;margin-bottom:10px;flex-wrap:wrap}.tabs button{flex:1;padding:6px 4px;font-size:.88rem}.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.tab canvas{width:100%;height:auto;background:#fbfaf6;border:1px solid var(--line);border-radius:10px}
+.stat{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dashed var(--line);font-size:.88rem}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:.86rem;margin:8px 0}.kv span{color:var(--muted)}
+.note{background:#fff7e6;border-left:3px solid var(--acc2);padding:6px 8px;font-size:.85rem;margin:8px 0;border-radius:4px}
+.warnbox{background:#fdecea;border-left:3px solid #b91c1c;padding:6px 8px;font-size:.85rem;margin:8px 0;border-radius:4px}
+.est{font-size:.7rem;color:var(--warn);margin-left:3px}
+.whyrow{display:grid;grid-template-columns:1fr 110px 54px;gap:6px;align-items:center;font-size:.82rem;margin:4px 0}
+.whybar{height:12px;background:#f1efe9;position:relative;border-radius:3px}
+.whybar i{position:absolute;top:0;height:100%;border-radius:3px}
+.whybar:after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;border-left:1px solid #999}
+.big{font-size:1.35rem;font-weight:700;margin:8px 0}
+table{border-collapse:collapse;width:100%;font-size:.84rem}th,td{padding:4px 5px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted);font-weight:600}
+td i.sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;border:1px solid #0002}
+.modal{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:20}
+.modal .box{background:#fff;border-radius:14px;max-width:900px;width:92vw;max-height:88vh;overflow:auto;padding:22px;position:relative}
+.modal .x{position:absolute;right:12px;top:10px;border:0;font-size:1.4rem}
+.hidden{display:none!important}
+.pass{color:#15803d;font-weight:600}.fail{color:#b91c1c;font-weight:600}
+.pill{display:inline-block;font-size:.75rem;padding:1px 8px;border-radius:9px;background:var(--soft);margin:2px}
+body[data-mode=explore] [data-min=investigate],body[data-mode=explore] [data-min=research],body[data-mode=investigate] [data-min=research]{display:none!important}
+body[data-mode=investigate] [data-max=explore],body[data-mode=research] [data-max=explore]{display:none!important}
+@media (max-width:1200px){.layout{grid-template-columns:300px 1fr}.panel.right{grid-column:1/-1;max-height:none}}
+@media (max-width:800px){.layout{grid-template-columns:1fr}.panel{max-height:none}}
+
+</style>
+</head>
+<body data-mode="explore">
+<header class="top">
+  <a class="brand" href="index.html"><span class="logo">⚗</span><div><b>Chem Lab Playground</b><small>Distillation</small></div></a>
+  <div class="modes"><button data-setmode="explore" class="on">Explore</button><button data-setmode="investigate">Investigate</button><button data-setmode="research">Research</button></div>
+  <div class="topbtns"><button id="btnAccuracy">Model accuracy</button><button id="btnTeacher">Teacher</button></div>
+</header>
+<main class="layout">
+  <aside class="panel left">
+    <section><label class="lbl">Experiment</label><select id="experiment"></select><p id="intro" class="intro"></p></section>
+    <section>
+      <label class="lbl">Type</label>
+      <div class="seg" id="kind"><button data-kind="mix">Mixture</button><button data-kind="steam" data-min="investigate">Steam distillation</button></div>
+    </section>
+    <section id="mixSec">
+      <label class="lbl">Liquids in the flask</label>
+      <div class="row"><span>Liquid A</span><select id="liqA"></select></div>
+      <div class="row"><span>Liquid B</span><select id="liqB"></select></div>
+      <div class="row"><span>% A by volume</span><input type="range" id="pctA" min="0" max="100" step="1"><b id="pctAV"></b></div>
+      <div class="row"><span>Total volume</span><input type="range" id="vol" min="20" max="250" step="5"><b id="volV"></b></div>
+      <p class="hint" id="pairNote"></p>
+    </section>
+    <section id="steamSec" class="hidden">
+      <label class="lbl">Oil to steam distill</label>
+      <select id="oil"></select>
+      <div class="row"><span>Oil (mL)</span><input type="range" id="oilV" min="1" max="30" step="1"><b id="oilVV"></b></div>
+      <div class="row"><span>Water (mL)</span><input type="range" id="waterV" min="50" max="300" step="10"><b id="waterVV"></b></div>
+    </section>
+    <section>
+      <label class="lbl">Apparatus</label>
+      <div class="row" id="colRow"><span>Column</span><select id="column"></select></div>
+      <div class="row"><span>Heating</span><input type="range" id="heat" min="1" max="5" step="0.5"><b id="heatV"></b></div>
+      <div class="row" data-min="investigate"><span>Pressure</span><input type="range" id="press" min="50" max="760" step="10"><b id="pressV"></b></div>
+      <div class="row"><span>Fraction size</span><input type="range" id="frac" min="2" max="40" step="1"><b id="fracV"></b></div>
+    </section>
+  </aside>
+  <section class="stage">
+    <div class="toolbar">
+      <button id="run" class="primary">▶ Heat</button><button id="pause">❚❚</button><button id="reset">↺ Reset</button>
+      <button id="newFrac" class="small">Change receiver</button>
+      <label>Speed <select id="speed"><option value="20">20×</option><option value="60" selected>60×</option><option value="200">200×</option></select></label>
+      <span class="clock" id="clock">0:00</span><span class="sp"></span><span id="status" class="hint"></span>
+    </div>
+    <div class="canvaswrap"><canvas id="rig"></canvas></div>
+    <div class="chartwrap"><canvas id="curve"></canvas></div>
+    <p class="foot">Predicted from published vapor-pressure and vapor-liquid equilibrium data. Model-predicted, not measured. <a href="#" id="howLink">How it works</a></p>
+  </section>
+  <aside class="panel right">
+    <div class="tabs"><button data-tab="phase" class="on">Phase diagram</button><button data-tab="why">Why?</button><button data-tab="data">Fractions</button></div>
+    <div class="tab" id="tab-phase"><canvas id="txy"></canvas><p class="hint" id="txyNote"></p></div>
+    <div class="tab hidden" id="tab-why"><div id="why"></div></div>
+    <div class="tab hidden" id="tab-data"><div id="fracTable"></div><div class="row2"><button id="csv" class="small">Download CSV</button></div></div>
+  </aside>
+</main>
+<script>
+/* Chem Lab Playground - shared chemistry helpers. */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  // Atomic masses and McGowan characteristic volume contributions (cm3/mol, Abraham & McGowan 1987).
+  const ATOM = {
+    H: [1.008, 8.71], C: [12.011, 16.35], N: [14.007, 14.39], O: [15.999, 12.43], F: [18.998, 10.48],
+    S: [32.06, 22.91], P: [30.974, 24.87], Cl: [35.45, 20.95], Br: [79.904, 26.21], I: [126.90, 34.53],
+    Na: [22.99, 32.0], Mg: [24.305, 30.0], Fe: [55.845, 31.0]
+  };
+  CLP.parseFormula = function (f) {
+    const out = {}; const re = /([A-Z][a-z]?)(\d*)/g; let m;
+    while ((m = re.exec(f))) { if (!m[1]) continue; out[m[1]] = (out[m[1]] || 0) + (m[2] ? +m[2] : 1); }
+    return out;
+  };
+  CLP.molarMass = function (f) {
+    const a = CLP.parseFormula(f); let s = 0;
+    for (const k in a) s += (ATOM[k] ? ATOM[k][0] : 0) * a[k];
+    return s;
+  };
+  // McGowan volume V in units of cm3/mol / 100. Bonds = atoms - 1 + rings.
+  CLP.mcgowanV = function (f, rings) {
+    const a = CLP.parseFormula(f); let s = 0, n = 0;
+    for (const k in a) { s += (ATOM[k] ? ATOM[k][1] : 20) * a[k]; n += a[k]; }
+    const bonds = n - 1 + (rings || 0);
+    return (s - 6.56 * bonds) / 100;
+  };
+  CLP.clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  CLP.round = (x, d) => { const p = Math.pow(10, d || 0); return Math.round(x * p) / p; };
+  // Seeded random so a teacher-set noise level gives every student a reproducible, different data set.
+  CLP.rng = function (seed) {
+    let s = (seed >>> 0) || 1;
+    return function () { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  };
+  CLP.gauss = function (r) { let u = 0, v = 0; while (!u) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+/* Chem Lab Playground shared UI kit: modes, tabs, modals, teacher panel, accuracy report, charts, CSV. */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  const UI = CLP.UI = {};
+  UI.$ = (id) => document.getElementById(id);
+  UI.esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  UI.fmt = (x, d) => (x == null || isNaN(x)) ? '' : (+x).toFixed(d == null ? 2 : d);
+  UI.sig = (x, n) => { if (x == null || isNaN(x)) return ''; if (x === 0) return '0'; const a = Math.abs(x); if (a >= 1e4 || a < 1e-3) return x.toExponential(n - 1); return (+x.toPrecision(n)).toString(); };
+  UI.LEVEL = { explore: 0, investigate: 1, research: 2 };
+  UI.store = (app) => ({
+    get(k) { try { return JSON.parse(localStorage.getItem('clp-' + app + '-' + k)); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem('clp-' + app + '-' + k, JSON.stringify(v)); } catch (e) { } }
+  });
+
+  // ---------- modal ----------
+  UI.modal = function (html) {
+    let m = UI.$('modal');
+    if (!m) { m = document.createElement('div'); m.id = 'modal'; m.className = 'modal hidden'; m.innerHTML = '<div class="box"><button class="x" id="modalX">×</button><div id="modalBody"></div></div>'; document.body.appendChild(m);
+      m.onclick = (e) => { if (e.target === m) m.classList.add('hidden'); }; UI.$('modalX').onclick = () => m.classList.add('hidden'); }
+    UI.$('modalBody').innerHTML = html; m.classList.remove('hidden');
+  };
+
+  // ---------- app shell: modes, teacher, accuracy ----------
+  UI.init = function (opt) {
+    const store = UI.store(opt.app);
+    const ctx = { mode: 'explore', teacher: { lockMode: false, noise: 0, hideNames: false }, dataSet: 1, store };
+    function setMode(m, force, silent) {
+      if (ctx.teacher.lockMode && !force) return;
+      ctx.mode = m; document.body.dataset.mode = m;
+      document.querySelectorAll('[data-setmode]').forEach(b => b.classList.toggle('on', b.dataset.setmode === m));
+      store.set('mode', m); if (!silent) opt.onMode && opt.onMode(m);
+    }
+    ctx.setMode = setMode;
+    document.querySelectorAll('[data-setmode]').forEach(b => b.onclick = () => setMode(b.dataset.setmode));
+    const acc = UI.$('btnAccuracy'); if (acc) acc.onclick = () => UI.accuracy(opt.app, opt.accuracyIntro);
+    const how = UI.$('howLink'); if (how) how.onclick = (e) => { e.preventDefault(); UI.modal(opt.howItWorks); };
+    const tb = UI.$('btnTeacher'); if (tb) tb.onclick = () => UI.teacher(ctx, opt);
+    // tabs
+    document.querySelectorAll('.tabs').forEach(tabs => {
+      tabs.querySelectorAll('button[data-tab]').forEach(b => b.onclick = () => { ctx.tab = b.dataset.tab; UI.showTab(tabs, ctx.tab); opt.onTab && opt.onTab(ctx.tab); });
+    });
+    const hash = location.hash.match(/s=([^&]+)/);
+    const saved = store.get('mode');
+    if (hash && opt.setSetup) {
+      try { const o = UI.decode(decodeURIComponent(hash[1])); Object.assign(ctx.teacher, o.T || {}); ctx.mode = o.m || 'explore'; setTimeout(() => { opt.setSetup(o.s); setMode(ctx.mode, true); }, 0); }
+      catch (e) { setMode(saved || 'explore', true, true); }
+    } else setMode(saved || 'explore', true, true);
+    return ctx;
+  };
+  UI.showTab = function (tabs, t) {
+    tabs.querySelectorAll('button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+    tabs.querySelectorAll('button[data-tab]').forEach(b => { const el = UI.$('tab-' + b.dataset.tab); if (el) el.classList.toggle('hidden', b.dataset.tab !== t); });
+  };
+  UI.encode = (o) => btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+  UI.decode = (s) => JSON.parse(decodeURIComponent(escape(atob(s))));
+
+  UI.teacher = function (ctx, opt) {
+    const T = ctx.teacher; const code = () => UI.encode({ m: ctx.mode, T, s: opt.getSetup ? opt.getSetup() : null });
+    UI.modal(`<h2>Teacher controls</h2>
+      <label class="chk"><input type="checkbox" id="tLock" ${T.lockMode ? 'checked' : ''}> Lock the mode at <b>${ctx.mode}</b></label>
+      ${opt.hideNames ? `<label class="chk"><input type="checkbox" id="tHide" ${T.hideNames ? 'checked' : ''}> Hide the identity of samples (students see Unknown A, B, ...)</label>` : ''}
+      <div class="row"><span>Measurement scatter</span><input type="range" id="tNoise" min="0" max="3" step="0.25" value="${T.noise}"><b id="tNoiseV">${T.noise ? T.noise + '×' : 'off'}</b></div>
+      <p class="hint">Scatter adds realistic instrument noise. Give each student a different data set number for their own reproducible data.</p>
+      <div class="row"><span>Data set #</span><input type="number" id="tSid" value="${ctx.dataSet}"></div>
+      ${opt.teacherExtra ? opt.teacherExtra() : ''}
+      <h3>Share this exact setup</h3>
+      <p class="hint">Copy the code to students, or add it after #s= at the end of the address.</p>
+      <textarea id="tCode" style="width:100%;height:64px">${code()}</textarea>
+      <div class="row2"><button id="tCopy">Copy code</button><button id="tLoad">Load pasted code</button></div><p class="hint" id="tMsg"></p>`);
+    UI.$('tLock').onchange = (e) => { T.lockMode = e.target.checked; };
+    const h = UI.$('tHide'); if (h) h.onchange = (e) => { T.hideNames = e.target.checked; opt.onTeacher && opt.onTeacher(); };
+    UI.$('tNoise').oninput = (e) => { T.noise = +e.target.value; UI.$('tNoiseV').textContent = T.noise ? T.noise + '×' : 'off'; opt.onTeacher && opt.onTeacher(); };
+    UI.$('tSid').onchange = (e) => { ctx.dataSet = +e.target.value || 1; opt.onTeacher && opt.onTeacher(); };
+    opt.teacherWire && opt.teacherWire();
+    UI.$('tCopy').onclick = () => { const ta = UI.$('tCode'); ta.value = code(); ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (e) { document.execCommand('copy'); } UI.$('tMsg').textContent = 'Copied.'; };
+    UI.$('tLoad').onclick = () => { try { const o = UI.decode(UI.$('tCode').value.trim()); Object.assign(T, o.T || {}); opt.setSetup && opt.setSetup(o.s); ctx.setMode(o.m || ctx.mode, true); UI.$('tMsg').textContent = 'Loaded.'; } catch (e) { UI.$('tMsg').textContent = 'That code did not load.'; } };
+  };
+
+  UI.accuracy = function (app, intro) {
+    const V = (CLP.VALIDATION_APPS || {})[app];
+    if (!V) return UI.modal('<p>No validation report found. Run <code>node validation/run-all.js</code>.</p>');
+    let h = `<h2>How well does the model match published data?</h2><p>${intro || 'The model is tested against published values every time it changes.'} Rerun with <code>node validation/run-all.js</code>.</p><div class="kv">`;
+    for (const k in V.summary) h += `<span>${UI.esc(k)}</span><b>${UI.esc(V.summary[k])}</b>`;
+    h += '</div>';
+    for (const t of V.tables) {
+      h += `<h3>${UI.esc(t.title)}</h3><table><tr>${t.cols.map(c => `<th>${UI.esc(c)}</th>`).join('')}<th></th></tr>`;
+      for (const r of t.rows) h += `<tr>${r.cells.map(c => `<td>${UI.esc(c)}</td>`).join('')}<td>${r.pass ? '<span class="pass">✓</span>' : '<span class="fail">miss</span>'}</td></tr>`;
+      h += '</table>';
+    }
+    UI.modal(h);
+  };
+
+  // ---------- noise ----------
+  UI.noiseRng = function (ctx, salt) { return CLP.rng(1000 + (+ctx.dataSet || 1) * 7919 + (salt || 0) * 104729); };
+
+  // ---------- charts ----------
+  UI.linfit = function (pts) {
+    const n = pts.length; if (n < 2) return null; let sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0;
+    for (const [x, y] of pts) { sx += x; sy += y; sxx += x * x; sxy += x * y; syy += y * y; }
+    const m = (n * sxy - sx * sy) / (n * sxx - sx * sx), b = (sy - m * sx) / n;
+    const ssr = pts.reduce((s, [x, y]) => s + Math.pow(y - (m * x + b), 2), 0), sst = syy - sy * sy / n;
+    return { m, b, r2: sst > 0 ? 1 - ssr / sst : 1 };
+  };
+  function niceStep(span, n) { const raw = span / n; const p = Math.pow(10, Math.floor(Math.log10(raw))); const f = raw / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
+  UI.chart = function (cv, o) {
+    const dpr = window.devicePixelRatio || 1; const W = Math.max(260, cv.clientWidth || cv.parentElement.clientWidth || 400), H = o.height || 260;
+    cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, W, H); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+    const pad = { l: 58, r: 14, t: o.title ? 26 : 12, b: 40 };
+    const all = o.series.flatMap(s => s.points || []).filter(p => isFinite(p[0]) && isFinite(p[1]));
+    let xmin = o.xmin != null ? o.xmin : Math.min(...all.map(p => p[0]), 0), xmax = o.xmax != null ? o.xmax : Math.max(...all.map(p => p[0]), 1);
+    let ymin = o.ymin != null ? o.ymin : Math.min(...all.map(p => p[1])), ymax = o.ymax != null ? o.ymax : Math.max(...all.map(p => p[1]));
+    if (!all.length) { ymin = 0; ymax = 1; }
+    if (o.ymin == null && o.ymax == null) { const sp = (ymax - ymin) || Math.abs(ymax) || 1; ymin -= sp * 0.05; ymax += sp * 0.08; }
+    else if (o.ymax == null) { const sp = (ymax - ymin) || Math.abs(ymax) || 1; ymax += sp * 0.08; }
+    if (xmax === xmin) xmax = xmin + 1; if (ymax === ymin) ymax = ymin + 1;
+    const X = (x) => pad.l + (x - xmin) / (xmax - xmin) * (W - pad.l - pad.r), Y = (y) => H - pad.b - (y - ymin) / (ymax - ymin) * (H - pad.t - pad.b);
+    c.strokeStyle = '#e5e1d8'; c.fillStyle = '#666'; c.font = '11px Segoe UI, sans-serif'; c.lineWidth = 1;
+    const xs = niceStep(xmax - xmin, 6), ys = niceStep(ymax - ymin, 5);
+    c.textAlign = 'center';
+    for (let x = Math.ceil(xmin / xs) * xs; x <= xmax + 1e-9; x += xs) { c.beginPath(); c.moveTo(X(x), pad.t); c.lineTo(X(x), H - pad.b); c.stroke(); c.fillText(+x.toPrecision(6) + '', X(x), H - pad.b + 14); }
+    c.textAlign = 'right';
+    for (let y = Math.ceil(ymin / ys) * ys; y <= ymax + 1e-9; y += ys) { c.beginPath(); c.moveTo(pad.l, Y(y)); c.lineTo(W - pad.r, Y(y)); c.stroke(); c.fillText(UI.sig(+y.toPrecision(6), 4), pad.l - 5, Y(y) + 4); }
+    c.strokeStyle = '#999'; c.strokeRect(pad.l, pad.t, W - pad.l - pad.r, H - pad.t - pad.b);
+    c.fillStyle = '#333'; c.textAlign = 'center'; c.font = '12px Segoe UI, sans-serif';
+    if (o.xlabel) c.fillText(o.xlabel, (pad.l + W - pad.r) / 2, H - 6);
+    if (o.ylabel) { c.save(); c.translate(13, (pad.t + H - pad.b) / 2); c.rotate(-Math.PI / 2); c.fillText(o.ylabel, 0, 0); c.restore(); }
+    if (o.title) { c.textAlign = 'left'; c.font = '600 12px Segoe UI, sans-serif'; c.fillText(o.title, pad.l, 16); }
+    for (const b of (o.bands || [])) { c.fillStyle = b.color; c.fillRect(X(b.x0), pad.t, X(b.x1) - X(b.x0), H - pad.t - pad.b); }
+    for (const v of (o.vlines || [])) { c.strokeStyle = v.color || '#c2571a'; c.setLineDash(v.dash || [4, 3]); c.beginPath(); c.moveTo(X(v.x), pad.t); c.lineTo(X(v.x), H - pad.b); c.stroke(); c.setLineDash([]); if (v.label) { c.fillStyle = v.color || '#c2571a'; c.textAlign = 'left'; c.fillText(v.label, X(v.x) + 3, pad.t + 12); } }
+    for (const v of (o.hlines || [])) { c.strokeStyle = v.color || '#c2571a'; c.setLineDash(v.dash || [4, 3]); c.beginPath(); c.moveTo(pad.l, Y(v.y)); c.lineTo(W - pad.r, Y(v.y)); c.stroke(); c.setLineDash([]); if (v.label) { c.fillStyle = v.color || '#c2571a'; c.textAlign = 'right'; c.fillText(v.label, W - pad.r - 3, Y(v.y) - 3); } }
+    c.save(); c.beginPath(); c.rect(pad.l, pad.t, W - pad.l - pad.r, H - pad.t - pad.b); c.clip();
+    for (const s of o.series) {
+      const pts = (s.points || []).filter(p => isFinite(p[0]) && isFinite(p[1])); if (!pts.length) continue;
+      c.strokeStyle = s.color || '#0f6e6e'; c.fillStyle = s.color || '#0f6e6e'; c.lineWidth = s.width || 2; c.setLineDash(s.dash || []);
+      if (!s.dotsOnly) { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1]))); c.stroke(); }
+      c.setLineDash([]);
+      if (s.dots || s.dotsOnly) for (const p of pts) { c.beginPath(); c.arc(X(p[0]), Y(p[1]), s.r || 3.5, 0, 7); c.fill(); }
+    }
+    for (const mk of (o.markers || [])) { c.fillStyle = mk.color || '#c2571a'; c.beginPath(); c.arc(X(mk.x), Y(mk.y), mk.r || 5, 0, 7); c.fill(); if (mk.label) { c.textAlign = 'left'; c.fillText(mk.label, X(mk.x) + 7, Y(mk.y) - 6); } }
+    c.restore();
+    // legend
+    const named = o.series.filter(s => s.name); if (named.length) {
+      c.font = '11px Segoe UI, sans-serif'; c.textAlign = 'left'; let lx = pad.l + 8, ly = pad.t + 14;
+      for (const s of named) { const w = c.measureText(s.name).width + 26; if (lx + w > W - pad.r) { lx = pad.l + 8; ly += 14; } c.fillStyle = s.color || '#0f6e6e'; c.fillRect(lx, ly - 7, 14, 3); c.fillStyle = '#333'; c.fillText(s.name, lx + 18, ly - 3); lx += w; }
+    }
+    return { X, Y };
+  };
+
+  // ---------- why bars ----------
+  UI.whyBars = function (terms, opt) {
+    opt = opt || {}; const mx = Math.max(0.5, ...terms.map(t => Math.abs(t.v)));
+    let h = opt.intro ? `<p class="hint">${opt.intro}</p>` : '';
+    for (const t of terms.slice().sort((a, b) => Math.abs(b.v) - Math.abs(a.v))) {
+      const w = Math.abs(t.v) / mx * 50;
+      h += `<div class="whyrow"><span>${UI.esc(t.label)}</span><div class="whybar"><i style="${t.v > 0 ? 'left:50%;background:' + (opt.pos || '#c2571a') : 'right:50%;background:' + (opt.neg || '#0f6e6e')};width:${w}%"></i></div><b>${t.v > 0 ? '+' : ''}${UI.fmt(t.v, opt.d == null ? 2 : opt.d)}</b></div>`;
+    }
+    return h;
+  };
+
+  UI.csv = function (name, rows) {
+    const blob = new Blob([rows.map(l => l.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  };
+  UI.table = function (cols, rows) {
+    return `<table><tr>${cols.map(c => `<th>${UI.esc(c)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(v => `<td>${v}</td>`).join('')}</tr>`).join('')}</table>`;
+  };
+  UI.sizeCanvas = function (cv) {
+    const dpr = window.devicePixelRatio || 1; const W = cv.parentElement.clientWidth, H = cv.parentElement.clientHeight;
+    cv.width = W * dpr; cv.height = H * dpr; const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); return { c, W, H };
+  };
+  UI.hexA = function (hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+/* Chem Lab Playground - distillation model.
+ * Vapor pressure: Antoine equation, log10 P(mmHg) = A - B / (C + T in C). Constants are the widely tabulated
+ *   values (Dean, Lange's Handbook / NIST compilations), valid roughly from 1 to 1000 mmHg.
+ *   Compounds without Antoine constants use Clausius-Clapeyron from their boiling point and heat of vaporization (marked est).
+ * Mixtures: modified Raoult's law, y_i P = x_i gamma_i P_i_sat(T).
+ *   Activity coefficients gamma: van Laar equation. Its two constants are calculated from one published
+ *   vapor-liquid equilibrium point for that pair (an azeotrope or a measured x, y, T point), so every pair
+ *   is anchored to real data. Pairs of nonpolar liquids use Scatchard-Hildebrand regular-solution theory.
+ * Column: N theoretical plates; each plate is one vaporize-condense equilibrium step (McCabe-Thiele at
+ *   total reflux). Boiling faster lowers the reflux ratio, so fewer plates are effective.
+ * Steam distillation: two immiscible liquids each push their full vapor pressure: P_water + P_oil = P.
+ */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  const R = 8.314;
+  // id, name, formula, A, B, C, bp(lit, C), density, dHvap kJ/mol, delta MPa^0.5, polar(H-bonding)
+  const rows = [
+    ['water', 'Water', 'H2O', 8.07131, 1730.63, 233.426, 100.0, 0.997, 40.7, 47.8, 1],
+    ['ethanol', 'Ethanol', 'C2H6O', 8.20417, 1642.89, 230.300, 78.37, 0.789, 38.6, 26.0, 1],
+    ['methanol', 'Methanol', 'CH4O', 8.08097, 1582.271, 239.726, 64.7, 0.792, 35.2, 29.6, 1],
+    ['propanol', '1-Propanol', 'C3H8O', 7.74416, 1437.686, 198.463, 97.2, 0.803, 41.4, 24.5, 1],
+    ['ipa', 'Isopropanol', 'C3H8O', 8.11778, 1580.92, 219.61, 82.5, 0.786, 39.9, 23.6, 1],
+    ['acetone', 'Acetone', 'C3H6O', 7.11714, 1210.595, 229.664, 56.05, 0.784, 29.1, 20.0, 0],
+    ['etoac', 'Ethyl acetate', 'C4H8O2', 7.10179, 1244.951, 217.881, 77.1, 0.902, 31.9, 18.1, 0],
+    ['hexane', 'Hexane', 'C6H14', 6.87601, 1171.17, 224.41, 68.7, 0.655, 28.9, 14.9, 0],
+    ['heptane', 'Heptane', 'C7H16', 6.89385, 1264.37, 216.636, 98.4, 0.684, 31.8, 15.3, 0],
+    ['cyclohexane', 'Cyclohexane', 'C6H12', 6.84130, 1201.53, 222.65, 80.7, 0.779, 30.0, 16.8, 0],
+    ['toluene', 'Toluene', 'C7H8', 6.95464, 1344.8, 219.482, 110.6, 0.867, 33.2, 18.2, 0],
+    ['acoh', 'Acetic acid', 'C2H4O2', 7.38782, 1533.313, 222.309, 118.1, 1.049, 23.7, 21.4, 1],
+    ['dcm', 'Dichloromethane', 'CH2Cl2', 7.0803, 1138.91, 231.45, 39.6, 1.326, 28.1, 20.2, 0],
+    ['limonene', 'Limonene (orange oil)', 'C10H16', null, null, null, 176.0, 0.841, 39.5, 16.4, 0],
+    ['eugenol', 'Eugenol (clove oil)', 'C10H12O2', null, null, null, 254.0, 1.06, 58.0, 21.0, 1]
+  ];
+  const D = CLP.DIST = { compounds: {}, pairs: {} };
+  for (const r of rows) {
+    const c = { id: r[0], name: r[1], formula: r[2], A: r[3], B: r[4], C: r[5], bp: r[6], density: r[7], dH: r[8], delta: r[9], polar: !!r[10], est: r[3] == null };
+    c.MW = CLP.molarMass(c.formula); c.Vm = c.MW / c.density; // mL/mol
+    D.compounds[c.id] = c;
+  }
+  D.psat = function (c, T) { // mmHg
+    if (!c.est) return Math.pow(10, c.A - c.B / (c.C + T));
+    return 760 * Math.exp(-c.dH * 1000 / R * (1 / (T + 273.15) - 1 / (c.bp + 273.15)));
+  };
+  D.tsat = function (c, P) { if (!c.est) return c.B / (c.A - Math.log10(P)) - c.C; return 1 / (1 / (c.bp + 273.15) - R * Math.log(P / 760) / (c.dH * 1000)) - 273.15; };
+
+  // ---- published VLE anchor points used to set van Laar constants (x1, y1, T C, P mmHg) ----
+  const PAIRS = [
+    ['ethanol', 'water', 0.894, 0.894, 78.15, 760, 'azeotrope, 89.4 mol% ethanol at 78.15 C'],
+    ['ipa', 'water', 0.681, 0.681, 80.3, 760, 'azeotrope, 68.1 mol% isopropanol at 80.3 C'],
+    ['propanol', 'water', 0.432, 0.432, 87.7, 760, 'azeotrope, 43.2 mol% 1-propanol at 87.7 C'],
+    ['etoac', 'ethanol', 0.539, 0.539, 71.8, 760, 'azeotrope, 53.9 mol% ethyl acetate at 71.8 C'],
+    ['acetone', 'methanol', 0.80, 0.80, 55.5, 760, 'azeotrope, 80 mol% acetone at 55.5 C'],
+    ['methanol', 'water', 0.30, 0.665, 78.0, 760, 'measured VLE point x = 0.30, y = 0.665 at 78.0 C (Perry\'s)'],
+    ['acoh', 'water', 0.50, 0.38, 104.5, 760, 'measured VLE point (acetic acid dimerizes; approximate)'],
+    ['ethanol', 'toluene', 0.81, 0.81, 76.7, 760, 'azeotrope, 81 mol% ethanol at 76.7 C'],
+    ['cyclohexane', 'ethanol', 0.555, 0.555, 64.9, 760, 'azeotrope, 55.5 mol% cyclohexane at 64.9 C']
+  ];
+  const key = (a, b) => a + '|' + b;
+  for (const [a, b, x1, y1, T, P, src] of PAIRS) {
+    const ca = D.compounds[a], cb = D.compounds[b];
+    const g1 = y1 * P / (x1 * D.psat(ca, T)), g2 = (1 - y1) * P / ((1 - x1) * D.psat(cb, T));
+    const l1 = Math.log(g1), l2 = Math.log(g2), x2 = 1 - x1;
+    const A12 = l1 * Math.pow(1 + x2 * l2 / (x1 * l1), 2), A21 = l2 * Math.pow(1 + x1 * l1 / (x2 * l2), 2);
+    D.pairs[key(a, b)] = { a, b, A12, A21, src, kind: 'van Laar (from published data)' };
+  }
+  D.pairInfo = function (a, b) {
+    if (D.pairs[key(a, b)]) return D.pairs[key(a, b)];
+    if (D.pairs[key(b, a)]) { const p = D.pairs[key(b, a)]; return { a, b, A12: p.A21, A21: p.A12, src: p.src, kind: p.kind }; }
+    const ca = D.compounds[a], cb = D.compounds[b];
+    if (ca.polar && cb.polar && a !== 'water' && b !== 'water') return { a, b, ideal: true, kind: 'ideal solution (two alcohols, similar H-bonding)' };
+    return { a, b, regular: true, kind: (ca.polar || cb.polar) ? 'regular-solution estimate (unreliable when one liquid H-bonds)' : 'regular-solution theory (Scatchard-Hildebrand)', warn: ca.polar || cb.polar };
+  };
+  D.gammas = function (pi, x1, T) {
+    const x2 = 1 - x1;
+    if (pi.ideal) return [1, 1];
+    if (pi.regular) {
+      const ca = D.compounds[pi.a], cb = D.compounds[pi.b], RT = R * (T + 273.15);
+      const f1 = x1 * ca.Vm / (x1 * ca.Vm + x2 * cb.Vm), f2 = 1 - f1, dd = Math.pow(ca.delta - cb.delta, 2);
+      return [Math.exp(ca.Vm * f2 * f2 * dd / RT), Math.exp(cb.Vm * f1 * f1 * dd / RT)];
+    }
+    const A12 = pi.A12, A21 = pi.A21; if (x1 <= 0) return [Math.exp(A12), 1]; if (x2 <= 0) return [1, Math.exp(A21)];
+    const d = A12 * x1 + A21 * x2;
+    return [Math.exp(A12 * Math.pow(A21 * x2 / d, 2)), Math.exp(A21 * Math.pow(A12 * x1 / d, 2))];
+  };
+  // bubble point: liquid x1 -> T, y1
+  D.bubble = function (pi, x1, P) {
+    const ca = D.compounds[pi.a], cb = D.compounds[pi.b];
+    let lo = -40, hi = 300;
+    const f = (T) => { const g = D.gammas(pi, x1, T); return x1 * g[0] * D.psat(ca, T) + (1 - x1) * g[1] * D.psat(cb, T) - P; };
+    for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (f(mid) > 0) hi = mid; else lo = mid; }
+    const T = (lo + hi) / 2, g = D.gammas(pi, x1, T);
+    const p1 = x1 * g[0] * D.psat(ca, T), p2 = (1 - x1) * g[1] * D.psat(cb, T);
+    return { T, y1: p1 / (p1 + p2), g, p1, p2, P1: D.psat(ca, T), P2: D.psat(cb, T) };
+  };
+  // dew point: vapor y1 -> T, liquid x1 (iterate on x)
+  D.dew = function (pi, y1, P) {
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (D.bubble(pi, mid, P).y1 > y1) hi = mid; else lo = mid; }
+    const x1 = (lo + hi) / 2; return { T: D.bubble(pi, x1, P).T, x1 };
+  };
+  // vapor leaving the top of a column with Neff plates (pot counts as the first)
+  D.topVapor = function (pi, x1, P, Neff) {
+    let x = x1, y = x1; const n = Math.max(1, Neff), whole = Math.floor(n), frac = n - whole;
+    for (let i = 0; i < whole; i++) { y = D.bubble(pi, x, P).y1; x = y; }
+    if (frac > 0) { const y2 = D.bubble(pi, x, P).y1; y = y + frac * (y2 - y); }
+    return y;
+  };
+  D.COLUMNS = {
+    none: { name: 'Simple (no column)', plates: 1 },
+    vigreux: { name: 'Vigreux column', plates: 3 },
+    packed: { name: 'Packed column (steel wool)', plates: 6 },
+    long: { name: 'Long packed column', plates: 12 },
+    spinning: { name: 'Spinning band column', plates: 30 }
+  };
+  D.effectivePlates = function (col, heat) { const N = D.COLUMNS[col].plates; const Rr = 6 / heat; return 1 + (N - 1) * Rr / (Rr + 1); };
+  // steam distillation of an immiscible oil with water
+  D.steam = function (oil, P) {
+    const w = D.compounds.water, o = D.compounds[oil]; let lo = 0, hi = 101;
+    for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (D.psat(w, m) + D.psat(o, m) > P) hi = m; else lo = m; }
+    const T = (lo + hi) / 2, pw = D.psat(w, T), po = D.psat(o, T);
+    return { T, pw, po, molRatio: po / pw, massRatio: po * o.MW / (pw * w.MW) };
+  };
+  D.molesFromVolumes = (id, mL) => mL * D.compounds[id].density / D.compounds[id].MW;
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"distillation":{"summary":{"Boiling points within 1 C":"13 / 13","Published VLE points (y within 0.035, T within 1.5 C)":"15 / 15","Behavior checks":"6 / 6"},"tables":[{"title":"Normal boiling points (vapor-pressure equation vs handbook)","cols":["Compound","Handbook bp","Model bp","Difference"],"rows":[{"cells":["Water","100.0","100.0","-0.0"],"pass":true},{"cells":["Ethanol","78.4","78.3","-0.1"],"pass":true},{"cells":["Methanol","64.7","64.5","-0.2"],"pass":true},{"cells":["1-Propanol","97.2","97.2","-0.0"],"pass":true},{"cells":["Isopropanol","82.5","82.3","-0.2"],"pass":true},{"cells":["Acetone","56.0","56.1","0.1"],"pass":true},{"cells":["Ethyl acetate","77.1","77.1","-0.0"],"pass":true},{"cells":["Hexane","68.7","68.7","0.0"],"pass":true},{"cells":["Heptane","98.4","98.4","0.0"],"pass":true},{"cells":["Cyclohexane","80.7","80.7","0.0"],"pass":true},{"cells":["Toluene","110.6","110.6","0.0"],"pass":true},{"cells":["Acetic acid","118.1","117.9","-0.2"],"pass":true},{"cells":["Dichloromethane","39.6","39.8","0.2"],"pass":true}]},{"title":"Vapor-liquid equilibrium at 1 atm (points not used for fitting)","cols":["Pair","x (liquid)","Published y","Model y"],"rows":[{"cells":["Ethanol / Water",0.019,"0.17 at 95.5 C","0.172 at 95.3 C"],"pass":true},{"cells":["Ethanol / Water",0.0721,"0.3891 at 89 C","0.389 at 88.4 C"],"pass":true},{"cells":["Ethanol / Water",0.1238,"0.4704 at 85.3 C","0.476 at 85.3 C"],"pass":true},{"cells":["Ethanol / Water",0.2337,"0.5445 at 82.7 C","0.558 at 82.4 C"],"pass":true},{"cells":["Ethanol / Water",0.3273,"0.5826 at 81.5 C","0.597 at 81.2 C"],"pass":true},{"cells":["Ethanol / Water",0.5079,"0.6564 at 79.8 C","0.663 at 79.7 C"],"pass":true},{"cells":["Ethanol / Water",0.7472,"0.7815 at 78.41 C","0.784 at 78.4 C"],"pass":true},{"cells":["Methanol / Water",0.02,"0.134 at 96.4 C","0.155 at 95.9 C"],"pass":true},{"cells":["Methanol / Water",0.06,"0.304 at 91.2 C","0.337 at 90.4 C"],"pass":true},{"cells":["Methanol / Water",0.1,"0.418 at 87.7 C","0.442 at 86.8 C"],"pass":true},{"cells":["Methanol / Water",0.2,"0.579 at 81.7 C","0.583 at 81.3 C"],"pass":true},{"cells":["Methanol / Water",0.4,"0.729 at 75.3 C","0.727 at 75.4 C"],"pass":true},{"cells":["Methanol / Water",0.5,"0.779 at 73.1 C","0.779 at 73.3 C"],"pass":true},{"cells":["Methanol / Water",0.7,"0.87 at 69.3 C","0.874 at 69.5 C"],"pass":true},{"cells":["Methanol / Water",0.9,"0.958 at 66 C","0.960 at 66.1 C"],"pass":true}]},{"title":"Behavior","cols":["Check","Expected","Model"],"rows":[{"cells":["Steam distillation of limonene boils just below 100 C","about 97 C (published)","96.9 C"],"pass":true},{"cells":["Water boils at 0.5 atm (380 mmHg)","81.7 C","81.7 C"],"pass":true},{"cells":["Water boils at 0.25 atm (190 mmHg)","65.4 C","65.3 C"],"pass":true},{"cells":["Hexane/toluene 50:50 (mol) boiling point","about 80 C (near-ideal pair)","80.3 C"],"pass":true},{"cells":["Above the azeotrope, vapor is poorer in ethanol than the liquid","y < x at x = 0.95","y = 0.947"],"pass":true},{"cells":["No column can distill ethanol past the azeotrope","top vapor stalls at 0.894","0.892"],"pass":true}]}]},"electrochem":{"summary":{"Cell potentials (standard and Nernst)":"6 / 6","Thermodynamics, Faraday and electrolysis products":"10 / 10"},"tables":[{"title":"Cell potentials at 25 °C","cols":["Cell","Published","Model"],"rows":[{"cells":["Daniell cell Zn | Zn²⁺ (1 M) || Cu²⁺ (1 M) | Cu","1.100 V","1.100 V"],"pass":true},{"cells":["Zn | Zn²⁺ || Ag⁺ | Ag","1.560 V","1.560 V"],"pass":true},{"cells":["Mg | Mg²⁺ || Cu²⁺ | Cu","2.710 V","2.710 V"],"pass":true},{"cells":["Cu | Cu²⁺ || Ag⁺ | Ag","0.460 V","0.460 V"],"pass":true},{"cells":["Daniell with [Cu²⁺] = 0.010 M (Nernst)","1.041 V","1.041 V"],"pass":true},{"cells":["Copper concentration cell, 1 M vs 0.001 M","0.089 V","0.089 V"],"pass":true}]},{"title":"Other checks","cols":["Check","Expected","Model"],"rows":[{"cells":["ΔG° of the Daniell cell","−212 kJ","-212 kJ"],"pass":true},{"cells":["K of the Daniell cell","≈ 1.5 × 10³⁷","1.5e+37"],"pass":true},{"cells":["Copper plated by 1.00 A for 1 hour","1.185 g","1.186 g"],"pass":true},{"cells":["Silver plated by 0.50 A for 30 min","1.006 g","1.006 g"],"pass":true},{"cells":["Concentrated brine (5 M NaCl): anode product","Cl₂","Cl₂"],"pass":true},{"cells":["Very dilute NaCl (0.005 M): anode product","O₂","O₂"],"pass":true},{"cells":["Brine: cathode product","H₂ (not Na)","H₂"],"pass":true},{"cells":["CuSO₄ with copper anode: copper plating (anode dissolves)","Cu²⁺ at anode, Cu at cathode","Cu²⁺, Cu"],"pass":true},{"cells":["KI solution: anode product","I₂","I₂"],"pass":true},{"cells":["Na₂SO₄: water splits into H₂ and O₂","H₂ and O₂","H₂ and O₂"],"pass":true}]}]},"equilibrium":{"summary":{"pH values within 0.03":"13 / 13","Solubility, complexes and gas equilibrium":"8 / 8"},"tables":[{"title":"pH (full charge-balance solution) vs textbook values","cols":["Solution","Textbook pH","Model pH"],"rows":[{"cells":["0.10 M HCl","1.00","1.00"],"pass":true},{"cells":["0.10 M acetic acid","2.88","2.88"],"pass":true},{"cells":["0.10 M NaOH","13.00","13.00"],"pass":true},{"cells":["0.10 M ammonia","11.13","11.12"],"pass":true},{"cells":["0.10 M NH₄Cl","5.13","5.12"],"pass":true},{"cells":["0.10 M sodium acetate","8.88","8.88"],"pass":true},{"cells":["Acetic acid / acetate buffer, 0.10 M each","4.76","4.76"],"pass":true},{"cells":["Phosphate buffer, NaH₂PO₄ / Na₂HPO₄ 0.05 M each","7.20","7.20"],"pass":true},{"cells":["0.10 M Na₂CO₃","11.66","11.65"],"pass":true},{"cells":["Equivalence point: 25 mL 0.10 M acetic acid + 25 mL 0.10 M NaOH","8.72","8.73"],"pass":true},{"cells":["Equivalence point: 0.10 M HCl + 0.10 M NaOH","7.00","7.00"],"pass":true},{"cells":["Half-equivalence of acetic acid titration = pKa","4.76","4.76"],"pass":true},{"cells":["Equivalence point: 0.10 M NH₃ titrated with 0.10 M HCl","5.28","5.28"],"pass":true}]},{"title":"Other checks","cols":["Check","Expected","Model"],"rows":[{"cells":["Molar solubility of AgCl","1.34 × 10⁻⁵ M","1.34e-5"],"pass":true},{"cells":["Molar solubility of PbI₂","1.35 × 10⁻³ M","1.35e-3"],"pass":true},{"cells":["Ag⁺ + Cl⁻ gives a white precipitate","AgCl","AgCl"],"pass":true},{"cells":["Excess ammonia dissolves AgCl","no solid, Ag(NH₃)₂⁺","no solid; Ag(NH₃)₂⁺"],"pass":true},{"cells":["Excess ammonia with Cu²⁺","deep blue Cu(NH₃)₄²⁺","Cu(NH₃)₄²⁺"],"pass":true},{"cells":["Zn(OH)₂ redissolves in excess NaOH (amphoteric)","no solid","no solid"],"pass":true},{"cells":["Fe³⁺ in excess NaOH","rust-brown Fe(OH)₃","Fe(OH)₃"],"pass":true},{"cells":["N₂O₄ dissociation at 25 °C and 1 atm","α = 0.19","α = 0.189"],"pass":true}]}]},"extraction":{"summary":{"Octanol-water logP within 0.45 (published descriptors)":"22 / 22","Partition and recrystallization behavior":"6 / 6"},"tables":[{"title":"Octanol-water logP: Abraham model vs published (Hansch & Leo, Sangster)","cols":["Compound","Published","Model","Difference"],"rows":[{"cells":["Benzene","2.13","2.13","0.00"],"pass":true},{"cells":["Naphthalene","3.30","3.32","0.02"],"pass":true},{"cells":["Anthracene","4.45","4.61","0.16"],"pass":true},{"cells":["Biphenyl","4.01","3.96","-0.05"],"pass":true},{"cells":["Fluorene","4.18","4.35","0.17"],"pass":true},{"cells":["Phenol","1.46","1.54","0.08"],"pass":true},{"cells":["Benzyl alcohol","1.10","1.19","0.09"],"pass":true},{"cells":["Benzaldehyde","1.48","1.48","-0.00"],"pass":true},{"cells":["Acetophenone","1.58","1.69","0.11"],"pass":true},{"cells":["Benzophenone","3.18","3.24","0.06"],"pass":true},{"cells":["Nitrobenzene","1.85","1.83","-0.02"],"pass":true},{"cells":["Aniline","0.90","1.32","0.42"],"pass":true},{"cells":["Benzoic acid","1.87","1.74","-0.13"],"pass":true},{"cells":["2-Nitroaniline","1.85","1.85","-0.00"],"pass":true},{"cells":["3-Nitroaniline","1.37","1.54","0.17"],"pass":true},{"cells":["4-Nitroaniline","1.39","1.24","-0.15"],"pass":true},{"cells":["Caffeine","-0.07","-0.16","-0.09"],"pass":true},{"cells":["Acetaminophen","0.46","0.50","0.04"],"pass":true},{"cells":["Aspirin","1.19","1.36","0.17"],"pass":true},{"cells":["Salicylic acid","2.26","2.22","-0.04"],"pass":true},{"cells":["Ibuprofen","3.97","3.82","-0.15"],"pass":true},{"cells":["2-Naphthol","2.70","2.80","0.10"],"pass":true}]},{"title":"Behavior","cols":["Check","Expected","Model"],"rows":[{"cells":["Benzoic acid moves into 5% NaHCO3 from ether","> 99% in water","99.5% in water"],"pass":true},{"cells":["Benzoic acid stays in ether against 1 M HCl","> 95% in ether","97.5% in ether"],"pass":true},{"cells":["Aniline moves into 1 M HCl","> 99% in water","99.9% in water"],"pass":true},{"cells":["Acetaminophen (phenol, pKa 9.5) is not pulled out by NaHCO3","partition almost unchanged vs water","116% of its partition in water"],"pass":true},{"cells":["Three 10 mL extractions beat one 30 mL extraction (caffeine into DCM)","less left behind with three","one: 27% left; three: 15% left"],"pass":true},{"cells":["Benzoic acid from water, 95 C to 0 C, minimum solvent","97.5% recovery, 14.7 mL per g","97.5%, 14.7 mL"],"pass":true}]}]},"kinetics":{"summary":{"Arrhenius predictions vs independent published data":"4 / 4","Rate-law behavior":"5 / 5"},"tables":[{"title":"Rate constants at other temperatures (Arrhenius vs published)","cols":["Check","Published","Model"],"rows":[{"cells":["N₂O₅ k at 45 °C","4.98 × 10⁻⁴ s⁻¹","4.72e-4"],"pass":true},{"cells":["N₂O₅ k at 65 °C","4.87 × 10⁻³ s⁻¹","4.72e-3"],"pass":true},{"cells":["N₂O₅ half-life at 25 °C","about 5.6 h","5.6 h"],"pass":true},{"cells":["NO₂ k at 330 °C","1.8 M⁻¹ s⁻¹ (from published Ea)","1.72"],"pass":true}]},{"title":"Behavior","cols":["Check","Expected","Model"],"rows":[{"cells":["Doubling [I⁻] halves the clock time (first order in I⁻)","ratio 0.50","0.50"],"pass":true},{"cells":["Crystal violet half-life at 0.05 M OH⁻ = ln2 / (k[OH⁻])","69.3 s","70.0 s"],"pass":true},{"cells":["Iodide speeds H₂O₂ decomposition (Ea 75 → 56 kJ/mol)","about 2,000 times","2,132 times"],"pass":true},{"cells":["BAC falls from 0.08 to 0.02 g/dL at a steady 0.015 g/dL per hour","about 4.0 h","4.2 h"],"pass":true},{"cells":["N₂O₅ pressure rises to 2.5× (2 N₂O₅ → 4 NO₂ + O₂)","2.5","2.47"],"pass":true}]}]},"spectroscopy":{"summary":{"Predicted solution colors match what chemists see":"13 / 14","Beer's law and instrument behavior":"7 / 7"},"tables":[{"title":"Color computed from the absorption bands (CIE 1931)","cols":["Solution","Seen in the lab","Model"],"rows":[{"cells":["FD&C Blue 1 (sports drinks, candy)","blue (sports drink)","hue 184°, cyan / blue-green"],"pass":true},{"cells":["FD&C Red 40","red","hue 348°, red"],"pass":true},{"cells":["FD&C Yellow 5 (tartrazine)","yellow","hue 54°, yellow"],"pass":true},{"cells":["FD&C Yellow 6","orange","hue 24°, orange"],"pass":true},{"cells":["Potassium permanganate, KMnO₄","purple / magenta","hue 302°, purple / magenta"],"pass":true},{"cells":["Copper(II) sulfate, Cu²⁺(aq)","pale blue","hue 207°, blue"],"pass":true},{"cells":["Tetraamminecopper(II), Cu(NH₃)₄²⁺","deep blue / violet","hue 245°, blue"],"pass":true},{"cells":["Iron(III) thiocyanate, FeSCN²⁺","blood red / orange-red","hue 22°, orange"],"pass":true},{"cells":["beta-Carotene (in hexane)","yellow-orange","hue 60°, yellow"],"pass":true},{"cells":["Chlorophyll a (in ether)","green","hue 83°, green"],"pass":true},{"cells":["Crystal violet","blue-violet","hue 220°, blue"],"pass":true},{"cells":["Iodine in hexane","violet (iodine in hexane)","hue 319°, purple / magenta"],"pass":true},{"cells":["Tetrachlorocobaltate, CoCl₄²⁻","blue","hue 188°, cyan / blue-green"],"pass":false},{"cells":["Cobalt(II), Co(H₂O)₆²⁺","pink","hue 337°, purple / magenta"],"pass":true}]},{"title":"Beer's law and the spectrometer","cols":["Check","Expected","Model"],"rows":[{"cells":["Beer's law: doubling concentration doubles A (Blue 1 at 630 nm)","ratio 2.00","2.000"],"pass":true},{"cells":["A of 5.0 µM Blue 1 at 630 nm, 1 cm (ε = 1.30 × 10⁵)","0.650","0.650"],"pass":true},{"cells":["Stray light (1%) flattens a true A of 3.00","1.96","1.96"],"pass":true},{"cells":["λmax of KMnO₄ (fine structure)","525 nm","524 nm"],"pass":true},{"cells":["λmax of caffeine in the UV","273 nm","205 / 273 nm"],"pass":true},{"cells":["A wide slit (20 nm) washes out the KMnO₄ fine structure","dip between peaks shrinks","dip 3.7% → 1.2%"],"pass":true},{"cells":["Plastic cuvette blocks the caffeine UV band","reading off the scale","3.0"],"pass":true}]}]}};
+</script>
+<script>
+/* Chem Lab Playground - Distillation app. Every number comes from CLP.DIST (core/distillation-model.js). */
+(function () {
+  'use strict';
+  const C = window.CLP, D = C.DIST, UI = C.UI, $ = UI.$, fmt = UI.fmt, esc = UI.esc;
+  const EXPS = [
+    { id: 'wine', name: 'Distilling wine (ethanol and water)', kind: 'mix', a: 'ethanol', b: 'water', pct: 12, vol: 200, column: 'none', heat: 3, intro: 'A 12% ethanol "wine". Run it with no column, then with a fractionating column. How strong can you get the first fraction?', ask: ['Why does the head temperature climb steadily instead of sitting at 78 C?', 'With the spinning band column, can you get past 95% ethanol? Check the phase diagram.'] },
+    { id: 'hextol', name: 'Hexane and toluene (simple vs fractional)', kind: 'mix', a: 'hexane', b: 'toluene', pct: 50, vol: 100, column: 'none', heat: 3, intro: 'Two nonpolar liquids, 42 C apart. Compare the temperature curve with no column and with a packed column.', ask: ['Where is the plateau with the packed column, and why does a simple distillation give a slope instead?'] },
+    { id: 'methwater', name: 'Methanol and water', kind: 'mix', a: 'methanol', b: 'water', pct: 40, vol: 100, column: 'vigreux', heat: 3, intro: 'No azeotrope here: a good column can separate them completely.', ask: ['Compare with ethanol and water. What is different on the phase diagram?'] },
+    { id: 'ipa', name: 'Rubbing alcohol (70% isopropanol)', kind: 'mix', a: 'ipa', b: 'water', pct: 70, vol: 100, column: 'packed', heat: 2.5, intro: 'Can you distill rubbing alcohol to pure isopropanol? Watch what the head temperature does.', ask: ['Why does the distillate get stuck near 88% isopropanol by mass, no matter which column you use?'] },
+    { id: 'etoac', name: 'Ethyl acetate and ethanol azeotrope', kind: 'mix', a: 'etoac', b: 'ethanol', pct: 50, vol: 100, column: 'long', heat: 2.5, intro: 'The first drops boil below both pure liquids. That is a minimum-boiling azeotrope.', ask: ['The azeotrope boils at 71.8 C, below ethyl acetate (77 C) and ethanol (78 C). What does that say about the attractions between the two kinds of molecules?'] },
+    { id: 'orange', name: 'Steam distillation of orange oil', kind: 'steam', oil: 'limonene', oilV: 8, waterV: 150, column: 'none', heat: 3, intro: 'Limonene boils at 176 C, yet it comes over below 100 C with water. Steam distillation lets heat-sensitive oils escape without cooking.', ask: ['Why is the temperature below the boiling point of both water and limonene?'], level: 'investigate' },
+    { id: 'clove', name: 'Steam distillation of clove oil', kind: 'steam', oil: 'eugenol', oilV: 6, waterV: 200, column: 'none', heat: 3, intro: 'Eugenol boils at 254 C, so very little comes over with each mL of water.', ask: ['Compare the oil-to-water ratio in the distillate with orange oil. Which property sets it?'], level: 'investigate' },
+    { id: 'vacuum', name: 'Vacuum distillation', kind: 'mix', a: 'toluene', b: 'heptane', pct: 50, vol: 100, column: 'packed', heat: 2.5, P: 150, intro: 'Lower the pressure and every liquid boils cooler. Chemists use this for compounds that decompose when heated.', ask: ['At 150 mmHg, what is the boiling point of toluene? Use the pressure slider.'], level: 'investigate' }
+  ];
+  const COLOR = { a: '#2e86de', b: '#e17055' };
+  const st = { expId: 'wine', kind: 'mix', a: 'ethanol', b: 'water', pct: 12, vol: 200, column: 'none', heat: 3, P: 760, frac: 10, oil: 'limonene', oilV: 8, waterV: 150, speed: 60 };
+  let sim = null, running = false;
+
+  function pair() { return D.pairInfo(st.a, st.b); }
+  function resetSim() {
+    running = false; $('run').textContent = '▶ Heat';
+    if (st.kind === 'mix') {
+      const vA = st.vol * st.pct / 100, vB = st.vol - vA;
+      sim = { nA: D.molesFromVolumes(st.a, vA), nB: D.molesFromVolumes(st.b, vB), t: 0, V: 0, hist: [], fr: [], done: false };
+      sim.n0 = sim.nA + sim.nB;
+    } else {
+      sim = { nO: D.molesFromVolumes(st.oil, st.oilV), nW: D.molesFromVolumes('water', st.waterV), t: 0, V: 0, hist: [], fr: [], done: false, vO: 0, vW: 0 };
+    }
+    newFraction(); draw(); renderAll();
+  }
+  function newFraction() { if (!sim) return; const last = sim.fr[sim.fr.length - 1]; if (last && last.V1 - last.V0 < 0.05) return; sim.fr.push({ V0: sim.V, V1: sim.V, nA: 0, nB: 0, vA: 0, vB: 0, Tmin: null, Tmax: null }); }
+  function potVolume() {
+    if (st.kind === 'mix') return sim.nA * D.compounds[st.a].Vm + sim.nB * D.compounds[st.b].Vm;
+    return sim.nO * D.compounds[st.oil].Vm + sim.nW * D.compounds.water.Vm;
+  }
+  const rng = () => UI.noiseRng(ctx, sim.hist.length);
+  function step(dtm) {
+    if (sim.done) return;
+    const W = st.heat * 70; // watts into the pot
+    const sub = 20; const h = dtm / sub;
+    for (let k = 0; k < sub; k++) {
+      if (st.kind === 'mix') {
+        const n = sim.nA + sim.nB; if (n < 0.05 * sim.n0 || potVolume() < 4) { sim.done = true; status('Stopped: never distill to dryness.'); break; }
+        const x = sim.nA / n, pi = pair();
+        const bp = D.bubble(pi, x, st.P);
+        const Ne = D.effectivePlates(st.column, st.heat);
+        const y = D.topVapor(pi, x, st.P, Ne);
+        const dHv = y * D.compounds[st.a].dH + (1 - y) * D.compounds[st.b].dH;
+        let dn = W * 60 * h / (dHv * 1000); dn = Math.min(dn, n * 0.02);
+        const dA = Math.min(sim.nA, dn * y), dB = Math.min(sim.nB, dn * (1 - y));
+        sim.nA -= dA; sim.nB -= dB; sim.t += h;
+        const dV = dA * D.compounds[st.a].Vm + dB * D.compounds[st.b].Vm; sim.V += dV;
+        const head = D.dew(pi, y, st.P).T;
+        const f = sim.fr[sim.fr.length - 1]; f.V1 = sim.V; f.nA += dA; f.nB += dB; f.vA += dA * D.compounds[st.a].Vm; f.vB += dB * D.compounds[st.b].Vm;
+        f.Tmin = f.Tmin == null ? head : Math.min(f.Tmin, head); f.Tmax = f.Tmax == null ? head : Math.max(f.Tmax, head);
+        if (k === sub - 1) { const r = rng(); const noise = ctx.teacher.noise ? C.gauss(r) * 0.15 * ctx.teacher.noise : 0; sim.hist.push({ V: sim.V, Th: head + noise, Tp: bp.T, x, y, Ne }); }
+      } else {
+        const s = D.steam(st.oil, st.P); const o = D.compounds[st.oil], w = D.compounds.water;
+        let T, yO;
+        if (sim.nO > 1e-4 && sim.nW > 0.05) { T = s.T; yO = s.molRatio / (1 + s.molRatio); }
+        else if (sim.nW > 0.05) { T = D.tsat(w, st.P); yO = 0; }
+        else { sim.done = true; status('The flask is dry. Stop.'); break; }
+        const dHv = yO * o.dH + (1 - yO) * w.dH; let dn = W * 60 * h / (dHv * 1000);
+        const dO = Math.min(sim.nO, dn * yO), dW = Math.min(sim.nW, dn * (1 - yO));
+        sim.nO -= dO; sim.nW -= dW; sim.t += h; const dV = dO * o.Vm + dW * w.Vm; sim.V += dV; sim.vO += dO * o.Vm; sim.vW += dW * w.Vm;
+        const f = sim.fr[sim.fr.length - 1]; f.V1 = sim.V; f.vA += dO * o.Vm; f.vB += dW * w.Vm; f.nA += dO; f.nB += dW; f.Tmin = f.Tmin == null ? T : Math.min(f.Tmin, T); f.Tmax = f.Tmax == null ? T : Math.max(f.Tmax, T);
+        if (k === sub - 1) { const r = rng(); const noise = ctx.teacher.noise ? C.gauss(r) * 0.15 * ctx.teacher.noise : 0; sim.hist.push({ V: sim.V, Th: T + noise, Tp: T, y: yO }); }
+        if (sim.V > st.waterV * 0.8) { sim.done = true; status('Stopped with water still in the flask.'); break; }
+      }
+      const f = sim.fr[sim.fr.length - 1]; if (f.V1 - f.V0 >= st.frac) newFraction();
+    }
+  }
+  function status(t) { $('status').textContent = t; }
+
+  // ---------------- drawing ----------------
+  const rig = $('rig'); let bubbles = [], drips = [];
+  function mixColor(fa) { const a = [46, 134, 222], b = [225, 112, 85]; return `rgb(${a.map((v, i) => Math.round(v * fa + b[i] * (1 - fa))).join(',')})`; }
+  function draw() {
+    const { c, W, H } = UI.sizeCanvas(rig); c.clearRect(0, 0, W, H);
+    const s = Math.min(W / 760, H / 470); c.save(); c.translate((W - 760 * s) / 2, (H - 470 * s) / 2); c.scale(s, s);
+    const last = sim.hist[sim.hist.length - 1];
+    const fx = 170, fy = 330, fr = 70;
+    // mantle
+    const glow = running ? Math.min(1, st.heat / 5) : 0.1;
+    c.fillStyle = `rgb(${120 + 100 * glow},${70 + 20 * glow},${50})`; c.beginPath(); c.ellipse(fx, fy + 30, 95, 55, 0, 0, Math.PI); c.fill();
+    c.fillStyle = '#555'; c.fillRect(fx - 100, fy + 30, 200, 70); c.fillStyle = '#ddd'; c.font = '13px Segoe UI'; c.textAlign = 'center'; c.fillText('heating ' + Math.round(st.heat * 70) + ' W', fx, fy + 75);
+    // flask liquid
+    const pv = potVolume(), full = st.kind === 'mix' ? st.vol : st.oilV + st.waterV, lvl = C.clamp(pv / Math.max(full, 1), 0, 1);
+    c.save(); c.beginPath(); c.arc(fx, fy, fr, 0, 7); c.clip();
+    const top = fy + fr - 2 * fr * (0.15 + 0.6 * lvl);
+    if (st.kind === 'mix') { const n = sim.nA + sim.nB; c.fillStyle = UI.hexA('#9cc9f5', 0.6); if (n > 0) c.fillStyle = mixColor(sim.nA / n).replace('rgb', 'rgba').replace(')', ',0.45)'); c.fillRect(fx - fr, top, 2 * fr, 2 * fr); }
+    else { const oilFrac = sim.nO * D.compounds[st.oil].Vm / Math.max(pv, 1); c.fillStyle = 'rgba(150,190,240,0.5)'; c.fillRect(fx - fr, top, 2 * fr, 2 * fr); c.fillStyle = 'rgba(240,190,60,0.75)'; c.fillRect(fx - fr, top, 2 * fr, Math.max(sim.nO > 1e-4 ? 4 : 0, 2 * fr * 0.75 * lvl * oilFrac)); }
+    if (running && !sim.done) { if (Math.random() < 0.6) bubbles.push({ x: fx - 40 + Math.random() * 80, y: fy + fr - 8, r: 2 + Math.random() * 3 }); }
+    c.fillStyle = 'rgba(255,255,255,0.8)'; bubbles = bubbles.filter(b => b.y > top); for (const b of bubbles) { b.y -= 2.5; c.beginPath(); c.arc(b.x, b.y, b.r, 0, 7); c.fill(); }
+    c.restore();
+    c.strokeStyle = '#7a9aa5'; c.lineWidth = 3; c.beginPath(); c.arc(fx, fy, fr, -Math.PI / 2 + 0.25, -Math.PI / 2 - 0.25 + 2 * Math.PI); c.stroke();
+    // column
+    const colH = { none: 40, vigreux: 120, packed: 150, long: 190, spinning: 200 }[st.kind === 'steam' ? 'none' : st.column];
+    const cx0 = fx - 14, cTop = fy - fr - colH;
+    c.strokeStyle = '#7a9aa5'; c.strokeRect(cx0, cTop, 28, colH + 8);
+    if (st.kind === 'mix' && st.column !== 'none') { c.strokeStyle = '#b8c7cc'; c.lineWidth = 1.5; for (let yy = cTop + 8; yy < fy - fr; yy += 9) { c.beginPath(); if (st.column === 'vigreux') { c.moveTo(cx0 + 2, yy); c.lineTo(cx0 + 12, yy + 4); c.moveTo(cx0 + 26, yy + 4); c.lineTo(cx0 + 16, yy + 8); } else { c.arc(cx0 + 8 + (yy % 3) * 5, yy, 3, 0, 7); } c.stroke(); } c.lineWidth = 3; }
+    // head + thermometer
+    const hy = cTop - 20; c.strokeStyle = '#7a9aa5'; c.beginPath(); c.moveTo(cx0, cTop); c.lineTo(cx0, hy); c.lineTo(cx0 + 28, hy); c.lineTo(cx0 + 28, cTop); c.stroke();
+    c.strokeStyle = '#888'; c.lineWidth = 2; c.beginPath(); c.moveTo(fx, hy - 70); c.lineTo(fx, hy + 18); c.stroke(); c.fillStyle = '#c0392b'; c.beginPath(); c.arc(fx, hy + 18, 4, 0, 7); c.fill();
+    const temp = last ? last.Th : 22;
+    c.fillStyle = '#14323a'; c.fillRect(fx - 48, hy - 110, 96, 34); c.fillStyle = '#7fffd4'; c.font = 'bold 20px Consolas, monospace'; c.textAlign = 'center'; c.fillText(fmt(temp, 1) + ' °C', fx, hy - 86);
+    // condenser
+    c.lineWidth = 3; c.strokeStyle = '#7a9aa5'; c.beginPath(); c.moveTo(cx0 + 28, hy + 6); c.lineTo(560, hy + 130); c.stroke();
+    c.lineWidth = 16; c.strokeStyle = 'rgba(80,160,230,0.25)'; c.beginPath(); c.moveTo(cx0 + 80, hy + 25); c.lineTo(520, hy + 115); c.stroke(); c.lineWidth = 3;
+    c.fillStyle = '#5a7387'; c.font = '12px Segoe UI'; c.fillText('condenser (cold water)', 400, hy + 50);
+    // drips
+    const ex = 560, ey = hy + 130;
+    if (running && !sim.done && Math.random() < 0.35 * st.heat / 3) drips.push({ y: ey });
+    c.fillStyle = last ? (st.kind === 'mix' ? mixColor(last.y) : '#f0c040') : '#9cc9f5'; drips = drips.filter(d => d.y < ey + 70); for (const d of drips) { d.y += 3; c.beginPath(); c.arc(ex, d.y, 2.5, 0, 7); c.fill(); }
+    // receivers
+    const nShow = 6, list = sim.fr.slice(-nShow); const rx0 = 480, ry = 420;
+    list.forEach((f, i) => {
+      const x = rx0 + i * 44 - (list.length - 1) * 44 + 80, vol = f.V1 - f.V0, h = Math.min(80, vol / Math.max(st.frac, 1) * 80);
+      c.strokeStyle = '#7a9aa5'; c.lineWidth = 2; c.strokeRect(x - 12, ry - 84, 24, 84);
+      const n = f.nA + f.nB; c.fillStyle = st.kind === 'mix' ? (n ? mixColor(f.nA / n) : '#ccc') : 'rgba(150,190,240,0.8)'; c.fillRect(x - 11, ry - h, 22, h);
+      if (st.kind === 'steam' && f.vA > 0) { const oh = Math.min(h, f.vA / Math.max(st.frac, 1) * 80); c.fillStyle = '#f0c040'; c.fillRect(x - 11, ry - h, 22, oh); }
+      c.fillStyle = '#333'; c.font = '11px Segoe UI'; c.fillText('#' + (sim.fr.indexOf(f) + 1), x, ry + 14);
+    });
+    // labels
+    c.fillStyle = '#333'; c.font = '13px Segoe UI'; c.textAlign = 'left';
+    if (st.kind === 'mix') {
+      const n = sim.nA + sim.nB, xa = n ? sim.nA / n : 0;
+      c.fillText('Flask: ' + fmt(pv, 0) + ' mL, ' + fmt(xa * 100, 1) + ' mol% ' + D.compounds[st.a].name, 20, 24);
+      if (last && ctx.mode !== 'explore') c.fillText('Vapor at the top: ' + fmt(last.y * 100, 1) + ' mol% ' + D.compounds[st.a].name + '   (effective plates ' + fmt(last.Ne, 1) + ')', 20, 44);
+      if (last) c.fillText('Pot temperature: ' + fmt(last.Tp, 1) + ' °C', 20, ctx.mode !== 'explore' ? 64 : 44);
+    } else c.fillText('Flask: ' + fmt(sim.nO * D.compounds[st.oil].Vm, 1) + ' mL oil on ' + fmt(sim.nW * D.compounds.water.Vm, 0) + ' mL water', 20, 24);
+    c.fillStyle = COLOR.a; c.fillRect(20, 440, 12, 12); c.fillStyle = '#333'; c.fillText(st.kind === 'mix' ? D.compounds[st.a].name : D.compounds[st.oil].name, 36, 451);
+    c.fillStyle = COLOR.b; c.fillRect(180, 440, 12, 12); c.fillStyle = '#333'; c.fillText(st.kind === 'mix' ? D.compounds[st.b].name : 'Water', 196, 451);
+    c.restore();
+    $('clock').textContent = Math.floor(sim.t) + ':' + String(Math.floor((sim.t % 1) * 60)).padStart(2, '0');
+  }
+  function drawCurve() {
+    const h = sim.hist; const bands = sim.fr.map((f, i) => ({ x0: f.V0, x1: f.V1, color: i % 2 ? 'rgba(15,110,110,0.06)' : 'rgba(194,87,26,0.05)' }));
+    const series = [{ name: 'Head temperature (thermometer)', color: '#c2571a', points: h.map(p => [p.V, p.Th]) }];
+    if (ctx.mode !== 'explore') series.push({ name: 'Pot temperature', color: '#888', dash: [5, 4], width: 1.5, points: h.map(p => [p.V, p.Tp]) });
+    const hl = [];
+    if (st.kind === 'mix') { hl.push({ y: D.tsat(D.compounds[st.a], st.P), label: D.compounds[st.a].name + ' bp', color: COLOR.a }); hl.push({ y: D.tsat(D.compounds[st.b], st.P), label: D.compounds[st.b].name + ' bp', color: COLOR.b }); }
+    else hl.push({ y: D.tsat(D.compounds.water, st.P), label: 'water bp', color: COLOR.b });
+    const tot = st.kind === 'mix' ? st.vol : st.waterV * 0.8;
+    UI.chart($('curve'), { series, xlabel: 'Volume distilled (mL)', ylabel: 'Temperature (°C)', xmin: 0, xmax: Math.max(tot, 10), bands, hlines: hl, height: 230 });
+  }
+  function drawTxy() {
+    if (st.kind !== 'mix') { UI.chart($('txy'), { series: [], height: 60 }); $('txyNote').textContent = 'Steam distillation: the two liquids do not mix, so each pushes its full vapor pressure. They boil together when P(water) + P(oil) = atmospheric pressure.'; return; }
+    const pi = pair(); const liq = [], vap = [];
+    for (let i = 0; i <= 60; i++) { const x = i / 60; const b = D.bubble(pi, x, st.P); liq.push([x, b.T]); vap.push([b.y1, b.T]); }
+    vap.sort((p, q) => p[0] - q[0]);
+    const series = [{ name: 'Liquid boils (bubble point)', color: '#2e86de', points: liq }, { name: 'Vapor condenses (dew point)', color: '#e17055', points: vap }];
+    const markers = [];
+    const last = sim.hist[sim.hist.length - 1]; const n = sim.nA + sim.nB, xa = n ? sim.nA / n : st.pct / 100;
+    const b0 = D.bubble(pi, xa, st.P); markers.push({ x: xa, y: b0.T, color: '#14323a', label: 'pot' });
+    if (ctx.mode !== 'explore') {
+      // plate staircase
+      const Ne = D.effectivePlates(st.column, st.heat); let x = xa; const stair = [];
+      for (let i = 0; i < Math.ceil(Ne) && i < 40; i++) { const b = D.bubble(pi, x, st.P); stair.push([x, b.T], [b.y1, b.T]); const b2 = D.bubble(pi, b.y1, st.P); stair.push([b.y1, b2.T]); x = b.y1; }
+      series.push({ name: 'Plates (each step = one vaporize/condense)', color: '#6c5ce7', width: 1.2, points: stair });
+      if (last) markers.push({ x: last.y, y: last.Th, color: '#6c5ce7', label: 'top' });
+    }
+    UI.chart($('txy'), { series, markers, xmin: 0, xmax: 1, xlabel: 'Mole fraction ' + D.compounds[st.a].name, ylabel: 'T (°C)', height: 320 });
+    let note = 'Pair model: ' + pi.kind + (pi.src ? ' (' + pi.src + ')' : '') + '.';
+    if (pi.warn) note += ' Treat the curves for this pair as rough.';
+    $('txyNote').textContent = note;
+  }
+  function renderWhy() {
+    let h = '';
+    if (st.kind === 'steam') {
+      const s = D.steam(st.oil, st.P), o = D.compounds[st.oil];
+      h = `<div class="big">Boils together at ${fmt(s.T, 1)} °C</div><div class="kv"><span>Water pushes</span><b>${fmt(s.pw, 0)} mmHg</b><span>${esc(o.name)} pushes</span><b>${fmt(s.po, 1)} mmHg</b><span>Total</span><b>${fmt(s.pw + s.po, 0)} mmHg = room pressure</b><span>Oil : water in vapor</span><b>${fmt(s.molRatio, 4)} mol per mol (${fmt(s.massRatio, 3)} g per g)</b></div>
+      <p>The liquids do not dissolve in each other, so neither dilutes the other: each one evaporates as if it were alone. Boiling starts when their pressures add up to the room's pressure, which happens below 100 °C. ${o.est ? '<span class="est">oil vapor pressure estimated from its boiling point</span>' : ''}</p>`;
+      $('why').innerHTML = h; return;
+    }
+    const pi = pair(); const n = sim.nA + sim.nB, xa = n ? sim.nA / n : st.pct / 100; const b = D.bubble(pi, xa, st.P);
+    const A = D.compounds[st.a], B = D.compounds[st.b]; const alpha = (b.g[0] * b.P1) / (b.g[1] * b.P2);
+    if (ctx.mode === 'explore') {
+      h = `<div class="big">The vapor is ${fmt(b.y1 * 100, 0)}% ${esc(A.name)}</div><p>The liquid in the flask is ${fmt(xa * 100, 0)}% ${esc(A.name)} (by molecules). ${b.y1 > xa ? esc(A.name) + ' escapes more easily, so the vapor is richer in it.' : esc(B.name) + ' escapes more easily here, so the vapor is richer in it.'}</p>`;
+      if (b.g[0] > 1.4 || b.g[1] > 1.4) h += `<p>${esc(A.name)} and ${esc(B.name)} attract each other <b>less</b> than they attract their own kind, so each escapes into the vapor more easily than in a pure liquid.</p>`;
+    } else {
+      h = `<div class="big">Vapor ${fmt(b.y1, 3)} vs liquid ${fmt(xa, 3)} (mole fraction ${esc(A.name)})</div>
+      <table><tr><th></th><th>${esc(A.name)}</th><th>${esc(B.name)}</th></tr>
+      <tr><td>mole fraction in liquid x</td><td>${fmt(xa, 3)}</td><td>${fmt(1 - xa, 3)}</td></tr>
+      <tr><td>pure vapor pressure at ${fmt(b.T, 1)} °C</td><td>${fmt(b.P1, 0)} mmHg</td><td>${fmt(b.P2, 0)} mmHg</td></tr>
+      <tr><td>activity coefficient γ</td><td>${fmt(b.g[0], 2)}</td><td>${fmt(b.g[1], 2)}</td></tr>
+      <tr><td>partial pressure x γ P°</td><td>${fmt(b.p1, 0)}</td><td>${fmt(b.p2, 0)}</td></tr></table>
+      <div class="kv"><span>Total = room pressure</span><b>${fmt(b.p1 + b.p2, 0)} mmHg</b><span>Relative volatility α</span><b>${fmt(alpha, 2)}</b><span>Effective plates</span><b>${fmt(D.effectivePlates(st.column, st.heat), 1)} of ${D.COLUMNS[st.column].plates}</b></div>
+      <p class="hint">γ above 1 means the two kinds of molecules attract each other less than their own kind (positive deviation from Raoult's law). When α reaches 1 the vapor matches the liquid: an azeotrope, and no column can go further.</p>`;
+      if (ctx.mode === 'research') h += `<div class="note">y<sub>i</sub>P = x<sub>i</sub>γ<sub>i</sub>P<sub>i</sub>°(T); P° from the Antoine equation; γ from ${esc(pi.kind)}${pi.A12 != null ? ` with A<sub>12</sub> = ${fmt(pi.A12, 3)}, A<sub>21</sub> = ${fmt(pi.A21, 3)}` : ''}. Faster heating lowers reflux: effective plates = 1 + (N − 1)·R/(R + 1), R = 6/heat.</div>`;
+    }
+    $('why').innerHTML = h;
+  }
+  function renderTable() {
+    const rows = sim.fr.filter(f => f.V1 - f.V0 > 0.05).map((f, i) => {
+      const n = f.nA + f.nB, v = f.vA + f.vB;
+      return [i + 1, fmt(f.V0, 1) + '-' + fmt(f.V1, 1), fmt(f.Tmin, 1) + '-' + fmt(f.Tmax, 1), st.kind === 'mix' ? fmt(f.nA / n * 100, 1) : fmt(f.vA / v * 100, 1), fmt(f.vA / v * 100, 1)];
+    });
+    const nmA = st.kind === 'mix' ? D.compounds[st.a].name : D.compounds[st.oil].name;
+    $('fracTable').innerHTML = rows.length ? UI.table(['#', 'mL', 'Head T (°C)', (st.kind === 'mix' ? 'mol% ' : 'vol% ') + nmA, 'vol% ' + nmA], rows) : '<p class="hint">Heat the flask to collect fractions.</p>';
+  }
+  function renderAll() { drawCurve(); drawTxy(); renderWhy(); renderTable(); }
+
+  // ---------------- controls ----------------
+  function fill() {
+    const mixList = Object.values(D.compounds).filter(c => !['limonene', 'eugenol'].includes(c.id));
+    const opt = (sel) => mixList.map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.name)} (bp ${fmt(c.bp, 1)} °C)</option>`).join('');
+    $('liqA').innerHTML = opt(st.a); $('liqB').innerHTML = opt(st.b);
+    $('oil').innerHTML = ['limonene', 'eugenol', 'toluene', 'heptane'].map(id => `<option value="${id}" ${id === st.oil ? 'selected' : ''}>${esc(D.compounds[id].name)} (bp ${fmt(D.compounds[id].bp, 0)} °C)</option>`).join('');
+    $('column').innerHTML = Object.entries(D.COLUMNS).filter(([k]) => ctx.mode !== 'explore' || ['none', 'vigreux', 'packed'].includes(k)).map(([k, v]) => `<option value="${k}" ${k === st.column ? 'selected' : ''}>${esc(v.name)}${ctx.mode !== 'explore' ? ' (' + v.plates + ' plates)' : ''}</option>`).join('');
+    $('pctA').value = st.pct; $('vol').value = st.vol; $('heat').value = st.heat; $('press').value = st.P; $('frac').value = st.frac; $('oilV').value = st.oilV; $('waterV').value = st.waterV;
+    labels();
+    document.querySelectorAll('#kind button').forEach(b => b.classList.toggle('on', b.dataset.kind === st.kind));
+    $('mixSec').classList.toggle('hidden', st.kind !== 'mix'); $('steamSec').classList.toggle('hidden', st.kind !== 'steam'); $('colRow').classList.toggle('hidden', st.kind !== 'mix');
+    const pi = pair(); $('pairNote').textContent = st.kind === 'mix' ? (st.a === st.b ? 'Pick two different liquids.' : 'Model for this pair: ' + pi.kind + '.') : '';
+    const e = EXPS.find(x => x.id === st.expId); $('intro').innerHTML = e ? esc(e.intro) + '<br><br><b>Think about:</b><br>' + e.ask.map(a => '• ' + esc(a)).join('<br>') : 'Build your own distillation.';
+  }
+  function labels() {
+    $('pctAV').textContent = st.pct + '%'; $('volV').textContent = st.vol + ' mL'; $('heatV').textContent = Math.round(st.heat * 70) + ' W';
+    $('pressV').textContent = st.P + ' mmHg'; $('fracV').textContent = st.frac + ' mL'; $('oilVV').textContent = st.oilV + ' mL'; $('waterVV').textContent = st.waterV + ' mL';
+  }
+  function expList() {
+    $('experiment').innerHTML = EXPS.filter(e => !e.level || UI.LEVEL[ctx.mode] >= UI.LEVEL[e.level]).map(e => `<option value="${e.id}">${esc(e.name)}</option>`).join('') + (ctx.mode !== 'explore' ? '<option value="custom">Build your own</option>' : '');
+    $('experiment').value = st.expId;
+  }
+  function load(id) {
+    st.expId = id; const e = EXPS.find(x => x.id === id);
+    if (e) { Object.assign(st, { kind: e.kind, column: e.column, heat: e.heat, P: e.P || 760 }); if (e.kind === 'mix') Object.assign(st, { a: e.a, b: e.b, pct: e.pct, vol: e.vol }); else Object.assign(st, { oil: e.oil, oilV: e.oilV, waterV: e.waterV }); }
+    status(''); fill(); resetSim();
+  }
+  const on = (id, ev, f) => $(id).addEventListener(ev, f);
+  on('experiment', 'change', e => load(e.target.value));
+  document.querySelectorAll('#kind button').forEach(b => b.onclick = () => { st.kind = b.dataset.kind; st.expId = 'custom'; fill(); resetSim(); });
+  on('liqA', 'change', e => { st.a = e.target.value; st.expId = 'custom'; fill(); resetSim(); });
+  on('liqB', 'change', e => { st.b = e.target.value; st.expId = 'custom'; fill(); resetSim(); });
+  on('oil', 'change', e => { st.oil = e.target.value; resetSim(); });
+  on('column', 'change', e => { st.column = e.target.value; resetSim(); });
+  for (const [id, k] of [['pctA', 'pct'], ['vol', 'vol'], ['press', 'P'], ['oilV', 'oilV'], ['waterV', 'waterV']]) on(id, 'input', e => { st[k] = +e.target.value; labels(); resetSim(); });
+  on('heat', 'input', e => { st.heat = +e.target.value; labels(); renderWhy(); drawTxy(); });
+  on('frac', 'input', e => { st.frac = +e.target.value; labels(); });
+  on('run', 'click', () => { if (sim.done) resetSim(); if (st.kind === 'mix' && st.a === st.b) return; running = true; $('run').textContent = 'Heating…'; status(''); });
+  on('pause', 'click', () => { running = false; $('run').textContent = '▶ Heat'; });
+  on('reset', 'click', () => { status(''); resetSim(); });
+  on('newFrac', 'click', () => { newFraction(); renderTable(); });
+  on('speed', 'change', e => st.speed = +e.target.value);
+  on('csv', 'click', () => {
+    const rows = [['volume_mL', 'head_T_C', 'pot_T_C', 'vapor_mole_fraction_A']]; for (const p of sim.hist) rows.push([fmt(p.V, 2), fmt(p.Th, 2), fmt(p.Tp, 2), fmt(p.y, 4)]);
+    UI.csv('distillation-data.csv', rows);
+  });
+  window.addEventListener('resize', () => { draw(); renderAll(); });
+
+  const ctx = UI.init({
+    app: 'distillation',
+    onMode: () => { expList(); fill(); if (sim) { draw(); renderAll(); } },
+    onTab: () => renderAll(),
+    onTeacher: () => {},
+    getSetup: () => Object.assign({}, st),
+    setSetup: (s) => { if (s) Object.assign(st, s); fill(); resetSim(); },
+    accuracyIntro: 'Boiling points come from the Antoine vapor-pressure equation, and mixtures are checked against published vapor-liquid equilibrium tables.',
+    howItWorks: `<h2>How the predictions are made</h2>
+      <p><b>Vapor pressure</b> of each pure liquid comes from the Antoine equation with published constants. A liquid boils when its vapor pressure equals the room's pressure, which is why lowering the pressure lowers the boiling point.</p>
+      <p><b>Mixtures</b> follow the modified Raoult's law: each liquid's share of the vapor pressure is its mole fraction × its activity coefficient γ × its pure vapor pressure. γ captures intermolecular forces. If the two kinds of molecules attract each other less than their own kind (ethanol's and water's H-bond networks do not fully mesh), γ is above 1, both escape more easily, and a minimum-boiling azeotrope can form.</p>
+      <p><b>Activity coefficients</b> come from the van Laar equation. Its two constants for each pair are calculated from one published measurement (an azeotrope or a measured vapor-liquid point), and the model is then tested against other published points (Model accuracy). Pairs of nonpolar liquids use regular-solution theory from their solubility parameters.</p>
+      <p><b>Columns</b> are rated in theoretical plates. Each plate is one more vaporize-and-condense step, shown as a staircase on the phase diagram. Boiling faster sends vapor up before it can re-equilibrate, so fewer plates are effective.</p>
+      <p><b>Steam distillation</b>: liquids that do not mix each push their full vapor pressure, so they boil together when the two pressures add up to the room's pressure, below 100 °C.</p>
+      <p><b>Honest limits:</b> γ constants are held fixed with temperature; column holdup, heat loss and superheating are ignored; the essential-oil vapor pressures are estimated from boiling points.</p>
+      <p class="hint">Data: Antoine constants (Lange's Handbook / NIST), azeotrope data (CRC Handbook azeotrope tables), VLE tables (Perry's Chemical Engineers' Handbook).</p>`
+  });
+  expList(); load(st.expId);
+  let lastT = 0;
+  function tick(ts) { const dt = Math.min(0.05, (ts - lastT) / 1000 || 0); lastT = ts; if (running && !sim.done) { step(dt * st.speed / 60); if (sim.done) { running = false; $('run').textContent = '▶ Heat'; } draw(); if (Math.floor(ts / 250) !== Math.floor((ts - dt * 1000) / 250)) renderAll(); } else if (running) { draw(); } requestAnimationFrame(tick); }
+  requestAnimationFrame(tick);
+})();
+
+</script>
+</body>
+</html>
