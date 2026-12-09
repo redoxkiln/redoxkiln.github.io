@@ -28,7 +28,7 @@ select{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6p
 .lbl.inline{display:inline;margin:0 4px 0 0}
 .intro{font-size:.9rem;line-height:1.35;margin:6px 0 0}
 .hint{font-size:.82rem;color:var(--muted);margin:4px 0}
-.seg{display:flex;gap:4px}.seg button{flex:1}.seg button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{flex:1 1 auto;min-width:0;padding-left:6px;padding-right:6px}.seg button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .row{display:flex;align-items:center;gap:8px;margin:6px 0}.row input[type=range]{flex:1}.row b{min-width:56px;text-align:right;font-size:.85rem}
 .row2{display:flex;gap:6px;margin:6px 0}.row2>*{flex:1}
 .chk{display:block;font-size:.88rem;margin:4px 0}.chk.inline{display:inline-flex;gap:4px;align-items:center;margin-left:10px}
@@ -83,6 +83,26 @@ body[data-mode=investigate] [data-max=explore],body[data-mode=research] [data-ma
 @media (max-width:1200px){.layout{grid-template-columns:300px 1fr}.panel.right{grid-column:1/-1;max-height:none}}
 @media (max-width:800px){.layout{grid-template-columns:1fr}.panel{max-height:none}}
 
+/* v0.2 layout polish: sidebars show everything without clipping */
+.layout{grid-template-columns:minmax(300px,340px) minmax(0,1fr) minmax(320px,380px);align-items:start}
+.panel{max-height:none;overflow:visible}
+.stage{position:sticky;top:8px;height:calc(100vh - 72px)}
+.canvaswrap{min-height:420px}
+.panel .row{display:grid;grid-template-columns:minmax(64px,auto) minmax(0,1fr) auto;align-items:center;gap:8px}
+.panel .row > span{white-space:nowrap;font-size:.86rem}
+.panel .row > b{min-width:0;white-space:nowrap;text-align:right}
+.panel .row > select,.panel .row > input{min-width:0;width:100%}
+.panel .row > select + b{color:var(--muted);font-weight:500}
+.panel select{text-overflow:ellipsis}
+.panel .chk{display:flex;gap:6px;align-items:flex-start;line-height:1.3}
+.panel .chips{display:flex;flex-wrap:wrap;gap:4px}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:4px}
+.seg button{white-space:nowrap;padding:6px 4px}
+.lane .chips .chip,.panel .chip{max-width:100%;overflow-wrap:anywhere}
+#bubble,#radar{width:100%;height:auto}
+@media (max-width:1200px){.layout{grid-template-columns:minmax(290px,330px) minmax(0,1fr)}.panel.right{grid-column:1/-1}.stage{position:static;height:auto}.canvaswrap{min-height:560px}}
+@media (max-width:800px){.layout{grid-template-columns:1fr}}
+
 </style>
 </head>
 <body data-mode="explore">
@@ -111,8 +131,9 @@ body[data-mode=investigate] [data-max=explore],body[data-mode=research] [data-ma
     <section>
       <label class="lbl">Technique</label>
       <div class="seg" id="technique">
-        <button data-tech="paper">Paper</button><button data-tech="tlc">TLC</button><button data-tech="column" data-min="investigate">Column</button>
+        <button data-tech="paper">Paper</button><button data-tech="tlc">TLC</button><button data-tech="column" data-min="investigate">Column</button><button data-tech="gc">GC</button><button data-tech="hplc">HPLC</button>
       </div>
+      <div id="instSec" class="hidden"></div>
       <div id="phaseRow">
         <label class="lbl">Stationary phase</label>
         <select id="phase"></select>
@@ -134,12 +155,12 @@ body[data-mode=investigate] [data-max=explore],body[data-mode=research] [data-ma
       <div class="row"><span>Flow</span><input type="range" id="flow" min="0.5" max="10" step="0.5" value="3"><b id="flowVal"></b></div>
       <div class="row"><span>Fraction</span><input type="range" id="fracSize" min="2" max="20" step="1" value="8"><b id="fracVal"></b></div>
     </section>
-    <section>
+    <section id="lanesSec">
       <label class="lbl">Samples (lanes)</label>
       <div id="lanes"></div>
       <button id="addLane" class="small" data-min="investigate">+ add lane</button>
     </section>
-    <section data-min="investigate">
+    <section data-min="investigate" id="wrongSec">
       <label class="lbl">What can go wrong</label>
       <label class="chk"><input type="checkbox" id="unsat"> Chamber not saturated (no filter paper, no lid)</label>
       <label class="chk"><input type="checkbox" id="lowline"> Start line below the solvent level</label>
@@ -155,10 +176,10 @@ body[data-mode=investigate] [data-max=explore],body[data-mode=research] [data-ma
       <label class="speed">Speed <select id="speed"><option value="10">10×</option><option value="30" selected>30×</option><option value="120">120×</option><option value="400">400×</option></select></label>
       <span class="clock" id="clock">0:00</span>
       <span class="sp"></span>
-      <label class="lbl inline">See it with</label>
+      <span id="plateTools"><label class="lbl inline">See it with</label>
       <select id="stain"></select>
       <label class="chk inline" data-min="investigate"><input type="checkbox" id="ruler"> Ruler</label>
-      <label class="chk inline" data-min="investigate"><input type="checkbox" id="predict"> Predict first</label>
+      <label class="chk inline" data-min="investigate"><input type="checkbox" id="predict"> Predict first</label></span>
     </div>
     <div class="scrub"><span>Time-lapse</span><input type="range" id="scrub" min="0" max="1000" value="0"><span id="scrubLbl"></span></div>
     <div class="canvaswrap"><canvas id="plate"></canvas></div>
@@ -312,6 +333,7 @@ body[data-mode=investigate] [data-max=explore],body[data-mode=research] [data-ma
  * Dipole moments (debye): 'lit' = gas-phase/solution literature values; 'est' = rough estimate.
  * Paper-chromatography extras for water-soluble dyes:
  *  z = net charge at neutral pH; P = planar aromatic area that stacks onto cellulose (estimated, 0 to 1.5).
+ * Aniline B = 0.50 is the value in later Abraham compilations (0.41 in early ones); it reproduces octanol log P 0.90.
  * Amino acids: piFP = side-chain hydrophobicity, Fauchere & Pliska, Eur. J. Med. Chem. 1983, 18, 369.
  */
 (function (G) {
@@ -326,14 +348,14 @@ body[data-mode=investigate] [data-max=explore],body[data-mode=research] [data-ma
   add({ id: 'anthracene', name: 'Anthracene', formula: 'C14H10', rings: 3, cls: 'hydrocarbon', E: 2.29, S: 1.34, A: 0, B: .26, src: 'lit', dipole: 0, dsrc: 'lit', hbd: 0, hba: 0, uv254: true, fl365: '#8fb8ff', stains: [IOD] });
   add({ id: 'biphenyl', name: 'Biphenyl', formula: 'C12H10', rings: 2, cls: 'hydrocarbon', E: 1.36, S: .99, A: 0, B: .26, src: 'lit', dipole: 0, dsrc: 'lit', hbd: 0, hba: 0, uv254: true, stains: [IOD] });
   add({ id: 'fluorene', name: 'Fluorene', formula: 'C13H10', rings: 3, cls: 'hydrocarbon', E: 1.59, S: 1.06, A: 0, B: .20, src: 'lit', dipole: 0.5, dsrc: 'est', hbd: 0, hba: 0, uv254: true, stains: [IOD] });
-  add({ id: 'fluorenone', name: '9-Fluorenone', formula: 'C13H8O', rings: 3, cls: 'ketone', E: 1.60, S: 1.50, A: 0, B: 0.31, src: 'est', dipole: 3.4, dsrc: 'lit', hbd: 0, hba: 1, color: '#e3bf00', uv254: true, stains: [IOD] });
+  add({ id: 'fluorenone', name: '9-Fluorenone', formula: 'C13H8O', rings: 3, cls: 'ketone', E: 1.60, S: 1.50, A: 0, B: .55, src: 'est', dipole: 3.4, dsrc: 'lit', hbd: 0, hba: 1, color: '#e3bf00', uv254: true, stains: [IOD] });
   add({ id: 'phenol', name: 'Phenol', formula: 'C6H6O', rings: 1, cls: 'phenol', E: .81, S: .89, A: .60, B: .30, src: 'lit', dipole: 1.22, dsrc: 'lit', hbd: 1, hba: 1, pKa: { acid: 10.0 }, uv254: true, stains: [IOD, KMN, FEC] });
   add({ id: 'benzylalcohol', name: 'Benzyl alcohol', formula: 'C7H8O', rings: 1, cls: 'alcohol', E: .80, S: .87, A: .39, B: .56, src: 'lit', dipole: 1.7, dsrc: 'lit', hbd: 1, hba: 1, uv254: true, stains: [IOD, KMN] });
   add({ id: 'benzaldehyde', name: 'Benzaldehyde', formula: 'C7H6O', rings: 1, cls: 'aldehyde', E: .82, S: 1.00, A: 0, B: .39, src: 'lit', dipole: 3.0, dsrc: 'lit', hbd: 0, hba: 1, uv254: true, stains: [IOD, KMN] });
   add({ id: 'acetophenone', name: 'Acetophenone', formula: 'C8H8O', rings: 1, cls: 'ketone', E: .82, S: 1.01, A: 0, B: .48, src: 'lit', dipole: 3.0, dsrc: 'lit', hbd: 0, hba: 1, uv254: true, stains: [IOD] });
   add({ id: 'benzophenone', name: 'Benzophenone', formula: 'C13H10O', rings: 2, cls: 'ketone', E: 1.45, S: 1.50, A: 0, B: .50, src: 'lit', dipole: 3.0, dsrc: 'lit', hbd: 0, hba: 1, uv254: true, stains: [IOD] });
   add({ id: 'nitrobenzene', name: 'Nitrobenzene', formula: 'C6H5NO2', rings: 1, cls: 'nitro', E: .87, S: 1.11, A: 0, B: .28, src: 'lit', dipole: 4.2, dsrc: 'lit', hbd: 0, hba: 2, color: '#f4efc0', uv254: true, stains: [] });
-  add({ id: 'aniline', name: 'Aniline', formula: 'C6H7N', rings: 1, cls: 'amine', E: .96, S: .96, A: .26, B: .41, src: 'lit', dipole: 1.5, dsrc: 'lit', hbd: 1, hba: 1, pKa: { base: 4.6 }, uv254: true, stains: [IOD, KMN] });
+  add({ id: 'aniline', name: 'Aniline', formula: 'C6H7N', rings: 1, cls: 'amine', E: .96, S: .96, A: .26, B: .50, src: 'lit', dipole: 1.5, dsrc: 'lit', hbd: 1, hba: 1, pKa: { base: 4.6 }, uv254: true, stains: [IOD, KMN] });
   add({ id: 'benzoicacid', name: 'Benzoic acid', formula: 'C7H6O2', rings: 1, cls: 'carboxylic acid', E: .73, S: .90, A: .59, B: .40, src: 'lit', dipole: 1.7, dsrc: 'lit', hbd: 1, hba: 2, pKa: { acid: 4.2 }, uv254: true, stains: [] });
   add({ id: 'o-nitroaniline', name: '2-Nitroaniline', formula: 'C6H6N2O2', rings: 1, cls: 'nitroaniline', E: 1.18, S: 1.37, A: .30, B: .36, src: 'lit', dipole: 4.3, dsrc: 'lit', hbd: 1, hba: 2, color: '#f08a00', uv254: true, stains: [IOD],
     note: 'The NH2 hydrogen bonds to the neighboring NO2 inside its own molecule, so it has less left over to grab the silica. Lower A than its isomers.' });
@@ -354,11 +376,6 @@ body[data-mode=investigate] [data-max=explore],body[data-mode=research] [data-ma
   add({ id: 'ibuprofen', name: 'Ibuprofen', formula: 'C13H18O2', rings: 1, cls: 'carboxylic acid', E: .73, S: .70, A: .56, B: .79, src: 'lit', dipole: 1.5, dsrc: 'est', hbd: 1, hba: 2, pKa: { acid: 4.9 }, uv254: true, stains: [IOD] });
   add({ id: 'naproxen', name: 'Naproxen', formula: 'C14H14O3', rings: 2, cls: 'carboxylic acid', E: 1.51, S: 2.02, A: .60, B: .67, src: 'est', dipole: 2.0, dsrc: 'est', hbd: 1, hba: 3, pKa: { acid: 4.2 }, uv254: true, fl365: '#9ab8ff', stains: [IOD] });
 
-  // ---------- extraction extras ----------
-  add({ id: 'iodine', name: 'Iodine', formula: 'I2', rings: 0, cls: 'halogen', E: 1.40, S: 0.5, A: 0, B: 0.05, src: 'est', dipole: 0, dsrc: 'lit', hbd: 0, hba: 0, color: '#7b2a8f', colorWater: '#b5651d', uv254: true, stains: [] , note: 'Purple in hexane, brown in water or ether: iodine forms a weak complex with solvents that have lone pairs.' });
-  add({ id: '2-naphthol', name: '2-Naphthol', formula: 'C10H8O', rings: 2, cls: 'phenol', E: 1.52, S: 1.08, A: .61, B: .40, src: 'lit', dipole: 1.4, dsrc: 'est', hbd: 1, hba: 1, pKa: { acid: 9.5 }, uv254: true, stains: [IOD, FEC] });
-  add({ id: 'gallicacid', name: 'Gallic acid (tea tannin unit)', formula: 'C7H6O5', rings: 1, cls: 'phenolic acid', E: 1.40, S: 1.30, A: 1.50, B: 0.9, src: 'est', dipole: 3, dsrc: 'est', hbd: 4, hba: 5, pKa: { acid: 4.4 }, color: '#c9a66b', uv254: true, stains: [FEC] });
-  add({ id: 'copper', name: 'Copper(II) ion', formula: 'Cu', rings: 0, cls: 'metal ion', E: 0, S: 0, A: 0, B: 0, src: 'est', dipole: 0, dsrc: 'est', hbd: 0, hba: 0, ionic: true, z: 2, color: '#2f7fd8', stains: [] });
   // ---------- plant and egg pigments ----------
   add({ id: 'betacarotene', name: 'beta-Carotene', formula: 'C40H56', rings: 2, cls: 'carotene', E: 6.0, S: 1.20, A: 0, B: .30, src: 'est', dipole: 0, dsrc: 'lit', hbd: 0, hba: 0, color: '#ff9a1f', uv254: true, stains: [IOD, KMN],
     note: 'Zero dipole, but 11 conjugated C=C and 96 atoms give it enormous London dispersion forces. Nonpolar does not mean weak IMFs.' });
@@ -408,10 +425,8 @@ body[data-mode=investigate] [data-max=explore],body[data-mode=research] [data-ma
   aa('pro', 'Proline', 'C5H9NO2', 1, 0.72, false, { ninColor: '#e0c020', note: 'A secondary amine, so ninhydrin turns it yellow instead of purple.' });
   aa('met', 'Methionine', 'C5H11NO2S', 0, 1.23);
 
-  const LIT = {"benzene": [2.13, 1.8], "naphthalene": [3.3, 0.031], "anthracene": [4.45, null], "biphenyl": [4.01, null], "fluorene": [4.18, null], "fluorenone": [3.58, null], "phenol": [1.46, 83], "benzylalcohol": [1.1, 40], "benzaldehyde": [1.48, null], "acetophenone": [1.58, null], "benzophenone": [3.18, null], "nitrobenzene": [1.85, null], "aniline": [0.9, 36], "benzoicacid": [1.87, 3.4], "o-nitroaniline": [1.85, null], "m-nitroaniline": [1.37, null], "p-nitroaniline": [1.39, null], "caffeine": [-0.07, 21.6], "acetaminophen": [0.46, 14], "aspirin": [1.19, 3.3], "salicylicacid": [2.26, 2.2], "ibuprofen": [3.97, 0.021], "naproxen": [3.18, 0.016], "2-naphthol": [2.7, 0.74], "iodine": [2.49, 0.33], "gallicacid": [0.7, 12]}; // published octanol-water logP (Hansch & Leo / Sangster) and water solubility of the neutral form, mg/mL
   CLP.MOLECULES = {};
   for (const m of M) {
-    if (LIT[m.id]) { m.logPlit = LIT[m.id][0]; m.S0 = LIT[m.id][1]; }
     m.MW = CLP.molarMass(m.formula);
     m.V = CLP.mcgowanV(m.formula, m.rings);
     m.amount = 1;
@@ -613,7 +628,323 @@ body[data-mode=investigate] [data-max=explore],body[data-mode=research] [data-ma
 
 </script>
 <script>
-globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","solvent":"Hexane : Acetone 70:30","compound":"beta-Carotene","id":"betacarotene","ref":0.93,"tol":0.08,"model":0.988,"err":0.058,"pass":true,"src":"spinach TLC (UCSC 8L, CCSF 208)"},{"phase":"silica","solvent":"Hexane : Acetone 70:30","compound":"Pheophytin a","id":"pheophytina","ref":0.6,"tol":0.15,"model":0.64,"err":0.04,"pass":true,"src":"spinach TLC"},{"phase":"silica","solvent":"Hexane : Acetone 70:30","compound":"Chlorophyll a","id":"chla","ref":0.45,"tol":0.12,"model":0.502,"err":0.052,"pass":true,"src":"spinach TLC"},{"phase":"silica","solvent":"Hexane : Acetone 70:30","compound":"Chlorophyll b","id":"chlb","ref":0.35,"tol":0.12,"model":0.38,"err":0.03,"pass":true,"src":"spinach TLC"},{"phase":"silica","solvent":"Hexane : Acetone 70:30","compound":"Lutein","id":"lutein","ref":0.3,"tol":0.12,"model":0.334,"err":0.034,"pass":true,"src":"spinach TLC"},{"phase":"silica","solvent":"Hexane : Acetone 70:30","compound":"Violaxanthin","id":"violaxanthin","ref":0.2,"tol":0.12,"model":0.221,"err":0.021,"pass":true,"src":"spinach TLC"},{"phase":"silica","solvent":"Hexane : Acetone 70:30","compound":"Neoxanthin","id":"neoxanthin","ref":0.1,"tol":0.1,"model":0.093,"err":-0.007,"pass":true,"src":"spinach TLC"},{"phase":"silica","solvent":"Ethyl acetate : Acetic acid 99.5:0.5","compound":"Ibuprofen","id":"ibuprofen","ref":0.85,"tol":0.12,"model":0.76,"err":-0.09,"pass":true,"src":"analgesics TLC (UMB, UMass)"},{"phase":"silica","solvent":"Ethyl acetate : Acetic acid 99.5:0.5","compound":"Salicylic acid","id":"salicylicacid","ref":0.72,"tol":0.15,"model":0.824,"err":0.104,"pass":true,"src":"aspirin purity TLC"},{"phase":"silica","solvent":"Ethyl acetate : Acetic acid 99.5:0.5","compound":"Aspirin","id":"aspirin","ref":0.62,"tol":0.15,"model":0.614,"err":-0.006,"pass":true,"src":"analgesics TLC"},{"phase":"silica","solvent":"Ethyl acetate : Acetic acid 99.5:0.5","compound":"Acetaminophen","id":"acetaminophen","ref":0.45,"tol":0.15,"model":0.442,"err":-0.008,"pass":true,"src":"analgesics TLC"},{"phase":"silica","solvent":"Ethyl acetate : Acetic acid 99.5:0.5","compound":"Caffeine","id":"caffeine","ref":0.18,"tol":0.12,"model":0.21,"err":0.03,"pass":true,"src":"analgesics TLC"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 80:20","compound":"Naphthalene","id":"naphthalene","ref":0.8,"tol":0.15,"model":0.748,"err":-0.052,"pass":true,"src":"organic lab TLC"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 80:20","compound":"Nitrobenzene","id":"nitrobenzene","ref":0.5,"tol":0.15,"model":0.584,"err":0.084,"pass":true,"src":"organic lab TLC"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 80:20","compound":"Benzaldehyde","id":"benzaldehyde","ref":0.45,"tol":0.15,"model":0.448,"err":-0.002,"pass":true,"src":"organic lab TLC"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 80:20","compound":"Acetophenone","id":"acetophenone","ref":0.35,"tol":0.15,"model":0.35,"err":0,"pass":true,"src":"organic lab TLC"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 80:20","compound":"Benzyl alcohol","id":"benzylalcohol","ref":0.2,"tol":0.12,"model":0.215,"err":0.015,"pass":true,"src":"organic lab TLC"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 90:10","compound":"Fluorene","id":"fluorene","ref":0.6,"tol":0.2,"model":0.681,"err":0.081,"pass":true,"src":"fluorene/fluorenone TLC"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 90:10","compound":"9-Fluorenone","id":"fluorenone","ref":0.25,"tol":0.15,"model":0.382,"err":0.132,"pass":true,"src":"fluorene/fluorenone TLC"},{"phase":"silica","solvent":"Dichloromethane","compound":"2-Nitroaniline","id":"o-nitroaniline","ref":0.6,"tol":0.15,"model":0.436,"err":-0.164,"pass":false,"src":"nitroaniline isomers TLC"},{"phase":"silica","solvent":"Dichloromethane","compound":"4-Nitroaniline","id":"p-nitroaniline","ref":0.2,"tol":0.15,"model":0.272,"err":0.072,"pass":true,"src":"nitroaniline isomers TLC"},{"phase":"paper","solvent":"Water + 0.1% NaCl","compound":"FD&C Blue 1 (Brilliant Blue FCF)","id":"blue1","ref":0.9,"tol":0.1,"model":0.909,"err":0.009,"pass":true,"src":"food dye paper chromatography"},{"phase":"paper","solvent":"Water + 0.1% NaCl","compound":"FD&C Yellow 5 (Tartrazine)","id":"yellow5","ref":0.8,"tol":0.15,"model":0.847,"err":0.047,"pass":true,"src":"food dye paper chromatography"},{"phase":"paper","solvent":"Water + 0.1% NaCl","compound":"FD&C Yellow 6 (Sunset Yellow)","id":"yellow6","ref":0.55,"tol":0.15,"model":0.563,"err":0.013,"pass":true,"src":"food dye paper chromatography"},{"phase":"paper","solvent":"Water + 0.1% NaCl","compound":"FD&C Red 40 (Allura Red)","id":"red40","ref":0.4,"tol":0.15,"model":0.411,"err":0.011,"pass":true,"src":"food dye paper chromatography"},{"phase":"paper","solvent":"Water + 0.1% NaCl","compound":"FD&C Red 3 (Erythrosine)","id":"red3","ref":0.12,"tol":0.12,"model":0.143,"err":0.023,"pass":true,"src":"food dye paper chromatography"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Glycine","id":"gly","ref":0.26,"tol":0.08,"model":0.258,"err":-0.002,"pass":true,"src":"amino acid paper chromatography tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Alanine","id":"ala","ref":0.38,"tol":0.08,"model":0.34,"err":-0.04,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Valine","id":"val","ref":0.6,"tol":0.08,"model":0.62,"err":0.02,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Leucine","id":"leu","ref":0.73,"tol":0.08,"model":0.75,"err":0.02,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Phenylalanine","id":"phe","ref":0.68,"tol":0.08,"model":0.654,"err":-0.026,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Tyrosine","id":"tyr","ref":0.45,"tol":0.08,"model":0.398,"err":-0.052,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Tryptophan","id":"trp","ref":0.5,"tol":0.08,"model":0.772,"err":0.272,"pass":false,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Serine","id":"ser","ref":0.27,"tol":0.08,"model":0.249,"err":-0.021,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Aspartic acid","id":"asp","ref":0.24,"tol":0.08,"model":0.227,"err":-0.013,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Glutamic acid","id":"glu","ref":0.3,"tol":0.08,"model":0.257,"err":-0.043,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Lysine","id":"lys","ref":0.14,"tol":0.08,"model":0.09,"err":-0.05,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Proline","id":"pro","ref":0.43,"tol":0.08,"model":0.464,"err":0.034,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Methionine","id":"met","ref":0.55,"tol":0.08,"model":0.623,"err":0.073,"pass":true,"src":"amino acid tables"}],"orders":[{"phase":"silica","solvent":"Hexane : Acetone 70:30","order":["beta-Carotene","Pheophytin a","Chlorophyll a","Chlorophyll b","Lutein","Violaxanthin","Neoxanthin"],"model":[0.99,0.64,0.5,0.38,0.33,0.22,0.09],"pass":true,"src":"spinach (Strasbourg J. Chem. Educ.; UCSC)"},{"phase":"silica","solvent":"Ethyl acetate : Acetic acid 99.5:0.5","order":["Ibuprofen","Aspirin","Acetaminophen","Caffeine"],"model":[0.76,0.61,0.44,0.21],"pass":true,"src":"analgesics TLC"},{"phase":"silica","solvent":"Dichloromethane","order":["2-Nitroaniline","3-Nitroaniline","4-Nitroaniline"],"model":[0.44,0.35,0.27],"pass":true,"src":"nitroaniline isomers"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 90:10","order":["Ferrocene","Acetylferrocene"],"model":[0.74,0.05],"pass":true,"src":"ferrocene / acetylferrocene column"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 90:10","order":["Fluorene","9-Fluorenone"],"model":[0.68,0.38],"pass":true,"src":"fluorene / fluorenone column"},{"phase":"paper","solvent":"Water","order":["FD&C Blue 1 (Brilliant Blue FCF)","FD&C Yellow 5 (Tartrazine)","FD&C Yellow 6 (Sunset Yellow)","FD&C Red 40 (Allura Red)","FD&C Red 3 (Erythrosine)"],"model":[0.91,0.85,0.56,0.41,0.14],"pass":true,"src":"food dye paper chromatography"},{"phase":"c18","solvent":"Methanol : Water 80:20","order":["Caffeine","Acetophenone","Naphthalene","Anthracene"],"model":[0.95,0.6,0.17,0.05],"pass":true,"src":"reversed phase: polar first, big nonpolar last"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","order":["Leucine","Valine","Alanine","Glycine","Lysine"],"model":[0.75,0.62,0.34,0.26,0.09],"pass":true,"src":"amino acid tables"}],"trends":[{"label":"Adding acetone raises chlorophyll a Rf on silica","before":0.021,"after":0.502,"pass":true},{"label":"More methanol lowers naphthalene retention on C18 (Rf up)","before":0.034,"after":0.17,"pass":true},{"label":"20% NaCl lowers Red 40 Rf on paper vs 0.1% (salting out)","before":0.411,"after":0.054,"pass":true},{"label":"Acids streak and drop without acetic acid","before":0.803,"after":0.565,"pass":true}],"summary":{"values":"37 / 39","orders":"8 / 8","trends":"4 / 4","meanAbsErr":0.047}};
+/* Chem Lab Playground - GC data. GENERATED by tools/gcdata.py, do not edit by hand.
+ * Vapor pressure: published correlations as compiled in the `chemicals` package (Perry's Handbook Table 2-8 DIPPR eq. 101;
+ *   McGarry 1983 Wagner; Landolt-Bornstein Antoine). Tb is the normal boiling point these equations give (a check).
+ * Activity coefficients: modified UNIFAC (Dortmund) groups (Gmehling et al., Ind. Eng. Chem. Res. 1993, 32, 178) with the
+ *   "modified UNIFAC 2.0" interaction parameters (Hayer, Hasse & Jirasek, arXiv:2412.12962: refitted to the Dortmund
+ *   Data Bank, with group pairs that had no data filled in by machine-learned matrix completion), as compiled in the `thermo` package. sub: id -> [main group, R, Q, name]; inter: "m,n" -> [a, b, c].
+ */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  CLP.UNIFAC_DO = {"sub": {"1": [1, 0.6325, 1.0608, "CH3"], "2": [1, 0.6325, 0.7081, "CH2"], "3": [1, 0.6325, 0.3554, "CH"], "7": [2, 1.2832, 1.2489, "CH2=C"], "8": [2, 1.2832, 0.8962, "CH=C"], "9": [3, 0.3763, 0.4321, "ACH"], "10": [3, 0.3763, 0.2113, "AC"], "11": [4, 0.91, 0.949, "ACCH3"], "12": [4, 0.91, 0.7962, "ACCH2"], "14": [5, 1.2302, 0.8927, "OH(P)"], "15": [6, 0.8585, 0.9938, "CH3OH"], "17": [8, 1.08, 0.975, "ACOH"], "18": [9, 1.7048, 1.67, "CH3CO"], "20": [10, 0.7173, 0.771, "CHO"], "21": [11, 1.27, 1.6286, "CH3COO"], "22": [11, 1.27, 1.4228, "CH2COO"], "25": [13, 1.1434, 1.2495, "CH2O"], "36": [17, 1.1849, 0.8067, "ACNH2"], "37": [18, 1.4578, 0.9022, "AC2H2N"], "47": [22, 1.8, 2.5, "CH2CL2"], "50": [45, 2.45, 2.8912, "CHCL3"], "55": [26, 2.5, 2.304, "CH2NO2"], "57": [27, 0.4656, 0.3589, "ACNO2"], "78": [42, 0.7136, 0.8635, "CY-CH2"], "79": [42, 0.3479, 0.1071, "CY-CH"], "81": [5, 1.063, 0.8663, "OH(S)"]}, "inter": {"1,1": [0.0, 0.0, 0.0], "1,2": [63.270508, -0.086422, 0.0], "1,3": [150.53584, 0.020485, 0.0], "1,4": [28.874262, 0.101934, 0.0], "1,5": [1798.2177, -1.776088, 0.0], "1,6": [1438.2358, -0.012914, 0.0], "1,8": [1045.7207, -0.235155, 0.0], "1,9": [539.9737, -0.202965, 0.0], "1,10": [1070.7992, -0.730367, 0.0], "1,11": [597.7041, -0.746631, 0.0], "1,13": [212.1759, -0.475773, 0.0], "1,17": [1391.7844, -1.845126, 0.0], "1,18": [788.454, 0.052852, 0.0], "1,22": [238.12643, -0.105737, 0.0], "1,26": [459.85785, -0.476807, 0.0], "1,27": [808.9171, 0.406426, 0.0], "1,42": [26.329878, -0.097218, 0.0], "1,45": [166.50632, 0.303561, 0.0], "2,1": [16.500313, -0.164552, 0.0], "2,2": [0.0, 0.0, 0.0], "2,3": [33.565105, 0.175524, 0.0], "2,4": [19.73204, -0.247085, 0.0], "2,5": [1238.3473, -0.4436, 0.0], "2,6": [1016.40625, 0.214366, 0.0], "2,8": [590.4847, 0.230535, 0.0], "2,9": [257.7268, 0.135764, 0.0], "2,10": [550.92633, 0.492454, 0.0], "2,11": [289.55008, -0.214468, 0.0], "2,13": [46.89835, -0.078161, 0.0], "2,17": [907.6889, -0.859397, 0.0], "2,18": [351.5073, -0.257566, 0.0], "2,22": [49.62272, 0.113662, 0.0], "2,26": [215.89624, 0.110137, 0.0], "2,27": [494.20343, 0.57489, 0.0], "2,42": [44.204483, -0.178473, 0.0], "2,45": [11.735858, 0.412901, 0.0], "3,1": [-13.408843, -0.259877, 0.0], "3,2": [15.343874, -0.220051, 0.0], "3,3": [0.0, 0.0, 0.0], "3,4": [36.213367, -0.289022, 0.0], "3,5": [1153.8345, -0.886215, 0.0], "3,6": [990.7952, -0.077214, 0.0], "3,8": [673.32495, 0.143664, 0.0], "3,9": [70.96034, 0.038773, 0.0], "3,10": [421.05545, -0.016724, 0.0], "3,11": [124.74204, -0.221034, 0.0], "3,13": [21.161385, -0.14381, 0.0], "3,17": [787.0134, -0.697365, 0.0], "3,18": [206.31335, -0.064687, 0.0], "3,22": [-1.323152, -0.04174, 0.0], "3,26": [51.072212, -0.161721, 0.0], "3,27": [424.8459, 0.378032, 0.0], "3,42": [-10.876957, -0.324454, 0.0], "3,45": [-14.773206, 0.160929, 0.0], "4,1": [-2.320233, -0.125835, 0.0], "4,2": [91.8227, -0.107771, 0.0], "4,3": [126.9973, 0.045595, 0.0], "4,4": [0.0, 0.0, 0.0], "4,5": [1387.1511, -1.545793, 0.0], "4,6": [1057.0122, -0.343307, 0.0], "4,8": [704.18567, -0.072998, 0.0], "4,9": [284.46664, -0.045573, 0.0], "4,10": [693.825, -0.356792, 0.0], "4,11": [283.58472, -0.455437, 0.0], "4,13": [93.39082, -0.264885, 0.0], "4,17": [1059.3917, -1.338576, 0.0], "4,18": [513.55896, -0.028927, 0.0], "4,22": [0.887753, -0.007775, 0.0], "4,26": [186.04988, -0.214361, 0.0], "4,27": [598.7873, 0.423758, 0.0], "4,42": [53.723495, -0.190678, 0.0], "4,45": [-30.46875, 0.340347, 0.0], "5,1": [108.70487, 0.234033, 0.0], "5,2": [283.02823, 0.263646, 0.0], "5,3": [344.16882, 0.394765, 0.0], "5,4": [365.83185, 0.590461, 0.0], "5,5": [0.0, 0.0, 0.0], "5,6": [93.02086, -0.125837, 0.0], "5,8": [-38.492996, -0.702138, 0.0], "5,9": [97.93603, -0.218105, 0.0], "5,10": [248.28871, -0.612652, 0.0], "5,11": [128.93793, -0.42056, 0.0], "5,13": [-110.29704, -0.174923, 0.0], "5,17": [127.61319, -0.637016, 0.0], "5,18": [305.2635, 0.085391, 0.0], "5,22": [-40.88955, -0.05099, 0.0], "5,26": [54.663437, -0.091575, 0.0], "5,27": [338.90442, 0.07281, 0.0], "5,42": [189.2267, 0.160955, 0.0], "5,45": [-67.83204, 0.250735, 0.0], "6,1": [97.63658, -0.560508, 0.0], "6,2": [56.90523, -0.410629, 0.0], "6,3": [77.12152, -0.319084, 0.0], "6,4": [161.32822, -0.474933, 0.0], "6,5": [-136.27676, 0.389215, 0.0], "6,6": [0.0, 0.0, 0.0], "6,8": [-261.2296, 0.423571, 0.0], "6,9": [2.746707, -0.064914, 0.0], "6,10": [-34.853634, 0.102755, 0.0], "6,11": [88.76561, -0.368496, 0.0], "6,13": [-128.11246, -0.080347, 0.0], "6,17": [-196.15054, 0.174949, 0.0], "6,18": [-62.66031, 0.089915, 0.0], "6,22": [2.788255, -0.470811, 0.0], "6,26": [38.284115, -0.297573, 0.0], "6,27": [65.362885, -0.053288, 0.0], "6,42": [100.73846, -0.529101, 0.0], "6,45": [-61.449715, -0.337598, 0.0], "8,1": [81.61503, -0.083055, 0.0], "8,2": [108.10508, 0.073113, 0.0], "8,3": [60.362045, 0.043772, 0.0], "8,4": [214.00726, -0.190174, 0.0], "8,5": [-635.288, 1.38209, 0.0], "8,6": [-398.2452, 0.281835, 0.0], "8,8": [0.0, 0.0, 0.0], "8,9": [-414.23856, 0.141785, 0.0], "8,10": [-489.47748, 0.739984, 0.0], "8,11": [-241.86205, 0.281839, 0.0], "8,13": [-250.70288, 0.253454, 0.0], "8,17": [-767.26715, 0.822607, 0.0], "8,18": [-460.12848, -0.024987, 0.0], "8,22": [-44.67552, 0.083004, 0.0], "8,26": [-283.2131, 0.47766, 0.0], "8,27": [-190.71835, -0.134396, 0.0], "8,42": [33.997025, 0.0823, 0.0], "8,45": [-47.375015, -0.032464, 0.0], "9,1": [78.90491, -0.532257, 0.0], "9,2": [-38.02605, -0.188363, 0.0], "9,3": [-28.221941, 0.159279, 0.0], "9,4": [105.28583, -0.208801, 0.0], "9,5": [480.44296, -0.548875, 0.0], "9,6": [428.43246, -0.730147, 0.0], "9,8": [-97.112206, -0.261806, 0.0], "9,9": [0.0, 0.0, 0.0], "9,10": [63.07157, 0.238959, 0.0], "9,11": [-40.815224, -0.009427, 0.0], "9,13": [-100.411255, 0.092456, 0.0], "9,17": [212.79315, 0.664457, 0.0], "9,18": [-58.3258, -0.145711, 0.0], "9,22": [-208.8542, -0.097932, 0.0], "9,26": [-88.81698, 0.028168, 0.0], "9,27": [163.85506, 0.201706, 0.0], "9,42": [77.158554, -0.571114, 0.0], "9,45": [-259.23007, 0.173383, 0.0], "10,1": [105.02641, -0.314502, 0.0], "10,2": [-158.2292, 0.038489, 0.0], "10,3": [-193.0092, 0.328618, 0.0], "10,4": [29.253647, -0.218604, 0.0], "10,5": [291.2781, -0.635376, 0.0], "10,6": [329.69043, -1.586007, 0.0], "10,8": [-279.67053, -0.211768, 0.0], "10,9": [-173.61375, 0.269386, 0.0], "10,10": [0.0, 0.0, 0.0], "10,11": [-250.95284, 0.602605, 0.0], "10,13": [-236.74074, 0.304957, 0.0], "10,17": [103.06407, 1.075519, 0.0], "10,18": [-390.90332, -0.303358, 0.0], "10,22": [-332.82678, 0.445059, 0.0], "10,26": [-197.1482, 0.558532, 0.0], "10,27": [-10.830677, 0.345478, 0.0], "10,42": [65.722916, -0.318269, 0.0], "10,45": [-362.91266, 0.545928, 0.0], "11,1": [85.089836, -0.270564, 0.0], "11,2": [-56.400917, -0.110808, 0.0], "11,3": [-12.614405, 0.130188, 0.0], "11,4": [123.39608, -0.005326, 0.0], "11,5": [834.4398, -1.689054, 0.0], "11,6": [744.4325, -1.396442, 0.0], "11,8": [-15.60313, -0.5778, 0.0], "11,9": [65.52106, -0.084057, 0.0], "11,10": [214.57077, -0.3172, 0.0], "11,11": [0.0, 0.0, 0.0], "11,13": [-51.93982, -0.121788, 0.0], "11,17": [366.62433, 0.11895, 0.0], "11,18": [45.696083, -0.083615, 0.0], "11,22": [-231.12161, 0.045959, 0.0], "11,26": [-85.901505, -0.194189, 0.0], "11,27": [285.39923, 0.166649, 0.0], "11,42": [89.4554, -0.387436, 0.0], "11,45": [-304.3395, 0.316309, 0.0], "13,1": [95.05447, 0.242116, 0.0], "13,2": [-27.311422, 0.221742, 0.0], "13,3": [-16.264168, 0.323288, 0.0], "13,4": [144.47614, 0.142963, 0.0], "13,5": [740.3468, -0.816569, 0.0], "13,6": [543.272, -0.378122, 0.0], "13,8": [-147.2336, -0.253468, 0.0], "13,9": [110.05332, 0.081528, 0.0], "13,10": [232.92464, 0.295778, 0.0], "13,11": [46.163044, 0.185352, 0.0], "13,13": [0.0, 0.0, 0.0], "13,17": [452.30984, -0.467866, 0.0], "13,18": [99.50679, -0.13373, 0.0], "13,22": [-327.59717, 0.5437, 0.0], "13,26": [-87.094765, 0.358444, 0.0], "13,27": [285.03552, 0.748543, 0.0], "13,42": [122.734344, 0.039853, 0.0], "13,45": [-418.642, 0.737389, 0.0], "17,1": [163.852, -0.410905, 0.0], "17,2": [68.46919, -0.010426, 0.0], "17,3": [-68.51529, 0.036655, 0.0], "17,4": [217.10548, -0.001311, 0.0], "17,5": [-3.207607, 0.898475, 0.0], "17,6": [-1.984137, -0.136662, 0.0], "17,8": [35.783936, 0.056939, 0.0], "17,9": [-355.95078, -0.177124, 0.0], "17,10": [-313.00916, -0.108999, 0.0], "17,11": [164.18077, -0.281217, 0.0], "17,13": [-291.36942, 0.127673, 0.0], "17,17": [0.0, 0.0, 0.0], "17,18": [-462.13626, 0.325695, 0.0], "17,22": [22.815418, -0.418591, 0.0], "17,26": [-82.82604, 0.164735, 0.0], "17,27": [141.64381, -0.538933, 0.0], "17,42": [115.054306, -0.197271, 0.0], "17,45": [-77.6353, -0.261375, 0.0], "18,1": [116.36616, -1.387234, 0.0], "18,2": [-134.37396, -0.610182, 0.0], "18,3": [-91.6797, -0.12893, 0.0], "18,4": [74.652374, -0.801083, 0.0], "18,5": [-483.81744, 1.206768, 0.0], "18,6": [-343.48804, 0.298202, 0.0], "18,8": [-949.6061, 0.408416, 0.0], "18,9": [228.26923, -0.65528, 0.0], "18,10": [23.673306, 0.794767, 0.0], "18,11": [148.53888, -1.334841, 0.0], "18,13": [3.080488, -0.581159, 0.0], "18,17": [-475.17136, 1.999054, 0.0], "18,18": [0.0, 0.0, 0.0], "18,22": [-174.7689, -0.868905, 0.0], "18,26": [43.423786, -0.216246, 0.0], "18,27": [-93.08884, -0.251787, 0.0], "18,42": [96.50875, -1.313117, 0.0], "18,45": [-380.154, 0.070943, 0.0], "22,1": [-43.29948, -0.165726, 0.0], "22,2": [-3.576861, -0.080297, 0.0], "22,3": [-43.064316, 0.086837, 0.0], "22,4": [15.471727, -0.174733, 0.0], "22,5": [874.3637, -0.158372, 0.0], "22,6": [899.6942, -0.09254, 0.0], "22,8": [589.3499, 0.024635, 0.0], "22,9": [30.082508, 0.44634, 0.0], "22,10": [386.55664, 0.372521, 0.0], "22,11": [-85.512856, 0.618107, 0.0], "22,13": [-79.76973, 0.457208, 0.0], "22,17": [612.6262, 0.031002, 0.0], "22,18": [53.822975, -0.341032, 0.0], "22,22": [0.0, 0.0, 0.0], "22,26": [52.655518, 0.222051, 0.0], "22,27": [319.8592, 0.401358, 0.0], "22,42": [-85.092545, -0.191382, 0.0], "22,45": [-20.730492, -0.027039, 0.0], "26,1": [82.73883, -0.340985, 0.0], "26,2": [7.283496, -0.128562, 0.0], "26,3": [98.41866, 0.051953, 0.0], "26,4": [160.6263, -0.068375, 0.0], "26,5": [913.45795, -0.819138, 0.0], "26,6": [838.4099, -0.615703, 0.0], "26,8": [179.5748, -0.279311, 0.0], "26,9": [-8.863244, -0.033251, 0.0], "26,10": [159.36586, -0.20353, 0.0], "26,11": [22.09118, -0.093923, 0.0], "26,13": [-88.83248, -0.020369, 0.0], "26,17": [300.02118, 0.162828, 0.0], "26,18": [74.50181, 0.034128, 0.0], "26,22": [-119.337494, -0.098776, 0.0], "26,26": [0.0, 0.0, 0.0], "26,27": [307.958, 0.171009, 0.0], "26,42": [99.1056, -0.412959, 0.0], "26,45": [-124.55224, 0.117752, 0.0], "27,1": [7.011916, 0.015931, 0.0], "27,2": [-75.74885, -0.205939, 0.0], "27,3": [-157.15132, -0.459667, 0.0], "27,4": [-29.246578, -0.284257, 0.0], "27,5": [492.98407, -0.275278, 0.0], "27,6": [462.13364, 0.472204, 0.0], "27,8": [254.76599, 0.539457, 0.0], "27,9": [-165.44243, -0.143157, 0.0], "27,10": [-46.19572, -0.342858, 0.0], "27,11": [-153.05121, -0.392794, 0.0], "27,13": [-104.45191, -0.334481, 0.0], "27,17": [372.79385, -0.908647, 0.0], "27,18": [-210.91016, 0.233239, 0.0], "27,22": [-156.96652, -0.151736, 0.0], "27,26": [-129.97408, -0.349191, 0.0], "27,27": [0.0, 0.0, 0.0], "27,42": [-29.978342, 0.030749, 0.0], "27,45": [-151.91212, -0.180351, 0.0], "42,1": [-3.626085, 0.040875, 0.0], "42,2": [25.825396, 0.016622, 0.0], "42,3": [158.02435, 0.143911, 0.0], "42,4": [28.245964, 0.0468, 0.0], "42,5": [1685.617, -1.27929, 0.0], "42,6": [1370.7631, 0.009458, 0.0], "42,8": [855.008, -0.046221, 0.0], "42,9": [561.5191, -0.091303, 0.0], "42,10": [990.9247, -0.299397, 0.0], "42,11": [565.0759, -0.566663, 0.0], "42,13": [164.82504, -0.343685, 0.0], "42,17": [1254.1609, -1.608897, 0.0], "42,18": [747.15265, 0.004581, 0.0], "42,22": [221.37962, 0.053758, 0.0], "42,26": [472.18536, -0.119524, 0.0], "42,27": [748.1472, 0.500112, 0.0], "42,42": [0.0, 0.0, 0.0], "42,45": [157.34857, 0.458076, 0.0], "45,1": [-30.754068, -0.432521, 0.0], "45,2": [-32.23757, -0.251704, 0.0], "45,3": [-32.601776, -0.048042, 0.0], "45,4": [-62.42073, -0.479028, 0.0], "45,5": [800.6961, 0.514021, 0.0], "45,6": [708.8967, 0.748735, 0.0], "45,8": [585.04706, 0.497167, 0.0], "45,9": [26.959208, 0.561891, 0.0], "45,10": [221.63652, 0.685564, 0.0], "45,11": [-0.55006, 0.559571, 0.0], "45,13": [-36.298286, 0.538487, 0.0], "45,17": [632.45337, -0.103003, 0.0], "45,18": [90.68569, -0.323541, 0.0], "45,22": [43.876987, -0.031779, 0.0], "45,26": [83.674324, 0.293665, 0.0], "45,27": [238.43976, 0.587009, 0.0], "45,42": [-34.140404, -0.421853, 0.0], "45,45": [0.0, 0.0, 0.0]}};
+  CLP.VOLATILES = {"pentane": {"name": "Pentane", "formula": "C5H12", "cas": "109-66-0", "groups": {"1": 2, "2": 3}, "vp": {"eq": "dippr101", "p": [78.741, -5420.3, -8.8253, 9.6171e-06, 2.0], "Tmin": 143.42, "Tmax": 469.7, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 309.2}, "hexane": {"name": "Hexane", "formula": "C6H14", "cas": "110-54-3", "groups": {"1": 2, "2": 4}, "vp": {"eq": "dippr101", "p": [104.65, -6995.5, -12.702, 1.2381e-05, 2.0], "Tmin": 177.83, "Tmax": 507.6, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 341.9}, "heptane": {"name": "Heptane", "formula": "C7H16", "cas": "142-82-5", "groups": {"1": 2, "2": 5}, "vp": {"eq": "dippr101", "p": [87.829, -6996.4, -9.8802, 7.2099e-06, 2.0], "Tmin": 182.57, "Tmax": 540.2, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 371.5}, "octane": {"name": "Octane", "formula": "C8H18", "cas": "111-65-9", "groups": {"1": 2, "2": 6}, "vp": {"eq": "dippr101", "p": [96.084, -7900.2, -11.003, 7.1802e-06, 2.0], "Tmin": 216.38, "Tmax": 568.7, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 398.8}, "nonane": {"name": "Nonane", "formula": "C9H20", "cas": "111-84-2", "groups": {"1": 2, "2": 7}, "vp": {"eq": "dippr101", "p": [109.35, -9030.4, -12.882, 7.8544e-06, 2.0], "Tmin": 219.66, "Tmax": 594.6, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 423.8}, "decane": {"name": "Decane", "formula": "C10H22", "cas": "124-18-5", "groups": {"1": 2, "2": 8}, "vp": {"eq": "dippr101", "p": [112.73, -9749.6, -13.245, 7.1266e-06, 2.0], "Tmin": 243.51, "Tmax": 617.7, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 447.5}, "undecane": {"name": "Undecane", "formula": "C11H24", "cas": "1120-21-4", "groups": {"1": 2, "2": 9}, "vp": {"eq": "dippr101", "p": [131.0, -11143.0, -15.855, 8.1871e-06, 2.0], "Tmin": 247.57, "Tmax": 639.0, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 469.1}, "dodecane": {"name": "Dodecane", "formula": "C12H26", "cas": "112-40-3", "groups": {"1": 2, "2": 10}, "vp": {"eq": "dippr101", "p": [137.47, -11976.0, -16.698, 8.0906e-06, 2.0], "Tmin": 263.57, "Tmax": 658.0, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 489.5}, "tridecane": {"name": "Tridecane", "formula": "C13H28", "cas": "629-50-5", "groups": {"1": 2, "2": 11}, "vp": {"eq": "dippr101", "p": [137.45, -12549.0, -16.543, 7.1275e-06, 2.0], "Tmin": 267.76, "Tmax": 675.0, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 508.4}, "tetradecane": {"name": "Tetradecane", "formula": "C14H30", "cas": "629-59-4", "groups": {"1": 2, "2": 12}, "vp": {"eq": "dippr101", "p": [140.47, -13231.0, -16.859, 6.5877e-06, 2.0], "Tmin": 279.01, "Tmax": 693.0, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 526.6}, "pentadecane": {"name": "Pentadecane", "formula": "C15H32", "cas": "629-62-9", "groups": {"1": 2, "2": 13}, "vp": {"eq": "dippr101", "p": [135.57, -13478.0, -16.022, 5.6136e-06, 2.0], "Tmin": 283.07, "Tmax": 708.0, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 543.7}, "hexadecane": {"name": "Hexadecane", "formula": "C16H34", "cas": "544-76-3", "groups": {"1": 2, "2": 14}, "vp": {"eq": "dippr101", "p": [156.06, -15015.0, -18.941, 6.8172e-06, 2.0], "Tmin": 291.31, "Tmax": 723.0, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 559.9}, "heptadecane": {"name": "Heptadecane", "formula": "C17H36", "cas": "629-78-7", "groups": {"1": 2, "2": 15}, "vp": {"eq": "dippr101", "p": [156.95, -15557.0, -18.966, 6.4559e-06, 2.0], "Tmin": 295.13, "Tmax": 736.0, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 575.7}, "octadecane": {"name": "Octadecane", "formula": "C18H38", "cas": "593-45-3", "groups": {"1": 2, "2": 16}, "vp": {"eq": "dippr101", "p": [157.68, -16093.0, -18.954, 5.9272e-06, 2.0], "Tmin": 301.31, "Tmax": 747.0, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 589.4}, "eicosane": {"name": "Eicosane", "formula": "C20H42", "cas": "112-95-8", "groups": {"1": 2, "2": 18}, "vp": {"eq": "dippr101", "p": [203.66, -19441.0, -25.525, 8.8382e-06, 2.0], "Tmin": 309.58, "Tmax": 768.0, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 617.3}, "benzene": {"name": "Benzene", "formula": "C6H6", "cas": "71-43-2", "groups": {"9": 6}, "vp": {"eq": "dippr101", "p": [83.107, -6486.2, -9.2194, 6.9844e-06, 2.0], "Tmin": 278.68, "Tmax": 562.05, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 353.3, "mol": "benzene"}, "toluene": {"name": "Toluene", "formula": "C7H8", "cas": "108-88-3", "groups": {"9": 5, "11": 1}, "vp": {"eq": "dippr101", "p": [76.945, -6729.8, -8.179, 5.3017e-06, 2.0], "Tmin": 178.18, "Tmax": 591.75, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 383.8}, "ethylbenzene": {"name": "Ethylbenzene", "formula": "C8H10", "cas": "100-41-4", "groups": {"9": 5, "12": 1, "1": 1}, "vp": {"eq": "dippr101", "p": [89.063, -7733.7, -9.917, 5.986e-06, 2.0], "Tmin": 178.2, "Tmax": 617.15, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 409.3}, "pxylene": {"name": "p-Xylene", "formula": "C8H10", "cas": "106-42-3", "groups": {"9": 4, "11": 2}, "vp": {"eq": "dippr101", "p": [88.72, -7741.2, -9.8693, 6.077e-06, 2.0], "Tmin": 286.41, "Tmax": 616.2, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 411.5}, "oxylene": {"name": "o-Xylene", "formula": "C8H10", "cas": "95-47-6", "groups": {"9": 4, "11": 2}, "vp": {"eq": "dippr101", "p": [90.405, -7955.2, -10.086, 5.9594e-06, 2.0], "Tmin": 247.98, "Tmax": 630.3, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 417.4}, "naphthalene": {"name": "Naphthalene", "formula": "C10H8", "cas": "91-20-3", "groups": {"9": 8, "10": 2}, "vp": {"eq": "dippr101", "p": [62.964, -8137.5, -5.6317, 2.2675e-18, 6.0], "Tmin": 353.43, "Tmax": 748.4, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 491.0, "mol": "naphthalene"}, "biphenyl": {"name": "Biphenyl", "formula": "C12H10", "cas": "92-52-4", "groups": {"9": 10, "10": 2}, "vp": {"eq": "dippr101", "p": [77.314, -9910.4, -7.5079, 2.2385e-18, 6.0], "Tmin": 342.2, "Tmax": 773.0, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 528.0, "mol": "biphenyl"}, "methanol": {"name": "Methanol", "formula": "CH4O", "cas": "67-56-1", "groups": {"15": 1}, "vp": {"eq": "dippr101", "p": [82.718, -6904.5, -8.8622, 7.4664e-06, 2.0], "Tmin": 175.47, "Tmax": 512.5, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 337.7}, "ethanol": {"name": "Ethanol", "formula": "C2H6O", "cas": "64-17-5", "groups": {"1": 1, "2": 1, "14": 1}, "vp": {"eq": "dippr101", "p": [73.304, -7122.3, -7.1424, 2.8853e-06, 2.0], "Tmin": 159.05, "Tmax": 514.0, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 351.5}, "propanol": {"name": "1-Propanol", "formula": "C3H8O", "cas": "71-23-8", "groups": {"1": 1, "2": 2, "14": 1}, "vp": {"eq": "dippr101", "p": [84.6642, -8307.2, -8.5767, 7.5091e-18, 6.0], "Tmin": 146.95, "Tmax": 536.8, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 370.3}, "ipa": {"name": "2-Propanol", "formula": "C3H8O", "cas": "67-63-0", "groups": {"1": 2, "3": 1, "81": 1}, "vp": {"eq": "dippr101", "p": [96.094, -8575.4, -10.292, 1.6665e-17, 6.0], "Tmin": 185.26, "Tmax": 508.3, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 354.8}, "butanol": {"name": "1-Butanol", "formula": "C4H10O", "cas": "71-36-3", "groups": {"1": 1, "2": 3, "14": 1}, "vp": {"eq": "dippr101", "p": [106.295, -9866.4, -11.655, 1.0832e-17, 6.0], "Tmin": 183.85, "Tmax": 563.1, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 390.8}, "hexanol": {"name": "1-Hexanol", "formula": "C6H14O", "cas": "111-27-3", "groups": {"1": 1, "2": 5, "14": 1}, "vp": {"eq": "dippr101", "p": [135.421, -12288.0, -15.732, 1.2701e-17, 6.0], "Tmin": 228.55, "Tmax": 611.3, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 429.9}, "octanol": {"name": "1-Octanol", "formula": "C8H18O", "cas": "111-87-5", "groups": {"1": 1, "2": 7, "14": 1}, "vp": {"eq": "dippr101", "p": [144.111, -13667.0, -16.826, 9.3666e-18, 6.0], "Tmin": 257.65, "Tmax": 652.3, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 467.1}, "acetone": {"name": "Acetone", "formula": "C3H6O", "cas": "67-64-1", "groups": {"1": 1, "18": 1}, "vp": {"eq": "dippr101", "p": [69.006, -5599.6, -7.0985, 6.2237e-06, 2.0], "Tmin": 178.45, "Tmax": 508.2, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 329.3}, "butanone": {"name": "2-Butanone (MEK)", "formula": "C4H8O", "cas": "78-93-3", "groups": {"1": 1, "2": 1, "18": 1}, "vp": {"eq": "dippr101", "p": [72.698, -6143.6, -7.5779, 5.6476e-06, 2.0], "Tmin": 186.48, "Tmax": 535.5, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 352.5}, "pentanone": {"name": "2-Pentanone", "formula": "C5H10O", "cas": "107-87-9", "groups": {"1": 1, "2": 2, "18": 1}, "vp": {"eq": "dippr101", "p": [84.635, -7078.4, -9.3, 6.2702e-06, 2.0], "Tmin": 196.29, "Tmax": 561.08, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 375.2}, "etoac": {"name": "Ethyl acetate", "formula": "C4H8O2", "cas": "141-78-6", "groups": {"21": 1, "2": 1, "1": 1}, "vp": {"eq": "dippr101", "p": [66.824, -6227.6, -6.41, 1.7914e-17, 6.0], "Tmin": 189.6, "Tmax": 523.3, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 350.4}, "isoamylacetate": {"name": "Isoamyl acetate (banana)", "formula": "C7H14O2", "cas": "123-92-2", "groups": {"21": 1, "2": 2, "3": 1, "1": 2}, "vp": {"eq": "antoine_ln", "p": [21.334602179136333, 3441.9249202733367, -64.067], "Tmin": 273.0, "Tmax": 415.0, "src": "Landolt-Bornstein Antoine"}, "Tb": 415.0}, "ethylbutanoate": {"name": "Ethyl butanoate (pineapple)", "formula": "C6H12O2", "cas": "105-54-4", "groups": {"1": 2, "2": 2, "22": 1}, "vp": {"eq": "dippr101", "p": [57.661, -6346.5, -5.032, 8.2534e-18, 6.0], "Tmin": 175.15, "Tmax": 571.0, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 394.5}, "ether": {"name": "Diethyl ether", "formula": "C4H10O", "cas": "60-29-7", "groups": {"1": 2, "2": 1, "25": 1}, "vp": {"eq": "dippr101", "p": [136.9, -6954.3, -19.254, 0.024508, 1.0], "Tmin": 156.85, "Tmax": 466.7, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 307.5}, "nitropropane": {"name": "1-Nitropropane", "formula": "C3H7NO2", "cas": "108-03-2", "groups": {"1": 1, "2": 1, "55": 1}, "vp": {"eq": "antoine_ln", "p": [21.35928589133323, 3428.5883474147154, -55.701], "Tmin": 294.0, "Tmax": 404.0, "src": "Landolt-Bornstein Antoine"}, "Tb": 404.4}, "pyridine": {"name": "Pyridine", "formula": "C5H5N", "cas": "110-86-1", "groups": {"37": 1, "9": 3}, "vp": {"eq": "wagner", "p": [-7.07689, 1.21511, -2.76681, -2.87472, 5645000.0, 620.0], "Tmin": 340.0, "Tmax": 620.0, "src": "McGarry 1983 Wagner equation"}, "Tb": 388.4}, "aniline": {"name": "Aniline", "formula": "C6H7N", "cas": "62-53-3", "groups": {"9": 5, "36": 1}, "vp": {"eq": "wagner", "p": [-7.65517, 0.853858, -2.51602, -5.96795, 5309400.0, 699.0], "Tmin": 376.0, "Tmax": 699.0, "src": "McGarry 1983 Wagner equation"}, "Tb": 457.2, "mol": "aniline"}, "nitrobenzene": {"name": "Nitrobenzene", "formula": "C6H5NO2", "cas": "98-95-3", "groups": {"9": 5, "57": 1}, "vp": {"eq": "antoine_ln", "p": [21.27708360351334, 4021.6490717215406, -71.367], "Tmin": 407.0, "Tmax": 484.0, "src": "Landolt-Bornstein Antoine"}, "Tb": 483.8, "mol": "nitrobenzene"}, "phenol": {"name": "Phenol", "formula": "C6H6O", "cas": "108-95-2", "groups": {"9": 5, "17": 1}, "vp": {"eq": "dippr101", "p": [95.444, -10113.0, -10.09, 6.7603e-18, 6.0], "Tmin": 314.06, "Tmax": 694.25, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 455.1, "mol": "phenol"}, "benzaldehyde": {"name": "Benzaldehyde", "formula": "C7H6O", "cas": "100-52-7", "groups": {"9": 5, "10": 1, "20": 1}, "vp": {"eq": "wagner", "p": [-7.88058, 2.18747, -4.23003, -1.35041, 4650000.0, 695.0], "Tmin": 312.0, "Tmax": 695.0, "src": "McGarry 1983 Wagner equation"}, "Tb": 451.9, "mol": "benzaldehyde"}, "acetophenone": {"name": "Acetophenone", "formula": "C8H8O", "cas": "98-86-2", "groups": {"9": 5, "10": 1, "18": 1}, "vp": {"eq": "antoine_ln", "p": [22.250731710085873, 4620.731056046546, -44.001], "Tmin": 310.0, "Tmax": 476.0, "src": "Landolt-Bornstein Antoine"}, "Tb": 474.9, "mol": "acetophenone"}, "benzylalcohol": {"name": "Benzyl alcohol", "formula": "C7H8O", "cas": "100-51-6", "groups": {"9": 5, "12": 1, "14": 1}, "vp": {"eq": "dippr101", "p": [100.68, -11059.0, -10.709, 3.0582e-18, 6.0], "Tmin": 257.85, "Tmax": 720.15, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 478.6, "mol": "benzylalcohol"}, "dcm": {"name": "Dichloromethane", "formula": "CH2Cl2", "cas": "75-09-2", "groups": {"47": 1}, "vp": {"eq": "dippr101", "p": [101.6, -6541.6, -12.247, 1.2311e-05, 2.0], "Tmin": 178.01, "Tmax": 510.0, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 312.8}, "chloroform": {"name": "Chloroform", "formula": "CHCl3", "cas": "67-66-3", "groups": {"50": 1}, "vp": {"eq": "dippr101", "p": [146.43, -7792.3, -20.614, 0.024578, 1.0], "Tmin": 207.15, "Tmax": 536.4, "src": "Perry's Handbook Table 2-8 (DIPPR eq. 101)"}, "Tb": 334.2}, "limonene": {"name": "Limonene (citrus)", "formula": "C10H16", "cas": "5989-27-5", "groups": {"1": 2, "7": 1, "8": 1, "78": 3, "79": 1}, "vp": {"eq": "antoine_ln", "p": [22.47198711167167, 4697.952852310287, -19.639], "Tmin": 290.0, "Tmax": 450.0, "src": "Landolt-Bornstein Antoine"}, "Tb": 448.8}, "menthol": {"name": "Menthol (mint)", "formula": "C10H20O", "cas": "2216-51-5", "groups": {"1": 3, "3": 1, "78": 3, "79": 3, "81": 1}, "vp": {"eq": "antoine_ln", "p": [21.416965647912726, 3893.494093200771, -94.49], "Tmin": 372.0, "Tmax": 487.0, "src": "Landolt-Bornstein Antoine"}, "Tb": 488.1}};
+  CLP.GC_PHASE_GROUPS = {"squalane": {"1": 8, "3": 6, "2": 16}, "peg": {"14": 2, "2": 451, "25": 449}};
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+/* Chem Lab Playground - instrumental chromatography: gas chromatography (GC) and HPLC.
+ *
+ * GC (gas-liquid partition, no fitted constants):
+ *   K = rho_s R T / (gamma_inf p0 M_s)      partition coefficient, stationary liquid vs gas
+ *   p0(T)     published vapor-pressure equation for each compound (core/gc-data.js)
+ *   gamma_inf infinite-dilution activity coefficient of the compound in the stationary liquid,
+ *             from modified UNIFAC (Dortmund): size/shape (combinatorial) + group interactions (residual)
+ *   k = K / beta, beta = r / (2 df) phase ratio of an open-tubular column
+ *   Migration: dz/dt = u / (1 + k(T(t))) integrated through the oven program.
+ *   Band broadening: Golay equation; gas diffusion from the Fuller-Schettler-Giddings equation.
+ *   Retention index: Kovats (isothermal) and van den Dool-Kratz (programmed), from the model's own alkanes.
+ *
+ * HPLC (reversed phase C18):
+ *   k comes from the same C18 model the TLC plates use (CLP.retention, Abraham solvation-parameter model),
+ *   so a C18 plate and a C18 column always agree on elution order.
+ *   Gradient: dz/dt = u / (1 + k(phi at the band's position)), the composition program delayed by z/u.
+ *   Band broadening: Knox equation h = A nu^(1/3) + B/nu + C nu; diffusion from Wilke-Chang.
+ *   Pressure: Darcy's law with a typical packed-bed flow resistance.
+ */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  const R = 8.314462618;
+
+  // ---------------- vapor pressure ----------------
+  CLP.vaporPressure = function (v, T) {
+    const d = v.vp, p = d.p;
+    if (d.eq === 'dippr101') return Math.exp(p[0] + p[1] / T + p[2] * Math.log(T) + p[3] * Math.pow(T, p[4]));
+    if (d.eq === 'wagner') { const [A, B, Cc, D, Pc, Tc] = p; const tau = Math.max(1e-6, 1 - T / Tc); return Pc * Math.exp((A * tau + B * Math.pow(tau, 1.5) + Cc * tau * tau * tau + D * Math.pow(tau, 6)) / (T / Tc)); }
+    if (d.eq === 'antoine_ln') return Math.exp(p[0] - p[1] / (T + p[2]));
+    return Math.pow(10, p[0] - p[1] / (T + p[2]));
+  };
+
+  // ---------------- modified UNIFAC (Dortmund), infinite dilution ----------------
+  function groupData(groups) {
+    const U = CLP.UNIFAC_DO; let r = 0, q = 0;
+    for (const s in groups) { const g = U.sub[s]; r += groups[s] * g[1]; q += groups[s] * g[2]; }
+    return { r, q };
+  }
+  function psi(m, n, T) {
+    if (m === n) return 1;
+    const p = CLP.UNIFAC_DO.inter[m + ',' + n];
+    if (!p) return null;
+    return Math.exp(-(p[0] + p[1] * T + p[2] * T * T) / T);
+  }
+  // ln Gamma_k for every subgroup k present, in a liquid whose group counts are `counts`
+  function lnGammaGroups(counts, ks, T) {
+    const U = CLP.UNIFAC_DO; let tot = 0; for (const s in counts) tot += counts[s];
+    const theta = {}; let qsum = 0;
+    for (const s in counts) { qsum += U.sub[s][2] * counts[s] / tot; }
+    for (const s in counts) theta[s] = U.sub[s][2] * counts[s] / tot / qsum;
+    const out = {};
+    for (const k of ks) {
+      const mk = U.sub[k][0];
+      let s1 = 0; for (const m in theta) { const p = psi(U.sub[m][0], mk, T); if (p == null) return null; s1 += theta[m] * p; }
+      let s2 = 0;
+      for (const m in theta) {
+        const mm = U.sub[m][0]; let den = 0;
+        for (const n in theta) { const p = psi(U.sub[n][0], mm, T); if (p == null) return null; den += theta[n] * p; }
+        const p = psi(mk, mm, T); if (p == null) return null;
+        s2 += theta[m] * p / den;
+      }
+      out[k] = U.sub[k][2] * (1 - Math.log(s1) - s2);
+    }
+    return out;
+  }
+  // gamma of solute (groups gs) at infinite dilution in solvent (groups gv). Returns {ln, lnC, lnR} or null if a parameter is missing.
+  CLP.unifacGammaInf = function (gs, gv, T) {
+    const a = groupData(gs), b = groupData(gv);
+    // combinatorial (Dortmund form): solute fraction -> 0, so sums are the solvent's
+    const Vp = Math.pow(a.r, 0.75) / Math.pow(b.r, 0.75), V = a.r / b.r, F = a.q / b.q;
+    const lnC = 1 - Vp + Math.log(Vp) - 5 * a.q * (1 - V / F + Math.log(V / F));
+    // residual: groups of the solute in the solvent mixture vs in the pure solute
+    const ks = Object.keys(gs);
+    const inMix = lnGammaGroups(gv, ks, T), inPure = lnGammaGroups(gs, ks, T);
+    if (!inMix || !inPure) return null;
+    let lnR = 0; for (const k of ks) lnR += gs[k] * (inMix[k] - inPure[k]);
+    return { ln: lnC + lnR, lnC, lnR };
+  };
+
+  // ---------------- GC stationary phases ----------------
+  // Densities are handbook values (approximate); they only scale absolute times, not retention indices.
+  CLP.GC_PHASES = {
+    squalane: { id: 'squalane', name: 'Squalane (nonpolar)', short: 'nonpolar', M: 422.8, rho20: 0.810, expan: 7.0e-4, Tmax: 150,
+      like: 'Retention order close to boiling point order, like the common 100% dimethylpolysiloxane columns (DB-1, HP-1).',
+      note: 'A C30 branched alkane: only London dispersion forces. The classic nonpolar reference phase of the McReynolds scale.' },
+    peg: { id: 'peg', name: 'PEG / Carbowax 20M (polar)', short: 'polar', M: 20000, rho20: 1.12, expan: 7.0e-4, Tmax: 250,
+      like: 'The same chemistry as WAX columns (DB-WAX, HP-INNOWax).',
+      note: 'Polyethylene glycol: ether oxygens and O-H end groups accept and donate hydrogen bonds, so alcohols and polar compounds are held back.' }
+  };
+  CLP.GC_CARRIER = { He: { name: 'Helium', M: 4.003, dv: 2.67 }, H2: { name: 'Hydrogen', M: 2.016, dv: 6.12 }, N2: { name: 'Nitrogen', M: 28.01, dv: 18.5 } };
+
+  // Partition coefficient of volatile v in phase ph at temperature T (K)
+  CLP.gcPartition = function (id, phId, T) {
+    const v = CLP.VOLATILES[id], ph = CLP.GC_PHASES[phId];
+    const g = CLP.unifacGammaInf(v.groups, CLP.GC_PHASE_GROUPS[phId], T);
+    if (!g) return null;
+    const p0 = CLP.vaporPressure(v, T);
+    const rho = 1000 * ph.rho20 * (1 - ph.expan * (T - 293.15)); // kg/m3
+    const K = rho * R * T / (Math.exp(g.ln) * p0 * ph.M / 1000);
+    return { K, logK: Math.log10(K), gamma: Math.exp(g.ln), lnC: g.lnC, lnR: g.lnR, p0, rho, outOfRange: T < v.vp.Tmin - 30 || T > v.vp.Tmax + 30 };
+  };
+
+  // Fuller-Schettler-Giddings diffusion coefficient in the carrier gas, cm2/s (P in bar)
+  const DV = { C: 15.9, H: 2.31, O: 6.11, N: 4.54, Cl: 21.0, S: 22.9, Br: 21.9, I: 29.8 };
+  function diffVol(formula, aromRings) {
+    const a = CLP.parseFormula(formula); let s = 0; for (const k in a) s += (DV[k] || 15) * a[k];
+    return s - 18.3 * (aromRings || 0);
+  }
+  function aromRingsOf(v) { const g = v.groups; const ach = (g[9] || 0) + (g[10] || 0) + (g[11] || 0) + (g[12] || 0) + (g[17] || 0) + (g[36] || 0) + (g[57] || 0) + (g[37] ? 3 : 0); return Math.round(ach / 6); }
+  CLP.gasDiffusion = function (id, T, carrier, Pbar) {
+    const v = CLP.VOLATILES[id], c = CLP.GC_CARRIER[carrier || 'He'];
+    const M = CLP.molarMass(v.formula), Mab = 2 / (1 / M + 1 / c.M);
+    const dv = diffVol(v.formula, aromRingsOf(v));
+    return 0.00143 * Math.pow(T, 1.75) / ((Pbar || 1.5) * Math.sqrt(Mab) * Math.pow(Math.pow(dv, 1 / 3) + Math.pow(c.dv, 1 / 3), 2));
+  };
+
+  // FID response: proportional to carbon atoms, with Sternberg effective-carbon-number corrections for heteroatoms
+  CLP.fidResponse = function (id) {
+    const v = CLP.VOLATILES[id], a = CLP.parseFormula(v.formula), g = v.groups; let ecn = a.C || 0;
+    ecn -= (g[18] || 0) + (g[19] || 0) + (g[20] || 0) + (g[21] || 0) + (g[22] || 0); // carbonyl carbon ~ 0
+    ecn -= 0.6 * ((g[14] || 0) + (g[15] || 0)) + 0.75 * (g[81] || 0);  // alcohol C-OH
+    ecn -= 1.0 * (g[25] || 0);                                        // ether
+    if (a.Cl) ecn -= 0.12 * a.Cl;
+    return Math.max(0.2, ecn) / CLP.molarMass(v.formula); // per gram injected
+  };
+
+  // T program: {T0 (C), hold (min), rate (C/min), Tf (C), holdF (min)}
+  CLP.gcTemp = function (pr, t) {
+    if (t <= pr.hold || !pr.rate) return pr.T0;
+    const ramp = (pr.Tf - pr.T0) / pr.rate;
+    if (t <= pr.hold + ramp) return pr.T0 + pr.rate * (t - pr.hold);
+    return pr.Tf;
+  };
+  CLP.gcProgramEnd = function (pr) { return pr.rate ? pr.hold + Math.max(0, (pr.Tf - pr.T0) / pr.rate) + (pr.holdF || 0) : pr.hold + (pr.holdF || 0); };
+
+  // Run a GC method. m = {phase, L (m), dc (mm id), df (um), u (cm/s), carrier, prog, comps:[{id, amt}], tMax}
+  CLP.gcRun = function (m) {
+    const ph = CLP.GC_PHASES[m.phase];
+    const r = m.dc / 2 / 1000, df = m.df / 1e6, beta = r / (2 * df);
+    const tM = m.L * 100 / m.u / 60; // min
+    const tEnd = m.tMax || Math.max(5, CLP.gcProgramEnd(m.prog));
+    const peaks = []; const cache = {};
+    const logkAt = (id, Tc) => { // grid in 1 C steps, linear interpolation
+      const c = cache[id] || (cache[id] = {}); const i = Math.floor(Tc), f = Tc - i;
+      const at = (T) => { if (c[T] === undefined) { const p = CLP.gcPartition(id, m.phase, T + 273.15); c[T] = p ? Math.log10(p.K / beta) : null; } return c[T]; };
+      const a = at(i), b = at(i + 1); return a == null || b == null ? null : a + (b - a) * f;
+    };
+    for (const cpd of m.comps) {
+      const id = cpd.id; if (logkAt(id, m.prog.T0) == null) { peaks.push({ id, amt: cpd.amt, noParams: true }); continue; }
+      let z = 0, t = 0; const dt = Math.min(0.002, tM / 200);
+      let k = 0, Te = m.prog.T0, step = 0; const traj = [[0, 0]], every = Math.max(1, Math.round(0.02 / dt));
+      while (z < 1 && t < tEnd * 3 + 60) {
+        Te = CLP.gcTemp(m.prog, t); k = Math.pow(10, logkAt(id, Te));
+        z += dt / tM / (1 + k); t += dt;
+        if (++step % every === 0) traj.push([t, Math.min(1, z)]);
+      }
+      traj.push([t, Math.min(1, z)]);
+      const eluted = z >= 1;
+      const T = Te + 273.15;
+      const Dg = CLP.gasDiffusion(id, T, m.carrier, 1.5);           // cm2/s
+      const Ds = 1e-5 * Math.exp(-2000 * (1 / T - 1 / 393.15));        // cm2/s, typical liquid-phase value, Arrhenius
+      const u = m.u, rc = r * 100, dfc = df * 100;
+      const H = 2 * Dg / u + (1 + 6 * k + 11 * k * k) / (96 * (1 + k) * (1 + k)) * rc * rc * u / Dg + 2 * k / (3 * (1 + k) * (1 + k)) * dfc * dfc * u / Ds; // cm
+      const N = m.L * 100 / H;
+      const sigma = tM * (1 + k) / Math.sqrt(N);
+      peaks.push({ id, amt: cpd.amt, tR: t, eluted, k, Te, N, H, sigma, traj, area: cpd.amt * CLP.fidResponse(id) * 100 });
+    }
+    // retention indices from n-alkanes in the run (van den Dool and Kratz)
+    const alk = peaks.filter(p => p.eluted && /^(pentane|hexane|heptane|octane|nonane|decane|undecane|dodecane|tridecane|tetradecane|pentadecane|hexadecane|heptadecane|octadecane|eicosane)$/.test(p.id))
+      .map(p => ({ n: CLP.parseFormula(CLP.VOLATILES[p.id].formula).C, t: p.tR })).sort((a, b) => a.n - b.n);
+    if (alk.length >= 2) for (const p of peaks) {
+      if (!p.eluted) continue; let lo = null, hi = null;
+      for (let i = 0; i < alk.length - 1; i++) if (p.tR >= alk[i].t && p.tR <= alk[i + 1].t) { lo = alk[i]; hi = alk[i + 1]; }
+      if (lo) p.ri = 100 * (lo.n + (hi.n - lo.n) * (p.tR - lo.t) / (hi.t - lo.t));
+    }
+    return { tM, beta, tEnd, peaks };
+  };
+
+  // Isothermal Kovats retention index straight from the partition coefficients
+  CLP.kovatsIndex = function (id, phId, T) {
+    const lk = (a) => { const p = CLP.gcPartition(a, phId, T); return p ? Math.log10(p.K) : null; };
+    const x = lk(id); if (x == null) return null;
+    const names = { 5: 'pentane', 6: 'hexane', 7: 'heptane', 8: 'octane', 9: 'nonane', 10: 'decane', 11: 'undecane', 12: 'dodecane', 13: 'tridecane', 14: 'tetradecane', 15: 'pentadecane', 16: 'hexadecane', 17: 'heptadecane', 18: 'octadecane' };
+    for (let n = 5; n < 18; n++) {
+      const a = lk(names[n]), b = lk(names[n + 1]);
+      if (x >= a && x <= b || (n === 5 && x < a)) return 100 * (n + (x - a) / (b - a));
+    }
+    const a = lk(names[17]), b = lk(names[18]); return 100 * (17 + (x - a) / (b - a));
+  };
+
+  // ---------------- HPLC ----------------
+  // Mobile phase at fraction B (0-1): A = water (optionally with 0.1% acid), B = methanol or acetonitrile
+  CLP.hplcParts = function (B, solvB, acid) {
+    const parts = { water: 100 * (1 - B) }; parts[solvB] = 100 * B;
+    if (parts.water <= 0) delete parts.water; if (!(parts[solvB] > 0)) delete parts[solvB];
+    if (acid) parts.acoh = 0.5; return parts;
+  };
+  CLP.hplcLogk = function (id, B, solvB, acid) {
+    return CLP.retention(CLP.MOLECULES[id], 'c18', CLP.mobilePhase(CLP.hplcParts(B, solvB, acid), 0)).logk;
+  };
+  // Wilke-Chang diffusion coefficient of a solute in the mobile phase, cm2/s
+  const ASSOC = { water: 2.6, methanol: 1.9, mecn: 1.0, ethanol: 1.5, acoh: 1.0 };
+  CLP.liquidDiffusion = function (m, mob, Tk) {
+    let xm = 0; for (const s in mob.N) xm += mob.N[s] * (ASSOC[s] || 1) * CLP.SOLVENTS[s].MW;
+    const Va = 1.35 * 100 * m.V; // molar volume at the boiling point, approximated from McGowan volume
+    return 7.4e-8 * Math.sqrt(xm) * (Tk || 298.15) / (mob.viscosity * Math.pow(Va, 0.6));
+  };
+  // HPLC method: {L (mm), dc (mm), dp (um), flow (mL/min), solvB, acid, prog: [{t, B}] (B in %), comps:[{id, amt}], tMax}
+  CLP.hplcB = function (prog, t) {
+    if (t <= prog[0].t) return prog[0].B / 100;
+    for (let i = 0; i < prog.length - 1; i++) if (t <= prog[i + 1].t) return (prog[i].B + (prog[i + 1].B - prog[i].B) * (t - prog[i].t) / Math.max(1e-9, prog[i + 1].t - prog[i].t)) / 100;
+    return prog[prog.length - 1].B / 100;
+  };
+  CLP.hplcRun = function (m) {
+    const rc = m.dc / 20, Lc = m.L / 10;                       // cm
+    const Vm = 0.65 * Math.PI * rc * rc * Lc;                   // mL, total porosity 0.65
+    const t0 = Vm / m.flow;                                     // min
+    const u = Lc / (t0 * 60);                                   // cm/s
+    const tEnd = m.tMax || Math.max(m.prog[m.prog.length - 1].t + 2, 10);
+    const cache = {};
+    const lk = (id, B) => { const key = id + '|' + Math.round(B * 1000); if (cache[key] === undefined) cache[key] = CLP.hplcLogk(id, Math.round(B * 1000) / 1000, m.solvB, m.acid); return cache[key]; };
+    const peaks = [];
+    const mob0 = CLP.mobilePhase(CLP.hplcParts(m.prog[0].B / 100, m.solvB, m.acid), 0);
+    for (const c of m.comps) {
+      const mol = CLP.MOLECULES[c.id];
+      let z = 0, t = 0, k = 0, Be = 0, step = 0; const dt = t0 / 400; const traj = [[0, 0]];
+      while (z < 1 && t < tEnd * 2 + 30) {
+        Be = CLP.hplcB(m.prog, Math.max(0, t - z * t0)); k = Math.pow(10, lk(c.id, Be));
+        z += dt / t0 / (1 + k); t += dt;
+        if (++step % 20 === 0) traj.push([t, Math.min(1, z)]);
+      }
+      traj.push([t, Math.min(1, z)]);
+      const mobE = CLP.mobilePhase(CLP.hplcParts(Be, m.solvB, m.acid), 0);
+      const Dm = CLP.liquidDiffusion(mol, mobE);
+      const nu = u * m.dp * 1e-4 / Dm;
+      const h = Math.pow(nu, 1 / 3) + 2 / nu + 0.05 * nu;         // Knox, well-packed column (A=1, B=2, C=0.05)
+      const H = h * m.dp * 1e-4, N = Lc / H;
+      const sigma = t0 * (1 + k) / Math.sqrt(N);
+      const tail = mol.pKa && mol.pKa.base != null && mol.pKa.base > 6 && !m.acid ? 0.6 : 0;
+      peaks.push({ id: c.id, amt: c.amt, tR: t, eluted: z >= 1, k, B: Be, N, h, nu, sigma, tail, traj, area: c.amt * (mol.uv254 ? 100 : 4) });
+    }
+    const dP = 1000 * mob0.viscosity * 1e-3 * (Lc / 100) * (u / 100) / Math.pow(m.dp * 1e-6, 2) / 1e5; // bar, Darcy with flow resistance 1000
+    return { t0, u, tEnd, dP, peaks };
+  };
+  // Snyder linear-solvent-strength slope S = -d log k / d phi, from the model, between phi1 and phi2
+  CLP.hplcS = function (id, solvB, phi1, phi2, acid) { return -(CLP.hplcLogk(id, phi2, solvB, acid) - CLP.hplcLogk(id, phi1, solvB, acid)) / (phi2 - phi1); };
+
+  // Resolution between neighboring peaks (sorted by retention)
+  CLP.resolutions = function (peaks) {
+    const ps = peaks.filter(p => p.eluted).slice().sort((a, b) => a.tR - b.tR);
+    for (let i = 1; i < ps.length; i++) ps[i].rs = (ps[i].tR - ps[i - 1].tR) / (2 * (ps[i].sigma + ps[i - 1].sigma));
+    return ps;
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+/* Reference data for the GC and HPLC models (independent of the model: nothing here was used to set a parameter).
+ * GC: McReynolds, J. Chromatogr. Sci. 1970, 8, 685. Retention indices at 120 C of the five probe compounds on squalane,
+ *     and on Carbowax 20M (squalane index + McReynolds constant: x' 322, y' 536, z' 368, u' 572, s' 510).
+ *     Elution order of the C8 aromatics on nonpolar columns (ethylbenzene, p-xylene, o-xylene) is textbook GC.
+ * HPLC: Snyder & Dolan, High-Performance Gradient Elution (Wiley 2007): the linear-solvent-strength slope
+ *     S = -d log k / d phi is roughly 0.25 M^0.5 for small neutral molecules (M = molar mass).
+ *     Elution orders: analgesic tablet assays on C18 with acidified water-methanol; PAHs by size.
+ */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  CLP.INST_ANCHORS = {
+    gcRI: [
+      ['squalane', 120, 'benzene', 653], ['squalane', 120, 'butanol', 590], ['squalane', 120, 'pentanone', 627], ['squalane', 120, 'nitropropane', 652], ['squalane', 120, 'pyridine', 699],
+      ['peg', 120, 'benzene', 975], ['peg', 120, 'butanol', 1126], ['peg', 120, 'pentanone', 995], ['peg', 120, 'nitropropane', 1224], ['peg', 120, 'pyridine', 1209]
+    ],
+    gcTol: 40,
+    gcOrders: [
+      ['squalane', 100, ['hexane', 'heptane', 'octane', 'nonane', 'decane'], 'n-alkanes elute in carbon-number order'],
+      ['squalane', 100, ['benzene', 'toluene', 'ethylbenzene', 'pxylene', 'oxylene'], 'BTEX on a nonpolar column'],
+      ['squalane', 100, ['methanol', 'ethanol', 'propanol', 'butanol'], 'alcohol homologs']
+    ],
+    gcTrends: [
+      ['Hotter oven: decane is retained less at 120 C than at 80 C', 'k', 'decane', 'squalane', 80, 'squalane', 120, 'down'],
+      ['Polar PEG column holds ethanol back more than nonpolar squalane (higher retention index)', 'ri', 'ethanol', 'squalane', 100, 'peg', 100, 'up'],
+      ['Polar PEG column holds benzene back more than squalane (pi electrons accept H-bonds)', 'ri', 'benzene', 'squalane', 100, 'peg', 100, 'up']
+    ],
+    hplcS: [['benzene'], ['naphthalene'], ['anthracene'], ['caffeine'], ['acetaminophen']],
+    hplcSTol: 0.35,
+    hplcOrders: [
+      [0.3, 'methanol', true, ['acetaminophen', 'caffeine', 'aspirin', 'salicylicacid'], 'analgesic tablet assay (C18, acidified water-methanol)'],
+      [0.7, 'methanol', false, ['benzene', 'naphthalene', 'anthracene'], 'PAHs elute by size']
+    ],
+    hplcTrends: [
+      ['More methanol (50% to 70%) lowers naphthalene retention', 'naphthalene', [0.5, 'methanol', false], [0.7, 'methanol', false], 'down'],
+      ['Acetonitrile is a stronger solvent than methanol: naphthalene, 50% vs 50%', 'naphthalene', [0.5, 'methanol', false], [0.5, 'mecn', false], 'down'],
+      ['Acetonitrile is a stronger solvent than methanol: caffeine, 30% vs 30%', 'caffeine', [0.3, 'methanol', false], [0.3, 'mecn', false], 'down'],
+      ['Without acid in the water, aspirin ionizes and is retained less', 'aspirin', [0.3, 'methanol', true], [0.3, 'methanol', false], 'down']
+    ]
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","solvent":"Hexane : Acetone 70:30","compound":"beta-Carotene","id":"betacarotene","ref":0.93,"tol":0.08,"model":0.988,"err":0.058,"pass":true,"src":"spinach TLC (UCSC 8L, CCSF 208)"},{"phase":"silica","solvent":"Hexane : Acetone 70:30","compound":"Pheophytin a","id":"pheophytina","ref":0.6,"tol":0.15,"model":0.64,"err":0.04,"pass":true,"src":"spinach TLC"},{"phase":"silica","solvent":"Hexane : Acetone 70:30","compound":"Chlorophyll a","id":"chla","ref":0.45,"tol":0.12,"model":0.502,"err":0.052,"pass":true,"src":"spinach TLC"},{"phase":"silica","solvent":"Hexane : Acetone 70:30","compound":"Chlorophyll b","id":"chlb","ref":0.35,"tol":0.12,"model":0.38,"err":0.03,"pass":true,"src":"spinach TLC"},{"phase":"silica","solvent":"Hexane : Acetone 70:30","compound":"Lutein","id":"lutein","ref":0.3,"tol":0.12,"model":0.334,"err":0.034,"pass":true,"src":"spinach TLC"},{"phase":"silica","solvent":"Hexane : Acetone 70:30","compound":"Violaxanthin","id":"violaxanthin","ref":0.2,"tol":0.12,"model":0.221,"err":0.021,"pass":true,"src":"spinach TLC"},{"phase":"silica","solvent":"Hexane : Acetone 70:30","compound":"Neoxanthin","id":"neoxanthin","ref":0.1,"tol":0.1,"model":0.093,"err":-0.007,"pass":true,"src":"spinach TLC"},{"phase":"silica","solvent":"Ethyl acetate : Acetic acid 99.5:0.5","compound":"Ibuprofen","id":"ibuprofen","ref":0.85,"tol":0.12,"model":0.76,"err":-0.09,"pass":true,"src":"analgesics TLC (UMB, UMass)"},{"phase":"silica","solvent":"Ethyl acetate : Acetic acid 99.5:0.5","compound":"Salicylic acid","id":"salicylicacid","ref":0.72,"tol":0.15,"model":0.824,"err":0.104,"pass":true,"src":"aspirin purity TLC"},{"phase":"silica","solvent":"Ethyl acetate : Acetic acid 99.5:0.5","compound":"Aspirin","id":"aspirin","ref":0.62,"tol":0.15,"model":0.614,"err":-0.006,"pass":true,"src":"analgesics TLC"},{"phase":"silica","solvent":"Ethyl acetate : Acetic acid 99.5:0.5","compound":"Acetaminophen","id":"acetaminophen","ref":0.45,"tol":0.15,"model":0.442,"err":-0.008,"pass":true,"src":"analgesics TLC"},{"phase":"silica","solvent":"Ethyl acetate : Acetic acid 99.5:0.5","compound":"Caffeine","id":"caffeine","ref":0.18,"tol":0.12,"model":0.21,"err":0.03,"pass":true,"src":"analgesics TLC"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 80:20","compound":"Naphthalene","id":"naphthalene","ref":0.8,"tol":0.15,"model":0.748,"err":-0.052,"pass":true,"src":"organic lab TLC"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 80:20","compound":"Nitrobenzene","id":"nitrobenzene","ref":0.5,"tol":0.15,"model":0.584,"err":0.084,"pass":true,"src":"organic lab TLC"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 80:20","compound":"Benzaldehyde","id":"benzaldehyde","ref":0.45,"tol":0.15,"model":0.448,"err":-0.002,"pass":true,"src":"organic lab TLC"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 80:20","compound":"Acetophenone","id":"acetophenone","ref":0.35,"tol":0.15,"model":0.35,"err":0,"pass":true,"src":"organic lab TLC"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 80:20","compound":"Benzyl alcohol","id":"benzylalcohol","ref":0.2,"tol":0.12,"model":0.215,"err":0.015,"pass":true,"src":"organic lab TLC"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 90:10","compound":"Fluorene","id":"fluorene","ref":0.6,"tol":0.2,"model":0.681,"err":0.081,"pass":true,"src":"fluorene/fluorenone TLC"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 90:10","compound":"9-Fluorenone","id":"fluorenone","ref":0.25,"tol":0.15,"model":0.107,"err":-0.143,"pass":true,"src":"fluorene/fluorenone TLC"},{"phase":"silica","solvent":"Dichloromethane","compound":"2-Nitroaniline","id":"o-nitroaniline","ref":0.6,"tol":0.15,"model":0.436,"err":-0.164,"pass":false,"src":"nitroaniline isomers TLC"},{"phase":"silica","solvent":"Dichloromethane","compound":"4-Nitroaniline","id":"p-nitroaniline","ref":0.2,"tol":0.15,"model":0.272,"err":0.072,"pass":true,"src":"nitroaniline isomers TLC"},{"phase":"paper","solvent":"Water + 0.1% NaCl","compound":"FD&C Blue 1 (Brilliant Blue FCF)","id":"blue1","ref":0.9,"tol":0.1,"model":0.909,"err":0.009,"pass":true,"src":"food dye paper chromatography"},{"phase":"paper","solvent":"Water + 0.1% NaCl","compound":"FD&C Yellow 5 (Tartrazine)","id":"yellow5","ref":0.8,"tol":0.15,"model":0.847,"err":0.047,"pass":true,"src":"food dye paper chromatography"},{"phase":"paper","solvent":"Water + 0.1% NaCl","compound":"FD&C Yellow 6 (Sunset Yellow)","id":"yellow6","ref":0.55,"tol":0.15,"model":0.563,"err":0.013,"pass":true,"src":"food dye paper chromatography"},{"phase":"paper","solvent":"Water + 0.1% NaCl","compound":"FD&C Red 40 (Allura Red)","id":"red40","ref":0.4,"tol":0.15,"model":0.411,"err":0.011,"pass":true,"src":"food dye paper chromatography"},{"phase":"paper","solvent":"Water + 0.1% NaCl","compound":"FD&C Red 3 (Erythrosine)","id":"red3","ref":0.12,"tol":0.12,"model":0.143,"err":0.023,"pass":true,"src":"food dye paper chromatography"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Glycine","id":"gly","ref":0.26,"tol":0.08,"model":0.258,"err":-0.002,"pass":true,"src":"amino acid paper chromatography tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Alanine","id":"ala","ref":0.38,"tol":0.08,"model":0.34,"err":-0.04,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Valine","id":"val","ref":0.6,"tol":0.08,"model":0.62,"err":0.02,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Leucine","id":"leu","ref":0.73,"tol":0.08,"model":0.75,"err":0.02,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Phenylalanine","id":"phe","ref":0.68,"tol":0.08,"model":0.654,"err":-0.026,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Tyrosine","id":"tyr","ref":0.45,"tol":0.08,"model":0.398,"err":-0.052,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Tryptophan","id":"trp","ref":0.5,"tol":0.08,"model":0.772,"err":0.272,"pass":false,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Serine","id":"ser","ref":0.27,"tol":0.08,"model":0.249,"err":-0.021,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Aspartic acid","id":"asp","ref":0.24,"tol":0.08,"model":0.227,"err":-0.013,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Glutamic acid","id":"glu","ref":0.3,"tol":0.08,"model":0.257,"err":-0.043,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Lysine","id":"lys","ref":0.14,"tol":0.08,"model":0.09,"err":-0.05,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Proline","id":"pro","ref":0.43,"tol":0.08,"model":0.464,"err":0.034,"pass":true,"src":"amino acid tables"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","compound":"Methionine","id":"met","ref":0.55,"tol":0.08,"model":0.623,"err":0.073,"pass":true,"src":"amino acid tables"}],"orders":[{"phase":"silica","solvent":"Hexane : Acetone 70:30","order":["beta-Carotene","Pheophytin a","Chlorophyll a","Chlorophyll b","Lutein","Violaxanthin","Neoxanthin"],"model":[0.99,0.64,0.5,0.38,0.33,0.22,0.09],"pass":true,"src":"spinach (Strasbourg J. Chem. Educ.; UCSC)"},{"phase":"silica","solvent":"Ethyl acetate : Acetic acid 99.5:0.5","order":["Ibuprofen","Aspirin","Acetaminophen","Caffeine"],"model":[0.76,0.61,0.44,0.21],"pass":true,"src":"analgesics TLC"},{"phase":"silica","solvent":"Dichloromethane","order":["2-Nitroaniline","3-Nitroaniline","4-Nitroaniline"],"model":[0.44,0.35,0.27],"pass":true,"src":"nitroaniline isomers"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 90:10","order":["Ferrocene","Acetylferrocene"],"model":[0.74,0.05],"pass":true,"src":"ferrocene / acetylferrocene column"},{"phase":"silica","solvent":"Hexane : Ethyl acetate 90:10","order":["Fluorene","9-Fluorenone"],"model":[0.68,0.11],"pass":true,"src":"fluorene / fluorenone column"},{"phase":"paper","solvent":"Water","order":["FD&C Blue 1 (Brilliant Blue FCF)","FD&C Yellow 5 (Tartrazine)","FD&C Yellow 6 (Sunset Yellow)","FD&C Red 40 (Allura Red)","FD&C Red 3 (Erythrosine)"],"model":[0.91,0.85,0.56,0.41,0.14],"pass":true,"src":"food dye paper chromatography"},{"phase":"c18","solvent":"Methanol : Water 80:20","order":["Caffeine","Acetophenone","Naphthalene","Anthracene"],"model":[0.95,0.6,0.17,0.05],"pass":true,"src":"reversed phase: polar first, big nonpolar last"},{"phase":"paper","solvent":"1-Butanol : Acetic acid : Water 4:1:1","order":["Leucine","Valine","Alanine","Glycine","Lysine"],"model":[0.75,0.62,0.34,0.26,0.09],"pass":true,"src":"amino acid tables"}],"trends":[{"label":"Adding acetone raises chlorophyll a Rf on silica","before":0.021,"after":0.502,"pass":true},{"label":"More methanol lowers naphthalene retention on C18 (Rf up)","before":0.034,"after":0.17,"pass":true},{"label":"20% NaCl lowers Red 40 Rf on paper vs 0.1% (salting out)","before":0.411,"after":0.054,"pass":true},{"label":"Acids streak and drop without acetic acid","before":0.803,"after":0.565,"pass":true}],"summary":{"values":"37 / 39","orders":"8 / 8","trends":"4 / 4","meanAbsErr":0.048},"gc":{"values":[{"phase":"Squalane (nonpolar)","T":120,"compound":"Benzene","id":"benzene","ref":653,"tol":40,"model":681,"err":28,"pass":true},{"phase":"Squalane (nonpolar)","T":120,"compound":"1-Butanol","id":"butanol","ref":590,"tol":40,"model":604,"err":14,"pass":true},{"phase":"Squalane (nonpolar)","T":120,"compound":"2-Pentanone","id":"pentanone","ref":627,"tol":40,"model":638,"err":11,"pass":true},{"phase":"Squalane (nonpolar)","T":120,"compound":"1-Nitropropane","id":"nitropropane","ref":652,"tol":40,"model":735,"err":83,"pass":false},{"phase":"Squalane (nonpolar)","T":120,"compound":"Pyridine","id":"pyridine","ref":699,"tol":40,"model":723,"err":24,"pass":true},{"phase":"PEG / Carbowax 20M (polar)","T":120,"compound":"Benzene","id":"benzene","ref":975,"tol":40,"model":970,"err":-5,"pass":true},{"phase":"PEG / Carbowax 20M (polar)","T":120,"compound":"1-Butanol","id":"butanol","ref":1126,"tol":40,"model":1055,"err":-71,"pass":false},{"phase":"PEG / Carbowax 20M (polar)","T":120,"compound":"2-Pentanone","id":"pentanone","ref":995,"tol":40,"model":959,"err":-36,"pass":true},{"phase":"PEG / Carbowax 20M (polar)","T":120,"compound":"1-Nitropropane","id":"nitropropane","ref":1224,"tol":40,"model":1209,"err":-15,"pass":true},{"phase":"PEG / Carbowax 20M (polar)","T":120,"compound":"Pyridine","id":"pyridine","ref":1209,"tol":40,"model":1245,"err":36,"pass":true}],"orders":[{"phase":"Squalane (nonpolar)","T":100,"order":["Hexane","Heptane","Octane","Nonane","Decane"],"model":[600,700,800,900,1000],"pass":true,"src":"n-alkanes elute in carbon-number order"},{"phase":"Squalane (nonpolar)","T":100,"order":["Benzene","Toluene","Ethylbenzene","p-Xylene","o-Xylene"],"model":[672,779,868,878,903],"pass":true,"src":"BTEX on a nonpolar column"},{"phase":"Squalane (nonpolar)","T":100,"order":["Methanol","Ethanol","1-Propanol","1-Butanol"],"model":[271,423,515,614],"pass":true,"src":"alcohol homologs"}],"trends":[{"label":"Hotter oven: decane is retained less at 120 C than at 80 C","before":6.44,"after":1.4,"pass":true},{"label":"Polar PEG column holds ethanol back more than nonpolar squalane (higher retention index)","before":423,"after":846,"pass":true},{"label":"Polar PEG column holds benzene back more than squalane (pi electrons accept H-bonds)","before":672,"after":955,"pass":true}],"summary":{"values":"8 / 10","orders":"3 / 3","trends":"3 / 3","meanAbsErr":32}},"hplc":{"values":[{"compound":"Benzene","id":"benzene","ref":2.21,"model":1.71,"err":-0.22,"pass":true},{"compound":"Naphthalene","id":"naphthalene","ref":2.83,"model":2.56,"err":-0.09,"pass":true},{"compound":"Anthracene","id":"anthracene","ref":3.34,"model":3.4,"err":0.02,"pass":true},{"compound":"Caffeine","id":"caffeine","ref":3.48,"model":2.7,"err":-0.23,"pass":true},{"compound":"Acetaminophen","id":"acetaminophen","ref":3.07,"model":2.47,"err":-0.2,"pass":true}],"orders":[{"solvent":"Water : Methanol : Acetic acid 70:30:0.5","order":["Acetaminophen","Caffeine","Aspirin","Salicylic acid"],"model":[1.03,1.19,4.31,4.94],"pass":true,"src":"analgesic tablet assay (C18, acidified water-methanol)"},{"solvent":"Water : Methanol 30:70","order":["Benzene","Naphthalene","Anthracene"],"model":[1.97,8.83,45.25],"pass":true,"src":"PAHs elute by size"}],"trends":[{"label":"More methanol (50% to 70%) lowers naphthalene retention","before":28.74,"after":8.83,"pass":true},{"label":"Acetonitrile is a stronger solvent than methanol: naphthalene, 50% vs 50%","before":28.74,"after":18.95,"pass":true},{"label":"Acetonitrile is a stronger solvent than methanol: caffeine, 30% vs 30%","before":1.24,"after":2.69,"pass":false},{"label":"Without acid in the water, aspirin ionizes and is retained less","before":4.31,"after":0.17,"pass":true}],"summary":{"values":"5 / 5","orders":"2 / 2","trends":"3 / 4"}}};
 </script>
 <script>
 /* Chromatography experiments. Each one only picks the starting setup; every result is calculated. */
@@ -682,9 +1013,434 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
       lanes: [L('Spinach extract', ['betacarotene', 'pheophytina', 'chla', 'chlb', 'lutein'], 1.5)],
       gradient: [{ parts: { hexane: 100 }, mL: 40 }, { parts: { hexane: 90, acetone: 10 }, mL: 60 }, { parts: { hexane: 70, acetone: 30 }, mL: 80 }],
       intro: 'The classic step gradient: hexane, then 9:1, then 7:3 hexane : acetone.',
-      ask: ['Design a gradient that collects chlorophyll a and b in separate tubes.'] }
+      ask: ['Design a gradient that collects chlorophyll a and b in separate tubes.'] },
+
+    // ---------- instrumental: GC ----------
+    { id: 'gc-btex', group: 'Gas chromatography (GC)', name: 'GC: gasoline aromatics (BTEX)', technique: 'gc', phase: 'c18', levels: 'all',
+      inst: { phase: 'squalane', L: 30, dc: 0.25, df: 0.25, u: 35, carrier: 'He', prog: { T0: 40, hold: 2, rate: 10, Tf: 150, holdF: 2 },
+        comps: [['hexane', 0.6], ['benzene', 1], ['heptane', 0.6], ['toluene', 1], ['octane', 0.6], ['ethylbenzene', 1], ['pxylene', 1], ['oxylene', 1], ['nonane', 0.6]].map(([id, amt]) => ({ id, amt })) },
+      intro: 'Benzene, toluene, ethylbenzene and xylenes (BTEX) in a gasoline-like mix, on a nonpolar column with the oven heating from 40 to 150 °C.',
+      ask: ['On a nonpolar column, which property decides the order? Check the boiling points on the Molecule tab.', 'Turn the ramp off (isothermal). Why do the late peaks get wide and short?'] },
+    { id: 'gc-alcohol', group: 'Gas chromatography (GC)', name: 'GC: blood-alcohol test', technique: 'gc', phase: 'c18', levels: 'all',
+      inst: { phase: 'peg', L: 30, dc: 0.32, df: 0.5, u: 35, carrier: 'He', prog: { T0: 50, hold: 6, rate: 0, Tf: 50, holdF: 0 },
+        comps: [['methanol', 0.3], ['acetone', 0.3], ['ethanol', 1], ['ipa', 0.3], ['propanol', 1]].map(([id, amt]) => ({ id, amt })) },
+      intro: 'Forensic labs measure ethanol in blood by GC, with 1-propanol added as an internal standard. They must also separate methanol, acetone and isopropanol.',
+      ask: ['Why does an internal standard make the measurement more reliable than the ethanol peak alone?', 'Switch to the nonpolar column. Which pair now overlaps, and why?'] },
+    { id: 'gc-polarity', group: 'Gas chromatography (GC)', name: 'GC: same mixture, two columns', technique: 'gc', phase: 'c18', levels: 'investigate',
+      inst: { phase: 'squalane', L: 30, dc: 0.25, df: 0.25, u: 35, carrier: 'He', prog: { T0: 40, hold: 1, rate: 8, Tf: 140, holdF: 1 },
+        comps: [['heptane', 0.6], ['ethanol', 1], ['benzene', 1], ['butanol', 1], ['octane', 0.6], ['pentanone', 1], ['toluene', 1]].map(([id, amt]) => ({ id, amt })) },
+      intro: 'Run this mixture on nonpolar squalane, then switch to polar PEG. Watch the alcohols jump past the alkanes.',
+      ask: ['Which compounds move later on PEG? What do they have in common?', 'Use the Why? tab: which term changes between the two columns?'] },
+    { id: 'gc-fruit', group: 'Gas chromatography (GC)', name: 'GC: fruit flavors and citrus', technique: 'gc', phase: 'c18', levels: 'all',
+      inst: { phase: 'peg', L: 30, dc: 0.25, df: 0.25, u: 35, carrier: 'He', prog: { T0: 50, hold: 1, rate: 10, Tf: 200, holdF: 2 },
+        comps: [['etoac', 1], ['ethylbutanoate', 1], ['isoamylacetate', 1], ['limonene', 1], ['menthol', 1]].map(([id, amt]) => ({ id, amt })) },
+      intro: 'Esters behind pineapple and banana flavor, limonene from orange peel and menthol from mint, on a polar WAX-type column.',
+      ask: ['Limonene boils lower than menthol. Why is the gap between them so large on a polar column?'] },
+    { id: 'gc-kovats', group: 'Gas chromatography (GC)', name: 'GC: Kovats retention index (McReynolds probes)', technique: 'gc', phase: 'c18', levels: 'research',
+      inst: { phase: 'squalane', L: 30, dc: 0.53, df: 3.0, u: 35, carrier: 'He', prog: { T0: 120, hold: 10, rate: 0, Tf: 120, holdF: 0 },
+        comps: [['pentane', 0.4], ['hexane', 0.4], ['heptane', 0.4], ['octane', 0.4], ['nonane', 0.4], ['benzene', 1], ['butanol', 1], ['pentanone', 1], ['nitropropane', 1], ['pyridine', 1]].map(([id, amt]) => ({ id, amt })) },
+      intro: 'The five McReynolds probe compounds bracketed by n-alkanes at 120 °C. The retention index places each peak on the alkane scale (heptane = 700).',
+      ask: ['Find each probe\'s retention index on squalane, then on PEG. The differences are the column\'s McReynolds constants.', 'Compare with the published values in Model accuracy.'] },
+
+    // ---------- instrumental: HPLC ----------
+    { id: 'hplc-analgesics', group: 'HPLC', name: 'HPLC: what is in Excedrin?', technique: 'hplc', phase: 'c18', levels: 'all',
+      inst: { L: 150, dc: 4.6, dp: 5, flow: 1.0, solvB: 'methanol', acid: true, prog: [{ t: 0, B: 30 }],
+        comps: [['acetaminophen', 1], ['caffeine', 0.5], ['aspirin', 1]].map(([id, amt]) => ({ id, amt })) },
+      intro: 'The standard tablet assay: a C18 column, acidified water-methanol, UV detection at 254 nm.',
+      ask: ['Acetaminophen comes out first on C18 but runs lower than caffeine on a silica TLC plate. Why are the two techniques opposite?', 'Raise the methanol. What happens to the run time and to the separation?'] },
+    { id: 'hplc-acid', group: 'HPLC', name: 'HPLC: why acidify the water?', technique: 'hplc', phase: 'c18', levels: 'investigate',
+      inst: { L: 150, dc: 4.6, dp: 5, flow: 1.0, solvB: 'methanol', acid: true, prog: [{ t: 0, B: 40 }],
+        comps: [['aspirin', 1], ['salicylicacid', 1], ['benzoicacid', 1], ['acetophenone', 1]].map(([id, amt]) => ({ id, amt })) },
+      intro: 'Three carboxylic acids and a neutral ketone. Turn the acid off and watch which peaks move.',
+      ask: ['Why does acetophenone stay put when the acid is removed?', 'Use pKa values to explain why the acids lose retention.'] },
+    { id: 'hplc-gradient', group: 'HPLC', name: 'HPLC: isocratic vs gradient', technique: 'hplc', phase: 'c18', levels: 'research',
+      inst: { L: 150, dc: 4.6, dp: 5, flow: 1.0, solvB: 'mecn', acid: false, prog: [{ t: 0, B: 30 }, { t: 15, B: 100 }],
+        comps: [['caffeine', 1], ['acetophenone', 1], ['benzene', 1], ['naphthalene', 1], ['biphenyl', 1], ['anthracene', 1]].map(([id, amt]) => ({ id, amt })) },
+      intro: 'Polar and very nonpolar compounds in one run. A gradient from 30% to 100% acetonitrile gets them all out with sharp peaks.',
+      ask: ['Switch to isocratic 30% acetonitrile. How long until anthracene comes out?', 'Find an isocratic mix that elutes everything in 15 minutes. What do the early peaks look like?'] },
+    { id: 'hplc-tlc', group: 'HPLC', name: 'HPLC vs C18 TLC plate', technique: 'hplc', phase: 'c18', levels: 'investigate',
+      inst: { L: 150, dc: 4.6, dp: 5, flow: 1.0, solvB: 'methanol', acid: false, prog: [{ t: 0, B: 80 }],
+        comps: [['caffeine', 1], ['acetophenone', 1], ['naphthalene', 1], ['anthracene', 1]].map(([id, amt]) => ({ id, amt })) },
+      intro: 'The same four compounds as the C18 TLC check in Model accuracy, now on a C18 column with methanol : water 4:1.',
+      ask: ['The highest Rf on the C18 plate comes out first here. Why? (Rf = 1/(1 + k) and t = t0(1 + k).)'] }
   ];
 })(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+/* Chem Lab Playground - label placement for chromatograms and plates.
+ * Puts each label as close above its peak as possible without touching another label or the trace.
+ * Labels that cannot sit near their peak move up into free space and get a thin leader line. */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  // items: [{x, y, text, color, sub}] in canvas px (x = peak position, y = peak apex)
+  // opts: {top, left, right, font, subFont, traceTop(x0, x1) -> smallest y of any drawn trace in [x0, x1]}
+  CLP.placeLabels = function (ctx, items, opts) {
+    const font = opts.font || '600 12px Segoe UI, system-ui, sans-serif', subFont = opts.subFont || '11px Segoe UI, system-ui, sans-serif';
+    const lh = 14, pad = 3, placed = [];
+    const traceTop = opts.traceTop || (() => Infinity);
+    const hit = (b) => placed.some(p => b.x0 < p.x1 + 4 && b.x1 > p.x0 - 4 && b.y0 < p.y1 + 2 && b.y1 > p.y0 - 2);
+    const sorted = items.slice().sort((a, b) => a.y - b.y); // tallest peaks first get the spot right above them
+    for (const it of sorted) {
+      ctx.font = font; let w = ctx.measureText(it.text).width;
+      if (it.sub) { ctx.font = subFont; w = Math.max(w, ctx.measureText(it.sub).width); }
+      const h = it.sub ? lh * 2 : lh;
+      let best = null;
+      // try positions straight above the apex, then nudged left/right, rising until the top margin
+      for (let dy = 6; !best && it.y - dy - h >= opts.top; dy += 4) {
+        for (const dx of [0, -0.5, 0.5, -1, 1]) {
+          let x0 = it.x - w / 2 + dx * (w / 2 + 6); x0 = Math.max(opts.left, Math.min(opts.right - w, x0));
+          const b = { x0: x0 - pad, x1: x0 + w + pad, y0: it.y - dy - h, y1: it.y - dy };
+          if (hit(b)) continue;
+          if (traceTop(b.x0, b.x1) < b.y1 + 2) continue;
+          best = b; break;
+        }
+      }
+      if (!best) { // fall back: highest free row anywhere near the peak
+        for (let row = 0; !best && row < 12; row++) for (const dx of [0, -1, 1, -2, 2, -3, 3]) {
+          let x0 = it.x - w / 2 + dx * (w * 0.6 + 8); x0 = Math.max(opts.left, Math.min(opts.right - w, x0));
+          const b = { x0: x0 - pad, x1: x0 + w + pad, y0: opts.top + row * (h + 2), y1: opts.top + row * (h + 2) + h };
+          if (!hit(b)) { best = b; break; }
+        }
+      }
+      if (!best) continue;
+      best.it = it; placed.push(best);
+    }
+    for (const b of placed) {
+      const it = b.it, cxm = (b.x0 + b.x1) / 2;
+      const far = Math.abs(cxm - it.x) > (b.x1 - b.x0) / 2 || it.y - b.y1 > 16;
+      if (far) { ctx.strokeStyle = 'rgba(80,80,80,0.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(Math.max(b.x0 + 2, Math.min(b.x1 - 2, it.x)), b.y1 + 1); ctx.lineTo(it.x, it.y - 3); ctx.stroke(); }
+      ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+      const tx = cxm; let ty = b.y0 + 11;
+      for (const [txt, f, col] of [[it.text, font, it.color || '#1d2430'], it.sub ? [it.sub, subFont, '#666'] : null].filter(Boolean)) {
+        ctx.font = f; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.strokeText(txt, tx, ty);
+        ctx.fillStyle = col; ctx.fillText(txt, tx, ty); ty += lh;
+      }
+    }
+    return placed;
+  };
+  // helper: build a traceTop function from sampled points [[x, y], ...] sorted by x
+  CLP.traceTopFrom = function (pts) {
+    return function (x0, x1) {
+      let m = Infinity; let lo = 0, hi = pts.length - 1;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (pts[mid][0] < x0) lo = mid + 1; else hi = mid; }
+      for (let i = Math.max(0, lo - 1); i < pts.length && pts[i][0] <= x1 + 1; i++) if (pts[i][1] < m) m = pts[i][1];
+      return m;
+    };
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+/* Chem Lab Playground - GC and HPLC instruments for the chromatography app.
+ * Every number comes from core/instrumental-model.js (CLP.gcRun, CLP.hplcRun). This file only draws and wires controls. */
+(function () {
+  'use strict';
+  const C = window.CLP, MOL = C.MOLECULES, VOL = C.VOLATILES;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const fmt = (x, d) => (x == null || isNaN(x)) ? '' : (+x).toFixed(d == null ? 2 : d);
+  const LEVEL = { explore: 0, investigate: 1, research: 2 };
+  const PAL = ['#0f6e6e', '#c2571a', '#5b3fa0', '#2f8f5b', '#b8326a', '#2a64b8', '#9a7a12', '#6b6b6b', '#d4372c', '#138a9e', '#7a4f2a', '#4b8f1a'];
+
+  let run = null, key = '';
+  const isGC = (st) => st.tech === 'gc';
+  const nameOf = (id) => VOL[id] ? VOL[id].name : MOL[id] ? MOL[id].name : id;
+
+  const I = window.CLP_INST = {};
+  I.defaults = function (tech) {
+    if (tech === 'gc') return { phase: 'squalane', L: 30, dc: 0.25, df: 0.25, u: 35, carrier: 'He', prog: { T0: 40, hold: 2, rate: 10, Tf: 150, holdF: 2 }, comps: ['hexane', 'heptane', 'octane', 'benzene', 'toluene', 'ethanol'].map(id => ({ id, amt: 1 })) };
+    return { L: 150, dc: 4.6, dp: 5, flow: 1.0, solvB: 'methanol', acid: true, prog: [{ t: 0, B: 30 }], comps: ['acetaminophen', 'caffeine', 'aspirin'].map(id => ({ id, amt: 1 })) };
+  };
+  I.compute = function (st) {
+    const k = st.tech + JSON.stringify(st.inst);
+    if (k === key && run) return run;
+    key = k;
+    const m = st.inst;
+    run = isGC(st) ? C.gcRun(Object.assign({}, m, { tMax: C.gcProgramEnd(m.prog) })) : C.hplcRun(Object.assign({}, m, { tMax: Math.max(m.prog[m.prog.length - 1].t + 3, m.tEnd || 12) }));
+    run.peaks.forEach((p, i) => { p.color = (MOL[p.id] && MOL[p.id].color) || PAL[i % PAL.length]; p.idx = i; });
+    C.resolutions(run.peaks);
+    // duration: the method end, or a little past the last peak that elutes before 60 min
+    const last = Math.max(0, ...run.peaks.filter(p => p.eluted && p.tR < 90).map(p => p.tR + 4 * p.sigma));
+    run.dur = Math.max(run.tEnd, Math.min(90, last * 1.05));
+    return run;
+  };
+  I.duration = (st) => I.compute(st).dur;
+  I.phaseName = (st) => isGC(st) ? C.GC_PHASES[st.inst.phase].name : 'C18 column';
+  I.mobileLabel = (st) => isGC(st) ? 'carrier gas: ' + C.GC_CARRIER[st.inst.carrier].name : C.mobileLabel(C.hplcParts(st.inst.prog[0].B / 100, st.inst.solvB, st.inst.acid));
+  I.hplcMob = (st) => C.mobilePhase(C.hplcParts(st.inst.prog[0].B / 100, st.inst.solvB, st.inst.acid), 0);
+  I.label = function (st, id) {
+    if (st.teacher.hideNames) { const i = st.inst.comps.findIndex(c => c.id === id); return 'Compound ' + String.fromCharCode(65 + Math.max(0, i)); }
+    return nameOf(id);
+  };
+  // for the molecular zoom bubble: fraction of time moving = 1 / (1 + k) at the moment it elutes
+  I.mol = function (st, id) { const p = I.compute(st).peaks.find(q => q.id === id); return { name: I.label(st, id), color: p ? p.color : '#0f6e6e', hba: 1 }; };
+  I.ret = function (st, id) {
+    const p = I.compute(st).peaks.find(q => q.id === id); const k = p && p.k != null ? p.k : 1;
+    const top = isGC(st) ? { key: 'E', v: 1 } : (MOL[id] ? C.retention(MOL[id], 'c18', C.mobilePhase(C.hplcParts(p ? p.B : 0.5, st.inst.solvB, st.inst.acid), 0)).terms.filter(t => t.v > 0 && t.key !== 'c').sort((a, b) => b.v - a.v)[0] : null);
+    return { k, rf: 1 / (1 + k), terms: top ? [top] : [] };
+  };
+
+  // ---------------- controls ----------------
+  I.build = function (st, api) {
+    const m = st.inst, lv = LEVEL[st.mode], el = $('instSec');
+    let h = '';
+    if (isGC(st)) {
+      const ph = C.GC_PHASES[m.phase];
+      h += `<label class="lbl">GC column</label><select id="iPhase">${Object.values(C.GC_PHASES).map(p => `<option value="${p.id}" ${p.id === m.phase ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+        <p class="hint">${esc(ph.note)} ${esc(ph.like)}${m.phase === 'peg' ? ' <b>Less accurate:</b> see Model accuracy.' : ''}</p>`;
+      h += `<label class="lbl">Oven temperature</label>`;
+      if (lv === 0) {
+        h += `<div class="row"><span>Start</span><input type="range" id="iT0" min="30" max="140" step="5" value="${m.prog.T0}"><b>${m.prog.T0} °C</b></div>
+          <div class="row"><span>Ramp</span><input type="range" id="iRate" min="0" max="30" step="1" value="${m.prog.rate}"><b>${m.prog.rate ? m.prog.rate + ' °C/min' : 'off (isothermal)'}</b></div>`;
+      } else {
+        h += `<div class="row"><span>Start</span><input type="range" id="iT0" min="30" max="200" step="5" value="${m.prog.T0}"><b>${m.prog.T0} °C</b></div>
+          <div class="row"><span>Hold</span><input type="range" id="iHold" min="0" max="10" step="0.5" value="${m.prog.hold}"><b>${m.prog.hold} min</b></div>
+          <div class="row"><span>Ramp</span><input type="range" id="iRate" min="0" max="40" step="1" value="${m.prog.rate}"><b>${m.prog.rate ? m.prog.rate + ' °C/min' : 'isothermal'}</b></div>
+          <div class="row"><span>Final</span><input type="range" id="iTf" min="50" max="260" step="5" value="${m.prog.Tf}"><b>${m.prog.Tf} °C</b></div>
+          <div class="row"><span>Final hold</span><input type="range" id="iHoldF" min="0" max="20" step="1" value="${m.prog.holdF}"><b>${m.prog.holdF} min</b></div>`;
+      }
+      if (Math.max(m.prog.T0, m.prog.rate ? m.prog.Tf : 0) > ph.Tmax) h += `<p class="note">Above this column's limit (${ph.Tmax} °C), the liquid phase bleeds and evaporates. A real column would be damaged.</p>`;
+      if (lv >= 2) {
+        h += `<label class="lbl">Column and carrier gas</label>
+          <div class="row"><span>Length</span><input type="range" id="iL" min="5" max="60" step="5" value="${m.L}"><b>${m.L} m</b></div>
+          <div class="row"><span>Inner diameter</span><select id="iDc">${[0.10, 0.18, 0.25, 0.32, 0.53].map(v => `<option ${v === m.dc ? 'selected' : ''}>${v.toFixed(2)}</option>`).join('')}</select><b>mm</b></div>
+          <div class="row"><span>Film</span><select id="iDf">${[0.1, 0.25, 0.5, 1.0, 3.0].map(v => `<option ${v === m.df ? 'selected' : ''}>${v}</option>`).join('')}</select><b>µm</b></div>
+          <div class="row"><span>Gas</span><select id="iGas">${Object.keys(C.GC_CARRIER).map(g => `<option value="${g}" ${g === m.carrier ? 'selected' : ''}>${C.GC_CARRIER[g].name}</option>`).join('')}</select></div>
+          <div class="row"><span>Linear velocity</span><input type="range" id="iU" min="10" max="80" step="1" value="${m.u}"><b>${m.u} cm/s</b></div>`;
+      }
+    } else {
+      h += `<label class="lbl">HPLC column</label><p class="hint">C18 reversed phase (the same model as the C18 TLC plate). Detector: UV 254 nm.</p>`;
+      if (lv >= 2) h += `<div class="row"><span>Length</span><select id="iL">${[50, 100, 150, 250].map(v => `<option ${v === m.L ? 'selected' : ''}>${v}</option>`).join('')}</select><b>mm</b></div>
+        <div class="row"><span>Particles</span><select id="iDp">${[1.7, 3, 5, 10].map(v => `<option ${v === m.dp ? 'selected' : ''}>${v}</option>`).join('')}</select><b>µm</b></div>`;
+      h += `<label class="lbl">Mobile phase</label>
+        <div class="row"><span>Water and</span><select id="iSolvB" ${lv === 0 ? 'disabled' : ''}><option value="methanol" ${m.solvB === 'methanol' ? 'selected' : ''}>methanol</option><option value="mecn" ${m.solvB === 'mecn' ? 'selected' : ''}>acetonitrile</option></select></div>
+        ${lv >= 1 ? `<label class="chk"><input type="checkbox" id="iAcid" ${m.acid ? 'checked' : ''}> Acidify the water (keeps acids neutral, pH ≈ 3)</label>` : ''}`;
+      const grad = m.prog.length > 1;
+      if (lv >= 1) h += `<div class="seg" id="iMode"><button data-g="0" class="${grad ? '' : 'on'}">Isocratic</button><button data-g="1" class="${grad ? 'on' : ''}">Gradient</button></div>`;
+      if (!grad) h += `<div class="row"><span>${m.solvB === 'mecn' ? 'Acetonitrile' : 'Methanol'}</span><input type="range" id="iB" min="0" max="100" step="5" value="${m.prog[0].B}"><b>${m.prog[0].B}%</b></div>`;
+      else h += `<div class="row"><span>Start</span><input type="range" id="iB0" min="0" max="100" step="5" value="${m.prog[0].B}"><b>${m.prog[0].B}%</b></div>
+        <div class="row"><span>End</span><input type="range" id="iB1" min="0" max="100" step="5" value="${m.prog[m.prog.length - 1].B}"><b>${m.prog[m.prog.length - 1].B}%</b></div>
+        <div class="row"><span>Over</span><input type="range" id="iTg" min="2" max="40" step="1" value="${m.prog[m.prog.length - 1].t}"><b>${m.prog[m.prog.length - 1].t} min</b></div>`;
+      if (lv >= 1) h += `<div class="row"><span>Flow</span><input type="range" id="iFlow" min="0.2" max="3" step="0.1" value="${m.flow}"><b>${fmt(m.flow, 1)} mL/min</b></div>`;
+    }
+    // samples
+    const pool = isGC(st) ? Object.keys(VOL).map(id => [id, VOL[id].name]) : Object.values(MOL).filter(x => lv >= 2 || !x.ionic).map(x => [x.id, x.name]);
+    pool.sort((a, b) => a[1].localeCompare(b[1]));
+    h += `<label class="lbl">Sample (injected mixture)</label><div class="chips">${m.comps.map(c => `<span class="chip"><i style="background:${(run && (run.peaks.find(p => p.id === c.id) || {}).color) || '#fff'}"></i>${esc(I.label(st, c.id))}${lv >= 1 && !st.teacher.hideNames ? `<button data-irm="${c.id}">×</button>` : ''}</span>`).join('')}</div>`;
+    if (lv >= 1 && !st.teacher.hideNames) h += `<select id="iAdd"><option value="">+ add compound…</option>${pool.filter(p => !m.comps.some(c => c.id === p[0])).map(p => `<option value="${p[0]}">${esc(p[1])}</option>`).join('')}</select>`;
+    if (isGC(st) && lv >= 1) h += `<button class="small" id="iLadder">+ alkane ladder (for retention indices)</button>`;
+    el.innerHTML = h;
+
+    const set = (fn) => (e) => { fn(e.target); api.changed(); };
+    const on = (id, ev, fn) => { const x = $(id); if (x) x[ev] = set(fn); };
+    const num = (t) => +t.value;
+    if (isGC(st)) {
+      on('iPhase', 'onchange', t => m.phase = t.value);
+      on('iT0', 'oninput', t => { m.prog.T0 = num(t); if (m.prog.Tf < m.prog.T0) m.prog.Tf = m.prog.T0; });
+      on('iHold', 'oninput', t => m.prog.hold = num(t));
+      on('iRate', 'oninput', t => m.prog.rate = num(t));
+      on('iTf', 'oninput', t => m.prog.Tf = Math.max(num(t), m.prog.T0));
+      on('iHoldF', 'oninput', t => m.prog.holdF = num(t));
+      on('iL', 'oninput', t => m.L = num(t));
+      on('iDc', 'onchange', t => m.dc = num(t));
+      on('iDf', 'onchange', t => m.df = num(t));
+      on('iGas', 'onchange', t => m.carrier = t.value);
+      on('iU', 'oninput', t => m.u = num(t));
+      const lad = $('iLadder'); if (lad) lad.onclick = () => { for (const a of ['hexane', 'heptane', 'octane', 'nonane', 'decane', 'undecane', 'dodecane']) if (!m.comps.some(c => c.id === a)) m.comps.push({ id: a, amt: 0.5 }); api.changed(true); };
+    } else {
+      on('iL', 'onchange', t => m.L = num(t));
+      on('iDp', 'onchange', t => m.dp = num(t));
+      on('iSolvB', 'onchange', t => m.solvB = t.value);
+      on('iAcid', 'onchange', t => m.acid = t.checked);
+      on('iB', 'oninput', t => m.prog = [{ t: 0, B: num(t) }]);
+      on('iB0', 'oninput', t => m.prog[0].B = num(t));
+      on('iB1', 'oninput', t => m.prog[m.prog.length - 1].B = num(t));
+      on('iTg', 'oninput', t => m.prog[m.prog.length - 1].t = num(t));
+      on('iFlow', 'oninput', t => m.flow = num(t));
+      document.querySelectorAll('#iMode button').forEach(b => b.onclick = () => { const B = m.prog[0].B; m.prog = b.dataset.g === '1' ? [{ t: 0, B: Math.min(B, 40) }, { t: 15, B: 100 }] : [{ t: 0, B }]; api.changed(true); });
+    }
+    el.querySelectorAll('[data-irm]').forEach(b => b.onclick = () => { m.comps = m.comps.filter(c => c.id !== b.dataset.irm); api.changed(true); });
+    const add = $('iAdd'); if (add) add.onchange = () => { if (add.value) { m.comps.push({ id: add.value, amt: 1 }); api.changed(true); } };
+    // live labels on sliders without rebuilding the whole panel
+    el.querySelectorAll('input[type=range]').forEach(r => r.addEventListener('input', () => { if (r.nextElementSibling) r.nextElementSibling.textContent = liveLabel(r.id, +r.value); }));
+  };
+  function liveLabel(id, v) {
+    return { iT0: v + ' °C', iTf: v + ' °C', iHold: v + ' min', iHoldF: v + ' min', iRate: v ? v + ' °C/min' : 'isothermal', iL: v + ' m', iU: v + ' cm/s', iB: v + '%', iB0: v + '%', iB1: v + '%', iTg: v + ' min', iFlow: fmt(v, 1) + ' mL/min' }[id] || v;
+  }
+
+  // ---------------- drawing ----------------
+  function signal(r, t, st) {
+    let y = 0;
+    for (const p of r.peaks) {
+      if (!p.eluted || !p.sigma) continue;
+      const s = p.sigma, d = t - p.tR;
+      if (Math.abs(d) > 12 * s + (p.tail || 0) * 20 * s) continue;
+      let g = Math.exp(-d * d / (2 * s * s));
+      if (p.tail && d > 0) g = Math.exp(-d * d / (2 * s * s * (1 + p.tail * 4) * (1 + p.tail * 4))) / (1 + p.tail * 4) * (1 + p.tail * 4) * 0.75;
+      y += p.area * g / (s * Math.sqrt(2 * Math.PI));
+    }
+    if (st.teacher.noise) { const r2 = Math.sin(t * 9301 + 49297) * 233280; y += (r2 - Math.floor(r2) - 0.5) * st.teacher.noise * 400; }
+    return y;
+  }
+  I.draw = function (cv, st, sizeCanvas) {
+    const r = I.compute(st), gc = isGC(st);
+    const wrap = cv.parentElement; const W = Math.max(380, wrap.clientWidth - 20), H = Math.max(500, wrap.clientHeight - 20);
+    const cx = sizeCanvas(cv, W, H);
+    cx.clearRect(0, 0, W, H);
+    const t = st.it || 0, dur = r.dur;
+    // --- column schematic with moving bands ---
+    const colY = 54, colX0 = 70, colX1 = W - 40;
+    cx.fillStyle = '#1d2430'; cx.font = 'bold 15px Segoe UI'; cx.textAlign = 'left';
+    cx.fillText(gc ? 'Inside the column (' + st.inst.L + ' m, ' + C.GC_PHASES[st.inst.phase].short + ')' : 'Inside the column (' + st.inst.L + ' mm C18)', colX0, 22);
+    cx.fillStyle = gc ? '#e8e2d0' : '#e9e4cf'; cx.strokeStyle = '#9aa'; cx.lineWidth = 1.5;
+    cx.beginPath(); cx.roundRect ? cx.roundRect(colX0, colY - 14, colX1 - colX0, 28, 14) : cx.rect(colX0, colY - 14, colX1 - colX0, 28); cx.fill(); cx.stroke();
+    cx.fillStyle = '#555'; cx.font = '13px Segoe UI'; cx.fillText('injector', 10, colY + 4); cx.textAlign = 'right'; cx.fillText(gc ? 'FID' : 'UV', W - 6, colY + 4);
+    for (const p of r.peaks) {
+      if (!p.traj) continue;
+      let z = 0; for (const q of p.traj) { if (q[0] <= t) z = q[1]; else break; }
+      if (t <= 0 || z >= 1) continue;
+      const x = colX0 + z * (colX1 - colX0), w = Math.max(3, 4 * p.sigma / Math.max(1e-6, p.tR) * (colX1 - colX0) * Math.sqrt(Math.max(z, 0.02)));
+      cx.fillStyle = p.color; cx.globalAlpha = 0.75; cx.fillRect(x - w / 2, colY - 10, w, 20); cx.globalAlpha = 1;
+    }
+    // --- chromatogram ---
+    const L = 64, Rr = W - 58, T = 118, B = H - 64;
+    const tmax = dur;
+    const X = (tt) => L + (tt / tmax) * (Rr - L);
+    I.xToT = (x) => (x - L) / (Rr - L) * tmax;
+    // sample times: a uniform grid plus dense points across every peak, so narrow GC peaks keep their true height
+    const ts = []; const n = 1200; for (let i = 0; i <= n; i++) ts.push(i / n * tmax);
+    for (const p of r.peaks) if (p.eluted && p.sigma && p.tR < tmax) for (let j = -5; j <= 5 + 20 * (p.tail || 0); j += 0.25) { const tt = p.tR + j * p.sigma; if (tt > 0 && tt < tmax) ts.push(tt); }
+    ts.sort((a, b) => a - b);
+    let ymax = 1e-9; const ys = ts.map(tt => { const y = signal(r, tt, st); if (y > ymax) ymax = y; return y; });
+    ymax *= 1.12;
+    const Y = (y) => B - (y / ymax) * (B - T);
+    cx.strokeStyle = '#cfc8b8'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(L, T); cx.lineTo(L, B); cx.lineTo(Rr, B); cx.stroke();
+    cx.fillStyle = '#555'; cx.font = '13px Segoe UI'; cx.textAlign = 'center';
+    const stepT = tmax > 40 ? 10 : tmax > 15 ? 5 : tmax > 6 ? 2 : 1;
+    for (let tt = 0; tt <= tmax + 1e-9; tt += stepT) { cx.fillText(fmt(tt, 0), X(tt), B + 18); cx.strokeStyle = '#eee8dc'; cx.beginPath(); cx.moveTo(X(tt), T); cx.lineTo(X(tt), B); cx.stroke(); }
+    cx.fillText('time (min)', (L + Rr) / 2, B + 38);
+    cx.save(); cx.translate(18, (T + B) / 2); cx.rotate(-Math.PI / 2); cx.fillText(gc ? 'FID signal' : 'UV absorbance (254 nm)', 0, 0); cx.restore();
+    // oven / %B program
+    cx.setLineDash([5, 4]); cx.strokeStyle = gc ? '#c2571a' : '#2a64b8'; cx.lineWidth = 1.5; cx.beginPath();
+    const progAt = (tt) => gc ? C.gcTemp(st.inst.prog, tt) : 100 * C.hplcB(st.inst.prog, tt);
+    const pmax = gc ? Math.max(st.inst.prog.Tf, st.inst.prog.T0) * 1.1 : 100, pmin = 0;
+    for (let i = 0; i <= 200; i++) { const tt = i / 200 * tmax; const yy = B - (progAt(tt) - pmin) / (pmax - pmin) * (B - T); i ? cx.lineTo(X(tt), yy) : cx.moveTo(X(tt), yy); }
+    cx.stroke(); cx.setLineDash([]);
+    cx.fillStyle = gc ? '#c2571a' : '#2a64b8'; cx.font = '11px Segoe UI'; cx.textAlign = 'left';
+    for (const fr of [0, 0.5, 1]) { const v = pmin + fr * (pmax - pmin); cx.fillText(fmt(v, 0) + (gc ? ' °C' : '%'), Rr + 6, B - fr * (B - T) + 4); }
+    cx.font = '12px Segoe UI';
+    cx.textAlign = 'right'; cx.fillText((gc ? 'oven temperature (dashed): ' + fmt(progAt(t), 0) + ' °C now' : '% ' + (st.inst.solvB === 'mecn' ? 'acetonitrile' : 'methanol') + ' (dashed): ' + fmt(progAt(t), 0) + '% now'), Rr, T - 10);
+    cx.textAlign = 'left'; cx.fillStyle = '#555'; cx.fillText(gc ? 'Detector signal' : 'Detector signal', L, T - 10);
+    // trace up to t
+    cx.strokeStyle = '#1d2430'; cx.lineWidth = 1.6; cx.beginPath();
+    for (let i = 0; i < ts.length && ts[i] <= t; i++) { const xx = X(ts[i]), yy = Y(ys[i]); i ? cx.lineTo(xx, yy) : cx.moveTo(xx, yy); }
+    cx.stroke();
+    // dead time marker
+    const tdead = gc ? r.tM : r.t0;
+    if (t >= tdead) { cx.strokeStyle = '#999'; cx.setLineDash([2, 3]); cx.beginPath(); cx.moveTo(X(tdead), B); cx.lineTo(X(tdead), B - 40); cx.stroke(); cx.setLineDash([]); cx.textAlign = 'center'; cx.font = '11px Segoe UI'; cx.lineWidth = 4; cx.strokeStyle = 'rgba(255,255,255,0.9)'; const tl = 'dead time ' + fmt(tdead, 2); cx.strokeText(tl, X(tdead), B - 44); cx.fillStyle = '#888'; cx.fillText(tl, X(tdead), B - 44); }
+    // peak labels: placed so they never sit on the trace or on each other
+    const shown = r.peaks.filter(p => p.eluted && p.tR <= t && p.tR <= tmax);
+    const pts = []; for (let i = 0; i < ts.length && ts[i] <= t; i++) pts.push([X(ts[i]), Y(ys[i])]);
+    C.placeLabels(cx, shown.map(p => ({ x: X(p.tR), y: Y(signal(r, p.tR, st)), text: I.label(st, p.id), sub: st.mode !== 'explore' ? fmt(p.tR, 2) + ' min' : null, color: p.color })),
+      { top: T + 2, left: L + 2, right: Rr - 2, traceTop: C.traceTopFrom(pts) });
+    const notOut = r.peaks.filter(p => !p.eluted || p.tR > tmax);
+    if (notOut.length && t >= dur * 0.999) { cx.fillStyle = '#b33'; cx.textAlign = 'right'; cx.font = '12px Segoe UI'; cx.fillText('Still in the column: ' + notOut.map(p => p.noParams ? I.label(st, p.id) + ' (no published UNIFAC parameters)' : I.label(st, p.id)).join(', '), Rr, H - 10); }
+    cx.fillStyle = '#555'; cx.textAlign = 'left'; cx.font = '12px Segoe UI';
+    cx.fillText(gc ? `phase ratio β = ${fmt(r.beta, 0)} · dead time ${fmt(r.tM, 2)} min` : `dead time ${fmt(r.t0, 2)} min · pressure ≈ ${fmt(r.dP, 0)} bar`, L, H - 10);
+  };
+
+  // ---------------- why ----------------
+  I.why = function (el, st, id) {
+    const r = I.compute(st), p = r.peaks.find(q => q.id === id); if (!p) { el.innerHTML = ''; return; }
+    let h = `<div class="bigrf">${esc(I.label(st, id))}: ${p.eluted ? 'out at ' + fmt(p.tR, 2) + ' min' : 'still in the column'}</div>`;
+    if (p.noParams) { el.innerHTML = h + '<p>No published UNIFAC interaction parameters for this compound with this column, so the model cannot predict it.</p>'; return; }
+    if (isGC(st)) {
+      const T = p.Te + 273.15, g = C.gcPartition(id, st.inst.phase, T), beta = r.beta;
+      const vol = -Math.log10(g.p0 / 101325), fit = -Math.log10(g.gamma), base = Math.log10(g.rho * 8.314 * T / (101325 * C.GC_PHASES[st.inst.phase].M / 1000) / beta);
+      if (st.mode === 'explore') {
+        h += `<p>At ${fmt(p.Te, 0)} °C it spends <b>${fmt(100 / (1 + p.k), 0)}%</b> of its time in the moving gas and the rest dissolved in the column's liquid coating.</p>
+          <p><b>Volatility:</b> its vapor pressure is ${fmt(g.p0 / 1000, 1)} kPa at that temperature (boiling point ${fmt(VOL[id].Tb - 273.15, 0)} °C). Low boiling point means it escapes into the gas easily.</p>
+          <p><b>Fit with the column:</b> ${g.gamma < 1 ? 'it is attracted to the liquid coating, so it dissolves more than its volatility alone predicts.' : 'it is a poor fit for the liquid coating, so it gets pushed back into the gas.'}</p>`;
+      } else {
+        const rows = [['Volatility: log(1 atm / p°). Low vapor pressure keeps it in the liquid', vol], ['Size and shape fit in the coating (UNIFAC combinatorial)', -g.lnC / Math.LN10], ['IMFs with the coating vs with itself (UNIFAC residual)', -g.lnR / Math.LN10], ['Column constant log(ρRT / (1 atm · M · β))', base]];
+        const mx = Math.max(0.5, ...rows.map(x => Math.abs(x[1])));
+        h += `<p class="hint">Each bar adds to log k at the temperature where it leaves the column (${fmt(p.Te, 0)} °C). Orange holds it in the liquid coating; teal pushes it into the gas.</p>`;
+        for (const [lab, v] of rows) h += `<div class="whyrow"><span>${esc(lab)}</span><div class="whybar"><i style="${v > 0 ? 'left:50%;background:#c2571a' : 'right:50%;background:#0f6e6e'};width:${Math.abs(v) / mx * 50}%"></i></div><b>${v > 0 ? '+' : ''}${fmt(v)}</b></div>`;
+        h += `<div class="kv"><span>vapor pressure p°</span><b>${fmt(g.p0 / 1000, 2)} kPa</b><span>activity coefficient γ∞</span><b>${fmt(g.gamma, 3)}</b><span>partition coefficient K</span><b>${fmt(g.K, 0)}</b><span>k = K / β</span><b>${fmt(p.k, 2)}</b>${p.ri ? `<span>retention index</span><b>${fmt(p.ri, 0)}</b>` : ''}<span>plates N</span><b>${fmt(p.N, 0)}</b></div>`;
+        if (st.mode === 'research') h += `<div class="note">K = ρRT / (γ∞ p° M) with p° from published vapor-pressure equations and γ∞ from modified UNIFAC (Dortmund groups, UNIFAC 2.0 parameters). Migration dz/dt = u / (1 + k(T)). Band width from the Golay equation H = 2D<sub>g</sub>/u + f(k) r²u/D<sub>g</sub> + g(k) d<sub>f</sub>²u/D<sub>s</sub>, D<sub>g</sub> = ${fmt(C.gasDiffusion(id, T, st.inst.carrier, 1.5), 3)} cm²/s (Fuller equation).</div>`;
+      }
+      if (g.outOfRange) h += `<div class="note">This temperature is outside the range of the published vapor-pressure equation for this compound, so the value is extrapolated.</div>`;
+    } else {
+      const mob = C.mobilePhase(C.hplcParts(p.B, st.inst.solvB, st.inst.acid), 0), ret = C.retention(MOL[id], 'c18', mob);
+      const terms = ret.terms.filter(t => Math.abs(t.v) > 0.005);
+      if (st.mode === 'explore') {
+        h += `<p>In ${fmt(p.B * 100, 0)}% ${st.inst.solvB === 'mecn' ? 'acetonitrile' : 'methanol'} it spends <b>${fmt(100 / (1 + p.k), 0)}%</b> of its time moving with the solvent.</p>`;
+        const hold = terms.filter(t => t.v > 0 && t.key !== 'c').sort((a, b) => b.v - a.v)[0], push = terms.filter(t => t.v < 0 && t.key !== 'c').sort((a, b) => a.v - b.v)[0];
+        if (hold) h += `<p><b>What holds it back:</b> ${esc(hold.label.toLowerCase())}.</p>`; if (push) h += `<p><b>What pushes it forward:</b> ${esc(push.label.toLowerCase())}.</p>`;
+      } else {
+        const mx = Math.max(0.5, ...terms.map(t => Math.abs(t.v)));
+        h += `<p class="hint">Same C18 model as the C18 TLC plate, at the solvent mix where it leaves the column (${fmt(p.B * 100, 0)}%).</p>`;
+        for (const t of terms.sort((a, b) => Math.abs(b.v) - Math.abs(a.v))) h += `<div class="whyrow"><span>${esc(t.label)}</span><div class="whybar"><i style="${t.v > 0 ? 'left:50%;background:#c2571a' : 'right:50%;background:#0f6e6e'};width:${Math.abs(t.v) / mx * 50}%"></i></div><b>${t.v > 0 ? '+' : ''}${fmt(t.v)}</b></div>`;
+        h += `<div class="kv"><span>retention factor k</span><b>${fmt(p.k, 2)}</b><span>t<sub>R</sub> = t<sub>0</sub>(1 + k)</span><b>${fmt(p.tR, 2)} min</b><span>plates N</span><b>${fmt(p.N, 0)}</b><span>reduced velocity ν</span><b>${fmt(p.nu, 1)}</b></div>`;
+        if (st.mode === 'research') h += `<div class="note">Band width from the Knox equation h = ν<sup>1/3</sup> + 2/ν + 0.05ν (reduced plate height, well-packed column), with the diffusion coefficient from Wilke-Chang. Gradient migration: dz/dt = u / (1 + k(φ)), with φ the solvent mix that has reached the band.</div>`;
+      }
+      for (const n of ret.notes) h += `<div class="note">${esc(n)}</div>`;
+    }
+    el.innerHTML = h;
+  };
+
+  // ---------------- data ----------------
+  I.rows = function (st) {
+    const r = I.compute(st), t = st.it || 0;
+    return r.peaks.filter(p => p.eluted && p.tR <= t).sort((a, b) => a.tR - b.tR);
+  };
+  I.data = function (el, st) {
+    const r = I.compute(st), rows = I.rows(st), gc = isGC(st), res = st.mode === 'research';
+    if (!rows.length) { el.innerHTML = '<p class="hint">Run the instrument to collect peaks.</p>'; return; }
+    const tot = rows.reduce((s, p) => s + p.area, 0);
+    let h = `<p class="hint">Dead time ${fmt(gc ? r.tM : r.t0, 2)} min. ${gc ? 'FID areas scale with carbon content, so equal amounts do not give equal peaks.' : 'UV peaks: compounds without a UV-absorbing ring are nearly invisible at 254 nm.'}</p>
+      <table><tr><th>Peak</th><th>t<sub>R</sub> (min)</th>${st.mode !== 'explore' ? '<th>k</th><th>R<sub>s</sub></th>' : ''}<th>Area %</th>${gc && st.mode !== 'explore' ? '<th>RI</th>' : ''}${res ? '<th>N</th>' : ''}</tr>`;
+    for (const p of rows) h += `<tr><td><i style="background:${p.color}"></i>${esc(I.label(st, p.id))}</td><td>${fmt(p.tR, 2)}</td>${st.mode !== 'explore' ? `<td>${fmt(p.k, 2)}</td><td>${p.rs != null ? fmt(p.rs, 1) : ''}</td>` : ''}<td>${fmt(100 * p.area / tot, 1)}</td>${gc && st.mode !== 'explore' ? `<td>${p.ri != null ? fmt(p.ri, 0) : ''}</td>` : ''}${res ? `<td>${fmt(p.N, 0)}</td>` : ''}</tr>`;
+    h += '</table>';
+    if (st.mode !== 'explore') h += '<p class="hint">R<sub>s</sub> is the resolution from the peak before. 1.5 or more means baseline separation.' + (gc ? ' RI (retention index) needs n-alkanes in the sample: use "+ alkane ladder".' : '') + '</p>';
+    el.innerHTML = h;
+  };
+  I.csv = function (st) {
+    const gc = isGC(st); const lines = [['compound', 'retention_time_min', 'k', 'resolution', 'area_percent', gc ? 'retention_index' : 'percent_B_at_elution', 'plates']];
+    const rows = I.rows(st), tot = rows.reduce((s, p) => s + p.area, 0);
+    for (const p of rows) lines.push([I.label(st, p.id), fmt(p.tR, 3), fmt(p.k, 3), p.rs != null ? fmt(p.rs, 2) : '', fmt(100 * p.area / tot, 2), gc ? (p.ri != null ? fmt(p.ri, 0) : '') : fmt(p.B * 100, 1), fmt(p.N, 0)]);
+    return lines;
+  };
+
+  // ---------------- molecule card for GC compounds ----------------
+  I.molCard = function (el, st, id) {
+    const v = VOL[id]; if (!v) return false;
+    const T = (I.compute(st).peaks.find(p => p.id === id) || {}).Te || 100;
+    const g = C.gcPartition(id, st.inst.phase, T + 273.15);
+    const grp = Object.entries(v.groups).map(([s, n]) => n + ' × ' + C.UNIFAC_DO.sub[s][3]).join(', ');
+    el.innerHTML = `<div class="molcard"><h3>${esc(I.label(st, id))}</h3><div class="sub">${v.formula.replace(/(\d+)/g, '<sub>$1</sub>')} · ${fmt(C.molarMass(v.formula), 1)} g/mol · CAS ${v.cas}</div>
+      <div class="kv"><span>Boiling point</span><b>${fmt(v.Tb - 273.15, 0)} °C</b>
+      ${g ? `<span>Vapor pressure at ${fmt(T, 0)} °C</span><b>${fmt(g.p0 / 1000, 2)} kPa</b><span>Activity coefficient in ${esc(C.GC_PHASES[st.inst.phase].short)} phase</span><b>${fmt(g.gamma, 3)}</b>` : ''}
+      ${st.mode !== 'explore' ? `<span>UNIFAC groups</span><b>${esc(grp)}</b><span>Vapor-pressure source</span><b>${esc(v.vp.src)}</b>` : ''}</div>
+      <div class="note">On a nonpolar column, compounds come out roughly in boiling-point order. On a polar column, molecules that can hydrogen bond or have strong dipoles are held back.</div></div>`;
+    return true;
+  };
+
+  // ---------------- accuracy section ----------------
+  I.accuracyHtml = function (V) {
+    if (!V || !V.gc) return '';
+    const G = V.gc, H = V.hplc, ok = (b) => b ? '<span class="pass">✓</span>' : '<span class="fail">miss</span>';
+    return `<h2>GC model</h2><p>Retention indices predicted from vapor pressure and UNIFAC activity coefficients, compared with McReynolds' published values (1970). No GC data were used to set any number in the model.</p>
+      <div class="kv"><span>Retention index within ±${C.INST_ANCHORS.gcTol}</span><b>${G.summary.values}</b><span>Elution order correct</span><b>${G.summary.orders}</b><span>Trend direction correct</span><b>${G.summary.trends}</b><span>Mean retention-index error</span><b>± ${G.summary.meanAbsErr}</b></div>
+      <table><tr><th>Column</th><th>°C</th><th>Compound</th><th>Reference</th><th>Model</th><th></th></tr>${G.values.map(v => `<tr><td>${esc(v.phase)}</td><td>${v.T}</td><td>${esc(v.compound)}</td><td>${v.ref}</td><td>${v.model}</td><td>${ok(v.pass)}</td></tr>`).join('')}</table>
+      <table>${G.orders.map(o => `<tr><td>${esc(o.phase)}</td><td>${o.order.map(esc).join(' &lt; ')}</td><td>${ok(o.pass)}</td></tr>`).join('')}${G.trends.map(t => `<tr><td colspan="2">${esc(t.label)}</td><td>${ok(t.pass)}</td></tr>`).join('')}</table>
+      <h2>HPLC model</h2><p>The C18 column uses the same model as the C18 plate. Checked against Snyder's rule for how fast retention drops with more organic solvent (S ≈ 0.25 M<sup>0.5</sup>), published elution orders, and solvent-strength trends.</p>
+      <div class="kv"><span>S within ±${C.INST_ANCHORS.hplcSTol * 100}% of Snyder's rule</span><b>${H.summary.values}</b><span>Elution order correct</span><b>${H.summary.orders}</b><span>Trend direction correct</span><b>${H.summary.trends}</b></div>
+      <table><tr><th>Compound</th><th>Snyder S</th><th>Model S</th><th></th></tr>${H.values.map(v => `<tr><td>${esc(v.compound)}</td><td>${v.ref}</td><td>${v.model}</td><td>${ok(v.pass)}</td></tr>`).join('')}</table>
+      <table>${H.orders.map(o => `<tr><td>${esc(o.solvent)}</td><td>${o.order.map(esc).join(' &lt; ')}</td><td>${ok(o.pass)}</td></tr>`).join('')}${H.trends.map(t => `<tr><td colspan="2">${esc(t.label)}</td><td>${ok(t.pass)}</td></tr>`).join('')}</table>`;
+  };
+})();
 
 </script>
 <script>
@@ -696,13 +1452,16 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
   const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = (x, d) => (x == null || isNaN(x)) ? '' : (+x).toFixed(d == null ? 2 : d);
   const LEVEL = { explore: 0, investigate: 1, research: 2 };
+  const INST = window.CLP_INST;
+  const isInst = () => st.tech === 'gc' || st.tech === 'hplc';
+  const nameOf = (id) => MOL[id] ? MOL[id].name : (C.VOLATILES[id] ? C.VOLATILES[id].name : id);
 
   // ---------------- state ----------------
   const st = {
     mode: 'explore', expId: 'dyes', tech: 'paper', phase: 'paper', parts: { water: 100 }, salt: 0.1, lanes: [], stain: 'visible',
     unsat: false, lowline: false, overload: false, t: 0, running: false, speed: 30,
-    gradient: [], flow: 3, fracSize: 8, colV: 0,
-    teacher: { hideNames: false, noise: 0, lockMode: false, challenge: null }, dataSet: 1,
+    gradient: [], flow: 3, fracSize: 8, colV: 0, inst: null, it: 0,
+    teacher: { hideNames: false, noise: 0, lockMode: false, challenge: null }, studentId: 1,
     sel: null, zoomA: null, zoomB: null, predict: false, predictions: {}, runs: [], marks: []
   };
   const store = { get(k) { try { return JSON.parse(localStorage.getItem('clp-chrom-' + k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem('clp-chrom-' + k, JSON.stringify(v)); } catch (e) { } } };
@@ -710,8 +1469,9 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
   // ---------------- derived model results ----------------
   let mob = null, results = [];
   function compute() {
+    if (isInst()) { mob = st.tech === 'hplc' ? INST.hplcMob(st) : C.mobilePhase({ hexane: 100 }, 0); results = []; INST.compute(st); return; }
     mob = C.mobilePhase(st.parts, st.salt);
-    const r = C.rng(1000 + (+st.dataSet || 1) * 7919);
+    const r = C.rng(1000 + (+st.studentId || 1) * 7919);
     results = st.lanes.map((ln) => ln.comps.map((id) => {
       const m = MOL[id]; const ret = C.retention(m, st.phase, mob);
       const noise = st.teacher.noise > 0 ? C.gauss(r) * st.teacher.noise : 0;
@@ -761,6 +1521,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
     }
     return null;
   }
+  function shade(hex) { const n = parseInt(hex.slice(1), 16); const f = (v) => Math.round(v * 0.62); return `rgb(${f(n >> 16 & 255)},${f(n >> 8 & 255)},${f(n & 255)})`; }
   function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
 
   // ---------------- plate drawing ----------------
@@ -768,12 +1529,13 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
   let view = null;
   function sizeCanvas(c, w, h) { const dpr = window.devicePixelRatio || 1; c.width = w * dpr; c.height = h * dpr; c.style.width = w + 'px'; c.style.height = h + 'px'; const k = c.getContext('2d'); k.setTransform(dpr, 0, 0, dpr, 0, 0); return k; }
   function drawPlate() {
+    if (isInst()) { view = null; const d = INST.duration(st); $('clock').textContent = clock(st.it); $('scrub').value = Math.round(1000 * Math.min(1, st.it / d)); $('scrubLbl').textContent = fmt(st.it, 1) + ' of ' + fmt(d, 0) + ' min'; return INST.draw(cv, st, sizeCanvas); }
     if (st.tech === 'column') return drawColumn();
     const wrap = cv.parentElement; const W = Math.max(380, wrap.clientWidth - 20), Hh = Math.max(500, wrap.clientHeight - 20);
     sizeCanvas(cv, W, Hh);
     const { g, fy, spots } = spotsAt(st.t);
-    const chamberH = Hh - 90, s = Math.min((chamberH - 40) / (g.len + 1.2), (W - 160) / (g.width + 2));
-    const pw = g.width * s, ph = g.len * s, px = (W - pw) / 2, pyb = Hh - 90; // plate bottom y
+    const chamberH = Hh - 120, s = Math.min((chamberH - 40) / (g.len + 1.2), (W - 160) / (g.width + 2));
+    const pw = g.width * s, ph = g.len * s, px = (W - pw) / 2, pyb = Hh - 120; // plate bottom y
     const Y = (cm) => pyb - cm * s, X = (cm) => px + cm * s;
     view = { s, px, pyb, X, Y, g, spots };
     // chamber
@@ -820,17 +1582,17 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
       cx.globalCompositeOperation = 'source-over';
     }
     // origin marks and lane labels
-    cx.font = '12px Segoe UI, sans-serif'; cx.textAlign = 'center';
+    cx.font = '13px Segoe UI, sans-serif'; cx.textAlign = 'center';
     st.lanes.forEach((ln, i) => {
       const xx = X(0.4 + 0.65 + i * 1.3);
       cx.fillStyle = st.stain === 'uv365' ? '#99a' : '#555'; cx.beginPath(); cx.arc(xx, Y(g.origin), 1.6, 0, 7); cx.fill();
-      cx.save(); cx.translate(xx, pyb + 8); cx.rotate(-0.6); cx.textAlign = 'right'; cx.fillStyle = '#333'; cx.fillText(laneName(ln, i).slice(0, 22), 0, 0); cx.restore();
+      cx.save(); cx.translate(xx + 4, pyb + 26); cx.rotate(-0.6); cx.textAlign = 'right'; cx.fillStyle = '#333'; cx.fillText(laneName(ln, i).slice(0, 22), 0, 0); cx.restore();
     });
     // auto labels in explore when done
     const done = st.t >= g.tEnd * 0.999;
     if (st.mode === 'explore' && done && !st.predict) {
       cx.textAlign = 'left'; cx.font = '11px Segoe UI, sans-serif';
-      for (const p of spots) { if (!spotColor(p.s.m, st.stain)) continue; cx.fillStyle = st.stain === 'uv365' ? '#ddd' : '#222'; cx.fillText(fmt(p.s.rf), X(p.x) + p.sx * s * 1.6 + 4, Y(p.y) + 4); }
+      const used = {}; for (const p of spots.slice().sort((a, b) => b.y - a.y)) { if (!spotColor(p.s.m, st.stain)) continue; const tx = X(p.x) + p.sx * s * 1.6 + 4; let ty = Y(p.y) + 4; const prev = used[p.li]; if (prev != null && prev - ty < 13) ty = prev - 13; used[p.li] = ty; cx.lineWidth = 3; cx.strokeStyle = st.stain === 'uv365' ? 'rgba(0,0,0,0.7)' : 'rgba(255,255,255,0.85)'; cx.strokeText(fmt(p.s.rf), tx, ty); cx.fillStyle = st.stain === 'uv365' ? '#eee' : '#222'; cx.fillText(fmt(p.s.rf), tx, ty); }
     }
     // ruler
     if ($('ruler').checked) {
@@ -911,12 +1673,12 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
     const wrap = cv.parentElement; const W = Math.max(380, wrap.clientWidth - 20), Hh = Math.max(500, wrap.clientHeight - 20);
     sizeCanvas(cv, W, Hh);
     const sim = colSim();
-    const cx0 = 90, ctop = 70, cw = 46, ch = Hh - 200, s = ch / COL.L;
+    const cx0 = 90, ctop = 90, cw = 46, ch = Hh - 220, s = ch / COL.L;
     // current solvent above bed
     let acc = 0, cur = 0; for (let i = 0; i < st.gradient.length; i++) { if (st.colV >= acc) cur = i; acc += st.gradient[i].mL; }
     cx.fillStyle = 'rgba(120,170,220,0.3)'; cx.fillRect(cx0, ctop - 50, cw, 50);
     cx.fillStyle = '#555'; cx.font = '12px Segoe UI'; cx.textAlign = 'left';
-    cx.fillText('Now adding: ' + C.mobileLabel(st.gradient[cur] ? st.gradient[cur].parts : st.parts), cx0 + cw + 14, ctop - 30);
+    cx.fillText('Now adding: ' + C.mobileLabel(st.gradient[cur] ? st.gradient[cur].parts : st.parts), cx0 - 20, ctop - 60);
     // bed
     cx.fillStyle = st.stain === 'uv254' ? '#a6f0a0' : '#f4f2ea'; cx.fillRect(cx0, ctop, cw, ch);
     cx.fillStyle = '#e6d6a8'; cx.fillRect(cx0, ctop - 6, cw, 6); cx.fillRect(cx0, ctop + ch, cw, 8);
@@ -951,7 +1713,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
       cx.fillStyle = '#555'; cx.fillText(first + j + 1, x + tw / 2, ty + 74);
     });
     // chromatogram (UV detector)
-    const gx = tx0, gy = 60, gw = W - tx0 - 30, gh = Math.max(120, ty - 100);
+    const gx = tx0, gy = 80, gw = W - tx0 - 30, gh = Math.max(120, ty - 120);
     cx.strokeStyle = '#ccc'; cx.strokeRect(gx, gy, gw, gh);
     cx.fillStyle = '#555'; cx.textAlign = 'left'; cx.fillText('UV detector at the column outlet (absorbance vs mL)', gx, gy - 8);
     const Vmax = Math.max(colTotal(), st.colV, 40);
@@ -961,9 +1723,14 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
       cx.strokeStyle = col; cx.lineWidth = 2; cx.beginPath();
       for (let i = 0; i <= 300; i++) { const V = i / 300 * Math.min(st.colV, Vmax); const y = c.amt * Math.exp(-0.5 * Math.pow((V - c.Ve) / c.sV, 2)) / c.sV / peakMax * 0.85; const px = gx + V / Vmax * gw, py = gy + gh - y * gh; i ? cx.lineTo(px, py) : cx.moveTo(px, py); }
       cx.stroke();
-      if (st.mode !== 'explore' || true) { cx.fillStyle = '#333'; cx.fillText(compName(c.id, 0) === '?' ? '?' : c.m.name, gx + c.Ve / Vmax * gw + 4, gy + 14 + 12 * sim.comps.indexOf(c)); }
     }
-    cx.fillStyle = '#777'; cx.fillText(fmt(st.colV, 0) + ' mL collected of ' + colTotal() + ' mL planned', gx, gy + gh + 16);
+    { // labels for the peaks that have come out, never on top of a trace or another label
+      const pts = [], lab = [];
+      for (let i = 0; i <= 400; i++) { const V = i / 400 * Math.min(st.colV, Vmax); let y = 0; for (const c of sim.comps) if (c.Ve != null) y = Math.max(y, c.amt * Math.exp(-0.5 * Math.pow((V - c.Ve) / c.sV, 2)) / c.sV / peakMax * 0.85); pts.push([gx + V / Vmax * gw, gy + gh - y * gh]); }
+      for (const c of sim.comps) if (c.Ve != null && c.Ve <= st.colV) lab.push({ x: gx + c.Ve / Vmax * gw, y: gy + gh - (c.amt / c.sV / peakMax * 0.85) * gh, text: compName(c.id, 0) === '?' ? '?' : c.m.name, color: c.m.color ? shade(c.m.color) : '#333' });
+      C.placeLabels(cx, lab, { top: gy + 4, left: gx + 4, right: gx + gw - 4, traceTop: C.traceTopFrom(pts) });
+    }
+    cx.fillStyle = '#777'; cx.textAlign = 'left'; cx.font = '12px Segoe UI'; cx.fillText(fmt(st.colV, 0) + ' mL collected of ' + colTotal() + ' mL planned', gx, gy + gh + 16);
     $('clock').textContent = clock(st.colV / st.flow);
     $('scrub').value = Math.round(1000 * Math.min(1, st.colV / colTotal()));
     $('scrubLbl').textContent = fmt(st.colV, 0) + ' mL';
@@ -975,7 +1742,8 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
   function tick(ts) {
     const dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts;
     if (st.running) {
-      if (st.tech === 'column') { st.colV += st.flow * dt * st.speed / 60 * 2; if (st.colV >= colTotal()) { st.colV = colTotal(); stop(); } }
+      if (isInst()) { const d = INST.duration(st); st.it += dt * st.speed / 60; if (st.it >= d) { st.it = d; stop(); onDone(); } }
+      else if (st.tech === 'column') { st.colV += st.flow * dt * st.speed / 60 * 2; if (st.colV >= colTotal()) { st.colV = colTotal(); stop(); } }
       else { const g = geo(); st.t += dt * st.speed / 60; if (st.t >= g.tEnd) { st.t = g.tEnd; stop(); onDone(); } }
       drawPlate(); if (activeTab === 'data') renderData();
     }
@@ -991,14 +1759,14 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
   function bubbleInit() {
     const ids = [st.zoomA, st.zoomB].filter(Boolean);
     const sp = ids.map((id, n) => {
-      const m = MOL[id]; const r = C.retention(m, st.phase, mob);
+      const m = isInst() ? INST.mol(st, id) : MOL[id]; const r = isInst() ? INST.ret(st, id) : C.retention(m, st.phase, mob);
       const mols = []; for (let i = 0; i < 22; i++) mols.push({ x: Math.random() * 560, y: 0, ads: Math.random() < (1 - r.rf), site: null, dist: 0 });
       return { id, m, r, mols, mob: 0, tot: 0, color: m.color || (n ? '#c2571a' : '#0f6e6e') };
     });
     const sites = []; for (let i = 0; i < 28; i++) sites.push({ x: 12 + i * 20, occ: null });
-    const solv = []; for (let i = 0; i < 46; i++) solv.push({ x: Math.random() * 560, y: 40 + Math.random() * 220 });
+    const solv = []; for (let i = 0; i < 46; i++) solv.push({ x: Math.random() * 560, y: 80 + Math.random() * 180 });
     bub = { sp, sites, solv };
-    bub.sp.forEach((s, n) => s.mols.forEach(mm => { if (mm.ads) { const site = freeSite(); if (site) { site.occ = mm; mm.site = site; mm.x = site.x; } else mm.ads = false; } mm.y = mm.ads ? 0 : 60 + Math.random() * 200; }));
+    bub.sp.forEach((s, n) => s.mols.forEach(mm => { if (mm.ads) { const site = freeSite(); if (site) { site.occ = mm; mm.site = site; mm.x = site.x; } else mm.ads = false; } mm.y = mm.ads ? 0 : 80 + Math.random() * 180; }));
   }
   function freeSite() { const free = bub.sites.filter(s => !s.occ); return free.length ? free[Math.floor(Math.random() * free.length)] : null; }
   function bubbleStep() {
@@ -1009,13 +1777,13 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
         s.tot++;
         if (m.ads) { if (Math.random() < pDes) { m.ads = false; if (m.site) m.site.occ = null; m.site = null; m.y = 255 - 20; } }
         else {
-          s.mob++; m.x += 2.2; m.dist += 2.2; m.y += (Math.random() - 0.5) * 6; m.y = C.clamp(m.y, 50, 262);
+          s.mob++; m.x += 2.2; m.dist += 2.2; m.y += (Math.random() - 0.5) * 6; m.y = C.clamp(m.y, 78, 262);
           if (m.x > 560) m.x -= 560;
           if (Math.random() < pAds * (m.y > 200 ? 2.2 : 0.4)) { const site = nearSite(m.x); if (site) { m.ads = true; m.site = site; site.occ = m; m.x = site.x; } }
         }
       }
     }
-    for (const v of bub.solv) { v.x += 2.2; v.y += (Math.random() - 0.5) * 4; v.y = C.clamp(v.y, 40, 262); if (v.x > 560) v.x -= 560; }
+    for (const v of bub.solv) { v.x += 2.2; v.y += (Math.random() - 0.5) * 4; v.y = C.clamp(v.y, 78, 262); if (v.x > 560) v.x -= 560; }
   }
   function nearSite(x) { let best = null, bd = 1e9; for (const s of bub.sites) if (!s.occ && Math.abs(s.x - x) < bd) { bd = Math.abs(s.x - x); best = s; } return bd < 30 ? best : null; }
   function topTerm(r) { const pos = r.terms.filter(t => t.v > 0 && t.key !== 'c').sort((a, b) => b.v - a.v)[0]; return pos ? pos.key : null; }
@@ -1025,47 +1793,52 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
     const ctx = bx; ctx.clearRect(0, 0, 560, 360);
     ctx.fillStyle = '#eef5fb'; ctx.fillRect(0, 0, 560, 270);
     ctx.fillStyle = '#5a7387'; ctx.font = '15px Segoe UI'; ctx.textAlign = 'left';
-    ctx.fillText('mobile phase: ' + C.mobileLabel(st.parts) + '  →  flows', 10, 18);
     // surface
-    const kind = C.PHASES[st.phase].kind;
+    const kind = isInst() ? (st.tech === 'gc' ? 'gc' : 'rp') : C.PHASES[st.phase].kind;
     ctx.fillStyle = kind === 'rp' ? '#e9e4cf' : kind === 'paper' ? '#f2ead8' : '#e7e7e2'; ctx.fillRect(0, 270, 560, 90);
-    ctx.fillStyle = '#6b6b6b'; ctx.font = '15px Segoe UI'; ctx.fillText('stationary phase: ' + C.PHASES[st.phase].name, 10, 350);
+    ctx.fillStyle = '#6b6b6b'; ctx.font = '17px Segoe UI'; ctx.fillText('stationary phase: ' + (isInst() ? INST.phaseName(st) : C.PHASES[st.phase].name), 10, 350);
     for (const s of bub.sites) {
       ctx.strokeStyle = '#888'; ctx.lineWidth = 2; ctx.beginPath();
       if (kind === 'rp') { ctx.moveTo(s.x, 300); for (let i = 1; i <= 5; i++) ctx.lineTo(s.x + (i % 2 ? 3 : -3), 300 - i * 5); }
       else { ctx.moveTo(s.x, 290); ctx.lineTo(s.x, 278); }
       ctx.stroke(); ctx.fillStyle = '#b33'; ctx.beginPath(); ctx.arc(s.x, kind === 'rp' ? 274 : 276, 2.4, 0, 7); ctx.fill();
     }
-    ctx.fillStyle = '#777'; ctx.font = '13px Segoe UI';
-    ctx.textAlign = 'right'; ctx.fillText(kind === 'rp' ? 'C18 chains' : kind === 'paper' ? 'cellulose O-H + bound water' : st.phase === 'alumina' ? 'Al-OH sites' : 'Si-OH (silanol) sites', 550, 320); ctx.textAlign = 'left';
+    ctx.fillStyle = '#666'; ctx.font = '15px Segoe UI';
+    ctx.textAlign = 'right'; ctx.fillText(kind === 'gc' ? 'thin liquid film on the column wall' : kind === 'rp' ? 'C18 chains' : kind === 'paper' ? 'cellulose O-H + bound water' : st.phase === 'alumina' ? 'Al-OH sites' : 'Si-OH (silanol) sites', 550, 320); ctx.textAlign = 'left';
     // solvent
     ctx.fillStyle = 'rgba(90,120,150,0.35)'; for (const v of bub.solv) { ctx.beginPath(); ctx.arc(v.x, v.y, 2.5, 0, 7); ctx.fill(); }
     // molecules
     bub.sp.forEach((s, n) => {
-      const tk = topTerm(s.r); const word = (tk === 'B' && !s.m.hba) ? 'pi electrons accepting O-H' : (TERMWORD[tk] || '');
+      const tk = topTerm(s.r); const word = st.tech === 'gc' ? 'dissolving in the liquid film' : (tk === 'B' && !s.m.hba) ? 'pi electrons accepting O-H' : (TERMWORD[tk] || '');
       for (const m of s.mols) {
         const y = m.ads ? 262 : m.y;
         if (m.ads) { ctx.strokeStyle = s.color; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.moveTo(m.x, y + 6); ctx.lineTo(m.x, 272); ctx.stroke(); ctx.setLineDash([]); }
         ctx.fillStyle = s.color; ctx.strokeStyle = '#0005'; ctx.lineWidth = 1;
         ctx.beginPath(); n ? ctx.rect(m.x - 6, y - 6, 12, 12) : ctx.arc(m.x, y, 6.5, 0, 7); ctx.fill(); ctx.stroke();
       }
-      ctx.fillStyle = s.color; ctx.font = 'bold 15px Segoe UI';
-      const nm = compName(s.id, -1) === '?' ? 'compound ' + (n ? 'B' : 'A') : s.m.name;
-      ctx.fillText((n ? '■ ' : '● ') + nm.slice(0, 30) + (word ? ' · sticks by ' + word : ''), 10, 40 + n * 19);
+      s._legend = (n ? '■ ' : '● ') + (isInst() ? s.m.name : compName(s.id, -1) === '?' ? 'compound ' + (n ? 'B' : 'A') : s.m.name).slice(0, 30) + (word ? ' · sticks by ' + word : '');
     });
+    // header band on top of the moving molecules, so the text is never covered
+    ctx.fillStyle = 'rgba(238,245,251,0.96)'; ctx.fillRect(0, 0, 560, 68);
+    ctx.strokeStyle = '#d5e2ec'; ctx.beginPath(); ctx.moveTo(0, 68.5); ctx.lineTo(560, 68.5); ctx.stroke();
+    ctx.fillStyle = '#5a7387'; ctx.font = '17px Segoe UI'; ctx.textAlign = 'left';
+    ctx.fillText((isInst() ? (st.tech === 'gc' ? '' : 'mobile phase: ') + INST.mobileLabel(st) : 'mobile phase: ' + C.mobileLabel(st.parts)) + '  →  flows', 10, 20);
+    bub.sp.forEach((s, n) => { ctx.fillStyle = s.color; ctx.font = 'bold 16px Segoe UI'; ctx.fillText(s._legend, 10, 41 + n * 20); });
     // stats
     if (!bub._n || ++bub._n % 15 === 0) {
       bub._n = bub._n || 1;
       $('zoomStats').innerHTML = bub.sp.map((s, n) => {
         const meas = s.tot ? s.mob / s.tot : 0; const avg = s.mols.reduce((a, m) => a + m.dist, 0) / s.mols.length;
-        return `<div class="stat"><span>${n ? '■' : '●'} time spent moving</span><b>${fmt(meas * 100, 0)}%</b></div><div class="stat"><span>predicted Rf (fraction of time moving)</span><b>${st.mode === 'explore' ? '' : fmt(s.r.rf)}${st.mode === 'explore' ? (s.r.rf > 0.66 ? 'mostly moving' : s.r.rf > 0.33 ? 'half and half' : 'mostly stuck') : ''}</b></div><div class="stat"><span>distance traveled</span><b>${fmt(avg / 100, 1)} units</b></div>`;
-      }).join('') + `<p class="hint">Rf is the share of time a molecule spends in the mobile phase. Watch the % above settle toward it.</p>`;
+        return `<div class="stat"><span>${n ? '■' : '●'} time spent moving</span><b>${fmt(meas * 100, 0)}%</b></div><div class="stat"><span>${isInst() ? 'predicted 1/(1 + k) as it leaves the column' : 'predicted Rf (fraction of time moving)'}</span><b>${st.mode === 'explore' ? '' : fmt(s.r.rf)}${st.mode === 'explore' ? (s.r.rf > 0.66 ? 'mostly moving' : s.r.rf > 0.33 ? 'half and half' : 'mostly stuck') : ''}</b></div><div class="stat"><span>distance traveled</span><b>${fmt(avg / 100, 1)} units</b></div>`;
+      }).join('') + (isInst() ? `<p class="hint">Same idea as Rf: k is stuck time over moving time, and retention time = dead time × (1 + k).</p>` : `<p class="hint">Rf is the share of time a molecule spends in the mobile phase. Watch the % above settle toward it.</p>`);
     }
   }
 
   // ---------------- molecule card + radar ----------------
   function renderMol() {
-    const id = $('molPick').value; if (!id) return; const m = MOL[id]; const r = C.retention(m, st.phase, mob);
+    const id = $('molPick').value; if (!id) return;
+    if (isInst() && !MOL[id]) { INST.molCard($('molCard'), st, id); $('radar').getContext('2d').clearRect(0, 0, 520, 380); return; }
+    const m = MOL[id]; const r = C.retention(m, isInst() ? 'c18' : st.phase, mob);
     const e = (f) => f === 'est' ? '<span class="est">est.</span>' : '';
     $('molCard').innerHTML = `<div class="molcard"><h3>${esc(m.name)}</h3><div class="sub">${m.formula.replace(/(\d+)/g, '<sub>$1</sub>')} · ${fmt(m.MW, 1)} g/mol · ${esc(m.cls)}</div>
       <div class="kv"><span>Dipole moment</span><b>${m.dipole != null ? fmt(m.dipole, 1) + ' D' : 'n/a'}${e(m.dsrc)}</b>
@@ -1074,8 +1847,8 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
       ${m.pKa ? `<span>pKa</span><b>${m.pKa.acid != null ? fmt(m.pKa.acid, 1) + ' (acid)' : fmt(m.pKa.base, 1) + ' (conjugate acid of base)'}</b>` : ''}
       ${m.z ? `<span>Charge at pH 7</span><b>${m.z > 0 ? '+' : ''}${m.z}</b>` : ''}${m.piFP != null ? `<span>Side-chain hydrophobicity</span><b>${m.piFP}</b>` : ''}
       <span>Color</span><b>${m.color ? `<i style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${m.color}"></i>` : 'colorless'}${m.uv254 ? ' · UV active' : ''}${m.fl365 ? ' · fluoresces' : ''}</b>
-      <span>Rf here</span><b>${fmt(r.rf)}</b></div>${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}</div>`;
-    drawRadar([m, st.zoomB && st.zoomB !== id ? MOL[st.zoomB] : null].filter(Boolean));
+      ${isInst() ? '' : `<span>Rf here</span><b>${fmt(r.rf)}</b>`}</div>${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}</div>`;
+    drawRadar([m, st.zoomB && st.zoomB !== id && MOL[st.zoomB] ? MOL[st.zoomB] : null].filter(Boolean));
   }
   function drawRadar(ms) {
     const c = $('radar').getContext('2d'); c.clearRect(0, 0, 520, 380);
@@ -1095,6 +1868,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
   // ---------------- why panel ----------------
   function renderWhy() {
     const id = $('whyPick').value; if (!id) { $('why').innerHTML = ''; return; }
+    if (isInst()) return INST.why($('why'), st, id);
     const m = MOL[id]; const r = C.retention(m, st.phase, mob);
     const terms = r.terms.filter(t => Math.abs(t.v) > 0.005);
     const holds = terms.filter(t => t.v > 0 && t.key !== 'c').sort((a, b) => b.v - a.v), pushes = terms.filter(t => t.v < 0 && t.key !== 'c').sort((a, b) => a.v - b.v);
@@ -1136,6 +1910,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
     return { rows, dF };
   }
   function renderData() {
+    if (isInst()) { INST.data($('dataTable'), st); $('runs').innerHTML = ''; return; }
     if (st.tech === 'column') {
       const sim = colSim();
       let h = '<table><tr><th>Tube</th><th>mL</th><th>Contains</th></tr>';
@@ -1152,15 +1927,16 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
       h += `<tr><td>${esc(r.lane)}</td><td>${r.color ? `<i style="background:${r.color}"></i>` : ''}${esc(r.name)}${r.visible ? '' : ' (not visible)'}</td><td>${fmt(r.d, 2)}</td><td>${hideRf ? '?' : fmt(r.rf)}</td>${st.mode === 'research' ? `<td>${fmt(r.model)}</td>` : ''}</tr>`;
     }
     h += '</table>';
-    if (st.mode !== 'explore') h += `<div class="row"><span>Data set # (for scatter)</span><input type="number" id="sid" value="${st.dataSet}" style="width:80px"></div>`;
+    if (st.mode !== 'explore') h += `<div class="row"><span>Student ID (for scatter)</span><input type="number" id="sid" value="${st.studentId}" style="width:80px"></div>`;
     $('dataTable').innerHTML = h;
-    const sid = $('sid'); if (sid) sid.onchange = () => { st.dataSet = +sid.value || 1; compute(); drawPlate(); renderData(); };
+    const sid = $('sid'); if (sid) sid.onchange = () => { st.studentId = +sid.value || 1; compute(); drawPlate(); renderData(); };
     renderRuns();
   }
   function csv() {
     let lines = [['lane', 'compound', 'distance_cm', 'front_cm', 'Rf', 'phase', 'mobile_phase']];
-    const { rows } = dataRows();
-    for (const r of rows) if (r.visible || st.mode === 'research') lines.push([r.lane, r.name, fmt(r.d, 2), fmt(r.front, 2), fmt(r.rf, 3), C.PHASES[st.phase].name, C.mobileLabel(st.parts) + (st.salt ? ' + ' + st.salt + '% NaCl' : '')]);
+    if (isInst()) lines = INST.csv(st);
+    else { const { rows } = dataRows();
+    for (const r of rows) if (r.visible || st.mode === 'research') lines.push([r.lane, r.name, fmt(r.d, 2), fmt(r.front, 2), fmt(r.rf, 3), C.PHASES[st.phase].name, C.mobileLabel(st.parts) + (st.salt ? ' + ' + st.salt + '% NaCl' : '')]); }
     const blob = new Blob([lines.map(l => l.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n')], { type: 'text/csv' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'chromatography-data.csv'; a.click();
   }
@@ -1198,7 +1974,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
   // ---------------- predict first ----------------
   function renderPredict() {
     const box = $('predictBox');
-    if (!st.predict || st.tech === 'column') { box.classList.add('hidden'); return; }
+    if (!st.predict || st.tech === 'column' || isInst()) { box.classList.add('hidden'); return; }
     box.classList.remove('hidden');
     const ids = [...new Set(st.lanes.flatMap((l, li) => l.comps.map(id => li + ':' + id)))];
     const done = st.t >= geo().tEnd * 0.999;
@@ -1218,7 +1994,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
   // ---------------- challenge ----------------
   function checkChallenge() {
     const ch = st.teacher.challenge, el = $('challenge');
-    if (!ch) { el.classList.add('hidden'); return; }
+    if (!ch || isInst()) { el.classList.add('hidden'); return; }
     el.classList.remove('hidden');
     const lane = results[ch.lane]; let txt = `Challenge: separate every spot in "${esc(laneName(st.lanes[ch.lane] || { label: '?' }, ch.lane))}" so the closest two differ by at least ${ch.min} in Rf.`;
     if (lane && lane.length > 1) {
@@ -1233,27 +2009,29 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
     if (st.teacher.lockMode && !force) return;
     st.mode = m; document.body.dataset.mode = m;
     document.querySelectorAll('[data-setmode]').forEach(b => b.classList.toggle('on', b.dataset.setmode === m));
-    if (LEVEL[m] < 2 && st.phase !== 'silica' && st.phase !== 'paper') { st.phase = st.tech === 'paper' ? 'paper' : 'silica'; }
+    if (!isInst() && LEVEL[m] < 2 && st.phase !== 'silica' && st.phase !== 'paper') { st.phase = st.tech === 'paper' ? 'paper' : 'silica'; }
     if (m === 'explore' && st.tech === 'column') { loadExperiment('dyes'); return; }
     buildExperimentList(); buildAll();
   }
   function buildExperimentList() {
     const sel = $('experiment'); const groups = {};
     for (const e of C.EXPERIMENTS) { if (e.levels !== 'all' && LEVEL[st.mode] < LEVEL[e.levels]) continue; (groups[e.group] = groups[e.group] || []).push(e); }
-    sel.innerHTML = Object.entries(groups).map(([g, es]) => `<optgroup label="${esc(g)}">${es.map(e => `<option value="${e.id}">${esc(e.name)}</option>`).join('')}</optgroup>`).join('') + (st.mode !== 'explore' ? '<option value="blank">Blank plate (build your own)</option>' : '');
+    sel.innerHTML = Object.entries(groups).map(([g, es]) => `<optgroup label="${esc(g)}">${es.map(e => `<option value="${e.id}">${esc(e.name)}</option>`).join('')}</optgroup>`).join('') + (st.mode !== 'explore' ? '<option value="blank">Blank plate (build your own)</option>' : '') + '<option value="blank-gc">GC: build your own method</option><option value="blank-hplc">HPLC: build your own method</option>';
     sel.value = st.expId;
   }
   function loadExperiment(id) {
     st.expId = id;
-    if (id === 'blank') { st.lanes = [{ label: 'Lane 1', comps: ['naphthalene'], amount: 1 }]; st.tech = 'tlc'; st.phase = 'silica'; st.parts = { hexane: 80, etoac: 20 }; st.salt = 0; }
+    if (id === 'blank-gc' || id === 'blank-hplc') { const t = id.slice(6); st.tech = t; st.inst = INST.defaults(t); st.phase = 'c18'; st.lanes = [{ label: 'Sample', comps: st.inst.comps.map(c => c.id), amount: 1 }]; }
+    else if (id === 'blank') { st.lanes = [{ label: 'Lane 1', comps: ['naphthalene'], amount: 1 }]; st.tech = 'tlc'; st.phase = 'silica'; st.parts = { hexane: 80, etoac: 20 }; st.salt = 0; }
     else {
       const e = C.EXPERIMENTS.find(x => x.id === id);
-      st.tech = e.technique; st.phase = e.phase; st.parts = Object.assign({}, e.parts); st.salt = e.salt || 0; st.stain = e.stain;
-      st.lanes = e.lanes.map(l => ({ label: l.label, comps: l.comps.slice(), amount: l.amount, hidden: l.hidden, mix: (e.mix || {})[l.label] }));
+      st.tech = e.technique; st.phase = e.phase; st.parts = Object.assign({}, e.parts || {}); st.salt = e.salt || 0; st.stain = e.stain || 'visible';
+      if (e.inst) { st.inst = JSON.parse(JSON.stringify(e.inst)); st.phase = 'c18'; st.it = 0; }
+      st.lanes = (e.inst ? [{ label: 'Sample', comps: e.inst.comps.map(c => c.id) }] : e.lanes).map(l => ({ label: l.label, comps: l.comps.slice(), amount: l.amount, hidden: l.hidden, mix: (e.mix || {})[l.label] }));
       st.gradient = (e.gradient || [{ parts: e.parts, mL: 100 }]).map(s => ({ parts: Object.assign({}, s.parts), mL: s.mL }));
     }
     if (st.tech === 'column' && !st.gradient.length) st.gradient = [{ parts: Object.assign({}, st.parts), mL: 100 }];
-    st.t = 0; st.colV = 0; st.running = false; st.marks = []; st.predictions = {}; st.sel = null;
+    st.t = 0; st.colV = 0; st.it = 0; st.running = false; st.marks = []; st.predictions = {}; st.sel = null;
     const all = st.lanes.flatMap(l => l.comps); st.zoomA = all[0]; st.zoomB = [...new Set(all)].find(x => x !== all[0]) || null;
     buildAll();
   }
@@ -1261,8 +2039,17 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
     compute();
     $('experiment').value = st.expId;
     const e = C.EXPERIMENTS.find(x => x.id === st.expId);
-    $('intro').innerHTML = e ? esc(e.intro) + (e.ask ? '<br><br><b>Think about:</b><br>' + e.ask.map(a => '• ' + esc(a)).join('<br>') : '') : 'Build your own plate: choose a phase, a solvent and samples.';
+    $('intro').innerHTML = e ? esc(e.intro) + (e.ask ? '<br><br><b>Think about:</b><br>' + e.ask.map(a => '• ' + esc(a)).join('<br>') : '') : isInst() ? (st.tech === 'gc' ? 'Build your own GC method: choose a column, an oven program and the compounds to inject. Every retention time is predicted from vapor pressure and intermolecular forces.' : 'Build your own HPLC method: choose the solvent mix (or a gradient) and the compounds to inject. The C18 column uses the same model as the C18 plate.') : 'Build your own plate: choose a phase, a solvent and samples.';
     document.querySelectorAll('#technique button').forEach(b => b.classList.toggle('on', b.dataset.tech === st.tech));
+    ['phaseRow', 'mobileSec', 'gradientSec', 'lanesSec', 'wrongSec', 'plateTools'].forEach(id => $(id).classList.toggle('hidden', isInst() || (id === 'gradientSec' && st.tech !== 'column') || (id === 'mobileSec' && st.tech === 'column')));
+    $('instSec').classList.toggle('hidden', !isInst());
+    $('saveRun').classList.toggle('hidden', isInst());
+    if (isInst()) {
+      st.lanes = [{ label: 'Sample', comps: st.inst.comps.map(c => c.id), amount: 1 }];
+      INST.build(st, { changed: instChanged });
+      buildPickers(); bubbleInit(); drawPlate(); renderTab(); renderPredict(); checkChallenge();
+      store.set('state', { mode: st.mode, expId: st.expId }); return;
+    }
     // phases
     const opts = st.tech === 'paper' ? ['paper'] : st.tech === 'column' ? (LEVEL[st.mode] >= 2 ? ['silica', 'alumina'] : ['silica']) : (LEVEL[st.mode] >= 2 ? ['silica', 'alumina', 'c18'] : ['silica']);
     if (!opts.includes(st.phase)) st.phase = opts[0];
@@ -1342,9 +2129,16 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
   function changedCol() { st.colV = 0; buildGradient(); drawPlate(); renderTab(); }
   function buildPickers() {
     const ids = [...new Set(st.lanes.flatMap(l => l.comps))];
-    const opt = (sel) => ids.map(id => `<option value="${id}" ${id === sel ? 'selected' : ''}>${esc(st.teacher.hideNames || st.lanes.some(l => l.hidden && l.comps.includes(id) && !st.lanes.some(k => !k.hidden && k.comps.includes(id))) ? 'Compound ' + (ids.indexOf(id) + 1) : MOL[id].name)}</option>`).join('');
+    const opt = (sel) => ids.map(id => `<option value="${id}" ${id === sel ? 'selected' : ''}>${esc(st.teacher.hideNames || st.lanes.some(l => l.hidden && l.comps.includes(id) && !st.lanes.some(k => !k.hidden && k.comps.includes(id))) ? 'Compound ' + (ids.indexOf(id) + 1) : isInst() ? INST.label(st, id) : nameOf(id))}</option>`).join('');
     $('zoomA').innerHTML = opt(st.zoomA); $('zoomB').innerHTML = '<option value="">(none)</option>' + opt(st.zoomB);
     $('molPick').innerHTML = opt(st.sel ? st.sel.id : st.zoomA); $('whyPick').innerHTML = opt(st.sel ? st.sel.id : st.zoomA);
+  }
+  function instChanged(rebuild) {
+    st.it = 0; st.running = false; $('run').textContent = '▶ Develop';
+    st.lanes = [{ label: 'Sample', comps: st.inst.comps.map(c => c.id), amount: 1 }];
+    const ids = st.lanes[0].comps; if (!ids.includes(st.zoomA)) st.zoomA = ids[0] || null; if (st.zoomB && !ids.includes(st.zoomB)) st.zoomB = null;
+    compute(); if (rebuild) INST.build(st, { changed: instChanged });
+    buildPickers(); bubbleInit(); drawPlate(); renderTab();
   }
   function changed(lanes) { st.t = 0; st.colV = 0; st.running = false; $('run').textContent = '▶ Develop'; colCache = null; if (lanes) { buildLanes(); buildPickers(); } buildSolvents(); compute(); refreshMobileInfo(); bubbleInit(); drawPlate(); renderTab(); renderPredict(); checkChallenge(); }
 
@@ -1365,7 +2159,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
       <p class="hint">Rf in real labs varies by about ±0.05 to 0.1 with plate brand, humidity and chamber saturation, so the tolerances are set at that level. Misses are listed honestly below.</p>
       <h3>Rf values</h3><table><tr><th>Phase</th><th>Solvent</th><th>Compound</th><th>Reference</th><th>Model</th><th></th></tr>${V.values.map(v => `<tr><td>${v.phase}</td><td>${esc(v.solvent)}</td><td>${esc(v.compound)}</td><td>${v.ref} ± ${v.tol}</td><td>${fmt(v.model)}</td><td>${v.pass ? '<span class="pass">✓</span>' : '<span class="fail">miss</span>'}</td></tr>`).join('')}</table>
       <h3>Elution order</h3><table>${V.orders.map(o => `<tr><td>${o.phase}</td><td>${esc(o.solvent)}</td><td>${o.order.map(esc).join(' &gt; ')}</td><td>${o.pass ? '<span class="pass">✓</span>' : '<span class="fail">miss</span>'}</td></tr>`).join('')}</table>
-      <h3>Trends</h3><table>${V.trends.map(t => `<tr><td>${esc(t.label)}</td><td>${t.before} → ${t.after}</td><td>${t.pass ? '<span class="pass">✓</span>' : '<span class="fail">miss</span>'}</td></tr>`).join('')}</table>`;
+      <h3>Trends</h3><table>${V.trends.map(t => `<tr><td>${esc(t.label)}</td><td>${t.before} → ${t.after}</td><td>${t.pass ? '<span class="pass">✓</span>' : '<span class="fail">miss</span>'}</td></tr>`).join('')}</table>` + INST.accuracyHtml(V);
     modal(h);
   }
   function howItWorks() {
@@ -1385,7 +2179,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
       <label class="chk"><input type="checkbox" id="tHide" ${T.hideNames ? 'checked' : ''}> Hide all compound names (students see Sample A, B, ...)</label>
       <label class="chk"><input type="checkbox" id="tLock" ${T.lockMode ? 'checked' : ''}> Lock the mode at <b>${st.mode}</b></label>
       <div class="row"><span>Measurement scatter (Rf SD)</span><input type="range" id="tNoise" min="0" max="0.05" step="0.005" value="${T.noise}"><b id="tNoiseV">${fmt(T.noise, 3)}</b></div>
-      <p class="hint">With scatter on, each data set number gives its own realistic, reproducible data. Give each student a different number.</p>
+      <p class="hint">With scatter on, each Student ID gets its own realistic, reproducible data set.</p>
       <h3>Challenge</h3>
       <div class="row"><span>Lane</span><select id="tChLane"><option value="">no challenge</option>${st.lanes.map((l, i) => `<option value="${i}" ${T.challenge && T.challenge.lane === i ? 'selected' : ''}>${esc(l.label)}</option>`).join('')}</select><span>min ΔRf</span><input type="number" id="tChMin" step="0.05" value="${T.challenge ? T.challenge.min : 0.15}" style="width:70px"></div>
       <h3>Share this exact setup</h3>
@@ -1402,22 +2196,25 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
     $('tLoad').onclick = () => { try { decodeSetup($('tCode').value.trim()); $('tMsg').textContent = 'Loaded.'; } catch (e) { $('tMsg').textContent = 'That code did not load.'; } };
   }
   function encodeSetup() {
-    const o = { m: st.mode, e: st.expId, te: st.tech, p: st.phase, s: st.parts, n: st.salt, l: st.lanes, st: st.stain, g: st.gradient, T: st.teacher, w: [st.unsat, st.lowline, st.overload] };
+    const o = { m: st.mode, e: st.expId, te: st.tech, p: st.phase, s: st.parts, n: st.salt, l: st.lanes, st: st.stain, g: st.gradient, T: st.teacher, w: [st.unsat, st.lowline, st.overload], i: st.inst };
     return btoa(unescape(encodeURIComponent(JSON.stringify(o))));
   }
   function decodeSetup(code) {
     const o = JSON.parse(decodeURIComponent(escape(atob(code))));
-    Object.assign(st, { mode: o.m, expId: o.e, tech: o.te, phase: o.p, parts: o.s, salt: o.n, lanes: o.l, stain: o.st, gradient: o.g || [], teacher: Object.assign(st.teacher, o.T || {}) });
+    Object.assign(st, { mode: o.m, expId: o.e, tech: o.te, phase: o.p, parts: o.s, salt: o.n, lanes: o.l, stain: o.st, gradient: o.g || [], inst: o.i || null, teacher: Object.assign(st.teacher, o.T || {}) });
+    if ((st.tech === 'gc' || st.tech === 'hplc') && !st.inst) st.inst = INST.defaults(st.tech);
     [st.unsat, st.lowline, st.overload] = o.w || [false, false, false];
     $('unsat').checked = st.unsat; $('lowline').checked = st.lowline; $('overload').checked = st.overload;
-    st.t = 0; st.colV = 0; setMode(st.mode, true);
+    st.t = 0; st.colV = 0; st.it = 0; setMode(st.mode, true);
   }
 
   // ---------------- wire events ----------------
   document.querySelectorAll('[data-setmode]').forEach(b => b.onclick = () => setMode(b.dataset.setmode));
   $('experiment').onchange = (e) => loadExperiment(e.target.value);
   document.querySelectorAll('#technique button').forEach(b => b.onclick = () => {
-    const t = b.dataset.tech; if (t === st.tech) return; st.tech = t;
+    const t = b.dataset.tech; if (t === st.tech) return; const wasInst = isInst(); st.tech = t;
+    if (t === 'gc' || t === 'hplc') { st.inst = INST.defaults(t); st.phase = 'c18'; st.it = 0; st.expId = 'blank-' + t; stop(); buildAll(); return; }
+    if (wasInst) { st.phase = t === 'paper' ? 'paper' : 'silica'; st.parts = t === 'paper' ? { water: 100 } : { hexane: 80, etoac: 20 }; st.salt = t === 'paper' ? 0.1 : 0; st.lanes = [{ label: 'Lane 1', comps: ['naphthalene', 'benzaldehyde'], amount: 1 }]; }
     if (t === 'paper') { st.phase = 'paper'; if (!st.parts.water) { st.parts = { water: 100 }; st.salt = 0.1; } }
     else if (st.phase === 'paper') { st.phase = 'silica'; st.parts = { hexane: 80, etoac: 20 }; st.salt = 0; }
     if (t === 'column') { st.lanes = [{ label: 'Mixture', comps: [...new Set(st.lanes.flatMap(l => l.comps))].slice(0, 5), amount: 1 }]; st.gradient = [{ parts: Object.assign({}, st.parts), mL: 120 }]; st.stain = 'visible'; }
@@ -1430,15 +2227,16 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
   ['unsat', 'lowline', 'overload'].forEach(id => $(id).onchange = (e) => { st[id] = e.target.checked; changed(); });
   $('run').onclick = () => {
     if (st.running) return;
+    if (isInst()) { if (st.it >= INST.duration(st) * 0.999) st.it = 0; if (!st.inst.comps.length) return; st.running = true; $('run').textContent = 'Running…'; return; }
     if (st.tech === 'column') { if (st.colV >= colTotal()) st.colV = 0; }
     else if (st.t >= geo().tEnd * 0.999) st.t = 0;
     if (st.lanes.every(l => !l.comps.length)) return;
     st.running = true; $('run').textContent = 'Developing…';
   };
   $('pause').onclick = () => stop();
-  $('reset').onclick = () => { stop(); st.t = 0; st.colV = 0; st.marks = []; drawPlate(); renderTab(); renderPredict(); };
+  $('reset').onclick = () => { stop(); st.t = 0; st.colV = 0; st.it = 0; st.marks = []; drawPlate(); renderTab(); renderPredict(); };
   $('speed').onchange = (e) => st.speed = +e.target.value;
-  $('scrub').oninput = (e) => { stop(); const f = +e.target.value / 1000; if (st.tech === 'column') st.colV = f * colTotal(); else st.t = f * geo().tEnd; drawPlate(); if (activeTab === 'data') renderData(); if (f >= 0.999) onDone(); };
+  $('scrub').oninput = (e) => { stop(); const f = +e.target.value / 1000; if (isInst()) st.it = f * INST.duration(st); else if (st.tech === 'column') st.colV = f * colTotal(); else st.t = f * geo().tEnd; drawPlate(); if (activeTab === 'data') renderData(); if (f >= 0.999) onDone(); };
   $('stain').onchange = (e) => { st.stain = e.target.value; drawPlate(); renderTab(); };
   $('ruler').onchange = () => drawPlate();
   $('predict').onchange = (e) => { st.predict = e.target.checked; renderPredict(); drawPlate(); };
@@ -1454,6 +2252,10 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
   $('modalX').onclick = () => $('modal').classList.add('hidden');
   $('modal').onclick = (e) => { if (e.target.id === 'modal') $('modal').classList.add('hidden'); };
   cv.onclick = (e) => {
+    if (isInst()) { const r = INST.compute(st), rect = cv.getBoundingClientRect(), x = e.clientX - rect.left; const tt = INST.xToT ? INST.xToT(x) : 0;
+      let best = null, bd = 1e9; for (const p of r.peaks) if (p.eluted && p.tR <= st.it && Math.abs(p.tR - tt) < bd) { bd = Math.abs(p.tR - tt); best = p; }
+      if (best && bd < r.dur * 0.04) { st.sel = { li: 0, id: best.id }; if (st.zoomA !== best.id) { st.zoomB = st.zoomA; st.zoomA = best.id; } buildPickers(); bubbleInit(); drawPlate(); renderTab(); }
+      return; }
     if (!view) return; const rect = cv.getBoundingClientRect(); const x = e.clientX - rect.left, y = e.clientY - rect.top;
     if ($('ruler').checked) { const cm = (view.pyb - y) / view.s; if (cm > 0 && cm < view.g.len) { st.marks.push(cm); if (st.marks.length > 8) st.marks.shift(); drawPlate(); } return; }
     let best = null, bd = 1e9;
