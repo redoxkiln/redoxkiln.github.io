@@ -693,7 +693,9 @@ def cmd_history(args):
         sha, an, ae, cn, ce, body = parts
         short = "commit " + sha[:8]
         sc.check_identity(an, ae, short + " author")
-        sc.check_identity(cn, ce, short + " committer")
+        # A pull request merged on github.com is stamped "merged by GitHub" (committer). The author must still be you.
+        if (cn, ce.lower()) != ("GitHub", "noreply@github.com"):
+            sc.check_identity(cn, ce, short + " committer")
         sc.scan_message(body, short + " message")
     objs = git("rev-list", "--objects", "--all").decode("utf-8", "replace").splitlines()
     reader = BlobReader()
