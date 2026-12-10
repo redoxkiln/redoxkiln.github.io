@@ -119,6 +119,7 @@ select[size] option{font-size:.88rem;color:var(--ink);padding:2px 4px}
 .plotbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.85rem;color:var(--muted)}
 .plotbar .seg{flex:1 1 auto}
 .plotbar .seg button{flex:0 1 auto;padding:4px 10px;font-size:.84rem}
+.plotbar .distseg{flex:0 0 auto;border-left:1px solid var(--line,#d9d3c7);padding-left:8px}.plotbar .chk{margin:0;font-size:.84rem;white-space:nowrap}
 .tip{position:absolute;pointer-events:none;background:#14323aee;color:#fff;font-size:.8rem;padding:5px 8px;border-radius:6px;white-space:nowrap;z-index:3}
 .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:.78rem;color:var(--muted);margin:6px 0}
 .legend span{display:inline-flex;align-items:center;gap:4px}.legend i{width:14px;height:3px;border-radius:2px;display:inline-block}
@@ -145,6 +146,7 @@ select[size] option{font-size:.88rem;color:var(--ink);padding:2px 4px}
 .abed b{font-size:.8rem;text-align:right;white-space:nowrap}
 .card{flex:1 1 110px}
 .selrow{display:flex;align-items:center;gap:8px;font-size:.88rem;margin:6px 0}.selrow select{flex:1}
+#main { touch-action: none; }
 
 </style>
 </head>
@@ -236,7 +238,7 @@ select[size] option{font-size:.88rem;color:var(--ink);padding:2px 4px}
       <label class="lbl">Particle view</label>
       <label class="chk"><input type="checkbox" id="optSpeedCol"> Color molecules by speed (blue slow, red fast)</label>
       <label class="chk"><input type="checkbox" id="optMag" checked> Draw molecules 4× larger when the gas is dilute</label>
-      <label class="chk"><input type="checkbox" id="optHist" checked> Speed histogram inset</label>
+      <label class="chk"><input type="checkbox" id="optHist" checked> Speed / energy histogram inset</label>
     </section>
 
     <section data-min="research">
@@ -263,6 +265,8 @@ select[size] option{font-size:.88rem;color:var(--ink);padding:2px 4px}
     <div class="plotbar">
       <span>Graph</span>
       <div class="seg" id="plotSeg"></div>
+      <div class="seg distseg hidden" id="distSeg" title="Show the spread of molecular speeds or of kinetic energies"><button data-dist="speed">Speed</button><button data-dist="energy">Kinetic energy</button></div>
+      <label class="chk hidden" id="distShareL" title="Multiply each gas's curve by its mole fraction"><input type="checkbox" id="distShare" checked> Scale by amount</label>
     </div>
     <div class="specwrap"><canvas id="plot"></canvas></div>
     <p class="foot">Model values come from the equation of state you choose (ideal, van der Waals, Redlich–Kwong, Soave, Peng–Robinson or the virial equation) using each gas's published critical constants. "Measured" values come from the reference equations of state that NIST uses, which are fits to experimental data. <a href="#" id="howLink">How it works</a></p>
@@ -593,6 +597,10 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     vrms: (M, T) => Math.sqrt(3 * RSI * T / (M / 1000)),
     // Maxwell–Boltzmann speed density (per m/s)
     f: (M, T, v) => { const m = M / 1000 / NA, a = m / (2 * KB * T); return 4 * Math.PI * Math.pow(a / Math.PI, 1.5) * v * v * Math.exp(-a * v * v); },
+    // Maxwell–Boltzmann kinetic-energy density (per J/mol, E in J/mol); the same for every gas
+    fE: (T, E) => { const rt = RSI * T; return E <= 0 ? 0 : 2 / Math.sqrt(Math.PI) * Math.sqrt(E) / Math.pow(rt, 1.5) * Math.exp(-E / rt); },
+    // kinetic energy (J/mol) of molecules of molar mass M (g/mol) moving at v (m/s)
+    Ev: (M, v) => 0.5 * (M / 1000) * v * v,
     // mean free path (m) with the Lennard-Jones sigma as the collision diameter
     mfp: (d, T, Pbar) => KB * T / (Math.SQRT2 * Math.PI * Math.pow(d.lj[0] * 1e-10, 2) * Pbar * 1e5),
     // number density (m^-3)
@@ -631,10 +639,14 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
      with fast precipitation of the solid where pA*pB exceeds Kthr. Returns a stepper. */
   function tube(opts) {
     const L = opts.L, N = 240, dx = L / N, T = opts.T, P = opts.P || ATM;
-    const air = byKey.air, DA = diffCE(opts.A, air, T, P), DB = diffCE(opts.B, air, T, P);
+    const air = byKey.air; let DA = diffCE(opts.A, air, T, P), DB = diffCE(opts.B, air, T, P);
+    let pa = opts.pA, pb = opts.pB;
+    if (opts.graham) {   // textbook idealization: speeds set by mass alone (D ratio = mass ratio, so fronts go as 1/sqrt(M)), equal sources
+      const g = Math.sqrt(DA * DB), r = opts.B.M / opts.A.M; DA = g * Math.sqrt(r); DB = g / Math.sqrt(r); pa = pb = Math.sqrt(opts.pA * opts.pB);
+    }
     const dt = 0.4 * dx * dx / Math.max(DA, DB);
     const a = new Float64Array(N + 1), b = new Float64Array(N + 1), s = new Float64Array(N + 1);
-    const pa = opts.pA, pb = opts.pB, kthr = opts.Kthr || 1e-7;   // partial pressures in atm
+    const kthr = opts.Kthr || 1e-7;   // partial pressures in atm
     let t = 0, ringT = null, ringX = null;
     const na = new Float64Array(N + 1), nb = new Float64Array(N + 1);
     function step(seconds) {
@@ -795,7 +807,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
 </script>
 <script>
 /* Generated by validation/gaslaws.js */
-(function(){var G=globalThis.CLP=globalThis.CLP||{};G.GAS=G.GAS||{};G.GAS.REPORT={"date":"2026-12-10","nGases":53,"nPts":6920,"Z":[{"model":"Ideal gas","n":6920,"all":"19.14%","low":"2.55%","mid":"23.91%","high":"31.92%","worst":"Hydrogen chloride 325 K 100 bar: 1.000 vs 0.201"},{"model":"van der Waals","n":6920,"all":"4.54%","low":"0.64%","mid":"3.67%","high":"11.57%","worst":"Fluoromethane (R-41) 325 K 400 bar: 1.155 vs 0.728"},{"model":"Redlich–Kwong","n":6920,"all":"1.64%","low":"0.31%","mid":"1.54%","high":"3.66%","worst":"Xenon 200 K 5 bar: 0.015 vs 0.908"},{"model":"Soave–Redlich–Kwong","n":6920,"all":"1.97%","low":"0.22%","mid":"1.80%","high":"4.69%","worst":"Water (steam) 375 K 1 bar: 0.001 vs 0.985"},{"model":"Peng–Robinson","n":6920,"all":"1.67%","low":"0.24%","mid":"1.64%","high":"3.66%","worst":"Methanol 600 K 300 bar: 0.641 vs 0.491"},{"model":"Virial (2nd coefficient, Tsonopoulos)","n":3661,"all":"0.44%","low":"0.20%","mid":"0.77%","high":"1.09%","worst":"Chloromethane 375 K 30 bar: 0.790 vs 0.711"}],"props":[{"label":"Vapor pressure, Peng–Robinson (T/Tc = 0.7, 0.9)","n":104,"mae":"0.8 %","worst":"Dry air -8.5 %"},{"label":"Vapor pressure, Soave–Redlich–Kwong","n":104,"mae":"1.0 %","worst":"Dry air -8.9 %"},{"label":"Vapor pressure, van der Waals","n":104,"mae":"120.7 %","worst":"Ethanol +788.9 %"},{"label":"Saturated liquid density, Peng–Robinson (T/Tc = 0.7)","n":51,"mae":"8.0 %","worst":"Helium +25.2 %"},{"label":"Saturated liquid density, SRK","n":51,"mae":"8.6 %","worst":"Water (steam) -27.1 %"},{"label":"Second virial B, Tsonopoulos (T ≥ Tc)","n":223,"mae":"3.1 cm³/mol","worst":"Toluene 700 K +23.7 cm³/mol"},{"label":"Second virial B, Peng–Robinson","n":223,"mae":"10.9 cm³/mol","worst":"Diethyl ether 500 K -44.7 cm³/mol"},{"label":"Second virial B, van der Waals","n":223,"mae":"9.1 cm³/mol","worst":"Fluoromethane (R-41) 323.15 K +39.6 cm³/mol"},{"label":"Boyle temperature, van der Waals (27/8 Tc; quantum gases He, H₂, D₂, Ne left out)","n":10,"mae":"33.5 %","worst":"Tetrafluoromethane +57.1 %"},{"label":"Boyle temperature, Peng–Robinson","n":7,"mae":"11.3 %","worst":"Argon +12.9 %"},{"label":"Boyle temperature, Tsonopoulos","n":10,"mae":"2.5 %","worst":"Tetrafluoromethane +12.8 %"},{"label":"Molar volume at 0 °C and 1 atm, ideal gas","n":37,"mae":"1.22 %","worst":"Butane +4.26 %"},{"label":"Molar volume at 0 °C and 1 atm, Peng–Robinson","n":37,"mae":"0.14 %","worst":"Chloromethane +0.63 %"},{"label":"Gas viscosity at 300 K, Chapman–Enskog","n":26,"mae":"2.0 %","worst":"Chlorodifluoromethane (R-22) -12.3 %"},{"label":"Water vapor pressure, Wagner–Pruss vs IAPWS-95","n":11,"mae":"0.003 %","worst":"283.15 K -0.007 %"},{"label":"Particle box: pressure from wall hits vs measured (Ar, N₂, CH₄)","n":7,"mae":"3.5 %","worst":"CH4 300 K 100 bar +6.8 %"}],"checks":[{"name":"Ideal molar volume: 22.414 L at 0 °C and 1 atm, 22.711 L at 1 bar","pass":true,"detail":"22.414 L, 22.711 L"},{"name":"Critical compressibility: van der Waals 0.375, Peng–Robinson 0.307 (real gases 0.23–0.30)","pass":true,"detail":"each model's isotherm at Tc passes through Pc at Vc = Zc·RTc/Pc; measured N₂ Zc = 0.289"},{"name":"van der Waals Boyle temperature = 27/8 Tc","pass":true,"detail":"N₂: 426 K = 3.375 Tc (measured 326 K)"},{"name":"Helium at 25 °C and 1 atm is ideal within 0.1% (measured)","pass":true,"detail":"Z = 1.00051"},{"name":"Hydrogen has Z > 1 at 25 °C and 50 bar, both measured and Peng–Robinson","pass":true,"detail":"measured 1.0297, PR 1.0157"},{"name":"CO₂ has Z < 1 at 50 °C and 50 bar (attraction wins), measured and van der Waals","pass":true,"detail":"measured 0.780, vdW 0.792"},{"name":"Peng–Robinson condenses CO₂ at 25 °C within 3% of the measured vapor pressure","pass":true,"detail":"PR 64.5 bar, measured 64.4 bar"},{"name":"Peng–Robinson vapor pressures average within 5% (van der Waals much worse)","pass":true,"detail":"PR 0.8%, vdW 120.7%"},{"name":"Corresponding states: Ar, N₂ and CH₄ agree within 0.02 in Z at T/Tc = 1.2, P/Pc = 1 (measured)","pass":true,"detail":"Ar 0.7864, N2 0.7909, CH4 0.7872"},{"name":"Maxwell–Boltzmann speeds of N₂ at 25 °C: most probable 421 m/s, rms 515 m/s","pass":true,"detail":"421 and 515 m/s"},{"name":"Graham's law: He escapes 3.16× faster than Ar through a small hole","pass":true,"detail":"rate ratio 3.1592"},{"name":"UF₆ isotope separation factor per effusion stage = 1.0043","pass":true,"detail":"α = 1.00430"},{"name":"Big hole (Kn ≪ 1): flow is hydrodynamic and the He/SF₆ ratio departs from Graham's law","pass":true,"detail":"ratio 6.996 vs Graham 6.041 (γ = 1.666 vs 1.094)"},{"name":"Water vapor pressure at 25 °C = 23.76 mmHg","pass":true,"detail":"23.776 mmHg"},{"name":"Diffusion of CO₂ in air at 25 °C (Chapman–Enskog) within 10% of the measured 0.16 cm²/s","pass":true,"detail":"CO₂ 0.154 cm²/s (water, a polar molecule, comes out 0.214 vs measured 0.25, -15%: listed under limits)"},{"name":"Molar volume lab, all corrections: 22.41 L/mol within 0.5%","pass":true,"detail":"22.406 L/mol (-0.04%)"},{"name":"Skipping the water-vapor correction at 22 °C makes the molar volume about 2.6% high","pass":true,"detail":"+2.63%"},{"name":"Butane lab: ideal-gas assumption reads 2.5–4% high (Z of butane ≈ 0.97)","pass":true,"detail":"+3.24%; Z used 0.9705"},{"name":"Dumas (acetone): uncorrected result is 10–20% low; both corrections recover 58.08 within 0.5%","pass":true,"detail":"uncorrected -13.7%, corrected 58.08 g/mol"},{"name":"NH₃/HCl tube (100 cm): ring on the HCl side, but closer to the middle than Graham's √M ratio (diffusion through air, not effusion), within 3–20 minutes","pass":true,"detail":"ring at 55.4 cm from NH₃ (Graham 59.4 cm; diffusion-in-air estimate 55.1 cm), after 10.9 min"},{"name":"Particle box at 1 bar: wall-hit pressure matches the gauge within 3%","pass":true,"detail":"0.993 bar"},{"name":"Particle box: wall-hit and virial pressures agree within 3% (two independent routes)","pass":true,"detail":"-0.5%, -0.3%, 1.2%, -0.2%, 0.1%, -0.6%, 0.6%"},{"name":"Particle box: kinetic temperature within 3% of the wall temperature","pass":true,"detail":"0.999, 1.011, 0.997, 1.003, 1.000, 1.011, 0.993"},{"name":"Particle box: speed distribution matches Maxwell–Boltzmann (largest CDF gap < 0.03)","pass":true,"detail":"KS distance 0.0144 over 24000 speeds"},{"name":"Particle box effusion: He/Ar escape ratio within 15% of Graham's 3.16","pass":true,"detail":"450 He vs 158 Ar escaped: ratio 2.85"}]};})();
+(function(){var G=globalThis.CLP=globalThis.CLP||{};G.GAS=G.GAS||{};G.GAS.REPORT={"date":"2026-12-10","nGases":53,"nPts":6920,"Z":[{"model":"Ideal gas","n":6920,"all":"19.14%","low":"2.55%","mid":"23.91%","high":"31.92%","worst":"Hydrogen chloride 325 K 100 bar: 1.000 vs 0.201"},{"model":"van der Waals","n":6920,"all":"4.54%","low":"0.64%","mid":"3.67%","high":"11.57%","worst":"Fluoromethane (R-41) 325 K 400 bar: 1.155 vs 0.728"},{"model":"Redlich–Kwong","n":6920,"all":"1.64%","low":"0.31%","mid":"1.54%","high":"3.66%","worst":"Xenon 200 K 5 bar: 0.015 vs 0.908"},{"model":"Soave–Redlich–Kwong","n":6920,"all":"1.97%","low":"0.22%","mid":"1.80%","high":"4.69%","worst":"Water (steam) 375 K 1 bar: 0.001 vs 0.985"},{"model":"Peng–Robinson","n":6920,"all":"1.67%","low":"0.24%","mid":"1.64%","high":"3.66%","worst":"Methanol 600 K 300 bar: 0.641 vs 0.491"},{"model":"Virial (2nd coefficient, Tsonopoulos)","n":3661,"all":"0.44%","low":"0.20%","mid":"0.77%","high":"1.09%","worst":"Chloromethane 375 K 30 bar: 0.790 vs 0.711"}],"props":[{"label":"Vapor pressure, Peng–Robinson (T/Tc = 0.7, 0.9)","n":104,"mae":"0.8 %","worst":"Dry air -8.5 %"},{"label":"Vapor pressure, Soave–Redlich–Kwong","n":104,"mae":"1.0 %","worst":"Dry air -8.9 %"},{"label":"Vapor pressure, van der Waals","n":104,"mae":"120.7 %","worst":"Ethanol +788.9 %"},{"label":"Saturated liquid density, Peng–Robinson (T/Tc = 0.7)","n":51,"mae":"8.0 %","worst":"Helium +25.2 %"},{"label":"Saturated liquid density, SRK","n":51,"mae":"8.6 %","worst":"Water (steam) -27.1 %"},{"label":"Second virial B, Tsonopoulos (T ≥ Tc)","n":223,"mae":"3.1 cm³/mol","worst":"Toluene 700 K +23.7 cm³/mol"},{"label":"Second virial B, Peng–Robinson","n":223,"mae":"10.9 cm³/mol","worst":"Diethyl ether 500 K -44.7 cm³/mol"},{"label":"Second virial B, van der Waals","n":223,"mae":"9.1 cm³/mol","worst":"Fluoromethane (R-41) 323.15 K +39.6 cm³/mol"},{"label":"Boyle temperature, van der Waals (27/8 Tc; quantum gases He, H₂, D₂, Ne left out)","n":10,"mae":"33.5 %","worst":"Tetrafluoromethane +57.1 %"},{"label":"Boyle temperature, Peng–Robinson","n":7,"mae":"11.3 %","worst":"Argon +12.9 %"},{"label":"Boyle temperature, Tsonopoulos","n":10,"mae":"2.5 %","worst":"Tetrafluoromethane +12.8 %"},{"label":"Molar volume at 0 °C and 1 atm, ideal gas","n":37,"mae":"1.22 %","worst":"Butane +4.26 %"},{"label":"Molar volume at 0 °C and 1 atm, Peng–Robinson","n":37,"mae":"0.14 %","worst":"Chloromethane +0.63 %"},{"label":"Gas viscosity at 300 K, Chapman–Enskog","n":26,"mae":"2.0 %","worst":"Chlorodifluoromethane (R-22) -12.3 %"},{"label":"Water vapor pressure, Wagner–Pruss vs IAPWS-95","n":11,"mae":"0.003 %","worst":"283.15 K -0.007 %"},{"label":"Particle box: pressure from wall hits vs measured (Ar, N₂, CH₄)","n":7,"mae":"3.3 %","worst":"CH4 300 K 100 bar +5.9 %"}],"checks":[{"name":"Ideal molar volume: 22.414 L at 0 °C and 1 atm, 22.711 L at 1 bar","pass":true,"detail":"22.414 L, 22.711 L"},{"name":"Critical compressibility: van der Waals 0.375, Peng–Robinson 0.307 (real gases 0.23–0.30)","pass":true,"detail":"each model's isotherm at Tc passes through Pc at Vc = Zc·RTc/Pc; measured N₂ Zc = 0.289"},{"name":"van der Waals Boyle temperature = 27/8 Tc","pass":true,"detail":"N₂: 426 K = 3.375 Tc (measured 326 K)"},{"name":"Helium at 25 °C and 1 atm is ideal within 0.1% (measured)","pass":true,"detail":"Z = 1.00051"},{"name":"Hydrogen has Z > 1 at 25 °C and 50 bar, both measured and Peng–Robinson","pass":true,"detail":"measured 1.0297, PR 1.0157"},{"name":"CO₂ has Z < 1 at 50 °C and 50 bar (attraction wins), measured and van der Waals","pass":true,"detail":"measured 0.780, vdW 0.792"},{"name":"Peng–Robinson condenses CO₂ at 25 °C within 3% of the measured vapor pressure","pass":true,"detail":"PR 64.5 bar, measured 64.4 bar"},{"name":"Peng–Robinson vapor pressures average within 5% (van der Waals much worse)","pass":true,"detail":"PR 0.8%, vdW 120.7%"},{"name":"Corresponding states: Ar, N₂ and CH₄ agree within 0.02 in Z at T/Tc = 1.2, P/Pc = 1 (measured)","pass":true,"detail":"Ar 0.7864, N2 0.7909, CH4 0.7872"},{"name":"Maxwell–Boltzmann speeds of N₂ at 25 °C: most probable 421 m/s, rms 515 m/s","pass":true,"detail":"421 and 515 m/s"},{"name":"Graham's law: He escapes 3.16× faster than Ar through a small hole","pass":true,"detail":"rate ratio 3.1592"},{"name":"UF₆ isotope separation factor per effusion stage = 1.0043","pass":true,"detail":"α = 1.00430"},{"name":"Big hole (Kn ≪ 1): flow is hydrodynamic and the He/SF₆ ratio departs from Graham's law","pass":true,"detail":"ratio 6.996 vs Graham 6.041 (γ = 1.666 vs 1.094)"},{"name":"Water vapor pressure at 25 °C = 23.76 mmHg","pass":true,"detail":"23.776 mmHg"},{"name":"Diffusion of CO₂ in air at 25 °C (Chapman–Enskog) within 10% of the measured 0.16 cm²/s","pass":true,"detail":"CO₂ 0.154 cm²/s (water, a polar molecule, comes out 0.214 vs measured 0.25, -15%: listed under limits)"},{"name":"Molar volume lab, all corrections: 22.41 L/mol within 0.5%","pass":true,"detail":"22.406 L/mol (-0.04%)"},{"name":"Skipping the water-vapor correction at 22 °C makes the molar volume about 2.6% high","pass":true,"detail":"+2.63%"},{"name":"Butane lab: ideal-gas assumption reads 2.5–4% high (Z of butane ≈ 0.97)","pass":true,"detail":"+3.24%; Z used 0.9705"},{"name":"Dumas (acetone): uncorrected result is 10–20% low; both corrections recover 58.08 within 0.5%","pass":true,"detail":"uncorrected -13.7%, corrected 58.08 g/mol"},{"name":"NH₃/HCl tube (100 cm): ring on the HCl side, but closer to the middle than Graham's √M ratio (diffusion through air, not effusion), within 3–20 minutes","pass":true,"detail":"ring at 55.4 cm from NH₃ (Graham 59.4 cm; diffusion-in-air estimate 55.1 cm), after 10.9 min"},{"name":"NH₃/HCl tube, \"Graham's law only\" option: ring lands on Graham's line within 2 cm","pass":true,"detail":"ring at 61.3 cm vs Graham 59.4 cm"},{"name":"Particle box at 1 bar: wall-hit pressure matches the gauge within 3%","pass":true,"detail":"1.000 bar"},{"name":"Particle box: wall-hit and virial pressures agree within 3% (two independent routes)","pass":true,"detail":"-0.0%, -0.6%, -0.3%, 0.2%, 0.8%, -0.0%, 0.4%"},{"name":"Particle box: kinetic temperature within 3% of the wall temperature","pass":true,"detail":"1.000, 0.999, 1.006, 1.011, 1.000, 1.005, 0.992"},{"name":"Particle box: speed distribution matches Maxwell–Boltzmann (largest CDF gap < 0.03)","pass":true,"detail":"KS distance 0.0213 over 24000 speeds"},{"name":"Kinetic-energy distribution: integrates to 1, average 3/2 RT, and matches the speed distribution of He and Kr after changing variables","pass":true,"detail":"area 1.00001, average 3.7184 kJ/mol vs 3.7184, largest mismatch 2.5e-10"},{"name":"Particle box He + Kr mixture (Kr started 4× too hot): both gases settle at 3/2 kT within 5%, and He is √(M_Kr/M_He) = 4.58× faster (rms) within 5%","pass":true,"detail":"average KE / (3/2 kT): He 1.014, Kr 0.985; rms speed ratio 4.64"},{"name":"Particle box effusion: He/Ar escape ratio within 15% of Graham's 3.16","pass":true,"detail":"1801 He vs 607 Ar escaped: ratio 2.97"}]};})();
 
 </script>
 <script>
@@ -985,6 +997,8 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
       intro: 'Change any of pressure, volume, temperature and amount. Choose what to hold constant and the app solves for the last one. Switch to the Particles view to see the molecules.' },
     { id: 'dalton', level: 'explore', title: "Dalton's law: a mixture of gases", kind: 'mixture', mix: [['N2', 0.0312], ['O2', 0.0084], ['Ar', 0.0004], ['CO2', 0.00002]], T: 298.15, V: 1, model: 'ideal', plot: 'partial', zoom: 'wall', view: 'particles',
       intro: 'Air is a mixture. Each gas presses on the walls as if it were alone in the flask, and the total pressure is the sum of these partial pressures. Add or remove gases and watch the bars.' },
+    { id: 'mixdist', level: 'explore', title: 'Speeds and energies in a gas mixture', kind: 'mixture', mix: [['He', 0.01], ['Ne', 0.01], ['Ar', 0.01], ['Kr', 0.01]], T: 298.15, V: 1, model: 'ideal', plot: 'speeds', zoom: 'wall', view: 'particles',
+      intro: 'Four gases share one flask at the same temperature. Light helium atoms race around while krypton plods, so their speed curves look very different. Switch the graph to Kinetic energy and the curves line up: at the same temperature every gas has the same average kinetic energy. Change the temperature or the amounts and watch the curves and the live bars move.' },
     { id: 'molarvol', level: 'explore', title: 'Lab: molar volume of hydrogen', kind: 'eudiometer', gas: 'H2', model: 'ideal', plot: 'labbar', zoom: 'water',
       intro: 'Drop magnesium into acid under an upside-down gas tube full of water. The hydrogen pushes the water down. Correct for water vapor and the water level, then work out the volume of one mole at STP.' },
     { id: 'graham', level: 'explore', title: "Graham's law: the effusion race", kind: 'effusion', gas: 'He', compare: ['He', 'Ar'], T: 298.15, model: 'ideal', plot: 'effusion', zoom: 'hole', view: 'particles',
@@ -993,7 +1007,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
       intro: 'Cotton soaked in ammonia at one end of a glass tube, hydrochloric acid at the other. Where the gases meet, a white ring of ammonium chloride forms. Is it where Graham’s law says it should be?' },
     // ---------------- Investigate ----------------
     { id: 'speeds', level: 'investigate', title: 'Molecular speeds: Maxwell–Boltzmann', kind: 'cylinder', gas: 'N2', compare: ['He', 'N2', 'CO2', 'Xe'], hold: 'Vn', n: 0.0409, T: 298.15, P: 1, model: 'ideal', plot: 'speeds', zoom: 'wall', view: 'particles',
-      intro: 'At the same temperature every gas has the same average kinetic energy, so heavy molecules move slowly and light ones fast. Heat the gas and the whole speed distribution spreads out.' },
+      intro: 'At the same temperature every gas has the same average kinetic energy, so heavy molecules move slowly and light ones fast. Heat the gas and the whole speed distribution spreads out. Switch the graph to Kinetic energy to see every gas share one curve.' },
     { id: 'zfactor', level: 'investigate', title: 'When gases are not ideal: Z vs pressure', kind: 'cylinder', gas: 'CO2', compare: ['H2', 'N2', 'CH4', 'CO2'], hold: 'Tn', n: 1, T: 298.15, P: 50, model: 'vdw', plot: 'Z', zoom: 'attract',
       intro: 'The compressibility factor Z = PV/nRT is exactly 1 for an ideal gas. Attraction pulls Z below 1; molecular size pushes it above 1. Compare gases and models with the measured dots.' },
     { id: 'vdwterms', level: 'investigate', title: 'What a and b do in van der Waals', kind: 'cylinder', gas: 'CO2', hold: 'Tn', n: 1, T: 320, P: 40, model: 'vdw', plot: 'PV', zoom: 'size', view: 'particles',
@@ -1316,6 +1330,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     // markers
     const mk = (pos, col, text, dy, dash) => { const xx = x0 + pos / L * W; c.strokeStyle = col; c.lineWidth = 2; c.setLineDash(dash ? [6, 4] : []); c.beginPath(); c.moveTo(xx, y - 8); c.lineTo(xx, y + h + 28); c.stroke(); c.setLineDash([]); label(c, text, xx, y + h + 80 + dy, 'center', col, 13); };
     mk(st.grahamX, '#7c3aed', `Graham: ${st.grahamX.toFixed(1)} cm`, 0, true);
+    if (st.classX != null) { const xx = x0 + st.classX / L * W; c.fillStyle = '#0f766e'; c.beginPath(); c.moveTo(xx, y - 10); c.lineTo(xx - 7, y - 22); c.lineTo(xx + 7, y - 22); c.closePath(); c.fill(); label(c, `classroom result ≈ ${st.classX.toFixed(0)} cm`, xx, y - 28, 'center', '#0f766e', 12); }
     if (st.ringX != null) mk(st.ringX, '#b45309', `Ring: ${st.ringX.toFixed(1)} cm`, 20, false);
     // legend
     c.fillStyle = 'rgba(59,130,246,0.6)'; c.fillRect(x0, 380, 18, 10); label(c, 'NH₃ (upper half of the tube)', x0 + 24, 389, 'left', '#374151', 12);
@@ -1498,7 +1513,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     const out = []; for (let v = Math.ceil(a / step) * step; v <= b + step * 1e-9; v += step) out.push(Math.abs(v) < step * 1e-9 ? 0 : v); return out;
   }
   function logTicks(a, b) { const out = [], ms = Math.log10(b / a) > 3 ? [1] : [1, 2, 5]; for (let e = Math.floor(Math.log10(a)); e <= Math.ceil(Math.log10(b)); e++) for (const m of ms) { const v = m * Math.pow(10, e); if (v >= a * 0.999 && v <= b * 1.001) out.push(v); } return out; }
-  function fmt(v) { const a = Math.abs(v); if (a === 0) return '0'; if (a >= 1e4 && a < 1e7) return Math.round(v).toLocaleString('en-US'); if (a >= 1e7 || a < 1e-3) return v.toExponential(0); if (a >= 100) return v.toFixed(0); if (a >= 10) return v.toFixed(a % 1 ? 1 : 0); if (a >= 1) return (+v.toFixed(2)).toString(); return (+v.toPrecision(2)).toString(); }
+  function fmt(v) { const a = Math.abs(v); if (a === 0) return '0'; if (a >= 1e4 && a < 1e7) return Math.round(v).toLocaleString('en-US'); if (a >= 1e7 || a < 1e-3) { const ex = Math.round(Math.log10(a)), m = v / Math.pow(10, ex); const sup = String(ex).replace(/./g, ch => '⁰¹²³⁴⁵⁶⁷⁸⁹⁻'['0123456789-'.indexOf(ch)]); return (Math.abs(Math.abs(m) - 1) < 1e-9 ? (m < 0 ? '−' : '') : m.toFixed(0) + '×') + '10' + sup; } if (a >= 100) return v.toFixed(0); if (a >= 10) return v.toFixed(a % 1 ? 1 : 0); if (a >= 1) return (+v.toFixed(2)).toString(); return (+v.toPrecision(2)).toString(); }
 
   function render(cv, spec, hover) {
     const c = cv.getContext('2d'), W = cv.width, H = cv.height, dpr = cv._dpr || 1;
@@ -1662,19 +1677,57 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     let lo = 1, hi = 1; series.forEach(s => s.pts.forEach(p => { if (isFinite(p[1])) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); } })); points.forEach(p => { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y); });
     return { xlab: `Pressure (${X.units.P})`, ylab: 'Z = PV / nRT', xr: [0, X.uP(Pmax)], yr: [Math.max(0, lo - 0.05), hi + 0.05], series, points, hlines: [{ y: 1, col: '#9ca3af', dash: true }], note: `T = ${X.fmtT(S.T)}  ·  dashed line: ideal gas (Z = 1)`, legendRight: S.allModels || gases.length > 3 };
   };
+  /* Speed & energy distributions (Maxwell–Boltzmann). One curve per gas; in a mixture each curve can be
+     scaled by its mole fraction so the curves add up to the whole gas. Live bars come from the particle box.
+     Axes are rounded up to a nice number so they stay put while the temperature changes a little. */
+  function niceCeil(v) { const e = Math.pow(10, Math.floor(Math.log10(v))); for (const m of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (m * e >= v * 0.999) return m * e; return 10 * e; }
+  function distAxes(gases, T) { const Mmin = Math.min(...gases.map(d => d.M)); return { vmax: niceCeil(M.kin.vmp(Mmin, T) * 3.1), emax: niceCeil(M.R * 100 * T * 6.5 / 1000) }; }
+  function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+  function darken(h, f) { return '#' + hexRgb(h).map(c => Math.round(c * (1 - f)).toString(16).padStart(2, '0')).join(''); }
+  function distColors(gases) {
+    // the molecules' own colors (darkened for lines), unless two of them are too alike to tell apart
+    const rgb = gases.map(d => hexRgb(d.col));
+    for (let i = 0; i < rgb.length; i++) for (let j = 0; j < i; j++) if (Math.hypot(rgb[i][0] - rgb[j][0], rgb[i][1] - rgb[j][1], rgb[i][2] - rgb[j][2]) < 50) return gases.map((d, k) => PALETTE[k % 6]);
+    const cols = gases.map(d => darken(d.col, 0.25));
+    return cols;
+  }
   B.speeds = X => {
-    const { S } = X, gases = X.speedGases(), series = [], vlines = [];
-    let vmax = 0; gases.forEach(d => vmax = Math.max(vmax, M.kin.vmp(d.M, S.T) * 3.2));
-    let fmax = 0;
+    const { S } = X, energy = S.distMode === 'energy', gases = X.speedGases(), wts = X.distWeights();
+    const share = !!wts && S.distShare && gases.length > 1, T = S.T, RT = M.R * 100 * T / 1000;   // RT in kJ/mol
+    const ax = distAxes(gases, T), xmax = energy ? ax.emax : ax.vmax, cols = distColors(gases);
+    const fx = (d, x) => energy ? M.kin.fE(T, x * 1000) * 1000 : M.kin.f(d.M, T, x) * 1000;   // per kJ/mol, or per 1000 m/s
+    const live = X.simDist ? X.simDist() : null;   // its bins span the box's own gases, which may differ from the graph's axis
+    const series = [], vlines = [], fills = []; let fmax = 0;
+    const NP = 240, tot = new Float64Array(NP + 1);
     gases.forEach((d, gi) => {
-      const col = gases.length > 1 ? PALETTE[gi % 6] : '#0f6e6e', pts = [];
-      for (let i = 0; i <= 200; i++) { const v = vmax * i / 200, f = M.kin.f(d.M, S.T, v) * 1000; pts.push([v, f]); fmax = Math.max(fmax, f); }
-      series.push({ pts, col, w: 2.2, label: `${d.f} (${d.M.toFixed(1)} g/mol)` });
-      if (gases.length <= 2) { vlines.push({ x: M.kin.vmp(d.M, S.T), col, dash: true, label: 'most probable' }, { x: M.kin.vavg(d.M, S.T), col, dash: true, label: 'average' }, { x: M.kin.vrms(d.M, S.T), col, dash: true, label: 'rms' }); }
+      const w = share ? wts[gi] : 1, pts = [];
+      for (let i = 0; i <= NP; i++) { const x = xmax * i / NP, f = w * fx(d, x); pts.push([x, f]); tot[i] += f; fmax = Math.max(fmax, f); }
+      const q = live && live.sp.find(z => z.k === d.k);
+      const lab = q ? `${d.f}: box avg ${energy ? q.ke.toFixed(1) + ' kJ/mol' : q.v.toFixed(0) + ' m/s'}` : `${d.f} (${d.M.toFixed(1)} g/mol)`;
+      series.push({ pts, col: cols[gi], w: 2.2, label: lab });
+      if (!energy && gases.length <= 2) vlines.push({ x: M.kin.vmp(d.M, T), col: cols[gi], dash: true, label: 'most probable' }, { x: M.kin.vavg(d.M, T), col: cols[gi], dash: true, label: 'average' }, { x: M.kin.vrms(d.M, T), col: cols[gi], dash: true, label: 'rms' });
+      else if (!energy) vlines.push({ x: M.kin.vavg(d.M, T), col: cols[gi], dash: true });
     });
-    const hb = X.simHist ? X.simHist() : null, bars = hb ? hb.dens : null; const fills = [];
-    if (bars) { const bw = hb.vmax / bars.length; bars.forEach((f, i) => { if (f > 0) fills.push({ pts: [[i * bw, 0], [i * bw, f], [(i + 1) * bw, f], [(i + 1) * bw, 0]], col: 'rgba(15,110,110,0.18)' }); fmax = Math.max(fmax, f); }); }
-    return { xlab: 'Speed (m/s)', ylab: 'Fraction of molecules per 1000 m/s', xr: [0, vmax], yr: [0, fmax * 1.12], series, vlines, fills, note: `T = ${X.fmtT(S.T)}${bars ? '  ·  shaded: speeds in the particle box' : ''}` };
+    if (share) { const pts = []; for (let i = 0; i <= NP; i++) { pts.push([xmax * i / NP, tot[i]]); fmax = Math.max(fmax, tot[i]); } series.push({ pts, col: '#111827', w: 1.6, dash: [6, 4], label: 'all molecules' }); }
+    if (energy) vlines.push({ x: 0.5 * RT, col: '#374151', dash: true, label: 'most probable ½RT' }, { x: 1.5 * RT, col: '#374151', dash: true, label: 'average 3/2 RT' });
+    if (live) {
+      // bars from the box: stacked shares of all molecules (mixture, scaled) or each gas on its own
+      const nb = live.sp[0].sp.length, bw = (energy ? live.emax : live.vmax) / nb, k = energy ? 1 : 1000, base = new Float64Array(nb);
+      const order = gases.map(d => live.sp.find(z => z.k === d.k)).filter(Boolean);
+      order.forEach(q => {
+        const h = energy ? q.en : q.sp, gi = gases.findIndex(d => d.k === q.k), [r, g, b] = hexRgb(cols[gi]);
+        for (let i = 0; i < nb; i++) {
+          const v = (share ? q.frac : 1) * h[i] * k; if (!(v > 0)) continue;
+          const y0 = share ? base[i] : 0; fills.push({ pts: [[i * bw, y0], [i * bw, y0 + v], [(i + 1) * bw, y0 + v], [(i + 1) * bw, y0]], col: `rgba(${r},${g},${b},${share ? 0.45 : 0.2})` });
+          if (share) base[i] += v; fmax = Math.max(fmax, y0 + v);
+        }
+      });
+    }
+    const who = share ? 'all molecules' : 'molecules';
+    const ylab = energy ? `Fraction of ${who} per kJ/mol` : `Fraction of ${who} per 1000 m/s`;
+    const barTxt = live ? '  ·  bars: molecules in the box' : (X.S.view !== 'particles' ? '  ·  switch to Particles for live bars' : '');
+    const note = energy ? `T = ${X.fmtT(T)}  ·  average KE = 3/2 RT = ${(1.5 * RT).toFixed(2)} kJ/mol for every gas${barTxt}` : `T = ${X.fmtT(T)}${barTxt}`;
+    return { xlab: energy ? 'Kinetic energy (kJ/mol)' : 'Speed (m/s)', ylab, xr: [0, xmax], yr: [0, fmax * 1.12], series, vlines, fills, note, legendRight: gases.length > 2 || !!live || share };
   };
   B.iso = X => {
     const { S, st } = X, d = X.d(), n = 1, series = [], points = [];
@@ -1726,7 +1779,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
   B.tube = X => X.tubePlot();
   B.labbar = X => X.labPlot();
 
-  G.GAS.PLOTS = { render, B, PALETTE, MODEL_COL };
+  G.GAS.PLOTS = { render, B, PALETTE, MODEL_COL, distAxes };
 })();
 
 </script>
@@ -1735,7 +1788,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
    with a piston on top. Numbers live in a column to the right of the box. */
 (function () {
   const G = globalThis.CLP; const M = G.GAS.M;
-  const PV = { sim: null, sig: '', yaw: 0.55, pitch: 0.36, hist: null, histN: 0, pAvg: null, lastState: '', drag: null };
+  const PV = { sim: null, sig: '', yaw: 0.55, pitch: 0.36, pAvg: null, lastState: '', drag: null };
 
   function signature(X) {
     const sp = X.simSpecies(); return X.exp().kind + '|' + sp.map(s => s.d.k + ':' + s.frac.toFixed(3)).join(',');
@@ -1757,7 +1810,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     const T = sim.Tstar(X.S.T);
     const key = rho.toPrecision(4) + '|' + T.toPrecision(4);
     if (key !== PV.lastState || reset) {
-      sim.setState(rho, T, reset); PV.lastState = key; PV.hist = null; PV.histN = 0; PV.pAvg = null; PV.age = 0; PV.warm = false;
+      sim.setState(rho, T, reset); PV.lastState = key; PV.pAvg = null; PV.age = 0; PV.warm = false; if (reset) DIST.key = '';
       if (eff) sim.setHole(Math.min(0.22 * sim.L, 9));
       else sim.setHole(null);
     }
@@ -1769,22 +1822,49 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     const target = sim.L / 3.0 * dtReal;                 // cross the box in about 3 s
     let n = Math.round(target / (vbar * sim.dt)); n = Math.max(1, Math.min(sim.N / Math.pow(sim.L, 3) < 0.02 ? 300 : 70, n));
     sim.steps(n);
+    distAccum(X, dtReal);
     PV.age = (PV.age || 0) + dtReal;
-    if (!PV.warm && PV.age > 2) { PV.warm = true; sim.resetAvg(); PV.hist = null; PV.histN = 0; return; }
+    if (!PV.warm && PV.age > 2) { PV.warm = true; sim.resetAvg(); return; }
     if (!PV.warm) return;
-    // speed histogram of species 0 (accumulated)
-    const sc = sim.speedScale(); const sp = sim.speeds(0);
-    const vmax = M.kin.vmp(sim.S.length ? X.simSpecies()[0].d.M : 28, X.S.T) * 3.2;
-    const nb = 40; if (!PV.hist || PV.hist.vmax !== vmax) { PV.hist = new Float64Array(nb); PV.hist.vmax = vmax; PV.histN = 0; }
-    for (const v of sp) { const b = Math.floor(v * sc / vmax * nb); if (b >= 0 && b < nb) PV.hist[b]++; }
-    PV.histN += sp.length;
-    if (PV.histN > 300 * 400) { for (let i = 0; i < nb; i++) PV.hist[i] *= 0.5; PV.histN *= 0.5; }
     const p = sim.pressure(); if (p && p.t > 2) PV.pAvg = p;
   }
-  function histDensity() {
-    if (!PV.hist || PV.histN < 2000) return null; const nb = PV.hist.length, bw = PV.hist.vmax / nb;
-    return { vmax: PV.hist.vmax, dens: Array.from(PV.hist, c => c / PV.histN / bw * 1000) };
+
+  /* Live speed and kinetic-energy histograms, one per species, as running averages over the last
+     second or so (time constant TAU), so they follow the box when the temperature or the mixture changes.
+     Densities are fractions of that species' molecules per m/s (speed) or per kJ/mol (energy). */
+  const NB = 40, TAU = 0.8, TAU_AVG = 3;   // bars follow the last ~1 s; the averages in the legend the last ~3 s
+  const DIST = { key: '', vmax: 0, emax: 0, sp: [], age: 0 };
+  function resample(h, oldMax, newMax) {
+    const out = new Float64Array(NB), ow = oldMax / NB, nw = newMax / NB;
+    for (let b = 0; b < NB; b++) { const x = (b + 0.5) * nw, j = Math.floor(x / ow); out[b] = j < NB ? h[j] : 0; }
+    return out;
   }
+  function distAccum(X, dt) {
+    const sim = PV.sim, spL = X.simSpecies(), ax = G.GAS.PLOTS.distAxes(spL.map(s => s.d), X.S.T);
+    if (DIST.key !== PV.sig || DIST.sp.length !== sim.S.length) {
+      DIST.key = PV.sig; DIST.vmax = ax.vmax; DIST.emax = ax.emax; DIST.age = 0;
+      DIST.sp = sim.S.map((s, i) => ({ k: s.k, d: spL[i].d, col: s.col, sp: new Float64Array(NB), en: new Float64Array(NB), frac: 0, v: 0, ke: 0 }));
+    } else if (ax.vmax !== DIST.vmax || ax.emax !== DIST.emax) {
+      for (const q of DIST.sp) { q.sp = resample(q.sp, DIST.vmax, ax.vmax); q.en = resample(q.en, DIST.emax, ax.emax); }
+      DIST.vmax = ax.vmax; DIST.emax = ax.emax;
+    }
+    const ns = DIST.sp.length, sc = sim.speedScale(), bv = DIST.vmax / NB, be = DIST.emax / NB;
+    const cs = DIST.sp.map(() => new Float64Array(NB)), ce = DIST.sp.map(() => new Float64Array(NB)), cnt = new Array(ns).fill(0), sv = new Array(ns).fill(0), se = new Array(ns).fill(0);
+    for (let i = 0; i < sim.N; i++) {
+      const t = sim.typ[i], v = Math.hypot(sim.v[3 * i], sim.v[3 * i + 1], sim.v[3 * i + 2]) * sc, E = M.kin.Ev(DIST.sp[t].d.M, v) / 1000;
+      cnt[t]++; sv[t] += v; se[t] += E;
+      const a = Math.floor(v / bv), b = Math.floor(E / be);
+      if (a < NB) cs[t][a]++; if (b < NB) ce[t][b]++;
+    }
+    const w = DIST.age === 0 ? 1 : 1 - Math.exp(-dt / TAU), wa = DIST.age === 0 ? 1 : 1 - Math.exp(-dt / TAU_AVG);
+    DIST.sp.forEach((q, t) => {
+      q.frac = cnt[t] / sim.N; if (!cnt[t]) return;
+      for (let b = 0; b < NB; b++) { q.sp[b] += w * (cs[t][b] / cnt[t] / bv - q.sp[b]); q.en[b] += w * (ce[t][b] / cnt[t] / be - q.en[b]); }
+      q.v += wa * (sv[t] / cnt[t] - q.v); q.ke += wa * (se[t] / cnt[t] - q.ke);
+    });
+    DIST.age += dt;
+  }
+  function distData() { return PV.sim && DIST.key === PV.sig && DIST.age > 0.3 ? DIST : null; }
 
   function shade(hex, f) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const t = f < 0 ? 0 : 255, p = Math.abs(f); return `rgb(${Math.round((t - r) * p + r)},${Math.round((t - g) * p + g)},${Math.round((t - b) * p + b)})`; }
   function speedCol(f) { f = Math.max(0, Math.min(1, f)); const h = 230 - 230 * f; return `hsl(${h},75%,52%)`; }
@@ -1794,7 +1874,8 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
     if (!sim) return;
     const colW = Math.min(300, Math.max(230, W * 0.32));
-    const area = Math.min(W - colW - 30, H - 30), box = area * 0.62, cx = (W - colW) / 2, cy = H / 2 + 10;
+    const L0 = sim.L; if (PV.lrefSig !== PV.sig + '|' + X.exp().id) { PV.Lref = L0; PV.lrefSig = PV.sig + '|' + X.exp().id; }
+    const area = Math.min(W - colW - 30, H - 30), box = area * 0.62 * Math.max(0.45, Math.min(1.2, L0 / PV.Lref)), cx = (W - colW) / 2, cy = H / 2 + 10 + (area * 0.62 - box) * 0.45;
     const L = sim.L, cyw = Math.cos(PV.yaw), syw = Math.sin(PV.yaw), cp = Math.cos(PV.pitch), spch = Math.sin(PV.pitch), f = 3.4;
     const proj = (x, y, z) => { // x,y horizontal, z up; unit cube centered
       const X1 = x * cyw - y * syw, Y1 = x * syw + y * cyw;
@@ -1831,9 +1912,12 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     }
     drawEdges(false);
     // piston (top face) unless effusion
+    PV.handle = null;
     if (!eff && X.exp().kind !== 'mixture') {
       c.fillStyle = 'rgba(100,116,139,0.35)'; c.beginPath(); [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]].forEach((p, i) => { const q = corner(...p); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }); c.closePath(); c.fill();
       const top = corner(0.5, 0.5, 1); c.fillStyle = '#94a3b8'; c.fillRect(top[0] - 5, top[1] - 46, 10, 46); c.fillStyle = '#475569'; c.fillRect(top[0] - 26, top[1] - 52, 52, 8);
+      PV.handle = { x: top[0], y: top[1] - 30 };
+      if (PV.hint !== false) { c.fillStyle = '#475569'; c.font = '12px Segoe UI, system-ui, sans-serif'; c.textAlign = 'left'; c.fillText('drag the handle to squeeze or expand · drag elsewhere to turn the box', 14, H - 12); }
     }
     // right column
     const x0 = W - colW - 8; let y = 14;
@@ -1846,28 +1930,37 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     const S = sim.S; const spL = X.simSpecies();
     S.forEach((s, i) => { const yy = y + i * 18; c.beginPath(); c.arc(x0 + 18, yy, 6, 0, 7); c.fillStyle = s.col; c.fill(); c.strokeStyle = '#0003'; c.stroke(); c.fillStyle = '#374151'; c.font = '12.5px Segoe UI, system-ui, sans-serif'; c.textAlign = 'left'; c.fillText(`${spL[i].d.name} (${spL[i].d.f})`, x0 + 30, yy + 4); });
     y += S.length * 18 + 6;
-    // speed histogram inset
+    // speed or kinetic-energy histogram inset (follows the graph's Speed / Kinetic energy switch)
     if (X.S.optHist && y + 120 < H) {
-      const hh = Math.min(150, H - y - 12), hw = colW, d0 = spL[0].d, vmax = M.kin.vmp(d0.M, T) * 3.2, hd = histDensity(), dens = hd && Math.abs(hd.vmax / vmax - 1) < 1e-6 ? hd.dens : null;
+      const energy = X.S.distMode === 'energy', dd = distData(), ax = G.GAS.PLOTS.distAxes(spL.map(s => s.d), T), xmax = energy ? ax.emax : ax.vmax;
+      const hh = Math.min(150, H - y - 12), hw = colW;
       c.fillStyle = '#ffffffee'; roundRect(c, x0, y, hw, hh, 10); c.fill(); c.strokeStyle = '#d9d3c7'; c.stroke();
-      c.fillStyle = '#6b7280'; c.font = '600 11px Segoe UI, system-ui, sans-serif'; c.textAlign = 'left'; c.fillText(`SPEEDS OF ${d0.f} (m/s)`, x0 + 12, y + 16);
+      c.fillStyle = '#6b7280'; c.font = '600 11px Segoe UI, system-ui, sans-serif'; c.textAlign = 'left'; c.fillText(energy ? 'KINETIC ENERGY (kJ/mol)' : `SPEEDS${spL.length === 1 ? ' OF ' + spL[0].d.f : ''} (m/s)`, x0 + 12, y + 16);
       const px = x0 + 12, py = y + 24, pw = hw - 24, ph = hh - 44;
-      let fmax = 0; for (let i = 0; i <= 60; i++) fmax = Math.max(fmax, M.kin.f(d0.M, T, vmax * i / 60) * 1000); if (dens) fmax = Math.max(fmax, ...dens);
-      if (dens) { const bw = pw / dens.length; dens.forEach((v, i) => { c.fillStyle = 'rgba(15,110,110,0.35)'; c.fillRect(px + i * bw, py + ph - v / fmax * ph, bw - 1, v / fmax * ph); }); }
-      c.strokeStyle = '#c2571a'; c.lineWidth = 2; c.beginPath(); for (let i = 0; i <= 60; i++) { const v = vmax * i / 60, yy = py + ph - M.kin.f(d0.M, T, v) * 1000 / fmax * ph; i ? c.lineTo(px + pw * i / 60, yy) : c.moveTo(px, yy); } c.stroke();
+      const th = x => spL.reduce((s, q) => s + q.frac * (energy ? M.kin.fE(T, x * 1000) * 1000 : M.kin.f(q.d.M, T, x)), 0);
+      let fmax = 0; for (let i = 0; i <= 60; i++) fmax = Math.max(fmax, th(xmax * i / 60));
+      // stacked bars: each species' share of all the molecules in the box
+      const ok = dd && Math.abs((energy ? dd.emax : dd.vmax) / xmax - 1) < 1e-9, stack = new Float64Array(NB);
+      if (ok) { for (const q of dd.sp) { const h = energy ? q.en : q.sp; for (let b = 0; b < NB; b++) stack[b] += q.frac * h[b]; } for (let b = 0; b < NB; b++) fmax = Math.max(fmax, stack[b]); }
+      if (ok) {
+        const bw = pw / NB, base = new Float64Array(NB);
+        for (const q of dd.sp) { const h = energy ? q.en : q.sp; c.fillStyle = spL.length > 1 ? rgba(q.col, 0.75) : 'rgba(15,110,110,0.35)'; for (let b = 0; b < NB; b++) { const v = q.frac * h[b]; if (v <= 0) continue; const y1 = py + ph - (base[b] + v) / fmax * ph; c.fillRect(px + b * bw, y1, bw - 1, v / fmax * ph); base[b] += v; } }
+      }
+      c.strokeStyle = '#c2571a'; c.lineWidth = 2; c.beginPath(); for (let i = 0; i <= 60; i++) { const yy = py + ph - th(xmax * i / 60) / fmax * ph; i ? c.lineTo(px + pw * i / 60, yy) : c.moveTo(px, yy); } c.stroke();
       c.strokeStyle = '#9ca3af'; c.lineWidth = 1; c.beginPath(); c.moveTo(px, py + ph); c.lineTo(px + pw, py + ph); c.stroke();
-      c.fillStyle = '#6b7280'; c.font = '10.5px Segoe UI, system-ui, sans-serif'; c.textAlign = 'left'; c.fillText('0', px, py + ph + 12); c.textAlign = 'right'; c.fillText(Math.round(vmax).toString(), px + pw, py + ph + 12);
-      c.textAlign = 'center'; c.fillText('bars: box   line: Maxwell–Boltzmann', px + pw / 2, py + ph + 12);
+      c.fillStyle = '#6b7280'; c.font = '10.5px Segoe UI, system-ui, sans-serif'; c.textAlign = 'left'; c.fillText('0', px, py + ph + 12); c.textAlign = 'right'; c.fillText(String(+xmax.toPrecision(3)), px + pw, py + ph + 12);
+      c.textAlign = 'center'; c.fillText('bars: box   line: theory', px + pw / 2, py + ph + 12);
     }
   }
+  function rgba(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
   function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 
   function bindDrag(cv) {
-    cv.addEventListener('mousedown', e => { PV.drag = [e.clientX, e.clientY, PV.yaw, PV.pitch]; });
+    cv.addEventListener('mousedown', e => { if (PV.busy) return; PV.drag = [e.clientX, e.clientY, PV.yaw, PV.pitch]; });
     window.addEventListener('mouseup', () => PV.drag = null);
     window.addEventListener('mousemove', e => { if (!PV.drag || document.body.dataset.view !== 'particles') return; PV.yaw = PV.drag[2] + (e.clientX - PV.drag[0]) * 0.008; PV.pitch = Math.max(-0.2, Math.min(1.2, PV.drag[3] + (e.clientY - PV.drag[1]) * 0.006)); });
   }
-  G.GAS.PARTICLES = { PV, ensure, sync, advance, draw, histDensity, bindDrag };
+  G.GAS.PARTICLES = { PV, ensure, sync, advance, draw, distData, bindDrag };
 })();
 
 </script>
@@ -1888,7 +1981,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
   const S = {
     expId: 'boyle', mode: 'explore', gas: 'air', compare: [], hold: 'Tn', n: 0.004, T: 298.15, P: ATM, V: 0.1, last: 'V', model: 'ideal',
     ab: { a: null, b: null, noA: false, noB: false }, units: { P: 'atm', V: 'L', T: 'C' }, view: 'bench', plot: 'PV', zoom: 'wall', paused: false,
-    rec: [], mix: [], lab: {}, showMeas: true, allModels: false, optMag: true, optSpeedCol: false, optHist: true, ranges: {},
+    rec: [], mix: [], lab: {}, showMeas: true, allModels: false, optMag: true, optSpeedCol: false, optHist: true, distMode: 'speed', distShare: true, ranges: {},
     teacher: { lock: false, hideMeas: false, hideCalc: false }, t: 0
   };
   let st = {};      // solved state
@@ -1901,6 +1994,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
   /* ---------- units & formatting ---------- */
   const uP = bar => bar * M.PU[S.units.P].f, uV = L => L * M.VU[S.units.V].f;
   const uTx = T => S.units.T === 'C' ? T - 273.15 : T;
+  const tmin = t => { const r = Math.round(t); return `${Math.floor(r / 60)} min ${String(r % 60).padStart(2, '0')} s`; };
   const sp = (v, n = 2) => { const t = Math.abs(v).toFixed(n); return (+t === 0 ? '' : v > 0 ? '+' : '−') + t; };
   const sig = (v, n) => { if (!isFinite(v)) return '—'; const a = Math.abs(v); if (a === 0) return '0'; const dgt = Math.max(0, n - 1 - Math.floor(Math.log10(a))); if (a >= 1e6 || a < 1e-4) { const ex = Math.floor(Math.log10(a)), m = v / Math.pow(10, ex), sup = String(ex).replace(/./g, ch => '⁰¹²³⁴⁵⁶⁷⁸⁹⁻'['0123456789-'.indexOf(ch)]); return m.toFixed(n - 1) + ' × 10' + sup; } return v.toFixed(Math.min(8, dgt)); };
   const fmtP = bar => isFinite(bar) ? `${sig(uP(bar), 4)} ${M.PU[S.units.P].l}` : '—';
@@ -1925,6 +2019,9 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     const Vmin = Math.max(n0 * bvdw * 1.12, n0 * R * T0 / Pr[1] * (r.P ? 0.7 : 1)), Vmax = n0 * R * T0 / Pr[0] * (r.P ? 1.3 : 1);
     S.ranges = { P: Pr, T: Tr, n: [n0 * 0.1, n0 * 4], V: [Vmin, Vmax] };
   }
+  // piston height fraction for a volume: linear for narrow ranges, logarithmic for wide ones (matches the drawing and the drag)
+  const vFrac = V => { const [a, b] = S.ranges.V; return b / a > 20 ? 0.04 + 0.96 * Math.log(V / a) / Math.log(b / a) : V / b; };
+  const vFromFrac = f => { const [a, b] = S.ranges.V; return b / a > 20 ? a * Math.pow(b / a, (f - 0.04) / 0.96) : f * b; };
   const rangeV = () => S.ranges.V, rangeT = () => S.ranges.T, rangeN = () => S.ranges.n, rangeP = () => S.ranges.P;
   const LOG = { P: true, V: true, n: true, T: false };
   function toSlider(k, v) { const [a, b] = S.ranges[k]; const f = LOG[k] ? Math.log(v / a) / Math.log(b / a) : (v - a) / (b - a); return Math.round(Math.max(0, Math.min(1, f)) * 1000); }
@@ -1998,6 +2095,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
   }
   function plotGases() { const keys = [S.gas, ...S.compare.filter(k => k !== S.gas)].slice(0, 4); return keys.map(k => D[k]); }
   function speedGases() { const e = exp(); if (e.kind === 'mixture') return S.mix.filter(x => x.n > 0).map(x => D[x.k]).slice(0, 4); if (e.kind === 'effusion') return effGases(); return plotGases(); }
+  function distWeights() { if (exp().kind !== 'mixture') return null; const c = S.mix.filter(x => x.n > 0).slice(0, 4), nt = c.reduce((s, x) => s + x.n, 0) || 1; return c.map(x => x.n / nt); }
   function effGases() { const ks = [S.gas, ...S.compare.filter(k => k !== S.gas)]; if (ks.length < 2) ks.push(S.gas === 'Ar' ? 'He' : 'Ar'); return ks.slice(0, 2).map(k => D[k]); }
 
   /* ---------- simulation hooks ---------- */
@@ -2040,7 +2138,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     if (e.kind === 'lighter') return { kind: 'butane', mass: 0.150, wet: 0, lost: 0, capmL: 100, T: Troom, Pbar, h: 0, shift: 0, corr: { water: false, level: false, Z: false }, progress: 0, running: false, m0: 14.8275 };
     if (e.kind === 'dumas') return { liquid: e.liquid || 'acet', VmL: 268.4, Troom, Pbar, Tbath: null, residual: 0, corr: { air: false, Z: false }, stage: 0, t: 0, mFlask: 112.4163 };
     if (e.kind === 'effusion') return { P0: e.bigHole ? 2000 : 10, hole: e.bigHole ? 500 : 50, Vch: 1, t: 0, running: true, target: 3.5 };
-    if (e.kind === 'tube') return { L: 100, pA: 0.50, pB: 0.18, partner: 'HCl', running: true, speed: 30, obj: null, Kthr: 1e-7 };
+    if (e.kind === 'tube') return { L: 100, pA: 0.50, pB: 0.18, partner: 'HCl', graham: false, running: true, speed: 30, obj: null, Kthr: 1e-7 };
     return {};
   }
   function labResult() {
@@ -2073,7 +2171,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     if (e.kind === 'tube' && L.running && L.obj && !S.paused) { L.obj.step(dt * L.speed); if (L.obj.ringT != null && L.obj.t > L.obj.ringT * 2.5) L.running = false; }
   }
   function tubeReset() {
-    const L = S.lab; L.obj = M.tube({ L: L.L, T: S.T, P: ATM, A: D.NH3, B: D[L.partner], pA: L.pA, pB: L.pB, Kthr: L.Kthr, visible: 2e-4 }); L.running = true;
+    const L = S.lab; L.obj = M.tube({ L: L.L, T: S.T, P: ATM, A: D.NH3, B: D[L.partner], pA: L.pA, pB: L.pB, Kthr: L.Kthr, visible: 2e-4, graham: L.graham }); L.running = true;
   }
 
   function labRow(label, id, min, max, step, val, fmt, hint) { return `<div class="row"><span>${label}</span><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}"><b id="${id}V">${fmt(val)}</b></div>${hint ? `<p class="hint">${hint}</p>` : ''}`; }
@@ -2126,6 +2224,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
       h += `<div class="steps"><button id="lbGo">${L.running ? '❚❚ Pause clock' : '▶ Run clock'}</button><button id="lbReset">Restart</button></div>`;
     } else if (e.kind === 'tube') {
       $('labTitle').textContent = 'Diffusion tube';
+      h += `<label class="lbl">How the gases travel</label><div class="seg" id="tubeMode"><button data-g="0" class="${L.graham ? '' : 'on'}">Real: through air</button><button data-g="1" class="${L.graham ? 'on' : ''}">Graham's law only</button></div><p class="hint">${L.graham ? 'Textbook picture: each gas moves at a speed set only by its molar mass, from equal sources. The ring lands on the Graham line.' : 'Real tubes: each gas has to push through air, which slows light NH₃ more than HCl. Classroom measurements give a distance ratio near 1.27, not 1.46, so the ring sits closer to the middle than Graham predicts.'}</p>`;
       h += labRow('Tube length', 'lbLen', 30, 150, 5, L.L, v => `${v} cm`);
       h += labRow('NH₃ at cotton', 'lbPA', 0.05, 0.9, 0.01, L.pA, v => `${(+v).toFixed(2)} atm`, 'Partial pressure of NH₃ over concentrated ammonia (≈ 0.5 atm for 28% at room temperature; approximate).');
       h += labRow('HCl at cotton', 'lbPB', 0.02, 0.5, 0.01, L.pB, v => `${(+v).toFixed(2)} atm`, 'Partial pressure of HCl over concentrated hydrochloric acid (≈ 0.18 atm for 37%; approximate).');
@@ -2142,7 +2241,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     rng('lbMass', v => L.mass = v); rng('lbOx', v => L.oxide = v); rng('lbAcid', v => L.acidM = v); rng('lbCap', v => L.capmL = v); rng('lbT', v => { L.T = v; L.Troom = v; }); rng('lbP', v => L.Pbar = v);
     rng('lbEq', v => L.eq = v); rng('lbWet', v => L.wet = v); rng('lbLost', v => L.lost = v); rng('lbVol', v => L.VmL = v); rng('lbTb', v => L.Tbath = v); rng('lbRes', v => L.residual = v);
     rng('lbP0', v => L.P0 = Math.pow(10, v)); rng('lbHole', v => L.hole = Math.pow(10, v)); rng('lbTT', v => { S.T = v; if (e.kind === 'tube') tubeReset(); });
-    rng('lbLen', v => { L.L = v; tubeReset(); }); rng('lbPA', v => { L.pA = v; tubeReset(); }); rng('lbPB', v => { L.pB = v; tubeReset(); }); rng('lbSpd', v => L.speed = v);
+    rng('lbLen', v => { L.L = v; tubeReset(); }); document.querySelectorAll('#tubeMode button').forEach(b => b.onclick = () => { L.graham = b.dataset.g === '1'; tubeReset(); buildLab(); refresh(); }); rng('lbPA', v => { L.pA = v; tubeReset(); }); rng('lbPB', v => { L.pB = v; tubeReset(); }); rng('lbSpd', v => L.speed = v);
     const cb = (id, key) => on(id, 'change', ev => { L.corr[key] = ev.target.checked; refresh(); });
     cb('lcW', 'water'); cb('lcL', 'level'); cb('lcZ', 'Z'); cb('lcA', 'air');
     on('lbGo', 'click', () => {
@@ -2214,10 +2313,10 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
       h += card('Flow regime', es[0].regime, es[0].regime === 'effusive' ? 'Graham’s law holds' : 'Graham’s law bends');
     } else if (e.kind === 'tube') {
       const L = S.lab, o = L.obj, gx = grahamX();
-      h += card('Time', o ? `${Math.floor(o.t / 60)} min ${Math.round(o.t % 60)} s` : '—');
+      h += card('Time', o ? tmin(o.t) : '—');
       h += card('Ring from NH₃ end', o && o.ringX != null ? `${o.ringX.toFixed(1)} cm` : 'not yet', o && o.ringX != null ? `${(o.ringX / L.L * 100).toFixed(1)}% of the tube` : '');
       h += card("Graham's law predicts", `${gx.toFixed(1)} cm`, `${(gx / L.L * 100).toFixed(1)}% of the tube`);
-      h += card('D in air (Chapman–Enskog)', o ? `${o.DA.toFixed(3)} / ${o.DB.toFixed(3)}` : '—', 'cm²/s, NH₃ / HCl');
+      h += card(L.graham ? 'Graham-only spreading rates' : 'D in air (Chapman–Enskog)', o ? `${o.DA.toFixed(3)} / ${o.DB.toFixed(3)}` : '—', L.graham ? 'cm²/s, set by mass alone' : 'cm²/s, NH₃ / HCl');
     }
     $('cards').innerHTML = h;
   }
@@ -2229,7 +2328,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     const speedf = Math.sqrt((S.T / g.M) / (298 / 28));
     if (e.kind === 'cylinder') {
       const [, Vmax] = rangeV(); const Pmax = BENCHmax(uP(Math.max(st.P, rangeP()[1] * 0.6)));
-      return { t: S.t, T: S.T, Vfrac: st.V / Vmax, liqFrac: st.phase === 'two-phase' ? (1 - st.q) * (st.sat ? st.sat.VmL / (st.Vm) : 0.1) : st.phase === 'liquid' ? 1 : 0, nfrac: S.n / rangeN()[1], col: g.col, gasF: g.f, speedf, hold: S.hold, Patm: st.P / ATM, Pgauge: uP(st.P), Pmax, Punit: units.P,
+      return { t: S.t, T: S.T, Vfrac: vFrac(st.V), liqFrac: st.phase === 'two-phase' ? (1 - st.q) * (st.sat ? st.sat.VmL / (st.Vm) : 0.1) : st.phase === 'liquid' ? 1 : 0, nfrac: S.n / rangeN()[1], col: g.col, gasF: g.f, speedf, hold: S.hold, Patm: st.P / ATM, Pgauge: uP(st.P), Pmax, Punit: units.P,
         rows: [['P', fmtP(st.P), { hl: st.dep === 'P' }], ['V', fmtV(st.V), { hl: st.dep === 'V' }], ['T', fmtT(S.T), { hl: st.dep === 'T' }], ['n', fmtN(S.n), { hl: st.dep === 'n' }], ['Z', isFinite(st.Z) ? st.Z.toFixed(4) : '—'], ['Gas', `${g.f}`]].map(r => Object.assign(r.slice(0, 2), r[2] || {})) };
     }
     if (e.kind === 'mixture') {
@@ -2262,22 +2361,26 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     }
     if (e.kind === 'tube') {
       const L = S.lab, o = L.obj;
-      return { t: S.t, tube: o, pA: L.pA, pB: L.pB, L: L.L, visible: 2e-4, grahamX: grahamX(), ringX: o ? o.ringX : null, leftLabel: 'conc. NH₃(aq) on cotton', rightLabel: 'conc. HCl(aq) on cotton', bName: 'HCl', ringName: 'NH₄Cl',
-        rows: [['Time', o ? `${Math.floor(o.t / 60)} min ${String(Math.round(o.t % 60)).padStart(2, '0')} s` : '—'], ['Ring from NH₃ end', o && o.ringX != null ? `${o.ringX.toFixed(1)} cm` : 'not yet', { hl: 1 }], ["Graham's law", `${grahamX().toFixed(1)} cm`], ['D(NH₃–air)', o ? `${o.DA.toFixed(3)} cm²/s` : '—'], ['D(HCl–air)', o ? `${o.DB.toFixed(3)} cm²/s` : '—'], ['Ring appeared at', o && o.ringT != null ? `${Math.floor(o.ringT / 60)} min ${Math.round(o.ringT % 60)} s` : '—']].map(r => Object.assign(r.slice(0, 2), r[2] || {})) };
+      return { t: S.t, tube: o, pA: L.pA, pB: L.pB, L: L.L, visible: 2e-4, grahamX: grahamX(), classX: (!L.graham && L.partner === 'HCl') ? L.L * 1.27 / 2.27 : null, ringX: o ? o.ringX : null, leftLabel: 'conc. NH₃(aq) on cotton', rightLabel: 'conc. HCl(aq) on cotton', bName: 'HCl', ringName: 'NH₄Cl',
+        rows: [['Time', o ? tmin(o.t) : '—'], ['Ring from NH₃ end', o && o.ringX != null ? `${o.ringX.toFixed(1)} cm` : 'not yet', { hl: 1 }], ["Graham's law", `${grahamX().toFixed(1)} cm`], ['D(NH₃–air)', o ? `${o.DA.toFixed(3)} cm²/s` : '—'], ['D(HCl–air)', o ? `${o.DB.toFixed(3)} cm²/s` : '—'], ['Ring appeared at', o && o.ringT != null ? `${Math.floor(o.ringT / 60)} min ${Math.round(o.ringT % 60)} s` : '—']].map(r => Object.assign(r.slice(0, 2), r[2] || {})) };
     }
   }
   const BENCHmax = v => G.BENCH.niceMax(Math.max(v, 1e-6));
 
   /* ---------- graphs ---------- */
   const PLOT_LIST = {
-    cylinder: [['PV', 'P vs V'], ['invV', 'P vs 1/V', 'investigate'], ['VT', 'V vs T'], ['PT', 'P vs T'], ['Vn', 'V vs n'], ['Z', 'Z vs P', 'investigate'], ['speeds', 'Speeds'], ['iso', 'Isotherms', 'research'], ['Zr', 'Z vs Pr', 'research'], ['B', 'B(T)', 'research']],
-    mixture: [['partial', 'Partial pressures'], ['speeds', 'Speeds']],
+    cylinder: [['PV', 'P vs V'], ['invV', 'P vs 1/V', 'investigate'], ['VT', 'V vs T'], ['PT', 'P vs T'], ['Vn', 'V vs n'], ['Z', 'Z vs P', 'investigate'], ['speeds', 'Speed & energy'], ['iso', 'Isotherms', 'research'], ['Zr', 'Z vs Pr', 'research'], ['B', 'B(T)', 'research']],
+    mixture: [['partial', 'Partial pressures'], ['speeds', 'Speed & energy']],
     eudiometer: [['labbar', 'Error budget']], lighter: [['labbar', 'Error budget']], dumas: [['labbar', 'Error budget']],
-    effusion: [['effusion', 'Pressure vs time'], ['speeds', 'Speeds']], tube: [['tube', 'Along the tube']]
+    effusion: [['effusion', 'Pressure vs time'], ['speeds', 'Speed & energy']], tube: [['tube', 'Along the tube']]
   };
   function buildPlotSeg() {
     const e = exp(), seg = $('plotSeg'); seg.innerHTML = '';
     for (const [k, l, min] of PLOT_LIST[e.kind]) { const b = document.createElement('button'); b.dataset.plot = k; b.textContent = l; if (min) b.dataset.min = min; if (k === S.plot) b.classList.add('on'); b.onclick = () => { S.plot = k; buildPlotSeg(); drawPlot(); }; seg.appendChild(b); }
+    const dist = S.plot === 'speeds';
+    $('distSeg').classList.toggle('hidden', !dist); $('distShareL').classList.toggle('hidden', !dist || e.kind !== 'mixture');
+    document.querySelectorAll('#distSeg button').forEach(b => b.classList.toggle('on', b.dataset.dist === S.distMode));
+    $('distShare').checked = S.distShare;
   }
   function effusionPlot() {
     const gs = effGases(), L = S.lab, series = [], vlines = [];
@@ -2318,7 +2421,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
 
   /* ---------- context for plots/particles ---------- */
   const X = { S, get st() { return st; }, d, exp, mode, levelModels, opts, uP, uV, uTx, units, fmtP, fmtV, fmtT, fmtN, rangeV, rangeT, rangeN, plotGases, speedGases,
-    simHist: () => (S.view === 'particles' && exp().kind === 'cylinder' && PART.PV.sim) ? PART.histDensity() : null,
+    distWeights, simDist: () => (S.view === 'particles' && ['cylinder', 'mixture', 'effusion'].includes(exp().kind)) ? PART.distData() : null,
     effusionPlot, tubePlot, labPlot, simSpecies, simDensity, particleRows };
 
   /* ---------- equation tab ---------- */
@@ -2346,7 +2449,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
       h += `<h3>Kinetic theory at ${fmtT(S.T)}</h3><div class="kv">`;
       const gs = e.kind === 'mixture' ? st.parts.map((p, i) => D[S.mix.filter(x => x.n > 0)[i].k]) : [g];
       for (const q of gs) h += `<span>${q.f} rms speed</span><b>${M.kin.vrms(q.M, S.T).toFixed(0)} m/s</b><span>${q.f} average speed</span><b>${M.kin.vavg(q.M, S.T).toFixed(0)} m/s</b>`;
-      h += `<span>Kinetic energy per mole</span><b>${(M.kin.KE(S.T) / 1000).toFixed(3)} kJ/mol</b>`;
+      h += `<span>Average kinetic energy per mole (3/2 RT)</span><b>${(M.kin.KE(S.T) / 1000).toFixed(3)} kJ/mol</b><span>Average kinetic energy per molecule (3/2 kT)</span><b>${sig(M.kin.KE(S.T) / 6.02214076e23, 3)} J</b><span>Most probable kinetic energy (½RT)</span><b>${(M.kin.KE(S.T) / 3000).toFixed(3)} kJ/mol</b>`;
       if (isFinite(Pb) && Pb > 0) { const lam = M.kin.mfp(g, S.T, Pb); h += `<span>Mean free path (${g.f})</span><b>${lam > 1e-6 ? sig(lam * 1e6, 3) + ' µm' : sig(lam * 1e9, 3) + ' nm'}</b><span>Collisions per molecule</span><b>${sig(M.kin.vavg(g.M, S.T) / lam, 3)} per s</b><span>Molecules per cm³</span><b>${sig(M.kin.ndens(S.T, Pb) / 1e6, 3)}</b>`; }
       h += `</div>`;
       if (lvl(S.mode) >= 1) { h += `<h3>Critical point and Boyle temperature</h3><div class="kv"><span>Tc, Pc (measured)</span><b>${g.Tc} K, ${g.Pc} bar</b><span>Zc: vdW / PR / measured</span><b>0.375 / 0.307 / ${g.Vc ? (g.Pc * g.Vc / (R * g.Tc)).toFixed(3) : '—'}</b>`;
@@ -2417,11 +2520,12 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     gaylussac: `<h3>Why does pressure rise with temperature?</h3><p>With the volume fixed, the number of molecules per cm³ cannot change. Only their speed can. The average kinetic energy is proportional to the kelvin temperature, and the pressure is proportional to it as well: P/T is constant. This is why aerosol cans warn you not to heat them.</p>`,
     avogadro: `<h3>Why does every gas give the same line?</h3><p>At the same temperature and pressure, equal volumes of gases hold equal numbers of molecules, whatever the gas. A heavy molecule moves more slowly but hits harder, and the two effects cancel exactly. That is why one mole of any ideal gas fills 22.41 L at 0 °C and 1 atm (22.71 L at 1 bar).</p>`,
     idealgas: `<h3>The ideal gas law</h3><p>PV = nRT combines Boyle, Charles, Gay-Lussac and Avogadro. It assumes the molecules are points with no attraction. That is excellent at room conditions: for helium at 1 atm the error is about 0.05%. Push the pressure up or the temperature down and switch on a real-gas model to see where it breaks.</p>`,
+    mixdist: `<h3>Same temperature, same energy, different speeds</h3><p>Temperature measures the average kinetic energy of the molecules, not their speed. In a mixture, collisions keep trading energy until every gas has the same average kinetic energy, 3/2 RT per mole. Kinetic energy is ½mv², so light helium has to move much faster than heavy krypton to carry the same energy: about √(83.8/4.0) ≈ 4.6 times faster.</p><p>On the <b>Speed</b> graph the four gases look completely different. On the <b>Kinetic energy</b> graph they share one curve. The legend shows each gas's average in the box right now: watch the energies agree while the speeds do not.</p><p>With <b>Scale by amount</b> on, each curve is multiplied by that gas's mole fraction, so the curves add up to the dashed line for all the molecules, and the stacked bars show which gas each molecule in the box belongs to. Change the amounts and watch the shares change.</p><p>Heat the flask: every curve flattens and shifts right, and the average energy rises in proportion to the kelvin temperature.</p>`,
     dalton: `<h3>Why do partial pressures add?</h3><p>In an ideal gas, molecules do not notice one another, so each gas hits the walls exactly as it would if it were alone in the flask. The total pressure is the sum, and each gas's share equals its mole fraction. Divers care: at 30 m depth (4 atm) the oxygen partial pressure in air is 0.84 atm, which is why deep dives use special gas mixtures.</p>`,
     molarvol: `<h3>Why all the corrections?</h3><p>The gas in the tube is not pure hydrogen: water evaporates into it until the water vapor reaches its vapor pressure (about 20 mmHg at room temperature). Dalton's law says the hydrogen's own pressure is the total minus the water's.</p><p>If the water inside the tube stands higher than outside, the gas is at less than room pressure: a 13.6 mm column of water equals 1 mmHg. Raising or lowering the tube until the levels match makes the gas pressure equal the barometer reading.</p><p>Hydrogen is almost ideal (Z = 1.0006 at room conditions), so the real-gas correction is tiny here. Try marble chips: CO₂ dissolves in water, which is why it is not normally collected over water.</p>`,
     graham: `<h3>Why do light molecules escape faster?</h3><p>At the same temperature all molecules have the same average kinetic energy, ½mv². A molecule with ¼ of the mass moves twice as fast, reaches the hole twice as often, and escapes twice as fast. Rate ∝ 1/√M is Graham's law (1846).</p><p>It only holds when the hole is much smaller than the distance molecules travel between collisions (the mean free path). That is why the chambers start at only 10 Pa.</p>`,
     nh3hcl: `<h3>Why is the ring not exactly where Graham predicts?</h3><p>Graham's law describes molecules flying freely through a hole into a vacuum. In the tube, NH₃ and HCl molecules push through air, colliding constantly, so they <i>diffuse</i>. How fast they diffuse depends on their mass and on how big they are in a collision. The app computes the diffusion coefficients from kinetic theory (Chapman–Enskog), and the ring usually lands somewhat closer to the HCl end than Graham's law says, which matches what teachers commonly see. The amounts of gas leaving each cotton plug matter too.</p><p>The ring also appears faster than you might expect, because the first faint traces of each gas meet well before the bulk of the gas arrives.</p>`,
-    speeds: `<h3>The Maxwell–Boltzmann distribution</h3><p>Molecules in a gas do not all move at the same speed. Collisions constantly trade energy, and the result is a spread with a peak (most probable speed √(2RT/M)), an average √(8RT/πM), and a root-mean-square speed √(3RT/M). Heavier molecules and colder gases bunch up at low speeds; light and hot gases spread out to high speeds.</p><p>In the Particles view the shaded bars are the actual speeds of the simulated molecules: the curve is not drawn in, it emerges.</p>`,
+    speeds: `<h3>The Maxwell–Boltzmann distribution</h3><p>Molecules in a gas do not all move at the same speed. Collisions constantly trade energy, and the result is a spread with a peak (most probable speed √(2RT/M)), an average √(8RT/πM), and a root-mean-square speed √(3RT/M). Heavier molecules and colder gases bunch up at low speeds; light and hot gases spread out to high speeds.</p><p>Switch the graph to <b>Kinetic energy</b> and the curves for different gases fall on top of each other. Kinetic energy is ½mv², so a heavy molecule needs less speed for the same energy, and the mass cancels out: the energy distribution depends only on temperature. Its average is 3/2 RT per mole (3/2 kT per molecule) and its peak is at ½RT.</p><p>In the Particles view the bars are the actual molecules in the box, averaged over the last second or so: the curve is not drawn in, it emerges.</p>`,
     zfactor: `<h3>Reading Z</h3><p>Z = PV/nRT compares a real gas to an ideal one. At moderate pressure, attraction dominates: molecules near the wall are pulled back by their neighbors, the gas is easier to compress, and Z drops below 1. At high pressure the molecules' own volume dominates and Z climbs above 1. Hydrogen and helium have such weak attraction that Z is above 1 at almost all pressures at room temperature.</p><p>The dots are measured data (reference equations of state fitted to experiments).</p>`,
     vdwterms: `<h3>The two van der Waals corrections</h3><p><b>b</b> is the volume one mole of molecules takes up. The molecules can only move in V − nb, which raises the pressure. <b>a</b> measures attraction: a molecule about to hit the wall is tugged back by its neighbors, so it hits more gently, and the number of such tugs grows with the square of the concentration, n²/V². Together: (P + an²/V²)(V − nb) = nRT.</p><p>Use the What if? controls (Research level) to switch either term off.</p>`,
     condense: `<h3>Why does the pressure stop rising?</h3><p>Below the critical temperature, squeezing a gas eventually forces the molecules close enough that attraction holds them together as a liquid. While liquid and vapor coexist, pushing the piston in just turns more vapor into liquid, and the pressure stays at the vapor pressure. When the gas is all liquid, the pressure shoots up because liquids barely compress.</p>`,
@@ -2614,6 +2718,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     else { try { G.BENCH.draw(main, e.kind, benchState()); } catch (err) { console.error(err); } }
     if (!$('tab-zoom').classList.contains('hidden')) { const hd = G.CLOSEUP.draw($('bubble'), S.zoom, zoomParams()); const zh = $('zoomHead'); if (zh.dataset.t !== hd[0] + hd[1]) { zh.dataset.t = hd[0] + hd[1]; zh.querySelector('b').textContent = hd[0]; zh.querySelector('span').textContent = hd[1]; } if (frame % 15 === 0) zoomStats(); }
     if (frame % 10 === 0 && (['eudiometer', 'lighter', 'dumas', 'effusion', 'tube'].includes(e.kind) || (S.view === 'particles'))) { renderCards(); if (frame % 30 === 0) { eqTab(); } drawPlot(); }
+    else if (frame % 3 === 0 && S.plot === 'speeds' && S.view === 'particles') drawPlot();   // live bars
     requestAnimationFrame(loop);
   }
 
@@ -2662,6 +2767,8 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     $('optSpeedCol').onchange = ev => S.optSpeedCol = ev.target.checked;
     $('optMag').onchange = ev => S.optMag = ev.target.checked;
     $('optHist').onchange = ev => S.optHist = ev.target.checked;
+    document.querySelectorAll('#distSeg button').forEach(b => b.onclick = () => { S.distMode = b.dataset.dist; buildPlotSeg(); drawPlot(); });
+    $('distShare').onchange = ev => { S.distShare = ev.target.checked; drawPlot(); };
     ['uP', 'uV', 'uT'].forEach(id => $(id).onchange = ev => { S.units[id.slice(1)] = ev.target.value; refresh(true); });
     $('sA').oninput = ev => { const ab = M.vdwAB(d()); S.ab.a = ab.a * 0.05 * Math.pow(400, +ev.target.value / 1000); refresh(); };
     $('sB').oninput = ev => { const ab = M.vdwAB(d()); S.ab.b = ab.b * 0.1 * Math.pow(100, +ev.target.value / 1000); refresh(); };
@@ -2681,6 +2788,48 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     pc.addEventListener('mouseleave', () => { plotHover = null; drawPlot(); });
     window.addEventListener('resize', () => { fit($('plot')); drawPlot(); });
     PART.bindDrag($('main'));
+    bindPlunger($('main'));
+  }
+
+  /* direct manipulation: drag the plunger or the thermometer on the bench, or the piston handle in the particle box.
+     The two quantities in "Hold constant" stay fixed; the app solves for the other one. */
+  function bindPlunger(cv) {
+    const B = G.BENCH, CX = 230, CW = 160, CBOT = 470, MAXH = 380, TX = 150, TY = 110, TH = 200;
+    let grab = null;
+    const tip = (msg, ev) => { const t = $('tip'), r = cv.getBoundingClientRect(); t.textContent = msg; t.style.left = (ev.clientX - r.left + 14) + 'px'; t.style.top = (ev.clientY - r.top + 10) + 'px'; t.classList.remove('hidden'); };
+    const untip = () => $('tip').classList.add('hidden');
+    const toV = ev => { const r = cv.getBoundingClientRect(), sx = cv.width / r.width, sy = cv.height / r.height, s = Math.min(cv.width / B.VW, cv.height / B.VH), ox = (cv.width - B.VW * s) / 2, oy = (cv.height - B.VH * s) / 2; return { x: ((ev.clientX - r.left) * sx - ox) / s, y: ((ev.clientY - r.top) * sy - oy) / s, cx: ev.clientX - r.left, cy: ev.clientY - r.top }; };
+    const pistonY = () => CBOT - Math.max(14, Math.min(MAXH, vFrac(st.V) * MAXH));
+    const view = () => document.body.dataset.view;
+    const cyl = () => exp().kind === 'cylinder';
+    const held = k => ({ Tn: ['T', 'n'], Pn: ['P', 'n'], Vn: ['V', 'n'], PT: ['P', 'T'] })[S.hold].includes(k);
+    const target = p => {
+      if (!cyl()) return null;
+      if (view() === 'particles') { const h = PART.PV.handle; return h && Math.abs(p.cx - h.x) < 34 && Math.abs(p.cy - h.y) < 34 ? 'V3' : null; }
+      const py = pistonY();
+      if (p.x > CX - 10 && p.x < CX + CW + 10 && p.y > Math.max(0, py - 240) && p.y < py + 12) return 'V';
+      if (p.x > TX - 18 && p.x < TX + 18 && p.y > TY - 6 && p.y < TY + TH + 20) return 'T';
+      return null;
+    };
+    const name = { V: 'volume', V3: 'volume', T: 'temperature' };
+    cv.addEventListener('pointerdown', ev => {
+      const p = toV(ev), k = target(p); if (!k) return;
+      const q = k === 'T' ? 'T' : 'V';
+      if (held(q)) { tip(`The ${name[k]} is held constant. Pick another "Hold constant" option to change it here.`, ev); setTimeout(untip, 2500); return; }
+      grab = { k, dy: k === 'V' ? p.y - pistonY() : 0, y0: p.cy, yv0: p.y, V0: S.V, T0: S.T };
+      PART.PV.busy = true; cv.setPointerCapture(ev.pointerId); ev.preventDefault(); ev.stopPropagation();
+    });
+    cv.addEventListener('pointermove', ev => {
+      const p = toV(ev);
+      if (!grab) { const k = target(p); cv.style.cursor = k ? (held(k === 'T' ? 'T' : 'V') ? 'not-allowed' : 'ns-resize') : (view() === 'particles' ? 'grab' : ''); if (k && !held(k === 'T' ? 'T' : 'V')) tip(k === 'T' ? 'Drag up to heat, down to cool' : 'Drag to squeeze or expand the gas', ev); else untip(); return; }
+      const [Vmin, Vmax] = rangeV();
+      if (grab.k === 'V') { S.V = Math.max(Vmin, Math.min(Vmax, vFromFrac((CBOT - (p.y - grab.dy)) / MAXH))); S.last = 'V'; }
+      else if (grab.k === 'V3') { S.V = Math.max(Vmin, Math.min(Vmax, grab.V0 * Math.exp((p.cy - grab.y0) / -140))); S.last = 'V'; }
+      else { const [Tmin, Tmax] = rangeT(); S.T = Math.max(Tmin, Math.min(Tmax, grab.T0 + (grab.yv0 - p.y) * 2)); S.last = 'T'; }
+      refresh();
+    });
+    const end = ev => { if (grab) { grab = null; PART.PV.busy = false; untip(); try { cv.releasePointerCapture(ev.pointerId); } catch (e) {} } };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end); cv.addEventListener('pointerleave', () => { if (!grab) untip(); });
   }
 
   function init() {
