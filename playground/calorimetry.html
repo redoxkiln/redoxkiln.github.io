@@ -88,6 +88,14 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .legal{font-size:.74rem;color:var(--muted);text-align:center;padding:0 0 10px}
 body[data-mode=explore] [data-min=investigate],body[data-mode=explore] [data-min=research],body[data-mode=investigate] [data-min=research]{display:none!important}
 body[data-mode=investigate] [data-max=explore],body[data-mode=research] [data-max=explore]{display:none!important}
+/* Honors sits between Explore and Investigate: data-min="honors" shows from Honors up; Honors hides Investigate and Research items. */
+body[data-mode=explore] [data-min=honors]{display:none!important}
+body[data-mode=honors] [data-min=investigate],body[data-mode=honors] [data-min=research],body[data-mode=honors] [data-max=explore]{display:none!important}
+/* Course label under each level button, and the level-guide button */
+.modes button{line-height:1.15}
+.modes button small{display:block;font-size:.66rem;font-weight:400;opacity:.8;line-height:1.1;margin-top:1px}
+.modes .lvlinfo{min-width:0;padding:4px 10px;font-weight:700}
+.lvltable{border-collapse:collapse;width:100%}.lvltable td,.lvltable th{vertical-align:top;font-size:.84rem;text-align:left;padding:5px 6px;border-bottom:1px solid #e5e7eb}
 body:not([data-view=bench]) [data-view-only=bench]{display:none!important}
 @media (max-width:1250px){.layout{grid-template-columns:310px minmax(0,1fr)}.panel.right{grid-column:1/-1;max-height:none}}
 @media (max-width:820px){.layout{grid-template-columns:1fr}.panel{max-height:none}}
@@ -166,6 +174,9 @@ select[size] option{font-size:.88rem;color:var(--ink);padding:2px 4px}
 .chip span{color:var(--muted)}
 .chip b{font-variant-numeric:tabular-nums;font-weight:700}
 .chip small{color:var(--muted);font-size:.74rem}
+.chip.flow{background:#fff7ed;border-color:#fed7aa}
+.chip.flow i{width:16px;height:4px;border-radius:2px;background:#e8590c;box-shadow:none}
+.chip.flow span{color:#9a3412}
 /* ---- reaction library ---- */
 .eqbig{font-size:1.02rem;font-weight:600;background:var(--soft);border:1px solid #cfe5e2;border-radius:8px;padding:7px 9px;margin:6px 0;line-height:1.45;overflow-wrap:anywhere}
 table.sto{width:100%;border-collapse:collapse;font-size:.82rem;margin:6px 0}
@@ -230,9 +241,11 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
 <header class="top">
   <a class="brand" href="index.html" style="text-decoration:none;color:inherit"><span class="logo">⚗</span><div><b>Chem Lab Playground</b><small>Calorimetry &amp; Thermochemistry</small></div></a>
   <div class="modes" role="tablist">
-    <button data-setmode="explore" class="on">Explore</button>
-    <button data-setmode="investigate">Investigate</button>
-    <button data-setmode="research">Research</button>
+    <button data-setmode="explore" class="on" title="Explore: intro / general high school chemistry (grades 9-11), physical science, middle-school enrichment">Explore<small>Intro HS</small></button>
+    <button data-setmode="honors" title="Honors: honors, pre-AP or accelerated high school chemistry. Calorimeter constant, Hess's law labs, limiting reagent, fuels">Honors<small>Honors / pre-AP</small></button>
+    <button data-setmode="investigate" title="Investigate: AP Chemistry, IB Chemistry SL/HL, college General Chemistry I-II and dual enrollment. Extrapolation, bomb calibration, phase changes, Job's plot">Investigate<small>AP · IB · Gen Chem</small></button>
+    <button data-setmode="research" title="Research: undergraduate physical chemistry and thermodynamics labs (bomb ΔfH, DSC, ITC, Kirchhoff); extension for strong AP/IB students">Research<small>Undergrad P-chem</small></button>
+    <button id="levelInfo" class="lvlinfo" title="Which level should I use?">?</button>
   </div>
   <div class="topbtns">
     <button id="btnAccuracy" title="How well the model matches published data">Model accuracy</button>
@@ -473,9 +486,13 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
     let c = 0; for (const [i, n] of s.ions) { const v = D.IONS[i] && D.IONS[i].Cp; if (v == null) return null; c += n * v; }
     return c + s.nw * 75.3 - s.cps;
   };
-  // Integral enthalpy of solution at molality m (mol per kg water) and temperature t (C)
-  M.dHsol = function (s, m, t) {
-    let h = M.dHsolInf(s) + M.Lphi(s, m || 0);
+  // Integral enthalpy of solution at temperature t (C). By default this is the handbook (infinite-dilution) value,
+  // corrected to t with ΔCp (Kirchhoff). With dh = true it adds the Debye–Hückel L_phi at molality m. That term alone
+  // always makes dissolving more endothermic, but for 1:1 salts at lab strength (about 1 mol/kg) the specific-ion
+  // terms cancel most of it (measured values stay close to the handbook value), so it is used only where the
+  // concentration effect itself is being studied, and labeled as an estimate there.
+  M.dHsol = function (s, m, t, dh) {
+    let h = M.dHsolInf(s) + (dh ? M.Lphi(s, m || 0) : 0);
     const dcp = M.dCpSol(s); if (dcp != null && t != null) h += dcp * (t - 25) / 1000;
     return h;
   };
@@ -794,7 +811,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
         let dn = Math.min(s.n, Math.pow(s.n / s.n0, 2 / 3) * s.n0 / s.tau * sat * dt);
         if (dn > 0) {
           const mNew = (nd + dn) / ((S.mW + (nd + dn) * s.s.nw * 18.015) / 1000);
-          const q = -((nd + dn) * M.dHsol(s.s, mNew, T) - nd * M.dHsol(s.s, mNow, T)) * 1000;
+          const q = -((nd + dn) * M.dHsol(s.s, mNew, T, S.cfg.dh) - nd * M.dHsol(s.s, mNow, T, S.cfg.dh)) * 1000;
           s.n -= dn; S.qRxn += q; PA += q / dt;
         }
         S.saturated = sat < 0.02;
@@ -1177,7 +1194,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
 </script>
 <script>
 /* Generated by validation/calorimetry.js on 2026-12-10. Do not edit. */
-(function (G) { G.CLP.CAL.ACC = {"date":"2026-12-10","summary":"52 of 52 checks pass. The model computes every enthalpy from published enthalpies of formation, so reference comparisons test the data and the thermodynamics; the lab checks test that the simulated calorimeters give back what went in when analyzed the textbook way.","checks":[{"name":"Heat of solution, 30 anhydrous salts: mean |error|","model":"0.10 kJ/mol","ref":"< 1.5 kJ/mol","pass":true,"note":"the CRC ion, salt and solution tables are mutually consistent, so this mainly checks the bookkeeping"},{"name":"Heat of solution, 7 hydrates: mean |error|","model":"1.61 kJ/mol","ref":"< 4 kJ/mol","pass":true,"note":"hydrate Hf values are older NBS data and refs are at finite dilution"},{"name":"ΔsolH NH4NO3","model":"25.70","ref":"25.69","pass":true,"note":""},{"name":"ΔsolH NaOH","model":"-44.30","ref":"-44.51","pass":true,"note":""},{"name":"ΔsolH CaCl2","model":"-81.80","ref":"-81.33","pass":true,"note":""},{"name":"ΔsolH KNO3","model":"34.80","ref":"34.89","pass":true,"note":""},{"name":"Benzoic acid ΔcU per gram (standard reference material)","model":"-26.412 kJ/g","ref":"-26.434 kJ/g","pass":true,"note":"certified value is at bomb conditions; the model is at standard state (Washburn corrections ~0.1%)"},{"name":"ΔcH° Methane","model":"-890.6","ref":"-890.6","pass":true,"note":""},{"name":"ΔcH° Ethanol","model":"-1367.4","ref":"-1366.8","pass":true,"note":""},{"name":"ΔcH° Sucrose","model":"-5639.7","ref":"-5643.4","pass":true,"note":""},{"name":"ΔcH° Naphthalene","model":"-5156.7","ref":"-5156.3","pass":true,"note":""},{"name":"ΔcH° Octane","model":"-5470.5","ref":"-5470.3","pass":true,"note":""},{"name":"ΔcH° α-D-Glucose","model":"-2802.5","ref":"-2803","pass":true,"note":""},{"name":"Strong acid + strong base ΔH per mol water","model":"-55.80","ref":"-55.815","pass":true,"note":""},{"name":"HF + NaOH more exothermic than strong acids","model":"-68.3","ref":"≈ −68","pass":true,"note":""},{"name":"Hess's law sets solve exactly (11 sets)","model":"11/11","ref":"11/11","pass":true,"note":""},{"name":"ΔfH MgO from the Hess set","model":"-601.6","ref":"−601.6 (CRC)","pass":true,"note":""},{"name":"Hydrogenation enthalpies vs gas-phase calorimetry","model":"2.0% mean","ref":"< 3%","pass":true,"note":""},{"name":"Benzene resonance energy","model":"146","ref":"≈ 150 (textbook)","pass":true,"note":""},{"name":"Ring strain, 6 cycloalkanes","model":"0.7 kJ/mol mean","ref":"< 3 kJ/mol","pass":true,"note":""},{"name":"Born–Haber lattice enthalpies (13 salts)","model":"0.14% mean","ref":"< 1%","pass":true,"note":""},{"name":"Kapustinskii vs cycle","model":"4.3% mean","ref":"< 10% (known limitation)","pass":true,"note":""},{"name":"Bond-enthalpy estimates (70 fuels)","model":"2.31% mean","ref":"< 4% (textbook averages)","pass":true,"note":""},{"name":"Specific heats of 12 metals","model":"0.17% mean","ref":"< 1.5%","pass":true,"note":""},{"name":"Dulong–Petit: molar heat capacity 22–27.5 J/(mol·K)","model":"17/19 metals","ref":"most (Be, C excepted)","pass":true,"note":""},{"name":"Cup lab: 8 g NH₄NO₃, extrapolated, full heat capacity","model":"28.12 kJ/mol","ref":"27.44 (model at that molality)","pass":true,"note":""},{"name":"Cup lab: 6 g KNO₃","model":"36.76 kJ/mol","ref":"36.37","pass":true,"note":""},{"name":"Cup lab: 1 M HCl + 1 M NaOH","model":"-56.12 kJ/mol","ref":"-55.80","pass":true,"note":""},{"name":"Cup lab: specific heat of copper shot","model":"0.3949 J/(g·K)","ref":"0.3897","pass":true,"note":""},{"name":"Cup lab: 10 W × 120 s heater gives the total heat capacity","model":"424.6 J/K","ref":"427.2 J/K","pass":true,"note":"the foam cup itself is only ~10 J/K, so its value from one run is uncertain by a few J/K"},{"name":"Cup lab: Zn + CuSO₄ displacement","model":"-220.3 kJ/mol","ref":"-218.7","pass":true,"note":""},{"name":"Cup lab energy bookkeeping (open glass beaker, CaCl₂)","model":"-53.4 J imbalance","ref":"< 2% of 3490 J","pass":true,"note":"stored − (released − leaked − evaporated − gas + stirrer)"},{"name":"Bomb: benzoic acid calibration (Regnault–Pfaundler) recovers ε","model":"10133 J/K","ref":"10124 J/K","pass":true,"note":""},{"name":"Bomb: drift correction matters (raw vs corrected ΔT)","model":"raw 2.6237, R–P 2.6159","ref":"differ by > 0.1%","pass":true,"note":""},{"name":"Bomb: naphthalene ΔcU with that calibration","model":"-5156.8","ref":"-5151.7","pass":true,"note":""},{"name":"Bomb: too little oxygen gives incomplete combustion","model":"48% burned at 5 atm","ref":"< 100%","pass":true,"note":""},{"name":"Can lab heat capture: ethanol, aluminum can, no shield","model":"29%","ref":"12–45% (typical school results)","pass":true,"note":"school can calorimeters typically capture 15–50%"},{"name":"Can lab heat capture: ethanol, copper can, draft shield","model":"43%","ref":"30–70% (typical school results)","pass":true,"note":"school can calorimeters typically capture 15–50%"},{"name":"Can lab heat capture: peanut, aluminum can","model":"25%","ref":"10–50% (typical school results)","pass":true,"note":"school can calorimeters typically capture 15–50%"},{"name":"Can lab: draft shield and copper can capture more heat","model":"43% vs 29%","ref":"shielded > unshielded","pass":true,"note":""},{"name":"Solution heat capacity → water at zero concentration","model":"4.1813","ref":"4.1813","pass":true,"note":""},{"name":"Reaction library: 27 net ionic equations balance (atoms and charge)","model":"27/27","ref":"all","pass":true,"note":""},{"name":"Limiting reagent: 50 mmol H₂SO₄ + 50 mmol NaOH","model":"25.0 mmol of reaction, NaOH limits","ref":"25.0 mmol, NaOH limits","pass":true,"note":""},{"name":"ΔH per mol of reaction, H₂SO₄ + 2 NaOH (2 mol water)","model":"-111.6","ref":"-111.6","pass":true,"note":"sulfuric acid treated as fully dissociated; HSO₄⁻ makes the real value a few kJ more negative"},{"name":"Precipitation ΔH, Ag⁺ + Cl⁻ → AgCl(s)","model":"-65.4","ref":"−65.5 (from Ksp and ΔsolH tables)","pass":true,"note":""},{"name":"Melting-ice lab: ΔfusH recovered (dry ice cubes, warm water)","model":"5.88 kJ/mol","ref":"6.01 kJ/mol","pass":true,"note":"student calculation with water mass × 4.184; leaks to the room make it a little high"},{"name":"Wet ice warms the water less (carried water counted as ice)","model":"Tf 20.73 vs 19.69 °C","ref":"wet ice ends warmer","pass":true,"note":""},{"name":"Steam lab: total heat ≈ condensing + cooling the condensate","model":"2564 J/g","ref":"2510 J/g","pass":true,"note":""},{"name":"Hot metal transfer: a wet sample cools more in 5 s (evaporation)","model":"7.4 K vs 0.5 K dry","ref":"wet > dry, both > 0","pass":true,"note":""},{"name":"Job's plot from temperature: H2SO4 + NaOH","model":"peak at 33.2% acid","ref":"33.3%","pass":true,"note":""},{"name":"Job's plot from temperature: H3PO4 + NaOH","model":"peak at 25.0% acid","ref":"25.0%","pass":true,"note":""},{"name":"Can, not stirred: the thermometer peaks after the flame is out","model":"61 s after","ref":"> 10 s","pass":true,"note":""}],"stats":[{"name":"ΔsolH, anhydrous salts (vs CRC measured)","n":30,"mae":"0.10 kJ/mol","worst":"CaCl2 (-0.47 kJ/mol)"},{"name":"ΔsolH, hydrates (vs measured, finite dilution)","n":7,"mae":"1.61 kJ/mol","worst":"Na2SO4·10H2O (+3.77 kJ/mol)"},{"name":"Hydrogenation enthalpies (25 °C Hf vs measured near 82 °C)","n":3,"mae":"1.97 %","worst":"13-cyclohexadiene (-2.22 %)"},{"name":"Ring strain (group additivity vs textbook)","n":6,"mae":"0.69 kJ/mol","worst":"cyclohexane (+1.70 kJ/mol)"},{"name":"Born–Haber lattice enthalpy vs tabulated","n":13,"mae":"0.14 %","worst":"NaF (+0.56 %)"},{"name":"Kapustinskii estimate vs Born–Haber","n":13,"mae":"4.32 %","worst":"KF (-6.28 %)"},{"name":"Bond-enthalpy estimate of ΔcH (gas)","n":70,"mae":"2.31 %","worst":"urea (+10.80 %)"},{"name":"Metal specific heat at 25 °C vs CRC","n":12,"mae":"0.17 %","worst":"Pb (+0.43 %)"}]}; })(typeof window !== 'undefined' ? window : globalThis);
+(function (G) { G.CLP.CAL.ACC = {"date":"2026-12-10","summary":"52 of 52 checks pass. The model computes every enthalpy from published enthalpies of formation, so reference comparisons test the data and the thermodynamics; the lab checks test that the simulated calorimeters give back what went in when analyzed the textbook way.","checks":[{"name":"Heat of solution, 30 anhydrous salts: mean |error|","model":"0.10 kJ/mol","ref":"< 1.5 kJ/mol","pass":true,"note":"the CRC ion, salt and solution tables are mutually consistent, so this mainly checks the bookkeeping"},{"name":"Heat of solution, 7 hydrates: mean |error|","model":"1.61 kJ/mol","ref":"< 4 kJ/mol","pass":true,"note":"hydrate Hf values are older NBS data and refs are at finite dilution"},{"name":"ΔsolH NH4NO3","model":"25.70","ref":"25.69","pass":true,"note":""},{"name":"ΔsolH NaOH","model":"-44.30","ref":"-44.51","pass":true,"note":""},{"name":"ΔsolH CaCl2","model":"-81.80","ref":"-81.33","pass":true,"note":""},{"name":"ΔsolH KNO3","model":"34.80","ref":"34.89","pass":true,"note":""},{"name":"Benzoic acid ΔcU per gram (standard reference material)","model":"-26.412 kJ/g","ref":"-26.434 kJ/g","pass":true,"note":"certified value is at bomb conditions; the model is at standard state (Washburn corrections ~0.1%)"},{"name":"ΔcH° Methane","model":"-890.6","ref":"-890.6","pass":true,"note":""},{"name":"ΔcH° Ethanol","model":"-1367.4","ref":"-1366.8","pass":true,"note":""},{"name":"ΔcH° Sucrose","model":"-5639.7","ref":"-5643.4","pass":true,"note":""},{"name":"ΔcH° Naphthalene","model":"-5156.7","ref":"-5156.3","pass":true,"note":""},{"name":"ΔcH° Octane","model":"-5470.5","ref":"-5470.3","pass":true,"note":""},{"name":"ΔcH° α-D-Glucose","model":"-2802.5","ref":"-2803","pass":true,"note":""},{"name":"Strong acid + strong base ΔH per mol water","model":"-55.80","ref":"-55.815","pass":true,"note":""},{"name":"HF + NaOH more exothermic than strong acids","model":"-68.3","ref":"≈ −68","pass":true,"note":""},{"name":"Hess's law sets solve exactly (11 sets)","model":"11/11","ref":"11/11","pass":true,"note":""},{"name":"ΔfH MgO from the Hess set","model":"-601.6","ref":"−601.6 (CRC)","pass":true,"note":""},{"name":"Hydrogenation enthalpies vs gas-phase calorimetry","model":"2.0% mean","ref":"< 3%","pass":true,"note":""},{"name":"Benzene resonance energy","model":"146","ref":"≈ 150 (textbook)","pass":true,"note":""},{"name":"Ring strain, 6 cycloalkanes","model":"0.7 kJ/mol mean","ref":"< 3 kJ/mol","pass":true,"note":""},{"name":"Born–Haber lattice enthalpies (13 salts)","model":"0.14% mean","ref":"< 1%","pass":true,"note":""},{"name":"Kapustinskii vs cycle","model":"4.3% mean","ref":"< 10% (known limitation)","pass":true,"note":""},{"name":"Bond-enthalpy estimates (70 fuels)","model":"2.31% mean","ref":"< 4% (textbook averages)","pass":true,"note":""},{"name":"Specific heats of 12 metals","model":"0.17% mean","ref":"< 1.5%","pass":true,"note":""},{"name":"Dulong–Petit: molar heat capacity 22–27.5 J/(mol·K)","model":"17/19 metals","ref":"most (Be, C excepted)","pass":true,"note":""},{"name":"Cup lab: 8 g NH₄NO₃, extrapolated, full heat capacity","model":"26.78 kJ/mol","ref":"26.14 (handbook ΔsolH at that temperature)","pass":true,"note":""},{"name":"Cup lab: 6 g KNO₃","model":"35.67 kJ/mol","ref":"35.28","pass":true,"note":""},{"name":"Cup lab: 1 M HCl + 1 M NaOH","model":"-56.12 kJ/mol","ref":"-55.80","pass":true,"note":""},{"name":"Cup lab: specific heat of copper shot","model":"0.3949 J/(g·K)","ref":"0.3897","pass":true,"note":""},{"name":"Cup lab: 10 W × 120 s heater gives the total heat capacity","model":"424.6 J/K","ref":"427.2 J/K","pass":true,"note":"the foam cup itself is only ~10 J/K, so its value from one run is uncertain by a few J/K"},{"name":"Cup lab: Zn + CuSO₄ displacement","model":"-220.3 kJ/mol","ref":"-218.7","pass":true,"note":""},{"name":"Cup lab energy bookkeeping (open glass beaker, CaCl₂)","model":"-55.9 J imbalance","ref":"< 2% of 3685 J","pass":true,"note":"stored − (released − leaked − evaporated − gas + stirrer)"},{"name":"Bomb: benzoic acid calibration (Regnault–Pfaundler) recovers ε","model":"10133 J/K","ref":"10124 J/K","pass":true,"note":""},{"name":"Bomb: drift correction matters (raw vs corrected ΔT)","model":"raw 2.6237, R–P 2.6159","ref":"differ by > 0.1%","pass":true,"note":""},{"name":"Bomb: naphthalene ΔcU with that calibration","model":"-5156.8","ref":"-5151.7","pass":true,"note":""},{"name":"Bomb: too little oxygen gives incomplete combustion","model":"48% burned at 5 atm","ref":"< 100%","pass":true,"note":""},{"name":"Can lab heat capture: ethanol, aluminum can, no shield","model":"29%","ref":"12–45% (typical school results)","pass":true,"note":"school can calorimeters typically capture 15–50%"},{"name":"Can lab heat capture: ethanol, copper can, draft shield","model":"43%","ref":"30–70% (typical school results)","pass":true,"note":"school can calorimeters typically capture 15–50%"},{"name":"Can lab heat capture: peanut, aluminum can","model":"25%","ref":"10–50% (typical school results)","pass":true,"note":"school can calorimeters typically capture 15–50%"},{"name":"Can lab: draft shield and copper can capture more heat","model":"43% vs 29%","ref":"shielded > unshielded","pass":true,"note":""},{"name":"Solution heat capacity → water at zero concentration","model":"4.1813","ref":"4.1813","pass":true,"note":""},{"name":"Reaction library: 27 net ionic equations balance (atoms and charge)","model":"27/27","ref":"all","pass":true,"note":""},{"name":"Limiting reagent: 50 mmol H₂SO₄ + 50 mmol NaOH","model":"25.0 mmol of reaction, NaOH limits","ref":"25.0 mmol, NaOH limits","pass":true,"note":""},{"name":"ΔH per mol of reaction, H₂SO₄ + 2 NaOH (2 mol water)","model":"-111.6","ref":"-111.6","pass":true,"note":"sulfuric acid treated as fully dissociated; HSO₄⁻ makes the real value a few kJ more negative"},{"name":"Precipitation ΔH, Ag⁺ + Cl⁻ → AgCl(s)","model":"-65.4","ref":"−65.5 (from Ksp and ΔsolH tables)","pass":true,"note":""},{"name":"Melting-ice lab: ΔfusH recovered (dry ice cubes, warm water)","model":"5.88 kJ/mol","ref":"6.01 kJ/mol","pass":true,"note":"student calculation with water mass × 4.184; leaks to the room make it a little high"},{"name":"Wet ice warms the water less (carried water counted as ice)","model":"Tf 20.73 vs 19.69 °C","ref":"wet ice ends warmer","pass":true,"note":""},{"name":"Steam lab: total heat ≈ condensing + cooling the condensate","model":"2564 J/g","ref":"2510 J/g","pass":true,"note":""},{"name":"Hot metal transfer: a wet sample cools more in 5 s (evaporation)","model":"7.4 K vs 0.5 K dry","ref":"wet > dry, both > 0","pass":true,"note":""},{"name":"Job's plot from temperature: H2SO4 + NaOH","model":"peak at 33.2% acid","ref":"33.3%","pass":true,"note":""},{"name":"Job's plot from temperature: H3PO4 + NaOH","model":"peak at 25.0% acid","ref":"25.0%","pass":true,"note":""},{"name":"Can, not stirred: the thermometer peaks after the flame is out","model":"61 s after","ref":"> 10 s","pass":true,"note":""}],"stats":[{"name":"ΔsolH, anhydrous salts (vs CRC measured)","n":30,"mae":"0.10 kJ/mol","worst":"CaCl2 (-0.47 kJ/mol)"},{"name":"ΔsolH, hydrates (vs measured, finite dilution)","n":7,"mae":"1.61 kJ/mol","worst":"Na2SO4·10H2O (+3.77 kJ/mol)"},{"name":"Hydrogenation enthalpies (25 °C Hf vs measured near 82 °C)","n":3,"mae":"1.97 %","worst":"13-cyclohexadiene (-2.22 %)"},{"name":"Ring strain (group additivity vs textbook)","n":6,"mae":"0.69 kJ/mol","worst":"cyclohexane (+1.70 kJ/mol)"},{"name":"Born–Haber lattice enthalpy vs tabulated","n":13,"mae":"0.14 %","worst":"NaF (+0.56 %)"},{"name":"Kapustinskii estimate vs Born–Haber","n":13,"mae":"4.32 %","worst":"KF (-6.28 %)"},{"name":"Bond-enthalpy estimate of ΔcH (gas)","n":70,"mae":"2.31 %","worst":"urea (+10.80 %)"},{"name":"Metal specific heat at 25 °C vs CRC","n":12,"mae":"0.17 %","worst":"Pb (+0.43 %)"}]}; })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
 <script>
@@ -1228,8 +1245,8 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
   add({ id: 'hess1', level: 'explore', ws: 'hess', n: "Hess's law: three NaOH reactions", kind: 'hess', hess: 'NaOH',
     intro: 'Dissolving solid NaOH, then neutralizing the solution, gives the same total heat as reacting the solid with acid directly. Line up the steps so they add to the target.',
     zoom: 'dissolve', plots: ['hessbars'] });
-  // ---------- Investigate ----------
-  add({ id: 'calib', level: 'investigate', ws: 'cup', n: 'Find the calorimeter constant', kind: 'calib',
+  // ---------- Investigate (calib, MgO, CuSO4, displace, ppt, alcohols and bonds are Honors labs) ----------
+  add({ id: 'calib', level: 'honors', ws: 'cup', n: 'Find the calorimeter constant', kind: 'calib',
     intro: 'The cup, thermometer and stirrer soak up some heat too. Measure how much per degree (the calorimeter constant) by mixing hot and cold water, or with an electric heater.',
     setup: { cup: 'foam2', lid: true, stir: 'magnetic', therm: 'probe', mL: 50, T0: 20, Troom: 22, hotmL: 50, hotT: 50, calMethod: 'mix', heaterW: 5, heaterS: 120 },
     zoom: 'mixing', plots: ['Tt', 'budget'] });
@@ -1238,14 +1255,14 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
     setup: { cup: 'foam2', lid: true, stir: 'magnetic', therm: 'probe', mL: 100, T0: 22, Troom: 22, salt: 'KNO3', saltG: 5, form: 'crystals' },
     zoom: 'dissolve', plots: ['Tt', 'budget', 'molar'] });
   add({ id: 'acids', level: 'investigate', ws: 'cup', n: 'Strong vs weak acids', kind: 'lib', libCat: ['Acid–base'],
-    intro: 'Strong acids and bases all give about −56 kJ per mole of water. Weak acids such as acetic or hydrofluoric acid give different values, because breaking the H–A bond (ionization) has its own enthalpy.',
+    intro: 'Strong acids and bases all give about −56 kJ per mole of water. A weak acid or base adds its own ionization enthalpy: ammonia, a weak base, gives about −52 kJ (try HCl + NH₃), and hydrofluoric acid would give about −68 kJ (too hazardous for a school lab). Acetic acid is the surprise: its ionization enthalpy is almost zero, so it gives nearly the same value as HCl.',
     setup: { cup: 'foam2', lid: true, stir: 'magnetic', therm: 'probe', T0: 22, Troom: 22, lib: 'CH3COOH_NaOH', cA: 1.0, vA: 50, cB: 1.0, vB: 50, T2: 22, gB: 1, form: 'powder' },
     zoom: 'neut', plots: ['Tt', 'neutbar'] });
-  add({ id: 'MgO', level: 'investigate', ws: 'cup', n: "Hess's law lab: ΔfH of MgO", kind: 'lib', hess: 'MgO', libIds: ['Mg_HCl', 'MgO_HCl'],
+  add({ id: 'MgO', level: 'honors', ws: 'cup', n: "Hess's law lab: ΔfH of MgO", kind: 'lib', hess: 'MgO', libIds: ['Mg_HCl', 'MgO_HCl'],
     intro: 'React magnesium ribbon with acid, then magnesium oxide with acid. With ΔfH of water from tables, Hess\'s law gives the enthalpy of formation of MgO.',
     setup: { cup: 'foam2', lid: true, stir: 'magnetic', therm: 'probe', vA: 100, T0: 22, Troom: 22, lib: 'Mg_HCl', gB: 0.25, cA: 1.0, form: 'crystals', cB: 1, vB: 50, T2: 22 },
     zoom: 'react', plots: ['Tt', 'hessbars', 'budget'] });
-  add({ id: 'CuSO4', level: 'investigate', ws: 'cup', n: "Hess's law lab: hydrating copper sulfate", kind: 'solid', hess: 'CuSO4',
+  add({ id: 'CuSO4', level: 'honors', ws: 'cup', n: "Hess's law lab: hydrating copper sulfate", kind: 'solid', hess: 'CuSO4',
     intro: 'Dissolve white anhydrous CuSO₄ (hot) and blue CuSO₄·5H₂O (slightly cold). The difference is the enthalpy of hydration.',
     setup: { cup: 'foam2', lid: true, stir: 'magnetic', therm: 'probe', mL: 50, T0: 22, Troom: 22, salt: 'CuSO4', saltG: 4, form: 'powder' },
     zoom: 'dissolve', plots: ['Tt', 'hessbars'] });
@@ -1253,7 +1270,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
     intro: 'Limestone (CaCO₃) only breaks down to lime (CaO) above 800 °C. React each with acid at room temperature instead and combine the results.',
     setup: { cup: 'foam2', lid: true, stir: 'magnetic', therm: 'probe', vA: 50, T0: 22, Troom: 22, lib: 'CaCO3_HCl', gB: 2.5, cA: 2.0, form: 'powder', cB: 1, vB: 50, T2: 22 },
     zoom: 'react', plots: ['Tt', 'hessbars'] });
-  add({ id: 'displace', level: 'investigate', ws: 'cup', n: 'Metal displacement and limiting reagent', kind: 'lib', libCat: ['Metal displacement'],
+  add({ id: 'displace', level: 'honors', ws: 'cup', n: 'Metal displacement and limiting reagent', kind: 'lib', libCat: ['Metal displacement'],
     intro: 'Add zinc powder to copper(II) sulfate. Zinc gives its electrons to Cu²⁺ and copper metal forms. Add more and more zinc: the temperature rise stops growing once the copper ions run out.',
     setup: { cup: 'foam2', lid: true, stir: 'magnetic', therm: 'probe', vA: 50, T0: 22, Troom: 22, lib: 'Zn_Cu', gB: 1.0, cA: 0.5, form: 'powder', cB: 1, vB: 50, T2: 22 },
     zoom: 'react', plots: ['Tt', 'limit'] });
@@ -1261,7 +1278,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
     intro: 'Mix the two solutions in different proportions, always 100 mL in total and the same concentration. The temperature rise is biggest when they are mixed in the ratio of the coefficients, because then nothing is left over. Run the series and read the ratio off the peak.',
     setup: { cup: 'foam2', lid: true, stir: 'magnetic', therm: 'probe', T0: 22, Troom: 22, lib: 'H3PO4_NaOH', cA: 1.0, vA: 25, cB: 1.0, vB: 75, T2: 22, gB: 1, form: 'powder' },
     zoom: 'neut', plots: ['jobs', 'Tt', 'parts'] });
-  add({ id: 'ppt', level: 'investigate', ws: 'cup', n: 'Precipitation reactions', kind: 'lib', libCat: ['Precipitation'],
+  add({ id: 'ppt', level: 'honors', ws: 'cup', n: 'Precipitation reactions', kind: 'lib', libCat: ['Precipitation'],
     intro: 'Mix two clear solutions and a solid forms. Some precipitations release heat (AgCl, PbI₂), some absorb it (CaCO₃). The spectator ions do nothing, so only the net ionic equation sets ΔH.',
     setup: { cup: 'foam2', lid: true, stir: 'magnetic', therm: 'probe', T0: 22, Troom: 22, lib: 'AgNO3_NaCl', cA: 0.5, vA: 50, cB: 0.5, vB: 50, T2: 22, gB: 1, form: 'powder' },
     zoom: 'ppt', plots: ['Tt', 'limit', 'parts'] });
@@ -1276,7 +1293,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
   add({ id: 'hcurve', level: 'investigate', ws: 'hess', n: 'Heating curves and phase changes', kind: 'hcurve',
     intro: 'Heat a sample at constant power and watch the temperature stall at each phase change while the energy breaks intermolecular attractions. The length of each flat part gives the enthalpy of fusion or vaporization.',
     zoom: 'melt', plots: ['hcurve'] });
-  add({ id: 'alcohols', level: 'investigate', ws: 'can', n: 'Spirit burners: alcohols and fuels', kind: 'can',
+  add({ id: 'alcohols', level: 'honors', ws: 'can', n: 'Spirit burners: alcohols and fuels', kind: 'can',
     intro: 'Burn methanol, ethanol, propanol and butanol under a copper can. Each extra CH₂ adds about the same energy. Compare your values with the data and find the efficiency of your setup.',
     setup: { can: 'cu', mW: 100, T0: 21, Troom: 21, gap: 3, shield: true, fuelKind: 'fuel', fuel: 'ethanol', fuelG: 5, stir: 'stirred', target: false, targetT: 45 },
     zoom: 'combust', plots: ['Tt', 'budget', 'series'] });
@@ -1284,7 +1301,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
     intro: 'Burn a pressed pellet of benzoic acid (the certified standard) in 30 atm of oxygen inside a steel bomb under 2 kg of water. Its known energy gives the calorimeter\'s energy equivalent.',
     setup: { sampleKind: 'fuel', sample: 'benzoic-acid', g: 1.0, pO2: 30, fuseCm: 10, mW: 2000, T0: 23.5, Tj: 25.0, purge: false },
     zoom: 'combust', plots: ['Tt', 'budget'] });
-  add({ id: 'bonds', level: 'investigate', ws: 'hess', n: 'Bond enthalpies vs measured values', kind: 'bonds',
+  add({ id: 'bonds', level: 'honors', ws: 'hess', n: 'Bond enthalpies vs measured values', kind: 'bonds',
     intro: 'Estimate the enthalpy of combustion of a gas-phase fuel from average bond enthalpies: bonds broken cost energy, bonds formed release it. Then compare with the measured value.',
     fuel: 'methane', zoom: 'combust', plots: ['bondsbar', 'bondserr'] });
   add({ id: 'hesslab', level: 'investigate', ws: 'hess', n: "Hess's law workbench", kind: 'hess', hess: 'CO',
@@ -1304,7 +1321,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
     setup: { cup: 'dewar', lid: true, stir: 'magnetic', therm: 'probe', mL: 100, T0: 25, Troom: 25, salt: 'MgSO4·7H2O', saltG: 2.5, form: 'powder' },
     zoom: 'dissolve', plots: ['Tt', 'molal'] });
   add({ id: 'kirchhoff', level: 'research', ws: 'cup', n: 'Temperature dependence (Kirchhoff)', kind: 'solid',
-    intro: 'ΔH changes with temperature by ΔCp per degree. For NaCl, hydrated ions hold less heat than the crystal, so ΔH of solution falls as the water warms. Run it at 5, 25 and 45 °C.',
+    intro: 'ΔH changes with temperature by ΔCp per degree. For NaCl, hydrated ions hold less heat than the crystal, so ΔH of solution falls as the water warms. Run it at 5, 25 and 45 °C, with the room (or the water bath around the flask) at the same temperature as the water, and calibrate the flask first: a Dewar holds far more heat than a foam cup.',
     setup: { cup: 'dewar', lid: true, stir: 'magnetic', therm: 'probe', mL: 100, T0: 5, Troom: 5, salt: 'NaCl', saltG: 3, form: 'powder' },
     zoom: 'dissolve', plots: ['Tt', 'kirch'] });
   add({ id: 'bornhaber', level: 'research', ws: 'hess', n: 'Born–Haber cycle and hydration', kind: 'bornhaber', salt: 'NaCl',
@@ -1336,7 +1353,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
   add({ id: 'itc', level: 'research', ws: 'hess', kind: 'itc', zoom: 'mixing', n: 'ITC: how tightly does a drug bind?',
     intro: 'Isothermal titration calorimetry injects a ligand into a protein solution and measures the tiny heat of each injection. One experiment gives the binding constant, the enthalpy and the number of sites, and so the full ΔG = ΔH − TΔS signature.', setup: {}, plots: ['itcraw', 'itcsig'] });
   add({ id: 'cpx', level: 'research', ws: 'hess', n: 'Is c of a solution the same as water?', kind: 'cpx', salt: 'NaCl',
-    intro: 'Solutions hold less heat per gram than pure water, because water bound in the ions\' hydration shells cannot store as much energy. Yet using 4.184 J/(g·°C) with the whole solution\'s mass works well. See why: the mass goes up while c goes down, and they nearly cancel.',
+    intro: 'Solutions hold less heat per gram than pure water, because water bound in the ions\' hydration shells cannot store as much energy. So which shortcut is closer: 4.184 J/(g·°C) times the whole solution\'s mass, or times the water\'s mass alone? See why the water-only shortcut usually wins: the dissolved salt adds mass but almost no heat capacity (NaCl actually lowers it).',
     zoom: 'dissolve', plots: ['cpsol', 'mc'] });
   add({ id: 'custom', level: 'research', ws: 'hess', n: 'Any reaction (custom)', kind: 'custom',
     intro: 'Build any reaction from 200+ species (gases, liquids, solids, aqueous ions and the fuel library). The app checks the balance and gives ΔH°, ΔU° and the route through the elements.',
@@ -1774,7 +1791,8 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
     ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo(mx, my, x2, y2); ctx.stroke();
     const ang = Math.atan2(y2 - my, x2 - mx), hd = 8 + w * 1.3; ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x2 + Math.cos(ang) * hd * 0.6, y2 + Math.sin(ang) * hd * 0.6); ctx.lineTo(x2 - Math.cos(ang - 0.5) * hd, y2 - Math.sin(ang - 0.5) * hd); ctx.lineTo(x2 - Math.cos(ang + 0.5) * hd, y2 - Math.sin(ang + 0.5) * hd); ctx.closePath(); ctx.fill();
     ctx.restore();
-    if (label !== false) { const t = a >= 10 ? a.toFixed(0) : a >= 1 ? a.toFixed(1) : a >= 0.1 ? a.toFixed(2) : a.toFixed(3); tag(ctx, `${o.name ? o.name + ' ' : ''}${t} W`, o.tx != null ? o.tx : mx, o.ty != null ? o.ty : my - 10, { size: 11, align: o.ta || 'center', color: '#9a3412', bg: 'rgba(255,247,237,0.94)' }); }
+    // The numbers go in the strip above the bench (B.flows), never on top of the drawing.
+    if (label !== false) B.flows.push({ name: o.name || 'heat flow', W: o.val != null ? Math.abs(o.val) : a });
   }
   function boundary(ctx, x, y, w, h, label, al) {
     if (al === 'side') { ctx.save(); ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = 2.5; ctx.setLineDash([9, 6]); ctx.lineDashOffset = -(performance.now() / 60) % 15; DR.rr(ctx, x, y, w, h, 16); ctx.stroke(); ctx.restore(); tag(ctx, label, x + w + 12, y + h - 10, { size: 11, bold: true, color: '#fff', bg: '#7c3aed' }); return; }
@@ -2037,7 +2055,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
     tag(ctx, `${st.mW} g water`, LX, wTop + 30, { size: 12, align: 'right', lx: wx + 8, ly: wTop + 24 });
     if (S && Math.abs(Tbot - Ttop) > 0.3) { tag(ctx, `top layer ${V.fmtT(Ttop)}`, LX, wTop + 62, { size: 11, align: 'right', color: '#334155', lx: wx + 10, ly: wTop + 50 }); tag(ctx, `bottom layer ${V.fmtT(Tbot)}`, LX, wb - 2, { size: 11, align: 'right', color: '#9a3412', lx: wx + 10, ly: wb - 10 }); }
     // heat-flow arrows
-    if (V.showFlow && S && lit && S.flow) { const F = S.flow; heatArrow(ctx, cx, burnerTop - 40, cx, canBot + 4, F.in, true, { name: 'in', tx: cx + cw / 2 + 20, ty: canBot + 24, ta: 'left' }); heatArrow(ctx, cx - 16, burnerTop - 30, cx - cw / 2 - 22, canTop + 20, F.miss / 2, false, { ctrl: [cx - cw / 2 - 70, canBot + 30], col: '#94a3b8' }); heatArrow(ctx, cx + 16, burnerTop - 30, cx + cw / 2 + 22, canTop + 20, F.miss / 2, true, { name: 'misses', tx: cx + cw / 2 + 30, ty: canTop + 4, ta: 'left', ctrl: [cx + cw / 2 + 70, canBot + 30], col: '#94a3b8' }); }
+    if (V.showFlow && S && lit && S.flow) { const F = S.flow; heatArrow(ctx, cx, burnerTop - 40, cx, canBot + 4, F.in, true, { name: 'flame → vessel' }); heatArrow(ctx, cx - 16, burnerTop - 30, cx - cw / 2 - 22, canTop + 20, F.miss / 2, false, { ctrl: [cx - cw / 2 - 70, canBot + 30], col: '#94a3b8' }); heatArrow(ctx, cx + 16, burnerTop - 30, cx + cw / 2 + 22, canTop + 20, F.miss / 2, true, { name: 'misses the vessel', val: F.miss, ctrl: [cx + cw / 2 + 70, canBot + 30], col: '#94a3b8' }); }
     // system boundary
     if (V.sys) { const sel = V.sys; if (sel.room) boundary(ctx, 20, 30, 960, 540, 'SYSTEM: everything'); else if (sel.wall || sel.th) boundary(ctx, cx - cw / 2 - 18, 62, cw + 36, canBot - 62 + 14, 'SYSTEM: vessel, water and thermometer'); else if (sel.A || sel.B) boundary(ctx, wx - 6, wTop - 8, ww + 12, wb - wTop + 16, 'SYSTEM: the water'); else if (sel.process) boundary(ctx, cx - 50, burnerTop - 74, 100, BENCH_Y - burnerTop + 70, 'SYSTEM: the burning fuel', 'side'); }
     // instrument, balance and the leaky-bucket gauge
@@ -2182,7 +2200,8 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
     if (S && S.energy.complete < 0.98) tag(ctx, `Not enough oxygen: only ${(S.energy.complete * 100).toFixed(0)}% burned (soot)`, 400, 590, { align: 'center', size: 12, bold: true, color: '#fff', bg: '#9a3412' });
   };
 
-  B.draw = function (cv, V) { const f = DR.fit(cv, VW, VH); FS = Math.max(1.4, Math.min(1.75, 0.95 / f.s)); const ctx = f.ctx; if (V.ws === 'cup') B.drawCup(ctx, V); else if (V.ws === 'bomb') B.drawBomb(ctx, V); else if (V.ws === 'can') B.drawCan(ctx, V); return f; };
+  B.flows = [];
+  B.draw = function (cv, V) { B.flows = []; const f = DR.fit(cv, VW, VH); FS = Math.max(1.4, Math.min(1.75, 0.95 / f.s)); const ctx = f.ctx; if (V.ws === 'cup') B.drawCup(ctx, V); else if (V.ws === 'bomb') B.drawBomb(ctx, V); else if (V.ws === 'can') B.drawCan(ctx, V); return f; };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -2217,7 +2236,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
     { id: 'stearic', n: 'Stearic acid', Tm: 69.3, H: 199, M: 284.48, cp: 1.70 }
   ];
   const ITC = [
-    { id: 'crown', n: 'Ba²⁺ + 18-crown-6 in water (test reaction)', K: 5.9e3, dH: -31.4, n: 1, cell: 2.0e-3, syr: 30e-3, cellN: '18-crown-6', syrN: 'BaCl₂' },
+    { id: 'crown', n: 'Ba²⁺ + 18-crown-6 in water (test reaction)', K: 5.9e3, dH: -31.4, ns: 1, cell: 2.0e-3, syr: 30e-3, cellN: '18-crown-6', syrN: 'BaCl₂' },
     { id: 'rnase', n: 'Ribonuclease A + 2′-CMP (protein–ligand)', K: 1.2e5, dH: -50, ns: 1, cell: 100e-6, syr: 2.0e-3, cellN: 'RNase A', syrN: '2′-CMP' },
     { id: 'tight', n: 'Very tight binder (K = 10⁹)', K: 1e9, dH: -60, ns: 1, cell: 20e-6, syr: 250e-6, cellN: 'protein', syrN: 'drug' },
     { id: 'entropy', n: 'Entropy-driven binder (ΔH > 0)', K: 1e6, dH: +15, ns: 1, cell: 20e-6, syr: 300e-6, cellN: 'protein', syrN: 'hydrophobic ligand' },
@@ -2926,7 +2945,17 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
 (function (G) {
   const CAL = G.CLP.CAL, M = CAL.M, DR = CAL.DRAW, EXP = CAL.EXP, PL = CAL.PLOT, CU = CAL.CLOSE, HS = CAL.HESSDRAW, BENCH = CAL.BENCH;
   const $ = id => document.getElementById(id);
-  const LV = { explore: 0, investigate: 1, research: 2 }; const lvl = m => LV[m];
+  // Four levels. Honors (0.5) sits between Explore and Investigate: it behaves like Explore except where a control or
+  // experiment is marked 'honors'.
+  const LV = { explore: 0, honors: 0.5, investigate: 1, research: 2 }; const lvl = m => LV[m];
+  // Which level fits which course. Shown by the "?" button next to the mode buttons and in the Teacher panel.
+  const LEVEL_GUIDE = () => `<h3>Which level should I use?</h3><table class="lvltable"><tr><th>Level</th><th>Courses</th><th>What students see</th></tr>
+    <tr><td><b>Explore</b></td><td>Intro / general high school chemistry (grades 9–11), physical science, middle-school enrichment</td><td>Hot and cold water, specific heat of a metal, hot and cold packs, neutralization, limiting reagent, melting ice, can and bomb calorimeters, Hess's law with three NaOH reactions, hand-warmer design. ΔT from the highest or lowest reading.</td></tr>
+    <tr><td><b>Honors</b></td><td>Honors, pre-AP or accelerated high school chemistry</td><td>Adds the calorimeter constant (and using it), Hess's law labs (ΔfH of MgO, hydrating CuSO₄), metal displacement, precipitation, the alcohol fuel series and bond-enthalpy estimates. Whole-solution mass by default.</td></tr>
+    <tr><td><b>Investigate</b></td><td>AP Chemistry, IB Chemistry SL/HL, college General Chemistry I–II, dual enrollment</td><td>Adds extrapolating the cooling line, any of 58 salts, strong vs weak acids, Job's plot, steam and dry ice, heating curves, bomb calibration with benzoic acid, glass beakers and Dewars, the ice calorimeter, ΔH vs ΔU.</td></tr>
+    <tr><td><b>Research</b></td><td>Undergraduate physical chemistry and thermodynamics labs; extension for strong AP/IB students</td><td>Adds ΔfH from bomb data with acid and Δn corrections, Regnault–Pfaundler, ring strain, isomers, resonance energy, Born–Haber, concentration and temperature dependence, solution heat capacity, DSC, ITC and any custom reaction.</td></tr></table>
+    <p class="hint">Worksheets, predict-first questions and answer keys for each level: <a href="${/\/apps\/calorimetry\//.test(location.pathname) ? '../../docs/teacher-pack/calorimetry/README.md' : 'calorimetry-teacher-pack.html'}" target="_blank" rel="noopener">calorimetry teacher pack</a>. Lock the level in the Teacher panel so a class stays on its level.</p>`;
+
   const S = {
     mode: 'explore', expId: 'mix', setup: {}, an: {}, units: { E: 'kJ', T: 'C', per: 'mol' },
     sim: null, phase: 'ready', speed: 5, view: 'bench', zoom: 'mixing', tab: 'zoom', plot: 'Tt',
@@ -2952,7 +2981,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
   // ---------------------------------------------------------------- defaults for the analysis by level
   function defaultAnalysis() {
     const m = S.mode;
-    S.an = { method: m === 'explore' ? 'max' : 'extrap', cp: m === 'research' ? 'model' : 'water', mass: m === 'explore' ? 'water' : 'solution', cal: m === 'explore' ? 'none' : 'mine', Cuser: 10, includeCan: m !== 'explore',
+    S.an = { method: m === 'explore' || m === 'honors' ? 'max' : 'extrap', cp: m === 'research' ? 'model' : 'water', mass: m === 'explore' ? 'water' : 'solution', cal: m === 'explore' ? 'none' : 'mine', Cuser: 10, includeCan: m !== 'explore',
       bomb: { method: m === 'research' ? 'rp' : 'raw', fuse: true, acid: m === 'research', dn: true } };
   }
 
@@ -2984,7 +3013,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
       h += sel('Thermometer', 'sTherm', [['glass', 'Glass (0.1 °C, slow)'], ['digital', 'Digital (0.1 °C)'], ['probe', 'Probe + logger (0.01 °C)']], st.therm);
       h += sel('Stirring', 'sStir', [['magnetic', 'Magnetic stirrer'], ['manual', 'Stir by hand'], ['none', 'No stirring']], st.stir);
       h += chk('sLid', st.lid, 'Lid on the cup');
-      h += row('Room', 'sRoom', 10, 35, 0.5, st.Troom, v => fmtT(+v)) + '</section>';
+      h += row(lvOK('research') ? 'Room or bath' : 'Room', 'sRoom', 2, lvOK('research') ? 50 : 35, 0.5, st.Troom, v => fmtT(+v)) + '</section>';
       if (e.kind === 'lib') { if (e.jobs) h += jobsSide(); h += libSide(e, st); }
       else {
       h += `<section><label class="lbl">Water in the cup</label>`;
@@ -3122,14 +3151,14 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
   function buildAnalysis() {
     const e = exp(), a = S.an; let h = '';
     if (e.ws === 'cup') {
-      const cal = S.calib.cup;
+      const cal = S.calib.cup && S.calib.cup.cup === S.setup.cup ? S.calib.cup : null, calOther = S.calib.cup && !cal ? S.calib.cup : null;
       h += `<section><label class="lbl">Your calculation</label>`;
       h += sel('ΔT from', 'aMethod', [['max', 'Highest (or lowest) reading'], ['extrap', 'Extrapolated cooling line']], a.method);
       h += sel('Heat capacity', 'aCp', [['water', '4.184 J/(g·K), like water'], ['model', 'Modeled for this solution', 'research']].filter(o => lvOK(o[2])), a.cp);
       if (e.kind !== 'metal' && e.kind !== 'mix' && e.kind !== 'calib') h += sel('Mass used', 'aMass', [['water', 'Water only'], ['solution', 'Whole solution']], a.mass);
       if (e.kind !== 'calib') h += sel('Cup heat capacity', 'aCal', [['none', 'Ignore the cup'], ['mine', cal ? `My calibration: ${cal.C.toFixed(1)} J/K` : 'My calibration (none yet)'], ['user', 'Enter a value']], a.cal);
       if (a.cal === 'user' && e.kind !== 'calib') h += `<div class="numrow"><span>Calorimeter constant</span><input type="number" id="aCuser" value="${a.Cuser}" step="0.5"><small>J/K</small></div>`;
-      if (a.cal === 'mine' && !cal && e.kind !== 'calib') h += `<p class="hint">Run "Find the calorimeter constant" (Investigate) to measure it. Until then the cup is ignored.</p>`;
+      if (a.cal === 'mine' && !cal && e.kind !== 'calib') h += `<p class="hint">${calOther ? `Your calibration (${calOther.C.toFixed(1)} J/K) was measured in a different vessel, so it does not apply here. ` : ''}Run "Find the calorimeter constant" (Honors) with this vessel to measure it. Until then the cup is ignored.</p>`;
       h += `</section>`;
     } else if (e.ws === 'bomb') {
       const b = a.bomb, cal = S.calib.bomb;
@@ -3243,7 +3272,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
     const seed = 1000 + S.runNo * 7919;
     if (e.ws === 'cup') {
       const mW = e.kind === 'lib' ? st.vA * M.rhoW(st.T0) : st.mL * M.rhoW(st.T0);
-      const sim = M.cupSim({ cup: st.cup, therm: st.therm, stir: st.stir, lid: st.lid, Troom: st.Troom, T0: st.T0, mW, seed });
+      const sim = M.cupSim({ cup: st.cup, therm: st.therm, stir: st.stir, lid: st.lid, Troom: st.Troom, T0: st.T0, mW, seed, dh: e.id === 'conc' });
       return sim;
     }
     if (e.ws === 'bomb') return M.bombSim({ sample: { kind: st.sampleKind, id: st.sample, g: st.g }, pO2: st.pO2, fuseCm: st.fuseCm, mW: st.mW, hw: CAL.BOMB.HW_JK, T0: st.T0, Tj: st.Tj, purge: st.purge, leak: lvOK('research') ? st.leak : undefined, seed });
@@ -3309,7 +3338,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
     let m = sim.liquidMass(); if (a.mass === 'water' && e.kind !== 'mix' && e.kind !== 'metal' && e.kind !== 'calib') m = e.kind === 'lib' ? (S.setup.vA + (M.rxlib(S.setup.lib).B.kind === 'sol' ? S.setup.vB : 0)) * 1.0 : S.setup.mL * 1.0;
     if (['ice', 'steam', 'dryice'].includes(e.kind)) m = S.setup.mL * M.rhoW(S.setup.T0);
     const cp = a.cp === 'model' ? sim.cpLiquid() : 4.184;
-    let Cc = 0; if (e.kind !== 'calib') { if (a.cal === 'mine' && S.calib.cup) Cc = S.calib.cup.C; else if (a.cal === 'user') Cc = +a.Cuser || 0; }
+    let Cc = 0; if (e.kind !== 'calib') { if (a.cal === 'mine' && S.calib.cup && S.calib.cup.cup === S.setup.cup) Cc = S.calib.cup.C; else if (a.cal === 'user') Cc = +a.Cuser || 0; }
     return { m, cp, Cc, C: m * cp + Cc };
   }
   function analyze(save) {
@@ -3331,7 +3360,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
         const mt = M.metal(st.metal); const cpW = a.cp === 'model' ? M.cpW(R.Tf) : 4.184; const mW = st.mL * M.rhoW(st.T0);
         R.qWater = (mW * cpW + C.Cc) * dT; R.cMetal = R.qWater / (st.metalG * (st.bathT - R.Tf)); R.metalIn = S.metalIn; R.true = M.cpMetal(mt, (st.bathT + R.Tf) / 2); R.molar = mt.M ? R.cMetal * mt.M : NaN; R.main = R.cMetal; R.ref = R.true; R.mW = mW; R.cpW = cpW;
       } else if (e.kind === 'solid') {
-        const s = M.salt(st.salt); const nDis = sim.solid.n0 - sim.solid.n; R.n = st.saltG / s.M; R.nDis = nDis; R.q = -C.C * dT; R.dH = R.q / R.n / 1000; R.true = M.dHsol(s, sim.molality(), (R.Ti + R.Tf) / 2); R.inf = M.dHsolInf(s); R.m = sim.molality(); R.salt = s; R.main = R.dH; R.ref = R.true;
+        const s = M.salt(st.salt); const nDis = sim.solid.n0 - sim.solid.n; R.n = st.saltG / s.M; R.nDis = nDis; R.q = -C.C * dT; R.dH = R.q / R.n / 1000; R.true = M.dHsol(s, sim.molality(), (R.Ti + R.Tf) / 2, e.id === 'conc'); R.inf = M.dHsolInf(s); R.m = sim.molality(); R.salt = s; R.main = R.dH; R.ref = R.true;
         R.hessKey = 'salt:' + s.id;
       } else if (e.kind === 'neut') {
         const n = S.neut ? S.neut.n : 0; R.n = n; R.q = -C.C * dT; R.dH = R.q / n / 1000; R.true = S.neut ? S.neut.dH : NaN; R.main = R.dH; R.ref = R.true; R.hessKey = `neut:${st.acid}:${st.base}`;
@@ -3392,7 +3421,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
     else if (R.kind === 'dryice') { n.what = `${st.dryG} g dry ice`; n.res = R.dH; n.unit = 'kJ/mol (sublimation)'; n.true = R.true; }
     else if (R.kind === 'metal') { n.what = `${M.metal(st.metal).n} ${st.metalG} g`; n.res = R.cMetal; n.unit = 'J/(g·K)'; n.true = R.true; n.metal = st.metal; n.molar = R.molar; }
     else if (R.kind === 'mix') { n.what = `${st.mL} mL at ${st.T0} °C + ${st.hotmL} mL at ${st.hotT} °C`; n.res = R.qHot / 1000; n.unit = 'kJ lost by hot'; n.true = (R.qCold) / 1000; }
-    else if (R.kind === 'calib') { n.what = st.calMethod === 'heater' ? `heater ${st.heaterW} W × ${st.heaterS} s` : `${st.mL} mL + ${st.hotmL} mL hot`; n.res = R.Ccal; n.unit = 'J/K'; n.true = R.true; S.calib.cup = { C: R.Ccal, run: S.runNo }; }
+    else if (R.kind === 'calib') { n.what = st.calMethod === 'heater' ? `heater ${st.heaterW} W × ${st.heaterS} s` : `${st.mL} mL + ${st.hotmL} mL hot`; n.res = R.Ccal; n.unit = 'J/K'; n.true = R.true; S.calib.cup = { C: R.Ccal, run: S.runNo, cup: st.cup }; }
     else if (R.kind === 'bomb') {
       if (R.calib) { n.what = `benzoic acid ${st.g} g`; n.res = R.eps; n.unit = 'J/K'; n.true = R.true; S.calib.bomb = { eps: R.eps, run: S.runNo }; }
       else if (R.f) { n.what = `${R.f.n} ${st.g} g`; n.res = R.dH; n.unit = 'kJ/mol (ΔcH)'; n.true = R.trueDH; n.fuel = R.f.id; n.Hf = R.Hf; }
@@ -3416,7 +3445,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
     h += card('Time', e.ws === 'bomb' ? `${(sim.t / 60).toFixed(1)} min` : `${Math.round(sim.t)} s`);
     h += card('Temperature', `${fmtTnum(T, e.ws === 'bomb' ? 3 : 2)} <small>${unitT()}</small>`);
     if (R && !hideC) {
-      if (R.dT != null) h += card('ΔT used', fmtdT(R.dT), R.kind === 'bomb' ? { raw: 'final − initial', dick: 'Dickinson', rp: 'Regnault–Pfaundler' }[S.an.bomb.method] : (S.an.method === 'extrap' ? 'extrapolated to mixing' : 'from the extreme reading'));
+      if (R.dT != null) h += card('ΔT used', fmtdT(R.dT), R.kind === 'bomb' ? { raw: 'final − initial', dick: 'Dickinson', rp: 'Regnault–Pfaundler' }[S.an.bomb.method] : R.kind === 'can' ? 'highest reading − start' : (S.an.method === 'extrap' ? 'extrapolated to mixing' : 'from the extreme reading'));
       if (R.kind === 'solid' || R.kind === 'neut' || R.kind === 'rxn') {
         const per = S.units.per === 'g' && R.kind === 'solid' ? R.salt.M : 1; const u = S.units.per === 'g' && R.kind === 'solid' ? `${S.units.E}/g` : `${S.units.E}/mol`;
         h += card('q of the solution', fmtJ(-R.q));
@@ -3583,7 +3612,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
       return PL.xy(cv, { x: { label: solidB ? `mass of ${M.pretty(L.B.f)} added (g)` : `volume of ${M.pretty(L.B.f)} solution added (mL)`, min: 0 }, y: { label: `temperature change (${S.units.T === 'K' ? 'K' : '°C'})` }, series: [{ pts, color: '#94a3b8', label: 'expected (no heat loss)' }, { pts: mine, color: '#0f6e6e', pointsOnly: true, r: 5, label: 'my runs' }], vlines: eqX < xmax ? [{ x: eqX, label: 'exactly enough (stoichiometric)', color: '#c2571a' }] : [], notes: [] });
     }
     if (S.plot === 'molar') { const rows = S.notebook.filter(n => n.R.kind === 'solid'); if (!rows.length) return PL.empty(cv, 'Dissolve a few solids: each result appears here next to the data value.'); const bars = []; rows.slice(-8).forEach(n => { bars.push({ label: `${M.pretty(n.salt)} (run ${n.run}) mine`, v: ET(n.res), color: '#0f6e6e', text: `${fmtNum(ET(n.res))} ${uE}/mol` }); if (!S.teacher.hideTrue) bars.push({ label: `${M.pretty(n.salt)} data at ${n.m.toFixed(2)} mol/kg`, v: ET(n.true), color: '#94a3b8', text: fmtNum(ET(n.true)) }); }); return PL.bars(cv, { title: 'Enthalpy of solution', bars, signed: true }); }
-    if (S.plot === 'molal') { const s = M.salt(st.salt); const pts = []; for (let m = 0.001; m <= 2.5; m *= 1.15) pts.push([m, ET(M.dHsol(s, m, 25))]); const mine = S.notebook.filter(n => n.salt === st.salt && n.R.kind === 'solid').map(n => [n.m, ET(n.res)]); return PL.xy(cv, { x: { label: 'final molality (mol/kg water)', min: 0 }, y: { label: `ΔH of solution (${uE}/mol)` }, series: [{ pts, color: '#94a3b8', label: 'Debye–Hückel model' }, { pts: mine, color: '#0f6e6e', pointsOnly: true, label: 'my runs', r: 5 }], hlines: [{ y: ET(M.dHsolInf(s)), color: '#c2571a' }], notes: [{ x: 1.6, y: ET(M.dHsolInf(s)), text: 'infinite dilution', dy: -6, color: '#c2571a' }] }); }
+    if (S.plot === 'molal') { const s = M.salt(st.salt); const pts = []; for (let m = 0.001; m <= 2.5; m *= 1.15) pts.push([m, ET(M.dHsol(s, m, 25, true))]); const mine = S.notebook.filter(n => n.salt === st.salt && n.R.kind === 'solid').map(n => [n.m, ET(n.res)]); return PL.xy(cv, { x: { label: 'final molality (mol/kg water)', min: 0 }, y: { label: `ΔH of solution (${uE}/mol)` }, series: [{ pts, color: '#94a3b8', label: 'Debye–Hückel estimate' }, { pts: mine, color: '#0f6e6e', pointsOnly: true, label: 'my runs', r: 5 }], hlines: [{ y: ET(M.dHsolInf(s)), color: '#c2571a' }], notes: [{ x: 1.6, y: ET(M.dHsolInf(s)), text: 'infinite dilution', dy: -6, color: '#c2571a' }] }); }
     if (S.plot === 'kirch') { const s = M.salt(st.salt); const pts = []; for (let t = 0; t <= 60; t += 2) pts.push([tc(t), ET(M.dHsol(s, 0.5, t))]); const mine = S.notebook.filter(n => n.salt === st.salt && n.R.kind === 'solid').map(n => [tc(n.T), ET(n.res)]); const dcp = M.dCpSol(s); return PL.xy(cv, { x: { label: `temperature (${unitT()})` }, y: { label: `ΔH of solution (${uE}/mol)` }, series: [{ pts, color: '#94a3b8', label: dcp != null ? `Kirchhoff, ΔCp = ${dcp.toFixed(0)} J/(mol·K)` : 'no ΔCp data for this salt' }, { pts: mine, color: '#0f6e6e', pointsOnly: true, r: 5, label: 'my runs' }] }); }
     if (S.plot === 'dulong') { const all = CAL.METALS.filter(m => m.M).map(m => [m.M, m.cp25 * m.M, m.id]); const mine = S.notebook.filter(n => n.R.kind === 'metal' && isFinite(n.molar)).map(n => [M.metal(n.metal).M, n.molar]); return PL.xy(cv, { x: { label: 'molar mass (g/mol)', min: 0 }, y: { label: 'molar heat capacity (J/(mol·K))', min: 0, max: 32 }, series: [{ pts: all, color: '#94a3b8', pointsOnly: true, label: 'data (25 °C)' }, { pts: mine, color: '#0f6e6e', pointsOnly: true, r: 6, label: 'my results' }], hlines: [{ y: 3 * 8.314, color: '#c2571a' }], notes: [{ x: 150, y: 3 * 8.314, text: 'Dulong–Petit 3R', dy: -6, color: '#c2571a' }] }); }
     if (S.plot === 'neutbar') { const bars = []; for (const a of CAL.ACIDS) bars.push({ label: `${a.id} + ${st.base || 'NaOH'}`, v: ET(M.neutDH(a, M.base(st.base || 'NaOH'))), color: a.strong ? '#0f6e6e' : '#c2571a', text: fmtNum(ET(M.neutDH(a, M.base(st.base || 'NaOH')))) }); S.notebook.filter(n => n.R.kind === 'neut').slice(-4).forEach(n => bars.push({ label: `mine: ${n.acid} + ${n.base}`, v: ET(n.res), color: '#7c3aed', text: fmtNum(ET(n.res)) })); return PL.bars(cv, { title: `ΔH per mole of water formed (${uE}/mol); orange = weak acid`, bars, signed: true }); }
@@ -3736,7 +3765,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
       bombHf: '', food: `<h3>Why is the bomb value higher than the label?</h3><p>The bomb burns protein all the way to N₂, CO₂ and water. Your body stops at urea, which still holds energy, and does not absorb all the fat, protein and fiber. The Atwater factors (37, 17 and 17 kJ/g for fat, protein and carbohydrate) already subtract these losses, so labels show less than the bomb.</p>`
     };
     let h = W[e.kind] || W[e.id] || '';
-    if (e.id === 'conc') h = `<h3>Why does concentration matter?</h3><p>In a dilute solution each ion is far from the others. As the solution gets more concentrated, ions of opposite charge cluster around each other (an "ionic atmosphere"), which changes the enthalpy. Debye–Hückel theory predicts the change at low concentration; for 2:2 salts like MgSO₄ it is several kJ/mol even at 0.1 mol/kg. This is why handbook values for hydrates often differ from infinite-dilution values.</p><p>The model here uses only the long-range Debye–Hückel term, so above about 0.1 mol/kg it is an estimate.</p>`;
+    if (e.id === 'conc') h = `<h3>Why does concentration matter?</h3><p>In a dilute solution each ion is far from the others. As the solution gets more concentrated, ions of opposite charge cluster around each other (an "ionic atmosphere"), which changes the enthalpy. Debye–Hückel theory predicts the change at low concentration; for 2:2 salts like MgSO₄ it is several kJ/mol even at 0.1 mol/kg. This is why handbook values for hydrates often differ from infinite-dilution values.</p><p>This experiment adds only the long-range Debye–Hückel term, so above about 0.1 mol/kg it is an estimate. It is closest for 2:2 salts like MgSO₄; for 1:1 salts such as KNO₃ or NH₄NO₃ the short-range terms it leaves out cancel most of it, which is why the other experiments use the handbook value.</p>`;
     if (e.id === 'kirchhoff') h = `<h3>Why does ΔH change with temperature?</h3><p>Kirchhoff's law: d(ΔH)/dT = ΔCp. Hydrated Na⁺ and Cl⁻ ions have a lower heat capacity than solid NaCl (water molecules held in the shells cannot store as much energy), so ΔCp is negative and ΔH of solution falls as the temperature rises. The ion heat capacities come from the CRC tables.</p>`;
     if (e.id === 'strain') h = `<h3>Why do small rings release extra energy?</h3><p>A carbon atom prefers bond angles of 109.5°. Cyclopropane forces them to 60°, so its bonds are bent and weak, and the molecule stores "strain energy" that comes out when it burns. Compare each ring's ΔfH with n × (−20.6 kJ/mol), the value for an unstrained CH₂ in a long chain: the difference is the strain.</p>`;
     if (e.id === 'isomers') h = `<h3>Why are branched molecules more stable?</h3><p>Neopentane releases about 22 kJ/mol less than pentane when it burns, so it starts lower in enthalpy. The usual explanation combines better electron correlation in compact molecules and favorable interactions among the C–H bonds of crowded carbons. It is also why branched alkanes make better fuels for engines (higher octane), even though they release slightly less energy.</p>`;
@@ -3850,6 +3879,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
       h += chip('Bucket water', sim ? sim.Tw : st.T0); if (sim) h += chip('Steel bomb', sim.Tb, sim.fired && sim.t - sim.tIgn < 60 ? 'just fired' : '', 'investigate');
       h += chip('Thermometer', sim ? sim.reading() : st.T0, 'what you read'); h += chip('Jacket', st.Tj);
     }
+    if (BENCH.flows && BENCH.flows.length && S.view === 'bench' && (!$('optFlow') || $('optFlow').checked)) for (const f of BENCH.flows) { const W = f.W, t = W >= 10 ? W.toFixed(0) : W >= 1 ? W.toFixed(1) : W >= 0.1 ? W.toFixed(2) : W.toFixed(3); h += `<div class="chip flow"><i></i><span>${esc(f.name)}</span><b>${t} W</b></div>`; }
     $('strip').innerHTML = h;
   }
 
@@ -3979,7 +4009,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
   // ---------------------------------------------------------------- level, experiments, modals
   function applyLevel() { document.body.dataset.mode = S.mode; document.querySelectorAll('.modes button').forEach(b => b.classList.toggle('on', b.dataset.setmode === S.mode)); }
   function fillExperiments() {
-    const sel = $('experiment'); const L = ['explore', 'investigate', 'research'].filter(l => lvl(l) <= lvl(S.mode)); const nm = { explore: 'Explore', investigate: 'Investigate', research: 'Research' };
+    const sel = $('experiment'); const L = ['explore', 'honors', 'investigate', 'research'].filter(l => lvl(l) <= lvl(S.mode)); const nm = { explore: 'Explore', honors: 'Honors', investigate: 'Investigate', research: 'Research' };
     sel.innerHTML = L.map(l => `<optgroup label="${nm[l]}">${EXP.filter(e => e.level === l).map(e => `<option value="${e.id}"${e.id === S.expId ? ' selected' : ''}>${e.n}</option>`).join('')}</optgroup>`).join('');
   }
   function loadExperiment(id) {
@@ -4006,7 +4036,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
   }
   function teacher() {
     const link = location.href.split('#')[0] + '#' + encodeURIComponent(JSON.stringify({ e: S.expId, l: S.mode, s: S.setup, lk: S.teacher.lock, ht: S.teacher.hideTrue, hc: S.teacher.hideCalc }));
-    modal(`<h2>Teacher controls</h2><label class="chk"><input type="checkbox" id="tLock"${S.teacher.lock ? ' checked' : ''}> Lock the level at <b>${S.mode}</b></label><label class="chk"><input type="checkbox" id="tTrue"${S.teacher.hideTrue ? ' checked' : ''}> Hide data values and % errors (students compare with each other)</label><label class="chk"><input type="checkbox" id="tCalc"${S.teacher.hideCalc ? ' checked' : ''}> Hide worked calculations and results (students calculate from the notebook)</label><h3>Share this setup</h3><p class="hint">This link opens the app at the current experiment, setup and level.</p><input id="tLink" style="width:100%" readonly value="${esc(link)}">`);
+    modal(`<h2>Teacher controls</h2><label class="chk"><input type="checkbox" id="tLock"${S.teacher.lock ? ' checked' : ''}> Lock the level at <b>${S.mode}</b></label><label class="chk"><input type="checkbox" id="tTrue"${S.teacher.hideTrue ? ' checked' : ''}> Hide data values and % errors (students compare with each other)</label><label class="chk"><input type="checkbox" id="tCalc"${S.teacher.hideCalc ? ' checked' : ''}> Hide worked calculations and results (students calculate from the notebook)</label><h3>Share this setup</h3><p class="hint">This link opens the app at the current experiment, setup and level.</p><input id="tLink" style="width:100%" readonly value="${esc(link)}">${LEVEL_GUIDE()}`);
     $('tLock').onchange = ev => { S.teacher.lock = ev.target.checked; teacher(); };
     $('tTrue').onchange = ev => { S.teacher.hideTrue = ev.target.checked; teacher(); refresh(); };
     $('tCalc').onchange = ev => { S.teacher.hideCalc = ev.target.checked; teacher(); refresh(); };
@@ -4014,7 +4044,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
   function howItWorks() {
     modal(`<h2>How it works</h2>
 <h3>Data</h3><p>Enthalpies of formation come from the CRC Handbook (solids, gases, aqueous ions), the Active Thermochemical Tables and the NIST WebBook (organic liquids), read through the open-source <i>chemicals</i> package. Hydrates, a few neutral aqueous molecules, solubilities, foods, bond enthalpies and lattice references were typed from the published tables named in the Data tab. Water's heat capacity and density come from the IAPWS-95 standard; the heat capacity of salt solutions from a published 2009 correlation for aqueous solutions.</p>
-<h3>Thermochemistry</h3><p>Every ΔH is Σ ΔfH(products) − Σ ΔfH(reactants). Heats of solution use the ions' aqueous enthalpies; their change with concentration uses the Debye–Hückel term of Pitzer's equations, and their change with temperature uses ion heat capacities (Kirchhoff's law). Combustion uses CO₂(g), H₂O(l), N₂ and SO₂; ΔU = ΔH − Δn(gas)RT.</p>
+<h3>Thermochemistry</h3><p>Every ΔH is Σ ΔfH(products) − Σ ΔfH(reactants). Heats of solution use the ions' aqueous enthalpies; they are the handbook infinite-dilution values (for 1:1 salts at lab strength the measured values stay close to these), and their change with temperature uses ion heat capacities (Kirchhoff's law). Combustion uses CO₂(g), H₂O(l), N₂ and SO₂; ΔU = ΔH − Δn(gas)RT.</p>
 <h3>Coffee-cup calorimeter</h3><p>The contents, the cup and the room are a small heat network solved every 0.05 s. Heat leaks through the walls (inside film, foam or glass, outside convection and radiation) and the top (lid or open surface with evaporation). Solids dissolve at a rate set by grain size and stirring and stop at their solubility limit; the heat follows the integral enthalpy of solution as the concentration builds. Metals cool by convection from their real surface area. Gas bubbles carry water vapor out. Thermometers have their own lag, resolution and noise.</p>
 <h3>Bomb calorimeter</h3><p>The bomb and the bucket water are two heat stores linked to each other and to a constant-temperature jacket, so the temperature rise has a realistic shape and drift. The fuse wire's burn, nitric acid from leftover air and incomplete burning in too little oxygen are all simulated, and the analysis can apply the classic Dickinson and Regnault–Pfaundler corrections.</p>
 <h3>Can calorimeter</h3><p>The flame's convective heat rises in a plume whose width and flow follow standard fire-plume correlations, so only part of it meets the can bottom; radiation reaches it in proportion to the view factor. The can loses heat from its sides. Open flames release the lower heating value because water leaves as vapor. These capture estimates are rough, so trends (gap, draft shield, can material) are more reliable than exact percentages.</p>
@@ -4043,7 +4073,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
   }
 
   function init() {
-    document.querySelectorAll('.modes button').forEach(b => b.onclick = () => { if (S.teacher.lock) return; S.mode = b.dataset.setmode; applyLevel(); fillExperiments(); if (lvl(exp().level) > lvl(S.mode)) loadExperiment(EXP.find(x => x.level === S.mode || x.level === 'explore').id); else { defaultAnalysis(); buildSetup(); buildPlotSeg(); refresh(); } });
+    document.querySelectorAll('.modes button[data-setmode]').forEach(b => b.onclick = () => { if (S.teacher.lock) return; S.mode = b.dataset.setmode; applyLevel(); fillExperiments(); if (lvl(exp().level) > lvl(S.mode)) loadExperiment(EXP.find(x => x.level === S.mode || x.level === 'explore').id); else { defaultAnalysis(); buildSetup(); buildPlotSeg(); refresh(); } });
     $('experiment').onchange = () => loadExperiment($('experiment').value);
     document.querySelectorAll('#speedSeg button').forEach(b => b.onclick = () => setSpeed(+b.dataset.speed));
     document.querySelectorAll('#viewSeg button').forEach(b => b.onclick = () => { setView(b.dataset.view); mainScene = null; });
@@ -4052,7 +4082,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
     $('reset').onclick = hardReset;
     ['uE', 'uT', 'uM'].forEach(id => $(id).onchange = () => { S.units = { E: $('uE').value, T: $('uT').value, per: $('uM').value }; buildSetup(); refresh(); });
     $('optSpeedCol').onchange = () => drawZoom(); $('optShells').onchange = () => drawZoom();
-    $('btnAccuracy').onclick = accuracy; $('btnTeacher').onclick = teacher; $('howLink').onclick = ev => { ev.preventDefault(); howItWorks(); };
+    $('btnAccuracy').onclick = accuracy; $('btnTeacher').onclick = teacher; $('levelInfo').onclick = () => modal(LEVEL_GUIDE()); $('howLink').onclick = ev => { ev.preventDefault(); howItWorks(); };
     $('modalX').onclick = () => $('modal').classList.add('hidden'); $('modal').onclick = ev => { if (ev.target.id === 'modal') $('modal').classList.add('hidden'); };
     const pc = $('plot'); pc.onmousemove = ev => { const r = pc.getBoundingClientRect(); const hit = PL.hover(ev.clientX - r.left, ev.clientY - r.top); const tip = $('tip'); if (!hit) { tip.classList.add('hidden'); return; } tip.classList.remove('hidden'); tip.textContent = `${hit.s.label || ''} ${fmtNum(hit.p[0])}, ${fmtNum(hit.p[1])}${hit.p[2] ? ' · ' + hit.p[2] : ''}`; const wr = $('main').parentElement.getBoundingClientRect(); tip.style.left = (ev.clientX - wr.left + 12) + 'px'; tip.style.top = (ev.clientY - wr.top - 30) + 'px'; };
     pc.onmouseleave = () => $('tip').classList.add('hidden');
