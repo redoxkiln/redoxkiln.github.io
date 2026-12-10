@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Houseplant tracker</title>
+<meta name="claude:search" content="A private houseplant journal for a phone or computer: a profile for each plant with photos over time, a watering log that works out when each plant needs water next, repotting dates, new-leaf and health notes, and a care guide for many Monstera varieties and other houseplants. Claude can look at a photo to triage a problem or identify a plant. Deep leaf-green header with a variegated stripe, white plant tags and draining water-level bars.">
+<style>
+/* VOICE: everyday grower's notebook; short, practical, read with wet hands at the sink.
+   IDEA: the white nursery tag in each pot, and the watering round along the windowsills.
+   PICTURE: the round itself: every plant as a row whose water level drains toward its next watering.
+   COLOR: deep leaf green band, white ground, water blue for the round, terracotta for pots; variegation stripe.
+   TYPE: System font, 800 weight for names and figures.
+   LAYOUT: sticky green header with three tabs; one column on a phone, tag grid and two-column plant page wider. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1511);--card:light-dark(#ffffff,#16201a);--soft:light-dark(#f1f6f1,#1a2620);
+--ink:light-dark(#13201a,#e8f0ea);--mut:light-dark(#5a6a60,#9db0a4);--line:light-dark(#dbe5dd,#2a3a30);
+--leaf:light-dark(#1d6a42,#62c78f);--deep:light-dark(#123d27,#0a2416);--pot:light-dark(#b4532d,#e48c63);
+--water:light-dark(#1d6cc2,#66abf2);--wsoft:light-dark(#e3eefb,#16273a);--late:light-dark(#b42318,#f28b80);
+--warn:light-dark(#8f5c00,#e9bb52);--good:light-dark(#1d6a42,#62c78f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:120px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--leaf)}
+img{max-width:100%;display:block}
+.top{position:sticky;top:0;z-index:20;background:var(--deep);color:#eef6f0;padding:10px max(4vw,16px) 0}
+.top::after{content:"";display:block;height:5px;margin:0 calc(-1*max(4vw,16px));background:linear-gradient(90deg,#2f7d4f 0 18%,#f1efd9 18% 24%,#2f7d4f 24% 41%,#cfe6c4 41% 47%,#2f7d4f 47% 63%,#e9d36a 63% 67%,#2f7d4f 67% 84%,#f1efd9 84% 92%,#2f7d4f 92%)}
+.brand{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.brand h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.01em}
+.brand svg{width:26px;height:26px;flex:none}
+#sync{margin-inline-start:auto;font-size:13px;color:#c7dacd}
+#sync.ok::before{content:"● ";color:#7fd6a0}#sync.bad{color:#f7aaa0}#sync.warn{color:#efd28a}
+.tabs{display:flex;gap:4px;margin-top:8px}
+.tabs a{flex:1;max-width:170px;text-align:center;padding:10px 6px 11px;border-radius:10px 10px 0 0;color:#cfe0d4;text-decoration:none;font-weight:600;font-size:15px}
+.tabs a[aria-current=page]{background:var(--bg);color:var(--ink)}
+main{max-width:1180px;margin:0 auto;padding:18px max(4vw,16px) 40px}
+h2{font-size:32px;line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:800;text-wrap:balance}
+h3{font-size:19px;margin:28px 0 10px;font-weight:800}
+.mut{color:var(--mut)}.small{font-size:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;text-decoration:none;color:var(--ink);white-space:nowrap}
+.btn svg{width:18px;height:18px}
+.btn:hover{border-color:var(--leaf)}
+.btn:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--water);outline-offset:2px}
+.btn.pri{background:var(--leaf);border-color:var(--leaf);color:light-dark(#fff,#08140d)}
+.btn.wat{background:var(--water);border-color:var(--water);color:light-dark(#fff,#06121f)}
+.btn.ghost{background:transparent}
+.btn.sm{min-height:38px;padding:6px 11px;font-size:14px}
+.btn.danger{color:var(--late)}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 24px;align-items:end;margin-bottom:14px}
+.big{font-size:clamp(56px,11vw,88px);line-height:.9;font-weight:800;color:var(--water);letter-spacing:-.03em}
+.hero p{margin:6px 0 0}
+.note{background:var(--soft);border-radius:12px;padding:12px 14px;margin:12px 0}
+.note.warn{background:color-mix(in srgb,var(--warn) 14%,var(--bg))}
+/* the watering round */
+.round{display:grid;gap:8px}
+.wr{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.wr .th{width:56px;height:56px;border-radius:12px;overflow:hidden;background:var(--soft);cursor:pointer;border:0;padding:0}
+.wr .th img,.tag .ph img,.ph img{width:100%;height:100%;object-fit:cover}
+.wr .nm{font-weight:700;cursor:pointer;background:none;border:0;padding:0;text-align:start;font-size:17px}
+.wr .sub{font-size:14px;color:var(--mut);overflow-wrap:anywhere}
+.lvl{height:10px;border-radius:6px;background:var(--wsoft);margin:6px 0 3px;overflow:hidden;position:relative}
+.lvl i{position:absolute;inset:0 auto 0 0;background:var(--water);border-radius:6px}
+.lvl.late{outline:2px solid var(--late);outline-offset:-2px}
+.st{font-size:14px;font-weight:600;white-space:nowrap}
+.st.late{color:var(--late)}.st.due{color:var(--water)}.st.none{color:var(--warn)}
+.wr .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:560px){.wr{grid-template-columns:48px minmax(0,1fr)}.wr .th{width:48px;height:48px}.wr .acts{grid-column:1/-1;justify-content:stretch}.wr .acts .btn{flex:1}}
+/* plant tags */
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.tools input[type=search]{flex:1 1 220px}
+input,select,textarea{font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);min-height:44px;width:100%}
+textarea{min-height:84px;resize:vertical}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 12px;min-height:38px;font-size:14px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--leaf);border-color:var(--leaf);color:light-dark(#fff,#08140d)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:14px}
+.tag{position:relative;border:1px solid var(--line);border-radius:14px 14px 18px 18px;background:var(--card);overflow:hidden;cursor:pointer;text-align:start;padding:0;display:flex;flex-direction:column}
+.tag::after{content:"";position:absolute;top:9px;right:9px;width:12px;height:12px;border-radius:50%;background:var(--bg);box-shadow:inset 0 1px 2px rgb(0 0 0/.35)}
+.tag .ph{aspect-ratio:4/4.4;background:var(--soft)}
+.tag .tx{padding:10px 12px 12px}
+.tag b{display:block;font-size:17px;line-height:1.2}
+.tag .vr{font-size:13px;color:var(--mut);font-style:italic}
+.tag .ft{display:flex;justify-content:space-between;gap:6px;margin-top:6px;font-size:13px;align-items:center}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
+.h-thriving{background:var(--good)}.h-fine{background:color-mix(in srgb,var(--good) 55%,var(--mut))}.h-watch{background:var(--warn)}.h-struggling{background:var(--late)}.h-none{background:var(--line)}
+.add{border-style:dashed;align-items:center;justify-content:center;min-height:220px;color:var(--leaf);font-weight:700;gap:8px}
+.add::after{display:none}
+.add svg{width:34px;height:34px}
+/* plant page */
+.back{display:inline-flex;min-height:44px;align-items:center;font-weight:600;text-decoration:none}
+.pp{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:24px;align-items:start}
+@media(max-width:820px){.pp{grid-template-columns:minmax(0,1fr)}}
+.cover{border-radius:18px;overflow:hidden;background:var(--soft);aspect-ratio:4/4.2;position:relative}
+.cover img{width:100%;height:100%;object-fit:cover}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px;background:var(--soft);font-size:14px;font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:8px;margin:14px 0}
+.fact{background:var(--soft);border-radius:12px;padding:10px 12px}
+.fact span{display:block;font-size:13px;color:var(--mut)}
+.fact b{font-size:17px;white-space:nowrap}
+.fact small{display:block;font-size:13px;color:var(--mut)}
+.strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+.strip button{flex:none;width:118px;scroll-snap-align:start;border:0;padding:0;background:none;cursor:pointer;text-align:start}
+.strip img,.strip .ph{width:118px;height:132px;border-radius:12px;object-fit:cover;background:var(--soft)}
+.strip span{font-size:13px;color:var(--mut)}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cmp figure{margin:0}.cmp img,.cmp .ph{aspect-ratio:1;width:100%;object-fit:cover;border-radius:12px;background:var(--soft)}
+.cmp figcaption{font-size:13px;color:var(--mut);margin-top:4px}
+.care{border:1px solid var(--line);border-radius:16px;padding:4px 16px 14px;background:var(--card)}
+.care dl{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px 12px;margin:10px 0 0}
+.care dt{color:var(--mut);font-size:14px}.care dd{margin:0}
+.sun{display:inline-flex;gap:3px;vertical-align:middle;margin-inline-end:6px}
+.sun i{width:14px;height:8px;border-radius:3px;background:var(--line)}
+.sun i.on{background:#e3a91f}
+.log{list-style:none;margin:0;padding:0}
+.log li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--leaf)}
+.ic svg{width:18px;height:18px}
+.ic.water{background:var(--wsoft);color:var(--water)}.ic.repot{color:var(--pot)}.ic.triage,.ic.treat{color:var(--warn)}
+.log .ttl{font-weight:700}.log .dt{font-size:13px;color:var(--mut);white-space:nowrap}
+.log .tx{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:2px}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.thumbs img,.thumbs .ph{width:64px;height:64px;border-radius:8px;object-fit:cover;cursor:pointer;background:var(--soft)}
+.tri{background:var(--soft);border-radius:12px;padding:10px 12px;margin-top:6px}
+.tri ul{margin:4px 0 8px;padding-inline-start:20px}
+.tri .lk{font-weight:700}
+.urg{font-weight:700}.urg.high{color:var(--late)}.urg.medium{color:var(--warn)}.urg.low{color:var(--good)}
+details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+/* guide */
+.gl{display:grid;gap:8px}
+.gi{border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.gi>summary{padding:10px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;list-style:none}
+.gi>summary::-webkit-details-marker{display:none}
+.gi .sci{font-style:italic;color:var(--mut);font-size:14px;font-weight:400}
+.gi .meta{font-size:14px;color:var(--mut);font-weight:400;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.gi .body{padding:0 14px 14px}
+.tox{font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px;background:color-mix(in srgb,var(--late) 14%,var(--bg));color:var(--late);white-space:nowrap}
+.tox.safe{background:color-mix(in srgb,var(--good) 14%,var(--bg));color:var(--good)}
+/* sheet */
+#sheet{position:fixed;inset:0;z-index:50;background:rgb(0 0 0/.45);display:flex;align-items:flex-end;justify-content:center}
+#sheet[hidden]{display:none}
+#sheet .panel{background:var(--bg);width:min(620px,100%);max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:6px max(4vw,16px) 22px}
+@media(min-width:700px){#sheet{align-items:center}#sheet .panel{border-radius:18px;max-height:88vh}}
+.sh{position:sticky;top:0;background:var(--bg);display:flex;align-items:center;gap:8px;padding:10px 0;z-index:1}
+.sh h4{margin:0;font-size:20px;flex:1}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+@media(max-width:480px){.two{grid-template-columns:1fr}}
+.out{white-space:pre-wrap;overflow-wrap:anywhere}
+.big-img{width:100%;max-height:70vh;object-fit:contain;border-radius:12px;background:var(--soft)}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center;max-width:calc(100% - 32px);box-shadow:0 6px 24px rgb(0 0 0/.25)}
+#toast[hidden]{display:none}
+#toast button{background:none;border:0;color:inherit;font-weight:800;text-decoration:underline;min-height:36px;cursor:pointer}
+footer{max-width:1180px;margin:0 auto;padding:10px max(4vw,16px) 40px;border-top:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--mut)}
+.leafbg{width:100%;height:100%;display:block}
+@media(prefers-reduced-motion:no-preference){.lvl i{transition:width .5s ease}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<linearGradient id="g-green" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3f9b62"/><stop offset="1" stop-color="#1c5e39"/></linearGradient>
+<linearGradient id="g-albo" x1="0" y1="0" x2="1" y2="0"><stop offset=".48" stop-color="#2f8553"/><stop offset=".52" stop-color="#f3f1e2"/></linearGradient>
+<linearGradient id="g-aurea" x1="0" y1="0" x2="1" y2=".6"><stop offset=".45" stop-color="#2f8553"/><stop offset=".55" stop-color="#e9cf5a"/></linearGradient>
+<linearGradient id="g-mint" x1="0" y1="1" x2="1" y2="0"><stop offset=".4" stop-color="#2f8553"/><stop offset=".6" stop-color="#bfe3c8"/></linearGradient>
+<linearGradient id="g-dark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2c4a3a"/><stop offset="1" stop-color="#0f1f17"/></linearGradient>
+<linearGradient id="g-pink" x1="0" y1="0" x2="1" y2="1"><stop offset=".5" stop-color="#3d8c5c"/><stop offset=".5" stop-color="#e7a7b6"/></linearGradient>
+<symbol id="lf" viewBox="0 0 100 104"><path d="M50 96C20 84 5 58 11 34 17 13 38 6 50 19 62 6 83 13 89 34 95 58 80 84 50 96Z"/><path d="M50 96v8" stroke-width="4"/></symbol>
+<symbol id="cuts" viewBox="0 0 100 104"><path d="M50 94V22M10 40l30 7M14 62l28-2M28 82l17-10M90 40l-30 7M86 62l-28-2M72 82 55 72" fill="none" stroke-width="5" stroke-linecap="round"/><ellipse cx="38" cy="54" rx="3.5" ry="6"/><ellipse cx="62" cy="54" rx="3.5" ry="6"/><ellipse cx="41" cy="33" rx="3" ry="5"/><ellipse cx="59" cy="33" rx="3" ry="5"/></symbol>
+</defs>
+</svg>
+<header class="top">
+  <div class="brand"><svg viewBox="0 0 100 104"><use href="#lf" fill="#7fd6a0" stroke="#7fd6a0"/><use href="#cuts" fill="#123d27" stroke="#123d27"/></svg><h1>Houseplant tracker</h1><span id="sync">Loading…</span></div>
+  <nav class="tabs"><a href="#today" data-t="today">Today</a><a href="#plants" data-t="plants">Plants</a><a href="#guide" data-t="guide">Care guide</a></nav>
+</header>
+<main id="view"><p class="mut">Loading your plants…</p></main>
+<footer><button class="btn sm ghost" type="button" id="bSettings">Settings</button><button class="btn sm ghost" type="button" id="bBackup">Backup and import</button><span id="modeNote"></span></footer>
+<div id="sheet" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="sh"><h4 id="shT"></h4><button class="btn sm ghost" type="button" id="shX">Close</button></div><div id="shB"></div></div></div>
+<div id="toast" hidden role="status"></div>
+<script type="application/json" id="seed">{"plants": [{"id": "p-sample-deliciosa", "name": "Sample: Monstera", "sp": "m-deliciosa", "spName": "", "room": "Living room", "spot": "", "acquired": "", "source": "", "pot": "", "mix": "", "every": 0, "notes": "A sample plant. Edit it or move it on, then add your own.", "cover": null, "follow": null, "gone": null, "created": 1796673600000, "updated": 1796673600000}, {"id": "p-sample-pothos", "name": "Sample: Pothos", "sp": "e-pothos", "spName": "", "room": "Living room", "spot": "", "acquired": "", "source": "", "pot": "", "mix": "", "every": 0, "notes": "A sample plant. Edit it or move it on, then add your own.", "cover": null, "follow": null, "gone": null, "created": 1796673600000, "updated": 1796673600000}], "log": [], "species": [], "meta": []}</script>
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>iso(new Date());
+const pd=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s||'');return m?new Date(+m[1],m[2]-1,+m[3]):null};
+const addD=(s,n)=>{const d=pd(s)||new Date();d.setDate(d.getDate()+n);return iso(d)};
+const diff=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
+const fmt=s=>{const d=pd(s);return d?d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'No date'};
+const fmtS=s=>{const d=pd(s);if(!d)return '';const y=d.getFullYear()===new Date().getFullYear();return d.toLocaleDateString('en-US',y?{month:'short',day:'numeric'}:{month:'short',day:'numeric',year:'numeric'})};
+const ago=s=>{const n=diff(s,today());return n===0?'today':n===1?'yesterday':n>0?n+' days ago':'in '+(-n)+' days'};
+const span=n=>n<45?n+(n===1?' day':' days'):n<540?Math.round(n/30.4)+' months':(n/365).toFixed(1)+' years';
+const since=s=>{const n=diff(s,today());return n<45?ago(s):span(n)+' ago'};
+const uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,10));
+const clone=o=>JSON.parse(JSON.stringify(o));
+const view=$('#view'),COLS=['plants','log','species','meta'];
+const ST={plants:{},log:{},species:{},meta:{}};
+const got=new Set();let mode='init',db=null,assets=null,sampleFn=null,imgCaps=null,IDX={},ui={q:'',room:'All',sort:'water',gq:''};
+
+/* ---------- icons ---------- */
+const P={water:'<path d="M12 3c3 4.5 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 3-6.5 6-11z"/>',leaf:'<path d="M5 19c0-8 5-14 15-15-1 10-7 15-15 15zM5 19l7-7"/>',repot:'<path d="M4 8h16l-2 12H6zM3 4h18v4H3z"/>',
+photo:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',feed:'<path d="M12 21v-9M12 12c0-4 3-6 7-6 0 4-3 6-7 6zM12 15c0-3-2-5-6-5 0 3 2 5 6 5z"/>',
+triage:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M8 10.5h5M10.5 8v5"/>',note:'<path d="M5 4h14v16H5zM8 9h8M8 13h8M8 17h5"/>',check:'<path d="M12 3v10M8 9l4 4 4-4M4 20h16"/>',
+treat:'<path d="M9 9h6v12H9zM10 9V6h4v3M14 6h4M18 4v4"/>',prune:'<circle cx="6" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M8.5 7.5 20 18M8.5 16.5 20 6"/>',plus:'<path d="M12 5v14M5 12h14"/>'};
+const ico=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(P[k]||P.note)+'</svg>';
+
+/* ---------- care guide ---------- */
+const LIGHT=['','Low to medium indirect light','Medium indirect light','Bright indirect light','Bright light with some direct sun','Full sun or the brightest window'];
+const WATER={moist:'Keep lightly moist, never soggy',top:'Water when the top inch or two is dry',half:'Water when about half the pot is dry',dry:'Let the mix dry out fully, then soak'};
+const A_SOIL='Chunky aroid mix: bark, perlite, some coir or peat',A_FEED='Balanced liquid feed every 2 to 4 weeks, spring to early fall; little or none in winter',HALF='Half-strength feed every 3 to 4 weeks in the growing season',WARM='65 to 85°F; keep above 55°F and out of drafts';
+const TOX='Toxic to pets if chewed (calcium oxalate)',SAFE='Not toxic to cats or dogs (ASPCA)',CACTI='Cactus mix with extra pumice or grit',SUCC='Gritty succulent mix in a pot that drains';
+const VAR='Chimeral variegation is unstable: if a stem puts out all-green leaves, cut back to the last well-variegated node. All-white leaves can’t feed the plant and usually brown off.';
+const LIB=[
+['m-deliciosa','Monstera deliciosa','Monstera deliciosa','Monstera',3,'half',9,'40 to 60% is fine; more helps new leaves open clean',WARM,A_SOIL,A_FEED,TOX,'Splits and holes come with maturity, bright light and a pole to climb. Aerial roots can go into the pole or the pot.'],
+['m-albo','Albo Borsigiana','Monstera deliciosa ‘Albo Variegata’','Monstera',3,'half',10,'55% or more; white sections brown in dry air',WARM,A_SOIL,HALF,TOX,VAR+' Bright light keeps the balance of green; keep hot direct sun off the white.'],
+['m-thai','Thai Constellation','Monstera deliciosa ‘Thai Constellation’','Monstera',3,'half',10,'50% or more',WARM,A_SOIL,HALF,TOX,'Tissue-culture variety with stable cream speckles; it doesn’t revert. Slower than green deliciosa, and overwatering is the usual way to lose one.'],
+['m-aurea','Aurea','Monstera deliciosa ‘Aurea’','Monstera',3,'half',10,'55% or more',WARM,A_SOIL,HALF,TOX,'Yellow chimeral variegation. Yellow sections take a little more light than white ones without scorching. '+VAR],
+['m-mint','Mint','Monstera deliciosa ‘Mint’','Monstera',3,'half',10,'55% or more',WARM,A_SOIL,HALF,TOX,'Pale mint-green variegation; mint sections hold up better than pure white but still crisp in dry air. Often sold alongside or as White Monster. Watch for reversion.'],
+['m-whitemonster','White Monster','Monstera deliciosa ‘White Monster’','Monstera',3,'half',10,'60% or more for the whitest leaves',WARM,A_SOIL,HALF,TOX,'Tissue-culture plant with heavy white to mint variegation. Heavily white leaves are delicate: keep watering steady, humidity up and hot sun off them.'],
+['m-lemonlime','Lemon Lime','Monstera deliciosa ‘Lemon Lime’','Monstera',3,'half',10,'50% or more',WARM,A_SOIL,HALF,TOX,'Variegated deliciosa sold for lemon-yellow and lime variegation. Care as other variegated deliciosa: bright indirect light and no soggy roots.'],
+['m-bulbasaur','Bulbasaur','Monstera deliciosa ‘Bulbasaur’ (trade name)','Monstera',3,'half',10,'50% or more',WARM,A_SOIL,HALF,TOX,'A trade name for a variegated deliciosa type; sellers describe it differently, so record what yours does. Care as other variegated deliciosa.'],
+['m-devil','Devil Monster','Monstera ‘Devil Monster’ (tissue culture)','Monstera',3,'half',10,'55% or more',WARM,A_SOIL,HALF,TOX,'Tissue-culture variety with little published background. Lower-grade plants can show more variegation in later leaves. Care as variegated deliciosa until it shows its habit.'],
+['m-halfmoon','Half Moon','Monstera deliciosa ‘Half Moon’','Monstera',3,'half',10,'60% or more',WARM,A_SOIL,HALF,TOX,'Sectoral variegation that splits leaves half white and half green. Very unstable; the white halves brown easily.'],
+['m-marble','Marble Planet','Monstera deliciosa ‘Marble Planet’','Monstera',3,'half',10,'50% or more',WARM,A_SOIL,HALF,TOX,'Tissue-culture variety with marbled cream variegation, generally stable like Thai Constellation. Slow.'],
+['m-bmf','Burle Marx Flame','Monstera ‘Burle Marx Flame’','Monstera',3,'top',8,'60% or more',WARM,'Airy aroid mix heavy on bark and perlite',HALF,TOX,'Climber whose mature leaves cut into flame-like lobes; the shape develops with size and a pole to climb. Slow, and touchy about wet, dense mix.'],
+['m-esqueleto','Esqueleto','Monstera ‘Esqueleto’ (often sold as M. epipremnoides)','Monstera',3,'top',7,'65% or more; thin leaves crisp below about 50%','60 to 80°F; keep above 55°F','Very airy mix: bark, perlite, sphagnum',HALF,TOX,'Thin leaves that are mostly holes. Likes steady moisture and high humidity but rots in wet, dense mix. A humidifier or plant cabinet helps.'],
+['m-adansonii','Adansonii','Monstera adansonii','Monstera',3,'top',6,'50% or more',WARM,A_SOIL,A_FEED,TOX,'Fast ‘Swiss cheese vine’ that trails or climbs. Pinch tips to bush it out.'],
+['m-standleyana','Standleyana','Monstera standleyana','Monstera',3,'half',8,'50% or more',WARM,A_SOIL,A_FEED,TOX,'No holes; long oval leaves, often sold variegated (Albo or Aurea). Variegated forms want the brighter end of indirect light.'],
+['m-siltepecana','Siltepecana','Monstera siltepecana','Monstera',3,'top',7,'60% or more',WARM,A_SOIL,A_FEED,TOX,'Silvery juvenile leaves; climbing plants mature into green leaves with holes. Easy.'],
+['m-dubia','Dubia','Monstera dubia','Monstera',2,'top',6,'65% or more',WARM,A_SOIL,HALF,TOX,'Juvenile leaves shingle flat against a board or pole. Needs high humidity and a flat surface to climb.'],
+['m-karstenianum','Peru','Monstera karstenianum (sold as ‘Peru’ or obliqua ‘Peru’)','Monstera',2,'top',8,'50% or more',WARM,A_SOIL,A_FEED,TOX,'Thick, puckered leaves with no holes. Often sold as obliqua ‘Peru’, but true Monstera obliqua is the paper-thin rarity. Compact and forgiving.'],
+['m-pinnatipartita','Pinnatipartita','Monstera pinnatipartita','Monstera',3,'top',7,'60% or more',WARM,A_SOIL,HALF,TOX,'Juvenile leaves are whole; leaves split into deep lobes once it climbs. Give it a moss pole.'],
+['m-lechleriana','Lechleriana','Monstera lechleriana','Monstera',3,'top',7,'55% or more',WARM,A_SOIL,A_FEED,TOX,'Fast climber; mature leaves get small holes near the midrib.'],
+['m-lechalbo','Lechleriana Albo','Monstera lechleriana ‘Albo’','Monstera',3,'top',8,'60% or more',WARM,A_SOIL,HALF,TOX,'White variegation on a fast climber. '+VAR+' White sections brown in dry air or harsh sun.'],
+['m-sierrana','Sierrana','Monstera sierrana','Monstera',3,'half',8,'50% or more',WARM,A_SOIL,A_FEED,TOX,'Central American climber that grows much like deliciosa, with large split leaves as it matures. Care like deliciosa.'],
+['m-subpinnata','Subpinnata','Monstera subpinnata','Monstera',3,'top',7,'60% or more',WARM,A_SOIL,HALF,TOX,'Leaves divide into narrow, palm-like leaflets. Climber; likes humidity.'],
+['m-acuminata','Acuminata','Monstera acuminata','Monstera',2,'top',7,'55% or more',WARM,A_SOIL,HALF,TOX,'Shingling juvenile that matures into split leaves when it climbs.'],
+['m-obliqua','Obliqua','Monstera obliqua','Monstera',2,'moist',5,'75% or more','65 to 80°F','Sphagnum or very airy mix',HALF,TOX,'Paper-thin leaves that are more hole than leaf. Very slow and humidity-hungry; best in a cabinet or terrarium.'],
+['a-alocasia','Alocasia (most types)','Alocasia spp.','Other aroids',3,'top',6,'60% or more',WARM,'Airy, chunky mix that drains fast',A_FEED,TOX,'Spider mites love them: check leaf undersides. May drop leaves and rest in cool, dim months; keep the corm barely moist until new growth starts.'],
+['a-macroalbo','Alocasia macrorrhiza Albo','Alocasia macrorrhiza ‘Albo Variegata’','Other aroids',3,'top',6,'60% or more',WARM,'Airy, chunky mix that drains fast',A_FEED,TOX,'Big elephant ear with white variegation; drinks and feeds heavily while growing. White sections burn in direct sun. Can sulk or rest in winter, so water less then.'],
+['a-venom','Alocasia Venom','Alocasia ‘Venom’','Other aroids',3,'top',7,'60% or more',WARM,'Airy, chunky mix that drains fast',HALF,TOX,'Glossy leaves so dark they read almost black. Watch for spider mites and winter rest.'],
+['a-polly','Alocasia Polly','Alocasia × amazonica ‘Polly’','Other aroids',3,'top',6,'60% or more',WARM,'Airy, chunky mix that drains fast',HALF,TOX,'Arrow-shaped leaves with white veins. Classic spider-mite magnet; often rests in winter.'],
+['s-milk','Milk Confetti','Syngonium podophyllum ‘Milk Confetti’','Other aroids',3,'top',6,'50% or more',WARM,A_SOIL,A_FEED,TOX,'Pink and cream speckles hold best in bright indirect light and fade in low light. Fast and forgiving; pinch to keep it bushy.'],
+['s-syngonium','Syngonium','Syngonium podophyllum','Other aroids',2,'top',6,'50% or more',WARM,A_SOIL,A_FEED,TOX,'Arrowhead vine; easy. Pinch to keep it bushy, or give it a pole to climb.'],
+['p-heartleaf','Heartleaf philodendron','Philodendron hederaceum (incl. Brasil, Micans)','Other aroids',2,'top',7,'40 to 60%',WARM,A_SOIL,A_FEED,TOX,'Easy trailing vine. Long bare stems mean it wants more light.'],
+['p-pink','Pink Princess','Philodendron erubescens ‘Pink Princess’','Other aroids',3,'top',8,'50% or more',WARM,A_SOIL,HALF,TOX,'Pink variegation is unstable: prune back to a well-variegated node if it reverts. All-pink leaves often brown off.'],
+['p-birkin','Birkin','Philodendron ‘Birkin’','Other aroids',3,'top',8,'50% or more',WARM,A_SOIL,HALF,TOX,'Cream pinstripes on dark leaves; can revert to Rojo Congo type growth.'],
+['e-pothos','Pothos','Epipremnum aureum (Golden, Marble Queen, Neon, N’Joy)','Other aroids',2,'half',8,'Average home humidity is fine',WARM,'Any well-drained potting mix',A_FEED,TOX,'Tough and fast. Variegated types keep more variegation in brighter light.'],
+['sc-pictus','Satin pothos','Scindapsus pictus','Other aroids',2,'half',9,'40% or more',WARM,A_SOIL,A_FEED,TOX,'Curling leaves mean it’s thirsty. Silver markings stay brighter in good light.'],
+['r-tetra','Mini monstera','Rhaphidophora tetrasperma','Other aroids',3,'top',7,'50% or more',WARM,A_SOIL,A_FEED,TOX,'Fast climber with split leaves; not a true Monstera. Give it a pole.'],
+['an-anthurium','Anthurium','Anthurium (flowering and velvet types)','Other aroids',3,'top',7,'60% or more for velvet types',WARM,'Very airy mix: bark, perlite, sphagnum',HALF,TOX,'Velvet-leaf types want high humidity and hate wet feet; flowering types are easier.'],
+['ag-aglaonema','Chinese evergreen','Aglaonema','Other aroids',1,'half',9,'40 to 60%','65 to 85°F; dislikes cold','Well-drained potting mix',A_FEED,TOX,'Handles lower light; pink and red types color best in brighter spots.'],
+['z-zz','ZZ plant','Zamioculcas zamiifolia','Other aroids',1,'dry',21,'Any','60 to 85°F','Fast-draining mix',HALF,TOX,'Stores water in its rhizomes; overwatering is the only real way to lose one.'],
+['sp-peace','Peace lily','Spathiphyllum','Other aroids',2,'top',6,'50% or more','65 to 85°F','Well-drained potting mix',A_FEED,TOX,'Droops dramatically when thirsty and perks up after a drink. Not a true lily.'],
+['h-snake','Snake plant','Dracaena trifasciata','Houseplants',2,'dry',21,'Any','60 to 85°F',SUCC,HALF,'Mildly toxic to pets (saponins)','Takes low light but grows faster in bright light. Water very little in winter.'],
+['h-fiddle','Fiddle leaf fig','Ficus lyrata','Houseplants',4,'top',8,'40 to 60%','65 to 80°F; hates drafts','Well-drained potting mix',A_FEED,'Toxic to pets (irritant sap)','Likes to stay put; moving it or cold drafts trigger leaf drop.'],
+['h-rubber','Rubber plant','Ficus elastica (incl. Tineke, Ruby)','Houseplants',3,'half',10,'40 to 60%','60 to 85°F','Well-drained potting mix',A_FEED,'Toxic to pets (irritant sap)','Wipe leaves to keep them glossy. Variegated types need more light.'],
+['h-calathea','Calathea','Goeppertia (Calathea)','Houseplants',2,'moist',5,'60% or more','65 to 80°F','Peat or coir mix with perlite',HALF,SAFE,'Crispy edges usually mean dry air or hard tap water; rain, filtered or distilled water helps.'],
+['h-maranta','Prayer plant','Maranta leuconeura','Houseplants',2,'moist',5,'60% or more','65 to 80°F','Peat or coir mix with perlite',HALF,SAFE,'Leaves fold up at night. Sensitive to hard water and dry air like calatheas.'],
+['h-hoya','Hoya','Hoya (carnosa and others)','Houseplants',4,'dry',12,'40 to 60%','60 to 85°F','Chunky, fast-draining mix',HALF,SAFE,'Let it dry well between waterings. Don’t cut the old flower spurs; they bloom again.'],
+['h-spider','Spider plant','Chlorophytum comosum','Houseplants',3,'top',7,'Average','60 to 80°F','Well-drained potting mix',A_FEED,SAFE,'Brown tips often come from fluoride or salts in tap water.'],
+['h-bop','Bird of paradise','Strelitzia nicolai or reginae','Houseplants',4,'top',7,'50% or more','65 to 85°F','Well-drained potting mix',A_FEED,'Mildly toxic to pets','Split leaves are normal. Needs the brightest spot you have to thrive indoors.'],
+['h-pilea','Chinese money plant','Pilea peperomioides','Houseplants',3,'half',7,'Average','60 to 80°F','Well-drained potting mix',HALF,SAFE,'Turn it weekly to keep it upright. Pups at the base can be potted up.'],
+['h-peperomia','Peperomia','Peperomia (many types)','Houseplants',3,'half',10,'Average','60 to 80°F','Airy, well-drained mix',HALF,SAFE,'Semi-succulent; underwater rather than overwater.'],
+['h-tradescantia','Tradescantia','Tradescantia zebrina and others','Houseplants',3,'top',5,'Average','60 to 80°F','Well-drained potting mix',A_FEED,'Sap can irritate pets’ skin','Fast and leggy; pinch often and restart from cuttings.'],
+['h-fern','Boston fern','Nephrolepis exaltata','Houseplants',2,'moist',3,'60% or more','60 to 75°F','Peat or coir mix',HALF,SAFE,'Never let it dry out fully; dry air turns it crispy.'],
+['h-parlor','Parlor palm','Chamaedorea elegans','Houseplants',1,'top',7,'40% or more','65 to 80°F','Well-drained potting mix',HALF,SAFE,'Handles low light. Brown tips mean dry air or salt buildup.'],
+['h-pachira','Money tree','Pachira aquatica','Houseplants',3,'half',9,'50% or more','65 to 80°F','Well-drained potting mix',A_FEED,SAFE,'Drops leaves when moved or chilled; recovers.'],
+['h-dracaena','Dracaena','Dracaena marginata, fragrans and others','Houseplants',2,'half',12,'Average','65 to 85°F','Well-drained potting mix',HALF,'Toxic to pets (saponins)','Sensitive to fluoride; brown tips are common with tap water.'],
+['h-orchid','Moth orchid','Phalaenopsis','Houseplants',3,'dry',7,'50% or more','65 to 80°F','Bark orchid mix',HALF,SAFE,'Water when roots turn silvery and the pot feels light; soak, then drain fully.'],
+['h-begonia','Polka dot begonia','Begonia maculata','Houseplants',3,'top',6,'50% or more','65 to 80°F','Airy, well-drained mix',HALF,'Toxic to pets','Hates wet leaves and soggy roots; pinch to keep it bushy.'],
+['h-croton','Croton','Codiaeum variegatum','Houseplants',4,'top',6,'50% or more','65 to 85°F','Well-drained potting mix',A_FEED,'Toxic to pets','Colors fade in low light; drops leaves when moved.'],
+['h-xmas','Holiday cactus','Schlumbergera','Houseplants',3,'top',8,'50% or more','60 to 75°F','Airy, well-drained mix',HALF,SAFE,'Sets buds with cool nights and long darkness in fall. Don’t move it once it buds.'],
+['h-sop','String of pearls','Curio rowleyanus','Succulents and cacti',4,'dry',14,'Any','60 to 80°F',SUCC,HALF,'Mildly toxic to pets','Shallow roots; water lightly but thoroughly, and less in winter.'],
+['h-soh','String of hearts','Ceropegia woodii','Succulents and cacti',3,'dry',14,'Any','60 to 80°F',SUCC,HALF,SAFE,'Let it dry out between waterings; bright light keeps the leaves marbled.'],
+['c-aloe','Aloe vera','Aloe vera','Succulents and cacti',5,'dry',21,'Any','60 to 85°F',SUCC,HALF,'Toxic to pets (saponins)','Thin, curling leaves mean it’s thirsty; mushy ones mean too much water.'],
+['c-echeveria','Echeveria','Echeveria','Succulents and cacti',5,'dry',14,'Low','60 to 85°F',SUCC,HALF,SAFE,'Stretches toward light if it’s too dim. Keep water out of the rosette.'],
+['c-jade','Jade plant','Crassula ovata','Succulents and cacti',5,'dry',18,'Low','60 to 85°F',SUCC,HALF,'Toxic to pets','Wrinkled leaves mean thirsty. Little water in winter.'],
+['c-haworthia','Haworthia','Haworthia and Haworthiopsis','Succulents and cacti',3,'dry',18,'Low','60 to 85°F',SUCC,HALF,SAFE,'Turns red or brown in too much direct sun. Happy on a bright windowsill.'],
+['c-obesa','Baseball plant','Euphorbia obesa','Succulents and cacti',5,'dry',21,'Low','60 to 90°F; dry and above 50°F in winter',CACTI,'Cactus feed 2 or 3 times in summer','Sap irritates skin and is toxic to pets','Rot is the main risk. Water sparingly in summer and barely at all in winter.'],
+['c-sulco','Sulcorebutia','Sulcorebutia rauschii','Succulents and cacti',5,'dry',18,'Low','Warm summers; cool, dry winters (40 to 55°F) for flowers',CACTI,'Cactus feed 2 or 3 times in summer','Spines; not listed as toxic','Keep it dry in winter; a cool, dry rest sets flower buds.'],
+['c-mammillaria','Mammillaria','Mammillaria bocasana and others','Succulents and cacti',5,'dry',18,'Low','Warm summers; cool, dry winters',CACTI,'Cactus feed 2 or 3 times in summer','Spines; not listed as toxic','Water from below or at the edge. A cool, dry winter brings the ring of spring flowers.'],
+['c-tillandsia','Air plant','Tillandsia','Houseplants',3,'moist',7,'50% or more','60 to 85°F','None; mount or set it loose','Bromeliad feed in the soak water monthly',SAFE,'Soak 20 to 30 minutes weekly, then dry upside down within a few hours so the base doesn’t rot.']
+].map(a=>({id:a[0],name:a[1],sci:a[2],group:a[3],light:a[4],water:a[5],every:a[6],hum:a[7],temp:a[8],soil:a[9],feed:a[10],pets:a[11],notes:a[12]}));
+const LIBM=Object.fromEntries(LIB.map(s=>[s.id,s]));
+const GROUPS=['Monstera','Other aroids','Houseplants','Succulents and cacti'];
+const spOf=id=>ST.species[id]||LIBM[id]||null;
+const allSpecies=()=>{const m={...LIBM};for(const s of Object.values(ST.species))if(s&&!s.removed)m[s.id]=s;return Object.values(m)};
+const plantSp=p=>spOf(p.sp)||{id:'',name:p.spName||'Unknown variety',sci:'',group:'Houseplants',light:3,water:'top',every:8,hum:'',temp:'',soil:'',feed:'',pets:'',notes:''};
+const safePets=s=>/not toxic|not listed/i.test(s||'');
+const sunHTML=n=>'<span class="sun" aria-hidden="true">'+[1,2,3,4,5].map(i=>'<i class="'+(i<=n?'on':'')+'"></i>').join('')+'</span>';
+const isTox=s=>s&&!safePets(s);
+function leafArt(p){const n=(p&&(plantSp(p).name+' '+(plantSp(p).sci||'')+' '+(p.name||'')))||'';let g='g-green';
+  if(/albo|white|half moon|marble/i.test(n))g='g-albo';else if(/aurea|lemon|yellow/i.test(n))g='g-aurea';else if(/mint|thai|constellation|bulbasaur|devil/i.test(n))g='g-mint';else if(/venom|black|dark/i.test(n))g='g-dark';else if(/pink|confetti|princess/i.test(n))g='g-pink';
+  return '<svg class="leafbg" viewBox="-20 -12 140 128" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><use href="#lf" fill="url(#'+g+')" stroke="url(#'+g+')"/><use href="#cuts" style="fill:var(--soft);stroke:var(--soft)"/></svg>'}
+
+/* ---------- storage: your claude.ai account when served there, this computer when opened as a file ---------- */
+const IDB={open(){return new Promise((ok,no)=>{const r=indexedDB.open('planttracker',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})},
+ async get(){const d=await this.open();return new Promise((ok,no)=>{const q=d.transaction('kv').objectStore('kv').get('state');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})},
+ async set(v){const d=await this.open();return new Promise((ok,no)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,'state');t.oncomplete=()=>ok();t.onerror=()=>no(t.error)})}};
+const LS={async load(){try{return await IDB.get()}catch(e){const v=localStorage.getItem('planttracker');return v?JSON.parse(v):null}},async put(v){try{await IDB.set(v)}catch(e){localStorage.setItem('planttracker',JSON.stringify(v))}}};
+const persistLocal=()=>LS.put(clone(ST));
+function setSync(t,c){const s=$('#sync');s.textContent=t;s.className=c||''}
+async function waitClaude(){for(let i=0;i<30;i++){if(window.claude&&typeof window.claude.use==='function')return true;await new Promise(r=>setTimeout(r,100))}return false}
+async function startLocal(){
+  mode='local';$('#modeNote').textContent='This copy saves in this browser on this computer. Use Backup and import to move data between copies. Claude photo help works in the online copy.';
+  let s=null;try{s=await LS.load()}catch(e){toast('This browser blocked local storage, so changes will be lost on reload.')}
+  if(!s){s={plants:{},log:{},species:{},meta:{}};let seed=null;try{seed=JSON.parse($('#seed').textContent)}catch(e){}
+    if(seed)for(const c of COLS)for(const d of seed[c]||[])s[c][d.id]=d;try{await LS.put(s)}catch(e){}}
+  for(const c of COLS)ST[c]=s[c]||{};setSync('Saved on this computer','ok');render();
+}
+async function boot(){
+  if(location.protocol==='file:'||!(await waitClaude()))return startLocal();
+  db=await claude.use('db');
+  if(!db){mode='off';setSync('Your saved plants can’t be reached in this view','bad');render();return}
+  mode='cloud';assets=await claude.use('assets').catch(()=>null);
+  $('#modeNote').textContent='Saved to your claude.ai account, private to you. Open this page on your phone or computer to see the same plants.';
+  setSync('Connecting…');const seen=new Set();
+  const timer=setTimeout(()=>{if(seen.size<COLS.length)setSync('Still connecting; what’s shown may be out of date','warn')},10000);
+  for(const c of COLS)db.collection(c).onSnapshot(s=>{got.add(c);const m={};for(const d of s.docs){const v=d.data();if(v)m[d.id]={...clone(v),id:d.id}}ST[c]=m;
+    if(!s.metadata.fromCache&&!seen.has(c)){seen.add(c);if(seen.size===COLS.length){clearTimeout(timer);setSync('Saved to your account','ok')}}render()},
+    e=>{clearTimeout(timer);setSync(e.code==='revoked'?'Lost the connection to your saved plants':'Couldn’t load your plants ('+e.code+')','bad');render()});
+  claude.use('sample').then(async f=>{sampleFn=f;if(f){const l=await f.limits().catch(()=>null);imgCaps=l&&l.images||null}render()}).catch(()=>{});
+}
+async function save(col,o,keep){if(!keep||!o.updated)o.updated=Date.now();ST[col][o.id]=o;index();render();
+  if(mode==='cloud')await db.doc(col+'/'+o.id).set(clone(o));else if(mode==='local')await persistLocal();else throw {message:'Saving isn’t available in this view.'}}
+async function del(col,id,msg){const old=ST[col][id];if(!old)return;delete ST[col][id];index();render();
+  if(mode==='cloud')await db.doc(col+'/'+id).delete();else await persistLocal();
+  toast(msg||'Deleted.',[['Undo',()=>act(()=>save(col,old),'Restored')]])}
+async function act(fn,ok){try{await fn();if(ok)toast(ok);return true}catch(e){toast('Couldn’t save: '+(e&&(e.message||e.code)||'unknown error'));return false}}
+let tt;function toast(msg,acts){const t=$('#toast');t.innerHTML='<span></span>';t.firstChild.textContent=msg;
+  for(const [l,f] of acts||[]){const b=document.createElement('button');b.type='button';b.textContent=l;b.onclick=()=>{t.hidden=true;f()};t.append(b)}
+  t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,acts?8000:3500)}
+const settings=()=>Object.assign({home:'',winter:true,bannerSeen:false},ST.meta.settings||{});
+const saveSettings=o=>save('meta',{...settings(),...o,id:'settings'});
+
+/* ---------- photos ---------- */
+function pick(multi){return new Promise(res=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=!!multi;i.onchange=()=>res([...i.files]);i.click()})}
+async function shrink(file,max,q){const url=URL.createObjectURL(file);try{const im=await new Promise((ok,no)=>{const x=new Image();x.onload=()=>ok(x);x.onerror=()=>no(new Error('That photo format can’t be read here. Try a JPEG or PNG.'));x.src=url});
+  const s=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);return await new Promise(ok=>c.toBlob(ok,'image/jpeg',q))}finally{URL.revokeObjectURL(url)}}
+const toData=b=>new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(b)});
+async function storePhoto(blob){if(mode==='cloud'){if(!assets)throw {message:'Photo uploads need edit access to this page.'};const r=await assets.upload(blob,{type:'image/jpeg'});return {a:r.id}}return {d:await toData(blob)}}
+const src=p=>p?(p.a?(mode==='local'?'':'/_blob/'+p.a):(p.d&&p.d.startsWith('data:image/')?p.d:'')):'';
+const imgHTML=(p,alt)=>{const s=src(p);return s?'<img src="'+esc(s)+'" alt="'+esc(alt||'')+'" loading="lazy">':'<div class="ph mut small" style="display:grid;place-items:center;height:100%;padding:6px;text-align:center">'+(p&&p.a?'Photo saved online':'No photo')+'</div>'};
+
+/* ---------- derived data ---------- */
+function index(){IDX={};for(const e of Object.values(ST.log)){if(!e||!e.plant)continue;(IDX[e.plant]=IDX[e.plant]||[]).push(e)}
+  for(const k in IDX)IDX[k].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.at||0)-(a.at||0))}
+const evs=id=>IDX[id]||[];
+const winterOn=()=>{const m=new Date().getMonth();return settings().winter!==false&&(m>=10||m<=1)};
+function water(p){
+  const ev=evs(p.id),ws=[...new Set(ev.filter(e=>e.type==='water').map(e=>e.date).filter(Boolean))].sort();
+  const last=ws.at(-1)||null,sp=plantSp(p);let learned=null;
+  const iv=[];for(let i=Math.max(1,ws.length-6);i<ws.length;i++){const d=diff(ws[i-1],ws[i]);if(d>=2&&d<=60)iv.push(d)}
+  if(iv.length>=2){const s=[...iv].sort((a,b)=>a-b);learned=s[Math.floor(s.length/2)]}
+  const wf=winterOn()?1.3:1,every=p.every>0?+p.every:learned||Math.max(2,Math.round((sp.every||8)*wf));
+  const basis=p.every>0?'you set':learned?'learned from your log':winterOn()?'care guide, winter pace':'care guide';
+  const chk=ev.find(e=>e.type==='check'&&(!last||e.date>=last));
+  let due=last?addD(last,every):today();
+  if(chk){const s=addD(chk.date,Math.max(2,Math.round(every*.25)));if(s>due)due=s}
+  const left=diff(today(),due),since=last?diff(last,today()):null;
+  const frac=last?Math.max(0,Math.min(1,1-since/every)):0;
+  return {last,due,left,every,basis,frac,since,chk,none:!last&&!chk}}
+function status(w){if(w.none)return ['none','No watering logged yet'];if(w.left<0)return ['late',(-w.left)+(w.left===-1?' day':' days')+' late'];if(w.left===0)return ['due','Due today'];return ['',w.left===1?'Tomorrow':'In '+w.left+' days']}
+const health=p=>{const n=evs(p.id).find(e=>(e.type==='note'||e.type==='triage')&&e.health);return n?n.health:'none'};
+const HL={thriving:'Thriving',fine:'Doing fine',watch:'Watch',struggling:'Struggling',none:'No health note'};
+const cover=p=>{if(p.cover&&src(p.cover))return p.cover;for(const e of evs(p.id))for(const ph of e.photos||[])if(src(ph))return ph;return p.cover||null};
+const live=()=>Object.values(ST.plants).filter(p=>p&&!p.gone);
+const plantName=p=>p.name||plantSp(p).name;
+const rooms=()=>[...new Set(live().map(p=>p.room).filter(Boolean))].sort();
+
+/* ---------- routing and render ---------- */
+const route=()=>{const h=location.hash.slice(1);return h||'today'};
+let rT=0;function render(){cancelAnimationFrame(rT);rT=requestAnimationFrame(draw)}
+function draw(){index();const r=route();$$('.tabs a').forEach(a=>a.toggleAttribute('aria-current',false));
+  const t=r.startsWith('plant-')?'plants':r;const a=$('.tabs a[data-t="'+t+'"]');if(a)a.setAttribute('aria-current','page');
+  if(mode==='init'||(mode==='cloud'&&!got.has('plants'))){view.innerHTML='<p class="mut">Loading your plants…</p>';return}
+  if(r.startsWith('plant-'))return drawPlant(r.slice(6));if(r==='plants')return drawPlants();if(r==='guide')return drawGuide();drawToday()}
+window.addEventListener('hashchange',()=>{closeSheet();window.scrollTo(0,0);render()});
+
+function rowHTML(p,w){const [c,t]=status(w),sp=plantSp(p),name=plantName(p);
+  return `<div class="wr"><button type="button" class="th" data-open="${esc(p.id)}" aria-label="Open ${esc(name)}">${src(cover(p))?imgHTML(cover(p),name):leafArt(p)}</button>
+  <div><button type="button" class="nm" data-open="${esc(p.id)}">${esc(name)}</button><div class="sub">${esc([p.name&&p.name!==sp.name?sp.name:'',p.room].filter(Boolean).join(' · ')||sp.sci)}</div>
+  <div class="lvl${c==='late'?' late':''}" role="img" aria-label="Water level ${Math.round(w.frac*100)}%"><i style="width:${(w.frac*100).toFixed(0)}%"></i></div>
+  <span class="st ${c}">${esc(t)}</span>${w.last?` <span class="small mut">· last ${esc(fmtS(w.last))}, every ${w.every} days</span>`:''}</div>
+  <div class="acts"><button type="button" class="btn sm wat" data-water="${esc(p.id)}">${ico('water')}Watered</button><button type="button" class="btn sm" data-check="${esc(p.id)}" title="Checked the soil; not dry yet">Not dry yet</button></div></div>`}
+
+function drawToday(){const ps=live();
+  if(!ps.length){view.innerHTML=`<div class="hero"><div><h2>No plants yet</h2><p class="mut">Add your first plant to start the watering round.</p></div></div><button class="btn pri" type="button" id="addFirst">${ico('plus')}Add a plant</button>`;$('#addFirst').onclick=()=>plantForm();return}
+  const W=ps.map(p=>[p,water(p)]).sort((a,b)=>a[1].left-b[1].left||plantName(a[0]).localeCompare(plantName(b[0])));
+  const now=W.filter(([,w])=>w.left<=0),soon=W.filter(([,w])=>w.left>0&&w.left<=7),late=now.filter(([,w])=>!w.none&&w.left<0).length,none=now.filter(([,w])=>w.none).length;
+  const fol=ps.filter(p=>p.follow&&p.follow.date&&p.follow.date<=addD(today(),2)).sort((a,b)=>a.follow.date.localeCompare(b.follow.date));
+  const d=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+  view.innerHTML=`<div class="hero"><div><div class="big">${now.length}</div><h2>${now.length===1?'plant':'plants'} to water or check today</h2>
+   <p class="mut">${esc(d)}${late?' · '+late+' overdue':''}${soon.length?' · '+soon.length+' more this week':''}${winterOn()?' · winter pace':''}</p></div>
+   <button class="btn" type="button" id="addP">${ico('plus')}Add a plant</button></div>
+   ${none?`<div class="note">${none===1?'One plant has':none+' plants have'} no watering logged yet. As you check each one, tap <b>Watered</b> or <b>Not dry yet</b>; the schedule starts from there and learns your rhythm after a few waterings.</div>`:''}
+   ${fol.length?`<h3>Follow-ups</h3><div class="round">${fol.map(p=>`<div class="wr"><button type="button" class="th" data-open="${esc(p.id)}" aria-label="Open">${src(cover(p))?imgHTML(cover(p),''):leafArt(p)}</button><div><button type="button" class="nm" data-open="${esc(p.id)}">${esc(plantName(p))}</button><div class="sub">${esc(p.follow.why||'Check on it')}</div><span class="st ${p.follow.date<today()?'late':'due'}">${p.follow.date<=today()?'Check today':'Check '+esc(fmtS(p.follow.date))}</span></div><div class="acts"><button type="button" class="btn sm" data-upd="${esc(p.id)}">Log update</button><button type="button" class="btn sm ghost" data-clear="${esc(p.id)}">Clear</button></div></div>`).join('')}</div>`:''}
+   ${now.length?`<h3>Water or check today</h3><div class="round">${now.map(([p,w])=>rowHTML(p,w)).join('')}</div>`:`<div class="note">Nothing needs water today.</div>`}
+   ${soon.length?`<h3>Coming up this week</h3><div class="round">${soon.map(([p,w])=>rowHTML(p,w)).join('')}</div>`:''}`;
+  $('#addP').onclick=()=>plantForm();bindRows()}
+function bindRows(){
+  $$('[data-open]',view).forEach(b=>b.onclick=()=>location.hash='plant-'+b.dataset.open);
+  $$('[data-water]',view).forEach(b=>b.onclick=()=>quickWater(b.dataset.water));
+  $$('[data-check]',view).forEach(b=>b.onclick=()=>quickCheck(b.dataset.check));
+  $$('[data-upd]',view).forEach(b=>b.onclick=()=>logForm(b.dataset.upd,{type:'note'}));
+  $$('[data-clear]',view).forEach(b=>b.onclick=()=>{const p=ST.plants[b.dataset.clear];if(p)act(()=>save('plants',{...p,follow:null}),'Follow-up cleared')})}
+function quickWater(id){const p=ST.plants[id];if(!p)return;const e={id:uid(),plant:id,type:'water',date:today(),at:Date.now()};
+  act(()=>save('log',e)).then(ok=>ok&&toast('Watered '+plantName(p)+'.',[['Undo',()=>act(()=>del('log',e.id,'Removed'))],['Also fed',()=>act(()=>save('log',{...ST.log[e.id]||e,fed:true}),'Marked as fed')]]))}
+function quickCheck(id){const p=ST.plants[id];if(!p)return;const e={id:uid(),plant:id,type:'check',date:today(),at:Date.now()};
+  act(()=>save('log',e)).then(ok=>{if(!ok)return;const w=water(p);toast(plantName(p)+': check again '+fmtS(w.due)+'.',[['Undo',()=>act(()=>del('log',e.id,'Removed'))]])})}
+
+function drawPlants(){const ps=live(),s=settings(),q=ui.q.trim().toLowerCase(),rs=rooms();
+  let L=ps.filter(p=>(ui.room==='All'||(p.room||'')===ui.room)&&(!q||[plantName(p),plantSp(p).name,plantSp(p).sci,p.room,p.notes].join(' ').toLowerCase().includes(q)));
+  const W=Object.fromEntries(L.map(p=>[p.id,water(p)]));
+  L.sort(ui.sort==='name'?(a,b)=>plantName(a).localeCompare(plantName(b)):ui.sort==='room'?(a,b)=>(a.room||'~').localeCompare(b.room||'~')||plantName(a).localeCompare(plantName(b)):(a,b)=>W[a.id].left-W[b.id].left);
+  const fromOrders=ps.filter(p=>p.fromOrders).length,gone=Object.values(ST.plants).filter(p=>p&&p.gone);
+  view.innerHTML=`<div class="hero"><div><h2>${ps.length} ${ps.length===1?'plant':'plants'}</h2><p class="mut">${rs.length?rs.length+' rooms':'Add rooms to group them'} · ${ps.filter(p=>/^m-/.test(p.sp||'')).length} Monstera</p></div></div>
+  ${fromOrders&&!s.bannerSeen?`<div class="note">${fromOrders} plants were added from order emails. Delete any you don’t have, set rooms, and add a first photo. <button class="btn sm ghost" type="button" id="dis">Got it</button></div>`:''}
+  <div class="tools"><input type="search" id="q" placeholder="Search plants" value="${esc(ui.q)}" aria-label="Search plants"><select id="sort" aria-label="Sort" style="width:auto"><option value="water">Next water</option><option value="name">Name</option><option value="room">Room</option></select></div>
+  ${rs.length?`<div class="chips" style="margin-bottom:14px">${['All',...rs].map(r=>`<button type="button" class="chip" data-room="${esc(r)}" aria-pressed="${ui.room===r}">${esc(r)}</button>`).join('')}</div>`:''}
+  <div class="grid"><button type="button" class="tag add" id="addP">${ico('plus')}Add a plant</button>${L.map(p=>{const w=W[p.id],[c,t]=status(w),sp=plantSp(p),h=health(p);
+   return `<button type="button" class="tag" data-open="${esc(p.id)}"><div class="ph">${src(cover(p))?imgHTML(cover(p),plantName(p)):leafArt(p)}</div><div class="tx"><b>${esc(plantName(p))}</b><span class="vr">${esc(sp.sci||sp.name)}</span>
+   <div class="ft"><span class="st ${c}">${esc(t)}</span><span class="dot h-${h}" title="${esc(HL[h])}"></span></div>${p.room?`<div class="small mut">${esc(p.room)}</div>`:''}</div></button>`}).join('')}</div>
+  ${!L.length&&ps.length?'<p class="mut">No plants match.</p>':''}
+  ${gone.length?`<details style="margin-top:24px"><summary>Moved on (${gone.length})</summary><ul>${gone.map(p=>`<li><a href="#plant-${esc(p.id)}">${esc(plantName(p))}</a> <span class="mut small">${esc(p.gone.why||'')} ${esc(fmtS(p.gone.date))}</span></li>`).join('')}</ul></details>`:''}`;
+  $('#sort').value=ui.sort;$('#sort').onchange=e=>{ui.sort=e.target.value;render()};
+  const qi=$('#q');qi.oninput=e=>{ui.q=e.target.value;render();requestAnimationFrame(()=>{const n=$('#q');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}})};
+  $$('[data-room]').forEach(b=>b.onclick=()=>{ui.room=b.dataset.room;render()});
+  $('#addP').onclick=()=>plantForm();if($('#dis'))$('#dis').onclick=()=>act(()=>saveSettings({bannerSeen:true}));bindRows()}
+
+/* ---------- one plant ---------- */
+const TL={water:'Watered',feed:'Fed',repot:'Repotted',leaf:'New leaf',note:'Health note',triage:'Photo triage',treat:'Pest treatment',prune:'Pruned',photo:'Photo',check:'Checked: not dry yet'};
+function evTitle(e){if(e.type==='water')return e.fed?'Watered and fed':'Watered';if(e.type==='repot')return 'Repotted'+(e.from||e.to?': '+[e.from,e.to].filter(Boolean).join(' → '):'');
+  if(e.type==='note')return e.health?'Health: '+HL[e.health]:'Note';if(e.type==='triage')return 'Photo triage'+(e.tri&&e.tri.urgency?' · '+e.tri.urgency+' urgency':'');if(e.type==='treat')return 'Pest treatment'+(e.product?': '+e.product:'');return TL[e.type]||'Entry'}
+function triHTML(t){if(!t)return '';const L=(h,a)=>a&&a.length?`<div class="lk">${h}</div><ul>${a.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul>`:'';
+  return `<div class="tri"><p style="margin:0 0 6px">${esc(t.summary||'')}${t.urgency?` <span class="urg ${esc(t.urgency)}">${esc(t.urgency)} urgency</span>`:''}</p>
+  ${t.causes&&t.causes.length?`<div class="lk">Likely causes</div><ul>${t.causes.map(c=>`<li><b>${esc(c.name)}</b> (${esc(c.likelihood||'')})${c.why?': '+esc(c.why):''}</li>`).join('')}</ul>`:''}
+  ${L('Check',t.check)}${L('Do now',t.do_now)}${L('Avoid',t.avoid)}${t.normal?`<div class="lk">Normal, not a problem</div><p style="margin:2px 0 6px">${esc(t.normal)}</p>`:''}</div>`}
+function careHTML(sp,p,w){return `<div class="care"><div class="row" style="justify-content:space-between;margin-top:10px"><b style="font-size:18px">${esc(sp.name)}</b>${p&&sp.id?`<button class="btn sm ghost" type="button" id="editCare">Edit care</button>`:''}</div>
+  ${sp.sci?`<div class="mut small" style="font-style:italic">${esc(sp.sci)}</div>`:''}
+  <dl><dt>Light</dt><dd>${sunHTML(sp.light)}${esc(LIGHT[sp.light]||'')}</dd><dt>Water</dt><dd>${esc(WATER[sp.water]||sp.water||'')}${w?`. Now every ${w.every} days (${esc(w.basis)})`:sp.every?`. About every ${sp.every} days in the growing season`:''}.</dd>
+  ${sp.hum?`<dt>Humidity</dt><dd>${esc(sp.hum)}</dd>`:''}${sp.temp?`<dt>Temperature</dt><dd>${esc(sp.temp)}</dd>`:''}${sp.soil?`<dt>Mix</dt><dd>${esc(sp.soil)}</dd>`:''}${sp.feed?`<dt>Feeding</dt><dd>${esc(sp.feed)}</dd>`:''}
+  ${sp.pets?`<dt>Pets</dt><dd><span class="tox${safePets(sp.pets)?' safe':''}">${esc(sp.pets)}</span></dd>`:''}${sp.notes?`<dt>Notes</dt><dd>${esc(sp.notes)}</dd>`:''}</dl></div>`}
+function drawPlant(id){const p=ST.plants[id];if(!p){view.innerHTML='<a class="back" href="#plants">← Plants</a><p>This plant isn’t here. It may have been deleted.</p>';return}
+  const sp=plantSp(p),w=water(p),[c,t]=status(w),ev=evs(id),h=health(p),name=plantName(p),cv=cover(p);
+  const photos=[];for(const e of [...ev].reverse())for(const [i,ph] of (e.photos||[]).entries())photos.push({e,i,ph,date:e.date});
+  const lf=ev.filter(e=>e.type==='feed'||(e.type==='water'&&e.fed))[0],lr=ev.find(e=>e.type==='repot'),leaves=ev.filter(e=>e.type==='leaf');
+  const fp=photos[0],lp=photos.at(-1);
+  view.innerHTML=`<a class="back" href="#plants">← Plants</a>
+  <div class="pp"><div><div class="cover">${src(cv)?imgHTML(cv,name):leafArt(p)}</div>
+   <div class="row" style="margin-top:10px"><button class="btn" type="button" id="aPhoto">${ico('photo')}Add photo</button><button class="btn" type="button" id="aTri" ${mode==='cloud'&&sampleFn?'':'hidden'}>${ico('triage')}Triage a problem</button></div>
+   ${mode!=='cloud'?'<p class="small mut">Photo triage with Claude works in the online copy on claude.ai.</p>':''}
+   ${photos.length?`<h3>Photos over time</h3><div class="strip" id="strip">${[...photos].reverse().map((x,k)=>`<button type="button" data-ph="${photos.length-1-k}">${src(x.ph)?`<img src="${esc(src(x.ph))}" alt="" loading="lazy">`:'<div class="ph"></div>'}<span>${esc(fmtS(x.date))}</span></button>`).join('')}</div>
+   ${photos.length>1&&fp.ph!==lp.ph?`<h3>First and latest</h3><div class="cmp"><figure>${imgHTML(fp.ph,'First photo')}<figcaption>${esc(fmt(fp.date))}</figcaption></figure><figure>${imgHTML(lp.ph,'Latest photo')}<figcaption>${esc(fmt(lp.date))} · ${esc(span(Math.max(0,diff(fp.date,lp.date))))} later</figcaption></figure></div>`:''}`:''}
+  </div><div>
+   <h2>${esc(name)}</h2><p class="mut" style="margin:4px 0 8px">${esc([p.name&&p.name!==sp.name?sp.name:'',sp.sci].filter(Boolean).join(' · '))}</p>
+   <div class="row"><span class="pill"><span class="dot h-${h}"></span>${esc(HL[h])}</span>${p.room?`<span class="pill">${esc(p.room)}${p.spot?' · '+esc(p.spot):''}</span>`:''}${p.gone?`<span class="pill">Moved on: ${esc(p.gone.why||'')}</span>`:''}</div>
+   ${p.fromOrders?`<p class="small mut">Added from an order email${p.orderNote?': '+esc(p.orderNote):''}. Edit or delete if anything’s off.</p>`:''}
+   <div class="lvl${c==='late'?' late':''}" style="height:14px;margin-top:14px"><i style="width:${(w.frac*100).toFixed(0)}%"></i></div><span class="st ${c}">${esc(t)}</span>
+   <div class="row" style="margin:10px 0"><button class="btn wat" type="button" data-water="${esc(id)}">${ico('water')}Watered</button><button class="btn" type="button" data-check="${esc(id)}">Not dry yet</button><button class="btn pri" type="button" id="aLog">${ico('plus')}Log care</button></div>
+   <div class="facts"><div class="fact"><span>Last watered</span><b>${w.last?esc(fmtS(w.last)):'Not yet'}</b><small>${w.last?esc(ago(w.last)):''}</small></div>
+    <div class="fact"><span>Next water</span><b>${esc(fmtS(w.due))}</b><small>every ${w.every} days</small></div>
+    <div class="fact"><span>Last fed</span><b>${lf?esc(fmtS(lf.date)):'Not logged'}</b><small>${lf?esc(ago(lf.date)):''}</small></div>
+    <div class="fact"><span>Last repot</span><b>${lr?esc(fmtS(lr.date)):'Not logged'}</b><small>${lr?esc(since(lr.date)):p.acquired?'arrived '+esc(fmtS(p.acquired)):''}</small></div>
+    <div class="fact"><span>New leaves</span><b>${leaves.length}</b><small>${leaves[0]?'latest '+esc(fmtS(leaves[0].date)):'none logged'}</small></div>
+    <div class="fact"><span>With you</span><b>${p.acquired?esc(span(Math.max(0,diff(p.acquired,today())))):'Not set'}</b><small>${esc(p.source||'')}</small></div></div>
+   ${p.follow&&p.follow.date?`<div class="note warn">Follow-up ${esc(fmtS(p.follow.date))}: ${esc(p.follow.why||'check on it')}</div>`:''}
+   ${p.pot||p.mix||p.notes?`<div class="note">${p.pot?'<b>Pot:</b> '+esc(p.pot)+'<br>':''}${p.mix?'<b>Mix:</b> '+esc(p.mix)+'<br>':''}${p.notes?'<span class="out">'+esc(p.notes)+'</span>':''}</div>`:''}
+   <h3>Care for this variety</h3>${careHTML(sp,p,w)}
+   <h3>Log</h3>${ev.length?`<ul class="log">${ev.map(e=>`<li><span class="ic ${esc(e.type)}">${ico(e.type==='leaf'?'leaf':e.type)}</span><div><div class="ttl">${esc(evTitle(e))}</div>${e.note?`<div class="tx">${esc(e.note)}</div>`:''}
+     ${e.type==='triage'&&e.ask?`<div class="small mut">You asked: ${esc(e.ask)}</div>`:''}${e.type==='triage'?triHTML(e.tri):''}
+     ${(e.photos||[]).length?`<div class="thumbs">${e.photos.map((ph,i)=>`<button type="button" style="border:0;padding:0;background:none" data-ev="${esc(e.id)}" data-i="${i}">${src(ph)?`<img src="${esc(src(ph))}" alt="" loading="lazy">`:'<div class="ph"></div>'}</button>`).join('')}</div>`:''}</div>
+     <div style="text-align:end"><div class="dt">${esc(fmtS(e.date))}</div><button class="btn sm ghost" type="button" data-edit="${esc(e.id)}">Edit</button></div></li>`).join('')}</ul>`:'<p class="mut">Nothing logged yet. Tap Watered, or Log care for a feeding, repot, new leaf or note.</p>'}
+   <div class="row" style="margin-top:20px"><button class="btn" type="button" id="ePl">Edit plant</button><button class="btn" type="button" id="gPl">${p.gone?'Bring back':'Moved on'}</button><button class="btn danger" type="button" id="dPl">Delete plant</button></div>
+  </div></div>`;
+  bindRows();
+  $('#aLog').onclick=()=>logForm(id,{type:'water'});$('#aPhoto').onclick=()=>logForm(id,{type:'photo'},true);
+  if($('#aTri'))$('#aTri').onclick=()=>triageForm(id);
+  if($('#editCare'))$('#editCare').onclick=()=>speciesForm(sp);
+  $('#ePl').onclick=()=>plantForm(p);
+  $('#gPl').onclick=()=>p.gone?act(()=>save('plants',{...p,gone:null}),'Back in your plants'):goneForm(p);
+  $('#dPl').onclick=()=>confirmSheet('Delete '+name+'?','This deletes the plant. Its log entries and photos stay in your data but won’t show. To keep its history, use Moved on instead.','Delete plant',()=>act(async()=>{await del('plants',id,'Deleted '+name+'.');location.hash='plants'}));
+  $$('[data-ph]').forEach(b=>b.onclick=()=>{const x=photos[+b.dataset.ph];photoView(p,x.e,x.i)});
+  $$('[data-ev]').forEach(b=>b.onclick=()=>photoView(p,ST.log[b.dataset.ev],+b.dataset.i));
+  $$('[data-edit]').forEach(b=>b.onclick=()=>{const e=ST.log[b.dataset.edit];if(e)logForm(id,e)})}
+
+/* ---------- sheets ---------- */
+let shClose=null;
+function openSheet(title,html,bind){$('#shT').textContent=title;$('#shB').innerHTML=html;$('#sheet').hidden=false;document.body.style.overflow='hidden';shClose=null;if(bind)bind($('#shB'));const f=$('#shB input,#shB select,#shB textarea,#shB button');if(f&&matchMedia('(pointer:fine)').matches)f.focus()}
+function closeSheet(){if($('#sheet').hidden)return;if(shClose)shClose();$('#sheet').hidden=true;document.body.style.overflow='';$('#shB').innerHTML=''}
+$('#shX').onclick=closeSheet;$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+function confirmSheet(t,msg,btn,fn){openSheet(t,`<p>${esc(msg)}</p><div class="row"><button class="btn danger" type="button" id="cOk">${esc(btn)}</button><button class="btn ghost" type="button" id="cNo">Cancel</button></div>`,r=>{$('#cOk',r).onclick=()=>{closeSheet();fn()};$('#cNo',r).onclick=closeSheet})}
+const spOptions=sel=>{const all=allSpecies();return GROUPS.map(g=>`<optgroup label="${esc(g)}">${all.filter(s=>(s.group||'Houseplants')===g).sort((a,b)=>a.name.localeCompare(b.name)).map(s=>`<option value="${esc(s.id)}"${s.id===sel?' selected':''}>${esc(s.name)}</option>`).join('')}</optgroup>`).join('')+`<option value="other"${sel==='other'?' selected':''}>Other (type a name)</option>`};
+function plantForm(p0,pre){const p=p0?clone(p0):{id:'pl-'+uid(),sp:'m-deliciosa',every:0,created:Date.now(),...(pre||{})};
+  let photo=null;
+  openSheet(p0?'Edit plant':'Add a plant',`
+  ${!p0&&mode==='cloud'&&sampleFn?`<div class="note"><b>Not sure what it is?</b> Claude can suggest the variety from a photo. <button class="btn sm" type="button" id="idB">${ico('photo')}Identify from photo</button><div id="idOut" class="small" style="margin-top:6px"></div></div>`:''}
+  <label for="f-sp">Species or variety</label><select id="f-sp">${spOptions(p.sp||'other')}</select>
+  <div id="f-otherW" ${p.sp==='other'?'':'hidden'}><label for="f-other">Variety name</label><input id="f-other" value="${esc(p.spName||'')}" placeholder="e.g. Monstera deliciosa ‘Yellow Marilyn’"><p class="small mut">Add its care in the Care guide tab so it gets its own watering default.</p></div>
+  <div id="f-prev" class="small mut" style="margin-top:6px"></div>
+  <label for="f-name">Nickname (optional)</label><input id="f-name" value="${esc(p.name||'')}" placeholder="Defaults to the variety name">
+  <div class="two"><div><label for="f-room">Room</label><input id="f-room" list="roomList" value="${esc(p.room||'')}" placeholder="e.g. Living room"><datalist id="roomList">${rooms().map(r=>`<option value="${esc(r)}">`).join('')}</datalist></div>
+  <div><label for="f-spot">Spot</label><input id="f-spot" value="${esc(p.spot||'')}" placeholder="e.g. east window, 3 ft back"></div></div>
+  <div class="two"><div><label for="f-acq">Arrived</label><input id="f-acq" type="date" value="${esc(p.acquired||'')}"></div><div><label for="f-src">From</label><input id="f-src" value="${esc(p.source||'')}" placeholder="Shop, friend, cutting"></div></div>
+  <div class="two"><div><label for="f-pot">Pot</label><input id="f-pot" value="${esc(p.pot||'')}" placeholder="e.g. 6 in. nursery pot"></div><div><label for="f-mix">Mix</label><input id="f-mix" value="${esc(p.mix||'')}" placeholder="e.g. bark, perlite, coir"></div></div>
+  <label for="f-every">Watering schedule</label><select id="f-every"><option value="0">Automatic: care guide, then learns from your log</option>${[2,3,4,5,6,7,8,9,10,12,14,18,21,28].map(n=>`<option value="${n}"${+p.every===n?' selected':''}>Every ${n} days</option>`).join('')}</select>
+  <label for="f-notes">Notes</label><textarea id="f-notes" placeholder="Anything worth remembering">${esc(p.notes||'')}</textarea>
+  ${!p0?`<label>First photo</label><div class="row"><button class="btn" type="button" id="f-ph">${ico('photo')}Choose or take a photo</button><span id="f-phs" class="small mut"></span></div>`:''}
+  <div class="row" style="margin-top:18px"><button class="btn pri" type="button" id="f-save">${p0?'Save changes':'Add plant'}</button></div>`,r=>{
+   const prev=()=>{const v=$('#f-sp',r).value;$('#f-otherW',r).hidden=v!=='other';const s=spOf(v);$('#f-prev',r).innerHTML=s?sunHTML(s.light)+esc(LIGHT[s.light])+' · '+esc(WATER[s.water]||'')+(s.pets?' · '+esc(s.pets):''):''};
+   $('#f-sp',r).onchange=prev;prev();
+   if($('#f-ph',r))$('#f-ph',r).onclick=async()=>{const [f]=await pick();if(!f)return;try{photo=await shrink(f,1800,.84);$('#f-phs',r).textContent='Photo ready: '+(f.name||'photo')}catch(e){$('#f-phs',r).textContent=e.message}};
+   if($('#idB',r))$('#idB',r).onclick=async()=>{const [f]=await pick();if(!f)return;const out=$('#idOut',r);out.textContent='Thinking…';
+     try{photo=photo||await shrink(f,1800,.84);if($('#f-phs',r))$('#f-phs',r).textContent='Using the photo you identified';
+      const list=allSpecies().map(s=>s.id+': '+s.name+(s.sci?' ('+s.sci+')':'')).join('\n');
+      const res=await sampleFn.json('Identify the houseplant in this photo. If it is a Monstera or another aroid, give the species and the variety or cultivar as growers sell it, and note whether visible variegation looks like a known cultivar. Choose the closest id from this list only if it really matches:\n'+list+'\n\nReply with only JSON: {"name": "variety or common name", "sci": "scientific name with cultivar", "match": "an id from the list, or empty string", "confidence": "high" | "medium" | "low", "notes": "one or two sentences on the telling features and anything uncertain"}',{images:[photo]});
+      const m=res&&spOf(String(res.match||''));out.innerHTML=`<p style="margin:4px 0"><b>${esc(res.name||'Unknown')}</b> <i>${esc(res.sci||'')}</i> · ${esc(res.confidence||'')} confidence</p><p style="margin:4px 0">${esc(res.notes||'')}</p>${m?`<button class="btn sm" type="button" id="idUse">Use ${esc(m.name)}</button>`:`<button class="btn sm" type="button" id="idNew">Use as a new variety</button>`}`;
+      if($('#idUse',r))$('#idUse',r).onclick=()=>{$('#f-sp',r).value=m.id;prev()};
+      if($('#idNew',r))$('#idNew',r).onclick=()=>{$('#f-sp',r).value='other';$('#f-other',r).value=String(res.name||'')+(res.sci?' ('+String(res.sci)+')':'');prev()};
+     }catch(e){out.textContent=errCopy(e)}};
+   $('#f-save',r).onclick=async()=>{const b=$('#f-save',r);b.disabled=true;
+     const v=$('#f-sp',r).value;Object.assign(p,{sp:v,spName:v==='other'?$('#f-other',r).value.trim():'',name:$('#f-name',r).value.trim(),room:$('#f-room',r).value.trim(),spot:$('#f-spot',r).value.trim(),acquired:$('#f-acq',r).value,source:$('#f-src',r).value.trim(),pot:$('#f-pot',r).value.trim(),mix:$('#f-mix',r).value.trim(),every:+$('#f-every',r).value,notes:$('#f-notes',r).value.trim()});
+     if(v==='other'&&!p.spName&&!p.name){toast('Give it a variety name or a nickname.');b.disabled=false;return}
+     try{await save('plants',p);if(photo){const ph=await storePhoto(photo);await save('log',{id:uid(),plant:p.id,type:'photo',date:today(),at:Date.now(),photos:[ph]})}
+       closeSheet();toast(p0?'Saved.':'Added '+plantName(p)+'.');if(!p0)location.hash='plant-'+p.id}catch(e){toast('Couldn’t save: '+(e.message||e.code||'error'));b.disabled=false}}})}
+function goneForm(p){openSheet('Moved on',`<p>Keeps ${esc(plantName(p))}’s history but takes it off the watering round.</p><label for="g-why">What happened</label><select id="g-why"><option>Gave away</option><option>Sold or traded</option><option>Died</option><option>Other</option></select><label for="g-d">Date</label><input id="g-d" type="date" value="${today()}"><div class="row" style="margin-top:16px"><button class="btn pri" type="button" id="g-ok">Save</button></div>`,r=>{$('#g-ok',r).onclick=()=>act(async()=>{await save('plants',{...p,gone:{why:$('#g-why',r).value,date:$('#g-d',r).value}});closeSheet()},'Moved off the round')})}
+
+const LOGT=[['water','Watered'],['feed','Fed'],['repot','Repotted'],['leaf','New leaf'],['note','Health note'],['treat','Pest treatment'],['prune','Pruned'],['photo','Photo only'],['check','Not dry yet']];
+function logForm(pid,e0,autoPick){const p=ST.plants[pid];if(!p)return;const isNew=!e0||!e0.id;const e=isNew?{id:uid(),plant:pid,date:today(),photos:[],...(e0||{})}:clone(e0);e.photos=e.photos||[];
+  const added=[];
+  const body=()=>`<div class="chips" role="group" aria-label="Type">${LOGT.map(([k,l])=>`<button type="button" class="chip" data-ty="${k}" aria-pressed="${e.type===k}">${l}</button>`).join('')}</div>
+  <div class="two"><div><label for="l-date">Date</label><input id="l-date" type="date" value="${esc(e.date)}"></div>${e.type==='water'?`<div><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center;font-weight:500;margin:0;min-height:44px"><input type="checkbox" id="l-fed" style="width:22px;min-height:22px" ${e.fed?'checked':''}> Fed at the same time</label></div>`:''}</div>
+  ${e.type==='repot'?`<div class="two"><div><label for="l-from">Old pot</label><input id="l-from" value="${esc(e.from||p.pot||'')}" placeholder="e.g. 4 in. nursery"></div><div><label for="l-to">New pot</label><input id="l-to" value="${esc(e.to||'')}" placeholder="e.g. 6 in. clay"></div></div><label for="l-mix">Mix used</label><input id="l-mix" value="${esc(e.mix||'')}" placeholder="e.g. bark, perlite, coir, charcoal">`:''}
+  ${e.type==='note'?`<label>How it’s doing</label><div class="chips">${['thriving','fine','watch','struggling'].map(h=>`<button type="button" class="chip" data-h="${h}" aria-pressed="${e.health===h}"><span class="dot h-${h}"></span> ${HL[h]}</button>`).join('')}</div>`:''}
+  ${e.type==='treat'?`<label for="l-prod">Pest and treatment</label><input id="l-prod" value="${esc(e.product||'')}" placeholder="e.g. thrips, spinosad spray">`:''}
+  ${['note','treat','triage'].includes(e.type)?`<label for="l-fol">Remind me to check again</label><select id="l-fol"><option value="0">No reminder</option>${[3,5,7,10,14,21].map(n=>`<option value="${n}">In ${n} days</option>`).join('')}</select>`:''}
+  <label for="l-note">Note</label><textarea id="l-note" placeholder="${e.type==='leaf'?'Size, fenestrations, variegation…':'Details'}">${esc(e.note||'')}</textarea>
+  <label>Photos</label><div class="thumbs" id="l-ths">${e.photos.map((ph,i)=>`<span style="position:relative">${src(ph)?`<img src="${esc(src(ph))}" alt="">`:'<div class="ph"></div>'}<button type="button" class="btn sm ghost" data-rm="${i}" style="min-height:30px;padding:2px 6px">Remove</button></span>`).join('')}${added.map(b=>'<img src="'+esc(URL.createObjectURL(b))+'" alt="New photo">').join('')}</div>
+  <div class="row" style="margin-top:6px"><button class="btn" type="button" id="l-ph">${ico('photo')}Add photos</button></div>
+  <div class="row" style="margin-top:18px"><button class="btn pri" type="button" id="l-save">${isNew?'Save to log':'Save changes'}</button>${!isNew?'<button class="btn danger" type="button" id="l-del">Delete entry</button>':''}</div>`;
+  const grab=r=>{e.date=$('#l-date',r).value||today();const g=(id,k)=>{const x=$(id,r);if(x)e[k]=x.type==='checkbox'?x.checked:x.value.trim()};g('#l-fed','fed');g('#l-from','from');g('#l-to','to');g('#l-mix','mix');g('#l-prod','product');g('#l-note','note');const f=$('#l-fol',r);e._fol=f?+f.value:0};
+  const bind=r=>{
+   $$('[data-ty]',r).forEach(b=>b.onclick=()=>{grab(r);e.type=b.dataset.ty;r.innerHTML=body();bind(r)});
+   $$('[data-h]',r).forEach(b=>b.onclick=()=>{e.health=b.dataset.h;$$('[data-h]',r).forEach(x=>x.setAttribute('aria-pressed',x===b))});
+   $$('[data-rm]',r).forEach(b=>b.onclick=()=>{grab(r);e.photos.splice(+b.dataset.rm,1);r.innerHTML=body();bind(r)});
+   $('#l-ph',r).onclick=async()=>{const fs=await pick(true);if(!fs.length)return;grab(r);for(const f of fs){try{added.push(await shrink(f,1800,.84))}catch(x){toast(x.message)}}r.innerHTML=body();bind(r)};
+   $('#l-save',r).onclick=async()=>{grab(r);const b=$('#l-save',r);b.disabled=true;
+     try{if(added.length)toast('Saving photos…');for(const bl of added)e.photos.push(await storePhoto(bl));added.length=0;
+      if(e.type==='photo'&&!e.photos.length&&!e.note){toast('Add a photo first.');b.disabled=false;return}
+      const fol=e._fol;delete e._fol;if(!e.at)e.at=Date.now();if(e.type==='repot'&&e.to)await save('plants',{...p,pot:e.to,mix:e.mix||p.mix});
+      await save('log',e);if(fol)await save('plants',{...ST.plants[pid],follow:{date:addD(e.date,fol),why:(e.type==='treat'?'Repeat or check the pest treatment':'Check how it’s doing')+(e.note?': '+e.note.slice(0,80):'')}});
+      closeSheet();toast('Saved to '+plantName(p)+'’s log.')}catch(x){toast('Couldn’t save: '+(x.message||x.code||'error'));b.disabled=false}};
+   if($('#l-del',r))$('#l-del',r).onclick=()=>{closeSheet();act(()=>del('log',e.id,'Entry deleted.'))}};
+  if(!e.type)e.type='water';
+  openSheet(isNew?'Log care: '+plantName(p):'Edit entry',body(),r=>{bind(r);if(autoPick)$('#l-ph',r).click()})}
+function photoView(p,e,i){if(!e)return;const ph=(e.photos||[])[i];if(!ph)return;
+  openSheet(plantName(p)+', '+fmt(e.date),`${src(ph)?`<img class="big-img" src="${esc(src(ph))}" alt="">`:'<p class="mut">This photo is saved in the online copy.</p>'}
+  <p class="mut small">${esc(evTitle(e))}${e.note?': '+esc(e.note.slice(0,140)):''}</p><div class="row"><button class="btn" type="button" id="v-cov">Use as cover</button><button class="btn danger" type="button" id="v-del">Delete photo</button></div>`,r=>{
+   $('#v-cov',r).onclick=()=>act(async()=>{await save('plants',{...p,cover:ph});closeSheet()},'Cover photo set');
+   $('#v-del',r).onclick=()=>act(async()=>{const n={...e,photos:e.photos.filter((_,k)=>k!==i)};closeSheet();if(e.type==='photo'&&!n.photos.length&&!e.note)await del('log',e.id,'Photo deleted.');else await save('log',n);
+     if(p.cover&&(p.cover.a&&p.cover.a===ph.a||p.cover.d&&p.cover.d===ph.d))await save('plants',{...p,cover:null})},'Photo deleted')})}
+
+/* ---------- Claude: triage, identify, care drafts ---------- */
+function errCopy(e){const c=e&&e.code;return c==='not_granted'?'Claude isn’t allowed on this page right now. Reload the page to be asked again.':c==='rate_limited'?'Claude is busy or you’ve reached a usage limit. Try again in a bit.':c==='image_rejected'?'That photo couldn’t be read. Try a JPEG or PNG.':c==='refused'?'Claude couldn’t answer that. Try other photos or words.':c==='session_expired'?'Sign in to claude.ai again, then retry.':c==='invalid_json'?'The answer came back garbled. Try again.':c==='cancelled'?'Stopped.':c==='images_unavailable'?'Photos can’t be sent to Claude in this view.':['sampling_disabled','capability_disabled','capability_removed','not_declared'].includes(c)?'Claude isn’t available in this view.':'Couldn’t reach Claude. Try again.'}
+function plantContext(p){const sp=plantSp(p),w=water(p),ev=evs(p.id),L=[];
+  L.push('Plant: '+plantName(p)+'; variety: '+sp.name+(sp.sci?' ('+sp.sci+')':''));
+  L.push('Care guide: '+LIGHT[sp.light]+'; '+(WATER[sp.water]||sp.water)+'; humidity '+(sp.hum||'?')+'; temperature '+(sp.temp||'?')+'; mix '+(sp.soil||'?')+'. Notes: '+(sp.notes||''));
+  L.push('In this home: room '+(p.room||'not set')+(p.spot?', spot '+p.spot:'')+'; pot '+(p.pot||'not set')+'; mix '+(p.mix||'not set')+'; arrived '+(p.acquired||'unknown')+(p.source?' from '+p.source:''));
+  const ws=ev.filter(e=>e.type==='water').slice(0,8).map(e=>e.date+(e.fed?' (fed)':''));
+  L.push('Waterings (newest first): '+(ws.join(', ')||'none logged')+'; current interval '+w.every+' days ('+w.basis+')');
+  const chk=ev.filter(e=>e.type==='check').slice(0,3).map(e=>e.date);if(chk.length)L.push('Checked and not dry yet: '+chk.join(', '));
+  const rp=ev.find(e=>e.type==='repot');L.push('Last repot: '+(rp?rp.date+' '+[rp.from,rp.to].filter(Boolean).join(' to ')+(rp.mix?' in '+rp.mix:''):'none logged'));
+  const lv=ev.filter(e=>e.type==='leaf').slice(0,4).map(e=>e.date+(e.note?' '+e.note.slice(0,80):''));if(lv.length)L.push('New leaves: '+lv.join('; '));
+  const nt=ev.filter(e=>['note','treat','triage','prune','feed'].includes(e.type)).slice(0,6).map(e=>e.date+' '+evTitle(e)+(e.note?': '+e.note.slice(0,200):'')+(e.tri&&e.tri.summary?' Earlier triage said: '+e.tri.summary.slice(0,200):''));
+  if(nt.length)L.push('Recent notes:\n- '+nt.join('\n- '));
+  const s=settings();if(s.home)L.push('Home conditions: '+s.home.slice(0,400));
+  L.push('Today: '+today()+(winterOn()?' (winter)':''));return L.join('\n')}
+function triageForm(pid){const p=ST.plants[pid];if(!p)return;let files=[],ctl=null;const max=Math.min(3,(imgCaps&&imgCaps.maxCount)||3);
+  const SY=['Yellow leaves','Brown tips','Brown or black spots','Crispy edges','Drooping','Mushy or black stem','Pests or webbing','White sections browning','Reverting to green','Leggy or small leaves','No new growth','New leaf stuck'];const on=new Set();
+  openSheet('Triage: '+plantName(p),`<p class="small mut">Add up to ${max} clear photos: the problem up close, the whole plant, and the soil or roots if you can. Claude reads them with this plant’s care log.</p>
+  <div class="row"><button class="btn" type="button" id="t-ph">${ico('photo')}Choose or take photos</button><span id="t-n" class="small mut"></span></div><div class="thumbs" id="t-th"></div>
+  <label>What you’re seeing</label><div class="chips">${SY.map(s=>`<button type="button" class="chip" data-sy="${esc(s)}" aria-pressed="false">${esc(s)}</button>`).join('')}</div>
+  <label for="t-q">Anything else</label><textarea id="t-q" placeholder="e.g. newest leaf has brown edges, watered 4 days ago, near the wood stove"></textarea>
+  <div class="row" style="margin-top:14px"><button class="btn pri" type="button" id="t-go">${ico('triage')}Ask Claude</button><button class="btn ghost" type="button" id="t-stop" hidden>Stop</button></div>
+  <div id="t-out" style="margin-top:12px"></div>`,r=>{
+   shClose=()=>{if(ctl)ctl.abort()};
+   $$('[data-sy]',r).forEach(b=>b.onclick=()=>{const s=b.dataset.sy;on.has(s)?on.delete(s):on.add(s);b.setAttribute('aria-pressed',on.has(s))});
+   $('#t-ph',r).onclick=async()=>{const fs=await pick(true);for(const f of fs){if(files.length>=max)break;try{files.push(await shrink(f,1800,.84))}catch(x){toast(x.message)}}
+     $('#t-n',r).textContent=files.length+' of '+max+' photos';$('#t-th',r).innerHTML=files.map(b=>`<img src="${esc(URL.createObjectURL(b))}" alt="">`).join('')};
+   $('#t-go',r).onclick=async()=>{const q=$('#t-q',r).value.trim(),sy=[...on];if(!files.length&&!q&&!sy.length){toast('Add a photo or describe what you see.');return}
+     const out=$('#t-out',r),go=$('#t-go',r),stop=$('#t-stop',r);go.disabled=true;stop.hidden=false;out.innerHTML='<p class="mut">Thinking… this can take up to a minute with photos.</p>';
+     ctl=new AbortController();stop.onclick=()=>ctl.abort();
+     const prompt='You are an expert houseplant grower helping an experienced collector triage a problem. '+(files.length?'Look at the '+files.length+' photo(s) and ':'Use ')+'the care log below. Be specific to this variety. Say plainly when something visible is normal (variegation pattern, an old lower leaf aging, a drying cataphyll or sheath, natural fenestration). Don’t invent facts that are not in the photos or the log; if the photos can’t settle it, say what to check. Keep each item to one sentence.\n\n'
+      +'Symptoms the grower picked: '+(sy.join(', ')||'none')+'\nGrower’s words: '+(q||'none')+'\n\n'+plantContext(p)
+      +'\n\nReply with only JSON: {"summary": "one or two plain sentences", "urgency": "low" | "medium" | "high", "health": "thriving" | "fine" | "watch" | "struggling", "causes": [{"name": "short name", "likelihood": "likely" | "possible" | "unlikely", "why": "what in the photos or log points to it"}], "check": ["up to 4 quick checks"], "do_now": ["up to 5 steps"], "avoid": ["up to 3 things not to do"], "normal": "anything visible that is normal, or an empty string", "follow_up_days": 7}. List 1 to 4 causes, most likely first; follow_up_days is a whole number from 3 to 21.';
+     try{const opts={signal:ctl.signal};if(files.length)opts.images=files;const t=await sampleFn.json(prompt,opts);
+      const tri={summary:String(t.summary||''),urgency:['low','medium','high'].includes(t.urgency)?t.urgency:'',causes:(Array.isArray(t.causes)?t.causes:[]).slice(0,4).map(c=>({name:String(c&&c.name||''),likelihood:String(c&&c.likelihood||''),why:String(c&&c.why||'')})),
+       check:(Array.isArray(t.check)?t.check:[]).slice(0,4).map(String),do_now:(Array.isArray(t.do_now)?t.do_now:[]).slice(0,5).map(String),avoid:(Array.isArray(t.avoid)?t.avoid:[]).slice(0,3).map(String),normal:String(t.normal||'')};
+      const hh=['thriving','fine','watch','struggling'].includes(t.health)?t.health:'',fd=Math.max(3,Math.min(21,parseInt(t.follow_up_days)||7));
+      out.innerHTML=triHTML(tri)+'<p class="small mut">Saving to the log with your photos…</p>';
+      const photos=[];for(const b of files)photos.push(await storePhoto(b));
+      const e={id:uid(),plant:pid,type:'triage',date:today(),at:Date.now(),ask:[sy.join(', '),q].filter(Boolean).join('. '),tri,health:hh,photos};
+      await save('log',e);await save('plants',{...ST.plants[pid],follow:{date:addD(today(),fd),why:'Triage follow-up: '+(tri.summary||'').slice(0,90)}});
+      out.innerHTML=triHTML(tri)+`<p class="small mut">Saved to the log. Follow-up set for ${esc(fmtS(addD(today(),fd)))}; it will show on Today.</p>`;files=[];
+     }catch(e){out.innerHTML=(e&&e.text&&e.code!=='invalid_json'?'<p class="out">'+esc(e.text)+'</p>':'')+'<p class="mut">'+esc(errCopy(e))+'</p>'}
+     finally{go.disabled=false;stop.hidden=true;ctl=null}}})}
+
+/* ---------- care guide ---------- */
+function drawGuide(){const q=ui.gq.trim().toLowerCase(),all=allSpecies().filter(s=>!q||[s.name,s.sci,s.notes,s.group].join(' ').toLowerCase().includes(q));
+  const mine=new Set(live().map(p=>p.sp));
+  view.innerHTML=`<div class="hero"><div><h2>Care guide</h2><p class="mut">${allSpecies().length} varieties, ${allSpecies().filter(s=>s.group==='Monstera').length} of them Monstera. Starting points: each plant’s schedule learns from your own log.</p></div><button class="btn" type="button" id="addSp">${ico('plus')}Add a variety</button></div>
+  <div class="tools"><input type="search" id="gq" placeholder="Search varieties" value="${esc(ui.gq)}" aria-label="Search varieties"></div>
+  ${GROUPS.map(g=>{const L=all.filter(s=>(s.group||'Houseplants')===g).sort((a,b)=>(mine.has(b.id)-mine.has(a.id))||a.name.localeCompare(b.name));if(!L.length)return '';
+   return `<h3>${esc(g)}</h3><div class="gl">${L.map(s=>`<details class="gi" data-sid="${esc(s.id)}"><summary><span><b>${esc(s.name)}</b>${mine.has(s.id)?' <span class="pill small" style="padding:1px 8px">You grow this</span>':''}<br><span class="sci">${esc(s.sci||'')}</span></span>
+    <span class="meta" style="grid-column:1/-1">${sunHTML(s.light)}<span>${esc((LIGHT[s.light]||'').replace(' light',''))}</span><span>· ${esc(WATER[s.water]||'')}</span>${s.pets?`<span class="tox${safePets(s.pets)?' safe':''}">${safePets(s.pets)?'Pet safe':'Toxic to pets'}</span>`:''}</span></summary>
+    <div class="body">${careHTML(s)}${ST.species[s.id]?'<p class="small mut">You edited this entry.</p>':''}</div></details>`).join('')}</div>`}).join('')}
+  ${!all.length?'<p class="mut">No varieties match. Add it with the button above.</p>':''}
+  <p class="small mut" style="margin-top:20px">Pet notes follow the ASPCA lists for cats and dogs; keep aroids away from small pets too. Care entries are general guidance; adjust to what your plants tell you.</p>`;
+  const gi=$('#gq');gi.oninput=e=>{ui.gq=e.target.value;render();requestAnimationFrame(()=>{const n=$('#gq');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}})};
+  $('#addSp').onclick=()=>speciesForm(null);
+  $$('.gi').forEach(d=>{const s=all.find(x=>x.id===d.dataset.sid);if(!s)return;const b=document.createElement('button');b.className='btn sm';b.type='button';b.textContent='Edit care';b.onclick=()=>speciesForm(s);
+    const b2=document.createElement('button');b2.className='btn sm';b2.type='button';b2.textContent='Add a plant of this';b2.onclick=()=>plantForm(null,{sp:s.id});const row=document.createElement('div');row.className='row';row.style.marginTop='10px';row.append(b2,b);
+    if(ST.species[s.id]){const b3=document.createElement('button');b3.className='btn sm ghost';b3.type='button';b3.textContent=LIBM[s.id]?'Reset to built-in':'Delete variety';b3.onclick=()=>act(()=>del('species',s.id,LIBM[s.id]?'Reset.':'Variety deleted.'));row.append(b3)}
+    $('.body',d).append(row)})}
+function speciesForm(s0){const s=s0?clone(s0):{id:'sp-'+uid(),name:'',sci:'',group:'Monstera',light:3,water:'half',every:9,hum:'',temp:WARM,soil:A_SOIL,feed:HALF,pets:TOX,notes:''};
+  const canAsk=mode==='cloud'&&sampleFn;
+  openSheet(s0?'Edit care: '+s.name:'Add a variety',`
+  <label for="s-name">Variety name</label><input id="s-name" value="${esc(s.name)}" placeholder="e.g. Yellow Marilyn">
+  ${canAsk?`<div class="row" style="margin-top:8px"><button class="btn" type="button" id="s-ask">Draft care with Claude</button><span id="s-st" class="small mut"></span></div>`:''}
+  <label for="s-sci">Scientific name</label><input id="s-sci" value="${esc(s.sci||'')}" placeholder="e.g. Monstera deliciosa ‘Yellow Marilyn’">
+  <div class="two"><div><label for="s-group">Group</label><select id="s-group">${GROUPS.map(g=>`<option${g===s.group?' selected':''}>${esc(g)}</option>`).join('')}</select></div>
+  <div><label for="s-light">Light</label><select id="s-light">${[1,2,3,4,5].map(n=>`<option value="${n}"${+s.light===n?' selected':''}>${esc(LIGHT[n])}</option>`).join('')}</select></div></div>
+  <div class="two"><div><label for="s-water">Water</label><select id="s-water">${Object.entries(WATER).map(([k,v])=>`<option value="${k}"${s.water===k?' selected':''}>${esc(v)}</option>`).join('')}</select></div>
+  <div><label for="s-every">Typical days between waterings</label><input id="s-every" type="number" min="1" max="60" inputmode="numeric" value="${esc(s.every||'')}"></div></div>
+  <label for="s-hum">Humidity</label><input id="s-hum" value="${esc(s.hum||'')}"><label for="s-temp">Temperature</label><input id="s-temp" value="${esc(s.temp||'')}">
+  <label for="s-soil">Mix</label><input id="s-soil" value="${esc(s.soil||'')}"><label for="s-feed">Feeding</label><input id="s-feed" value="${esc(s.feed||'')}">
+  <label for="s-pets">Pets</label><input id="s-pets" value="${esc(s.pets||'')}"><label for="s-notes">Notes</label><textarea id="s-notes">${esc(s.notes||'')}</textarea>
+  <div class="row" style="margin-top:16px"><button class="btn pri" type="button" id="s-save">Save</button></div>`,r=>{
+   const put=o=>{for(const k of ['name','sci','hum','temp','soil','feed','pets','notes'])if(o[k]!=null&&$('#s-'+k,r))$('#s-'+k,r).value=String(o[k]);
+     if(GROUPS.includes(o.group))$('#s-group',r).value=o.group;if(+o.light>=1&&+o.light<=5)$('#s-light',r).value=String(+o.light);if(WATER[o.water])$('#s-water',r).value=o.water;if(+o.every>0)$('#s-every',r).value=String(Math.round(+o.every))};
+   if($('#s-ask',r))$('#s-ask',r).onclick=async()=>{const n=$('#s-name',r).value.trim();if(!n){toast('Type the variety name first.');return}const st=$('#s-st',r),b=$('#s-ask',r);b.disabled=true;st.textContent='Thinking…';
+     try{const o=await sampleFn.json('Write a concise indoor care profile for the houseplant "'+n.slice(0,120)+'" for an experienced grower. If it is a trade name or details are uncertain, say so in notes rather than guessing. Use °F. Reply with only JSON: {"name": "...", "sci": "scientific name with cultivar", "group": "Monstera" | "Other aroids" | "Houseplants" | "Succulents and cacti", "light": 1 to 5 (1 low to medium indirect, 2 medium indirect, 3 bright indirect, 4 bright with some direct sun, 5 full sun), "water": "moist" | "top" | "half" | "dry", "every": typical days between waterings indoors in the growing season, "hum": "...", "temp": "...", "soil": "...", "feed": "...", "pets": "toxicity to cats and dogs per ASPCA, short", "notes": "two or three sentences of variety-specific tips"}',{modelTier:'default'});
+      put(o||{});st.textContent='Draft filled in. Check it, then save.'}catch(e){st.textContent=errCopy(e)}finally{b.disabled=false}};
+   $('#s-save',r).onclick=()=>{const g=k=>$('#s-'+k,r).value.trim();const o={...s,name:g('name'),sci:g('sci'),group:g('group'),light:+g('light'),water:g('water'),every:Math.max(1,parseInt(g('every'))||8),hum:g('hum'),temp:g('temp'),soil:g('soil'),feed:g('feed'),pets:g('pets'),notes:g('notes')};
+     if(!o.name){toast('Give it a name.');return}act(async()=>{await save('species',o);closeSheet()},'Saved to the care guide')}})}
+
+/* ---------- settings, backup ---------- */
+$('#bSettings').onclick=()=>{const s=settings();openSheet('Settings',`<label for="st-home">Home conditions</label><textarea id="st-home" placeholder="e.g. Indoors; dry winter air from the heater; humidifier in the plant room; grow lights on the shelf">${esc(s.home)}</textarea><p class="small mut">Claude reads this with each photo triage.</p>
+  <label style="display:flex;gap:10px;align-items:center;font-weight:500;margin-top:14px"><input type="checkbox" id="st-w" style="width:22px;min-height:22px" ${s.winter!==false?'checked':''}> Winter pace: from November to February, stretch care-guide watering intervals by 30% until a plant has its own rhythm in the log</label>
+  <div class="row" style="margin-top:16px"><button class="btn pri" type="button" id="st-ok">Save</button></div>`,r=>{$('#st-ok',r).onclick=()=>act(async()=>{await saveSettings({home:$('#st-home',r).value.trim(),winter:$('#st-w',r).checked});closeSheet()},'Settings saved')})};
+$('#bBackup').onclick=()=>{openSheet('Backup and import',`<p>${mode==='cloud'?'Your plants are saved to your claude.ai account and stay private to you.':'This copy saves in this browser on this computer.'} Copy a backup to keep a snapshot or to move your data to the other copy.</p>
+  <div class="row"><button class="btn" type="button" id="bk-copy">Copy all data</button>${mode==='local'?'<button class="btn" type="button" id="bk-file">Save backup file</button>':''}</div>
+  <label for="bk-in">Import: paste a backup here</label><textarea id="bk-in" placeholder="Paste copied data"></textarea><p class="small mut">Import keeps whichever version of each record was edited last. ${mode==='cloud'?'Photos from the local copy are uploaded to your account.':''}</p>
+  <div class="row"><button class="btn pri" type="button" id="bk-go">Import</button></div>`,r=>{
+   const data=()=>JSON.stringify({app:'houseplant-tracker',v:1,saved:new Date().toISOString(),...Object.fromEntries(COLS.map(c=>[c,Object.values(ST[c])]))});
+   $('#bk-copy',r).onclick=()=>navigator.clipboard.writeText(data()).then(()=>toast('Copied all data.'),()=>{$('#bk-in',r).value=data();$('#bk-in',r).select();toast('Copy blocked here: the data is in the box, select and copy it.')});
+   if($('#bk-file',r))$('#bk-file',r).onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data()],{type:'application/json'}));a.download='houseplant-backup-'+today()+'.json';a.click()};
+   $('#bk-go',r).onclick=()=>act(async()=>{let o;try{o=JSON.parse($('#bk-in',r).value)}catch(e){throw {message:'That isn’t backup data.'}}if(!o||o.app!=='houseplant-tracker')throw {message:'That isn’t a houseplant tracker backup.'};let n=0;
+     for(const c of COLS)for(const d of o[c]||[]){if(!d||!d.id)continue;const cur=ST[c][d.id];if(cur&&(cur.updated||0)>=(d.updated||0))continue;const x=clone(d);
+      if(mode==='cloud'&&x.photos)for(const [k,ph] of x.photos.entries())if(ph&&ph.d&&ph.d.startsWith('data:image/')){const b=await (await fetch(ph.d)).blob();x.photos[k]=await storePhoto(b)}
+      await save(c,x,true);n++}
+     closeSheet();toast('Imported '+n+(n===1?' record.':' records.'))})})};
+
+render();boot();
+}
+</script>
+</body>
+</html>
