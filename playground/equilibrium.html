@@ -161,12 +161,20 @@ body[data-mode=investigate] [data-max=explore],body[data-mode=research] [data-ma
 .ros .readout b{min-width:58px;font-size:1rem}
 #det button{font-size:.84rem;padding:6px 4px;white-space:nowrap}
 
+/* Honors level (this app only): data-min="honors" shows from Honors up; Honors hides Investigate and Research items. */
+body[data-mode=explore] [data-min=honors]{display:none!important}
+body[data-mode=honors] [data-min=investigate],body[data-mode=honors] [data-min=research],body[data-mode=honors] [data-max=explore]{display:none!important}
+/* Course label under each level button, and the level-guide button */
+.modes button small{display:block;font-size:.66rem;font-weight:400;opacity:.8;line-height:1.1;margin-top:1px}
+.modes .lvlinfo{min-width:0;padding:4px 9px;font-weight:700}
+.lvltable td,.lvltable th{vertical-align:top;font-size:.82rem}
+
 </style>
 </head>
 <body data-mode="explore" class="ab">
 <header class="top">
   <a class="brand" href="index.html"><span class="logo">⚗</span><div><b>Chem Lab Playground</b><small>Acid-base and equilibrium</small></div></a>
-  <div class="modes"><button data-setmode="explore" class="on">Explore</button><button data-setmode="investigate">Investigate</button><button data-setmode="research">Research</button></div>
+  <div class="modes"><button data-setmode="explore" class="on" title="Explore: intro / general high school chemistry (grades 9-11), physical science, middle-school enrichment">Explore<small>Intro HS</small></button><button data-setmode="honors" title="Honors: honors, pre-AP or accelerated high school chemistry. Polyprotic acids, indicator error, percent error">Honors<small>Honors / pre-AP</small></button><button data-setmode="investigate" title="Investigate: AP Chemistry, IB Chemistry SL/HL, college General Chemistry I-II and dual enrollment. pKa from half-equivalence, unknown weak acid, derivatives">Investigate<small>AP · IB · Gen Chem</small></button><button data-setmode="research" title="Research: undergraduate Analytical / Quantitative Analysis, Instrumental Analysis, upper-division labs (activity, Gran plots, CO2 error); extension for strong AP/IB students">Research<small>Undergrad analytical</small></button><button id="levelInfo" class="lvlinfo" title="Which level should I use?">?</button></div>
   <div class="topbtns"><button id="btnAccuracy">Model accuracy</button><button id="btnTeacher">Teacher</button></div>
 </header>
 <main class="layout ablayout">
@@ -217,7 +225,7 @@ body[data-mode=investigate] [data-max=explore],body[data-mode=research] [data-ma
         <div class="fld"><div class="fh"><span>CO₂ absorbed by NaOH</span><span class="fv"><input type="number" id="co2_n" min="0" max="20" step="0.5"><em>%</em></span></div><input type="range" id="co2" min="0" max="20" step="0.5"></div>
         <p class="hint">Carbonate in old NaOH titrant gives a second, smeared end point and a carbonate error.</p>
       </section>
-      <section data-min="investigate" class="card">
+      <section data-min="honors" class="card">
         <div class="cardh"><span class="dot preddot"></span><b>Predict first</b></div>
         <div class="fld"><div class="fh"><span>Equivalence volume</span><span class="fv"><input type="number" id="predV" step="0.01" placeholder="?"><em>mL</em></span></div></div>
         <div class="fld"><div class="fh"><span>pH at equivalence</span><span class="fv"><input type="number" id="predPH" step="0.01" placeholder="?"><em>&nbsp;</em></span></div></div>
@@ -299,12 +307,12 @@ body[data-mode=investigate] [data-max=explore],body[data-mode=research] [data-ma
 
   <aside class="panel right">
     <div class="tabs" id="rtabs">
-      <button data-tab="now" class="on">What's happening</button><button data-tab="ind">Indicators</button><button data-tab="analysis" data-min="investigate">Analysis</button><button data-tab="data">Data</button>
+      <button data-tab="now" class="on">What's happening</button><button data-tab="ind">Indicators</button><button data-tab="analysis" data-min="honors">Analysis</button><button data-tab="data">Data</button>
     </div>
     <div class="tab" id="tab-now"><div id="now"></div></div>
     <div class="tab hidden" id="tab-ind"><div id="indTab"></div></div>
     <div class="tab hidden" id="tab-analysis"><div id="analysis"></div></div>
-    <div class="tab hidden" id="tab-data"><div id="dataT"></div><div class="row2"><button id="csv" class="small">Download CSV</button><button id="saveRun" class="small" data-min="investigate">Save run to compare</button></div><div id="runs"></div></div>
+    <div class="tab hidden" id="tab-data"><div id="dataT"></div><div class="row2"><button id="csv" class="small">Download CSV</button><button id="saveRun" class="small" data-min="honors">Save run to compare</button></div><div id="runs"></div></div>
   </aside>
 </main>
 <script>
@@ -1219,7 +1227,23 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
 (function () {
   'use strict';
   const C = window.CLP, AB = C.AB, Q = C.EQ, UI = C.UI, $ = UI.$, fmt = UI.fmt, esc = UI.esc, sig = UI.sig;
-  const LV = () => UI.LEVEL[ctx.mode];
+  // Levels. This app adds a fourth mode, "honors", between Explore and Investigate (core/ui.js only knows three).
+  // Honors behaves like Explore (LV() = 0) except where HON() turns a feature on: diprotic scenarios, every indicator
+  // with its end-point error, the Analysis tab with percent error, and curve-shape notes. Half-equivalence pKa,
+  // derivatives, Gran plots and activity stay hidden, as in Explore.
+  const LV = () => ctx.mode === 'honors' ? 0 : UI.LEVEL[ctx.mode];
+  const HON = () => ctx.mode === 'honors';
+  // Extra compounds offered in Honors (beyond the Explore tier): polyprotic acids, a carbonate base and two primary standards.
+  // Acids the "Unknown concentration" scenario draws from: mono-, di- and triprotic, so students must count protons.
+  const UNKNOWN_CONC_POOL = ['hcl', 'acetic', 'oxalic', 'maleic', 'malic', 'citric'];
+  // Which level fits which course. Shown by the "?" button next to the mode buttons and in the Teacher panel.
+  const LEVEL_GUIDE = `<h3>Which level should I use?</h3><table class="lvltable"><tr><th>Level</th><th>Courses</th><th>What students see</th></tr>
+    <tr><td><b>Explore</b></td><td>Intro / general high school chemistry (grades 9–11), physical science, middle-school enrichment</td><td>Curve shape, end point, indicator colors, particle close-up</td></tr>
+    <tr><td><b>Honors</b></td><td>Honors, pre-AP or accelerated high school chemistry</td><td>Adds diprotic and triprotic acids, every indicator with its end-point error, percent error, unknown concentration</td></tr>
+    <tr><td><b>Investigate</b></td><td>AP Chemistry, IB Chemistry SL/HL, college General Chemistry I–II, dual enrollment</td><td>Adds pKa from half-equivalence, species and derivative charts, the unknown weak acid</td></tr>
+    <tr><td><b>Research</b></td><td>Undergraduate Analytical / Quantitative Analysis, Instrumental Analysis, upper-division labs; extension for strong AP/IB students</td><td>Adds Gran plots, activity (Davies), background salt, CO₂ error in NaOH, mixtures</td></tr></table>
+    <p class="hint">Lesson plans and answer keys for each level are in docs/teacher-pack/titration/. Lock the mode at the top of the Teacher panel so a class stays on its level.</p>`;
+  const HONORS_COMPOUNDS = ['maleic', 'tartaric', 'citric', 'na2co3', 'khp', 'h2so4', 'hno3', 'koh'];
 
   // ------------------------------------------------------------------ scenarios
   const SCEN = [
@@ -1234,12 +1258,12 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     { id: 'baso4', tier: 0, t: 'Precipitate forms: Ba(OH)₂ + H₂SO₄ (conductivity)', n: 'Ba²⁺ + 2 OH⁻ + 2 H₃O⁺ + SO₄²⁻ → BaSO₄(s) + 4 H₂O. Both products leave the solution, so the conductivity falls almost to zero at the end point (set by Ksp of BaSO₄), then rises with excess acid.', an: [['baoh2', 0.02]], Va: 50, ti: ['h2so4', 0.04], ind: 'bromothymol', det: 'cond' },
     { id: 'naohhcl_k', tier: 0, t: 'Conductivity: NaOH + HCl', n: 'Fast OH⁻ ions are replaced by slower Cl⁻ ions, so κ falls to a minimum at the end point, but not to zero: Na⁺ and Cl⁻ are still in solution. Excess HCl then adds fast H₃O⁺ and κ rises steeply.', an: [['naoh', 0.1]], Va: 25, ti: ['hcl', 0.1], ind: 'phenolphthalein', det: 'cond' },
     { id: 'caso4', tier: 1, t: 'Compare: Ca(OH)₂ + H₂SO₄ (conductivity)', n: 'Same reaction type as Ba(OH)₂ + H₂SO₄, but CaSO₄ is about 450 000 times more soluble (Ksp 4.9 × 10⁻⁵), so much of it stays dissolved and the minimum is far from zero.', an: [['caoh2', 0.02]], Va: 50, ti: ['h2so4', 0.04], ind: 'bromothymol', det: 'cond' },
-    { id: 'maleic', tier: 1, t: 'Diprotic with two end points: maleic acid', n: 'pKa values 1.92 and 6.23 are far enough apart for two breaks.', an: [['maleic', 0.05]], Va: 25, ti: ['naoh', 0.1], ind: 'phenolphthalein' },
-    { id: 'carbonate', tier: 1, t: 'Sodium carbonate with HCl (two end points)', n: 'CO₃²⁻ takes one H⁺ (phenolphthalein end point, pH ≈ 8.3), then HCO₃⁻ takes a second (methyl orange end point, pH ≈ 4).', an: [['na2co3', 0.05]], Va: 25, ti: ['hcl', 0.1], ind: 'phenolphthalein' },
+    { id: 'maleic', tier: 1, hon: true, t: 'Diprotic with two end points: maleic acid', n: 'pKa values 1.92 and 6.23 are far enough apart for two breaks.', an: [['maleic', 0.05]], Va: 25, ti: ['naoh', 0.1], ind: 'phenolphthalein' },
+    { id: 'carbonate', tier: 1, hon: true, t: 'Sodium carbonate with HCl (two end points)', n: 'CO₃²⁻ takes one H⁺ (phenolphthalein end point, pH ≈ 8.3), then HCO₃⁻ takes a second (methyl orange end point, pH ≈ 4).', an: [['na2co3', 0.05]], Va: 25, ti: ['hcl', 0.1], ind: 'phenolphthalein' },
     { id: 'en', tier: 1, t: 'Diprotic base: ethylenediamine', n: 'Two amine groups accept two protons: two end points with HCl.', an: [['ethylenediamine', 0.05]], Va: 25, ti: ['hcl', 0.1], ind: 'methylred' },
     { id: 'pyridine', tier: 1, t: 'Very weak base: pyridine', n: 'pKa of pyridinium is only 5.23, so the break is small. Choosing an indicator gets hard.', an: [['pyridine', 0.1]], Va: 25, ti: ['hcl', 0.1], ind: 'bromophenolblue' },
-    { id: 'citric', tier: 1, t: 'Triprotic with close pKa values: citric acid', n: 'pKa values 3.13, 4.76 and 6.40 overlap, so all three protons titrate together into one end point.', an: [['citric', 0.05]], Va: 25, ti: ['naoh', 0.1], ind: 'phenolphthalein' },
-    { id: 'khp', tier: 1, t: 'Standardize NaOH with KHP', n: 'Potassium hydrogen phthalate is a primary standard acid. The end point volume gives the exact NaOH concentration.', an: [['khp', 0.1]], Va: 25, ti: ['naoh', 0.1], ind: 'phenolphthalein' },
+    { id: 'citric', tier: 1, hon: true, t: 'Triprotic with close pKa values: citric acid', n: 'pKa values 3.13, 4.76 and 6.40 overlap, so all three protons titrate together into one end point.', an: [['citric', 0.05]], Va: 25, ti: ['naoh', 0.1], ind: 'phenolphthalein' },
+    { id: 'khp', tier: 1, hon: true, t: 'Standardize NaOH with KHP', n: 'Potassium hydrogen phthalate is a primary standard acid. The end point volume gives the exact NaOH concentration.', an: [['khp', 0.1]], Va: 25, ti: ['naoh', 0.1], ind: 'phenolphthalein' },
     { id: 'limewater', tier: 1, t: 'Limewater: Ca(OH)₂ with HCl', n: 'Ca(OH)₂ is a strong base with two OH⁻ but only dissolves to 0.020 M. Part of it pairs as CaOH⁺.', an: [['caoh2', 0.02]], Va: 50, ti: ['hcl', 0.05], ind: 'bromothymol' },
     { id: 'mix', tier: 2, t: 'Mixture: HCl + acetic acid', n: 'The strong acid is neutralized first, then the weak acid. Two end points give both concentrations.', an: [['hcl', 0.05], ['acetic', 0.05]], Va: 25, ti: ['naoh', 0.1], ind: 'phenolphthalein' },
     { id: 'warder', tier: 2, t: 'Warder titration: NaOH + Na₂CO₃', n: 'Classic analysis of a carbonate-contaminated base: phenolphthalein end point = OH⁻ + CO₃²⁻ → HCO₃⁻; methyl orange end point = all base.', an: [['naoh', 0.05], ['na2co3', 0.05]], Va: 25, ti: ['hcl', 0.1], ind: 'phenolphthalein' },
@@ -1247,6 +1271,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     { id: 'weakweak', tier: 2, t: 'Weak acid with a weak base titrant', n: 'Acetic acid titrated with ammonia: no sharp end point, which is why weak titrants are not used.', an: [['acetic', 0.1]], Va: 25, ti: ['nh3', 0.1], ind: 'bromothymol' },
     { id: 'tris', tier: 2, t: 'Standardize HCl with Tris', n: 'Tris (THAM) is a primary standard base. Its end point is near pH 4.7, so methyl red is the right indicator.', an: [['tris', 0.1]], Va: 25, ti: ['hcl', 0.1], ind: 'methylred' },
     { id: 'unknown', tier: 1, t: 'Unknown weak acid: find pKa and concentration', n: 'The acid and its concentration are hidden. Use the half-equivalence pH and the end point volume.', unknown: true, Va: 25, ti: ['naoh', 0.1], ind: 'phenolphthalein' },
+    { id: 'unknownconc', tier: 1, hon: true, t: 'Unknown concentration: how much acid is in the flask?', n: 'You know which acid it is, but not its concentration. Count how many protons each molecule gives up by the end point, then work out the molarity.', unknownConc: true, Va: 25, ti: ['naoh', 0.1], ind: 'phenolphthalein' },
     { id: 'custom', tier: 0, t: 'Custom: pick anything', n: 'Choose any analyte, titrant and indicator.', custom: true }
   ];
 
@@ -1254,13 +1279,17 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   const st = {
     tech: 'titr', scen: 'vinegar', analytes: [{ id: 'acetic', C: 0.1 }], Va: 25, titrant: { id: 'naoh', C: 0.1 }, ind: 'phenolphthalein',
     T: 25, activity: false, bg: 0, co2: 0, Vt: 0, pts: [], flowing: false, speed: 1, runs: [], ct: 'curve', showModel: true, showRegions: true,
-    predV: null, predPH: null, unknownSeed: 1, prange: 'auto', det: 'ph', dc: false, dropVol: 0.040, dil: false, drops: 0,
+    predV: null, predPH: null, honC: null, unknownSeed: 1, prange: 'auto', det: 'ph', dc: false, dropVol: 0.040, dil: false, drops: 0,
     bPair: 'acetic:0', bpH: 4.76, bC: 0.1, bV: 100, bAct: false, bAdd: 'hcl:0.1', bAddV: 0,
     cats: ['Ag⁺', 'Cu²⁺'], tube: null, tubes: [], reag: 'hcl', hidden: false,
     gT: 25, gP: 1, gShown: null
   };
   const setup = () => ({ analytes: st.analytes.map(a => ({ id: a.id, C: a.C })), Va: st.Va, titrant: { id: st.titrant.id, C: st.titrant.C }, T: 25, activity: LV() === 2 && st.activity, bgSalt: LV() === 2 ? st.bg : 0, co2: LV() === 2 ? st.co2 / 100 : 0 });
-  const hideIdentity = () => (SCEN.find(s => s.id === st.scen) || {}).unknown || ctx.teacher.hideNames;
+  const scenObj = () => SCEN.find(s => s.id === st.scen) || {};
+  const hideIdentity = () => scenObj().unknown || ctx.teacher.hideNames;
+  // Unknown scenarios hide the concentration and everything the model would give away about the answer
+  // (model curve, equivalence volumes, region shading, hover tip, half-equivalence volume).
+  const hideConc = () => !!(scenObj().unknown || scenObj().unknownConc);
 
   // model cache
   let M = null;
@@ -1294,7 +1323,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   function compoundOptions(sel, filter) {
     const lv = LV(); let h = '';
     for (const g of AB.GROUPS) {
-      const items = Object.entries(AB.COMPOUNDS).filter(([k, v]) => v.group === g && (v.tier <= lv || k === sel) && (!filter || filter(k)));
+      const items = Object.entries(AB.COMPOUNDS).filter(([k, v]) => v.group === g && (v.tier <= lv || k === sel || (HON() && HONORS_COMPOUNDS.includes(k))) && (!filter || filter(k)));
       if (!items.length) continue;
       h += `<optgroup label="${esc(g)}">` + items.map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(v.name)}</option>`).join('') + '</optgroup>';
     }
@@ -1314,14 +1343,14 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
 
   // ------------------------------------------------------------------ left panel (titration)
   function renderAnalytes() {
-    const hid = hideIdentity();
-    $('analytes').innerHTML = st.analytes.map((a, k) => `<div class="comp"><div class="ch">${hid ? `<b style="flex:1">Unknown ${AB.role(a.id) === 'base' ? 'base' : 'acid'}</b>` : `<select data-ak="${k}">${compoundOptions(a.id)}</select>`}${k > 0 ? `<button data-rm="${k}" title="Remove">×</button>` : ''}</div>
-      <div class="fld"><div class="fh"><span>Concentration</span><span class="fv"><input type="number" data-acn="${k}" min="0.001" max="${AB.COMPOUNDS[a.id].maxC || 1}" step="0.001" value="${hid ? '' : a.C.toFixed(3)}" ${hid ? 'disabled placeholder="?"' : ''}><em>M</em></span></div>${hid ? '' : `<input type="range" data-acr="${k}" min="0.001" max="${AB.COMPOUNDS[a.id].maxC || 1}" step="0.001" value="${a.C}">`}</div></div>`).join('');
+    const hid = hideIdentity(), hc = hid || hideConc();
+    $('analytes').innerHTML = st.analytes.map((a, k) => `<div class="comp"><div class="ch">${hid ? `<b style="flex:1">Unknown ${AB.role(a.id) === 'base' ? 'base' : 'acid'}</b>` : hc ? `<b style="flex:1">${esc(AB.COMPOUNDS[a.id].name)}</b>` : `<select data-ak="${k}">${compoundOptions(a.id)}</select>`}${k > 0 ? `<button data-rm="${k}" title="Remove">×</button>` : ''}</div>
+      <div class="fld"><div class="fh"><span>Concentration</span><span class="fv"><input type="number" data-acn="${k}" min="0.001" max="${AB.COMPOUNDS[a.id].maxC || 1}" step="0.001" value="${hc ? '' : a.C.toFixed(3)}" ${hc ? 'disabled placeholder="?"' : ''}><em>M</em></span></div>${hc ? '' : `<input type="range" data-acr="${k}" min="0.001" max="${AB.COMPOUNDS[a.id].maxC || 1}" step="0.001" value="${a.C}">`}</div></div>`).join('');
     $('analytes').querySelectorAll('[data-ak]').forEach(el => el.onchange = () => { st.analytes[+el.dataset.ak].id = el.value; st.scen = 'custom'; clampConc(); fillTitr(); restart(); });
     $('analytes').querySelectorAll('[data-rm]').forEach(el => el.onclick = () => { st.analytes.splice(+el.dataset.rm, 1); st.scen = 'custom'; fillTitr(); restart(); });
     $('analytes').querySelectorAll('[data-acr]').forEach(el => el.oninput = () => { const k = +el.dataset.acr; st.analytes[k].C = +el.value; $('analytes').querySelector(`[data-acn="${k}"]`).value = (+el.value).toFixed(3); clampConc(); restart(true); });
     $('analytes').querySelectorAll('[data-acn]').forEach(el => el.onchange = () => { const k = +el.dataset.acn; st.analytes[k].C = Math.max(0.001, Math.min(AB.COMPOUNDS[st.analytes[k].id].maxC || 1, +el.value || 0.1)); clampConc(); renderAnalytes(); restart(true); });
-    $('addAnalyte').classList.toggle('hidden', st.analytes.length >= 3 || hid);
+    $('addAnalyte').classList.toggle('hidden', st.analytes.length >= 3 || hc);
   }
   function clampConc() {
     const w = [];
@@ -1335,26 +1364,29 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   }
   function fillScenarios() {
     const lv = LV();
-    $('scenario').innerHTML = SCEN.filter(s => s.tier <= lv || s.id === st.scen).map(s => `<option value="${s.id}" ${s.id === st.scen ? 'selected' : ''}>${esc(s.t)}</option>`).join('');
+    $('scenario').innerHTML = SCEN.filter(s => s.tier <= lv || s.id === st.scen || (HON() && s.hon)).map(s => `<option value="${s.id}" ${s.id === st.scen ? 'selected' : ''}>${esc(s.t)}</option>`).join('');
     const sc = SCEN.find(s => s.id === st.scen); $('scenarioNote').textContent = sc ? sc.n : '';
   }
   function applyScenario(id) {
-    const sc = SCEN.find(s => s.id === id); st.scen = id; if (!sc || sc.custom) { fillTitr(); return; }
+    const sc = SCEN.find(s => s.id === id); st.scen = id; st.honC = null; if (!sc || sc.custom) { fillTitr(); renderAll(); return; }
     if (sc.unknown) { // seeded unknown weak acid
       const pool = ['acetic', 'formic', 'benzoic', 'lactic', 'chloroacetic', 'hypochlorous', 'propanoic', 'nh4cl', 'hf'];
       const r = C.rng(st.unknownSeed * 7919 + (+ctx.dataSet || 1) * 104729);
       const id = pool[Math.floor(r() * pool.length)]; st.analytes = [{ id, C: +Math.min(0.04 + r() * 0.12, (AB.COMPOUNDS[id].maxC || 1) * 0.9).toFixed(4) }];
+    } else if (sc.unknownConc) { // seeded known acid, hidden concentration (0.0200-0.0600 M keeps citric acid inside one buret refill)
+      const r = C.rng(st.unknownSeed * 7919 + (+ctx.dataSet || 1) * 104729 + 31337);
+      const id = UNKNOWN_CONC_POOL[Math.floor(r() * UNKNOWN_CONC_POOL.length)]; st.analytes = [{ id, C: +(0.02 + r() * 0.04).toFixed(4) }];
     } else st.analytes = sc.an.map(([id, c]) => ({ id, C: c }));
     st.Va = sc.Va; st.titrant = { id: sc.ti[0], C: sc.ti[1] }; st.ind = sc.ind;
-    if (sc.det) { st.det = sc.det; st.ct = sc.det === 'cond' ? 'cond' : 'curve'; fillInstruments(); fillChartTabs(); }
-    fillTitr(); restart();
+    if (sc.det) { st.det = sc.det; st.ct = sc.det === 'cond' ? 'cond' : 'curve'; fillInstruments(); }
+    fillChartTabs(); fillTitr(); restart();
   }
   function fillTitr() {
     fillScenarios(); renderAnalytes();
     $('titrant').innerHTML = compoundOptions(st.titrant.id, (k) => AB.role(k) !== 'neutral');
     showVa(); showTC(); showBg(); showCo2(); $('tC').max = $('tC_n').max = AB.COMPOUNDS[st.titrant.id].maxC || 1;
     $('activity').checked = st.activity;
-    $('ind').innerHTML = Object.entries(AB.INDICATORS).filter(([k, v]) => LV() > 0 || ['phenolphthalein', 'methylred', 'bromothymol', 'methylorange', 'universal', 'none', 'bromocresol', 'thymolblue2'].includes(k) || k === st.ind)
+    $('ind').innerHTML = Object.entries(AB.INDICATORS).filter(([k, v]) => LV() > 0 || HON() || ['phenolphthalein', 'methylred', 'bromothymol', 'methylorange', 'universal', 'none', 'bromocresol', 'thymolblue2'].includes(k) || k === st.ind)
       .map(([k, v]) => `<option value="${k}" ${k === st.ind ? 'selected' : ''}>${esc(v.name)}${v.range ? ' (pH ' + v.range[0] + '–' + v.range[1] + ')' : ''}</option>`).join('');
     indBar(); clampConc(); if (typeof fillInstruments === 'function') fillInstruments();
   }
@@ -1456,7 +1488,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     // info strip under the canvas (HTML so it is always readable)
     const hid = hideIdentity();
     $('benchInfo').innerHTML = `<span>Buret</span><b>${fmt(st.titrant.C, 3)} M ${esc(shortName(st.titrant.id))} · reading ${fmt(vin, 2)} mL${refills ? ' (refilled ' + refills + '×)' : ''}</b>
-      <span>Flask</span><b>${st.analytes.map(a => (hid ? '? M ' : fmt(a.C, 3) + ' M ') + esc(hid ? label(a.id) : shortName(a.id))).join(' + ')}, ${fmt(st.Va, 1)} mL + ${fmt(st.Vt, 2)} mL = ${fmt(Vtot, 1)} mL</b>
+      <span>Flask</span><b>${st.analytes.map(a => (hid || hideConc() ? '? M ' : fmt(a.C, 3) + ' M ') + esc(hid ? label(a.id) : shortName(a.id))).join(' + ')}, ${fmt(st.Va, 1)} mL + ${fmt(st.Vt, 2)} mL = ${fmt(Vtot, 1)} mL</b>
       <span>Indicator</span><b>${esc(AB.INDICATORS[st.ind].name)}</b>${rNow.solids.length ? `<span>Solid</span><b>${rNow.solids.map(q => (LV() === 0 ? 'white ' : '') + q.name + '(s), ' + sig(q.s * (st.Va + st.Vt), 3) + ' mmol').join(' + ')}</b>` : ''}${rNow.co2lost > 1e-5 ? `<span>Gas</span><b>CO₂ bubbling off (${sig(rNow.co2lost * (st.Va + st.Vt), 3)} mmol lost)</b>` : ''}
       <span>Probes</span><b>${{ ph: 'pH electrode', cond: 'conductivity cell', both: 'pH electrode + conductivity cell' }[st.det]}${st.dc ? ' · drop counter, ' + st.dropVol.toFixed(3) + ' mL per drop' : ''}</b>`;
   }
@@ -1669,7 +1701,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     gas: [['gcurve', '% dissociated vs temperature', 0]], ppt: []
   };
   function fillChartTabs() {
-    const tabs = CHART_TABS[st.tech].filter(t => t[2] <= LV() && (!t[3] || (t[3] === 'ph' ? hasPH() : hasK()))); if (!tabs.some(t => t[0] === st.ct)) st.ct = tabs.length ? tabs[0][0] : '';
+    const tabs = CHART_TABS[st.tech].filter(t => t[2] <= LV() && (!t[3] || (t[3] === 'ph' ? hasPH() : hasK())) && !(st.tech === 'titr' && hideConc() && (t[0] === 'species' || t[0] === 'beta'))); if (!tabs.some(t => t[0] === st.ct)) st.ct = tabs.length ? tabs[0][0] : '';
     $('chartCard').classList.toggle('hidden', !tabs.length);
     const extra = st.tech === 'titr' && (st.ct === 'curve' || st.ct === 'cond') ? `<span class="sp"></span><label class="chk inline" data-min="investigate"><input type="checkbox" id="showModel" ${st.showModel ? 'checked' : ''}> Model curve</label><label class="chk inline"><input type="checkbox" id="showRegions" ${st.showRegions ? 'checked' : ''}> Color by what controls pH</label>` : '';
     $('chartTabs').innerHTML = tabs.map(t => `<button data-ct="${t[0]}" class="${t[0] === st.ct ? 'on' : ''}">${t[1]}</button>`).join('') + extra;
@@ -1689,31 +1721,32 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     if (st.tech === 'ppt') return;
     if (st.tech === 'buf') return renderBufChart(); if (st.tech === 'gas') return renderGasChart();
     const m = model(); chartCv.style.height = ['species', 'deriv', 'gran'].includes(st.ct) ? '480px' : '340px'; const { c, W, H } = canvasCtx(chartCv); const rect = { x: 0, y: 0, w: W, h: H };
-    const eqLines = m.steps.map((s, i) => ({ x: s.Veq, label: (LV() === 0 ? 'equivalence ' : 'Veq' + (m.steps.length > 1 ? (i + 1) : '') + ' ') + fmt(s.Veq, 2) + ' mL' + (s.sharp ? '' : ' (no sharp break)'), color: s.sharp ? '#c2571a' : '#b8a99a' }));
+    const blind = hideConc(); const showReg = st.showRegions && !blind;
+    const eqLines = blind ? [] : m.steps.map((s, i) => ({ x: s.Veq, label: (LV() === 0 ? 'equivalence ' : 'Veq' + (m.steps.length > 1 ? (i + 1) : '') + ' ') + fmt(s.Veq, 2) + ' mL' + (s.sharp ? '' : ' (no sharp break)'), color: s.sharp ? '#c2571a' : '#b8a99a' }));
     const data = st.pts; let keyHtml = '';
     if (st.ct === 'curve') {
       const series = [];
       for (const run of st.runs) series.push({ points: run.pts, color: '#b9b4aa', width: 1.3, dash: [5, 4], dots: false });
-      if (st.showModel && LV() > 0 || LV() === 0) {
+      if ((st.showModel && LV() > 0 || LV() === 0) && !blind) {
         const mp = m.curve.map(p => [p.V, p.pH]);
-        series.push({ points: mp, color: '#9aa', width: LV() === 0 ? 3 : 2.2, colors: st.showRegions ? m.curve.map(p => AB.REGION_COLORS[p.reg.kind]) : null, dash: LV() === 0 ? [] : [] });
+        series.push({ points: mp, color: '#9aa', width: LV() === 0 ? 3 : 2.2, colors: showReg ? m.curve.map(p => AB.REGION_COLORS[p.reg.kind]) : null, dash: LV() === 0 ? [] : [] });
       }
       series.push({ points: data, color: '#14323a', dotsOnly: true, r: 3, dotColor: '#14323a' });
       const I = AB.INDICATORS[st.ind]; const bands = I.range ? [{ y0: I.range[0], y1: I.range[1], color: 'rgba(232,67,147,0.08)' }] : [];
       const mk = data.length ? [{ x: st.Vt, y: data[data.length - 1][1], color: '#14323a', r: 5 }] : [];
-      lastPlot = plotIn(c, rect, { series, xlabel: 'Volume of ' + shortName(st.titrant.id) + ' added (mL)', ylabel: 'pH', xmin: 0, xmax: m.Vmax, ymin: 0, ymax: 14, vlines: LV() > 0 || st.Vt > 0 ? eqLines : [], ribbon: st.showRegions ? regionRibbon(m) : null, bands, markers: mk, cursor: hoverV });
+      lastPlot = plotIn(c, rect, { series, xlabel: 'Volume of ' + shortName(st.titrant.id) + ' added (mL)', ylabel: 'pH', xmin: 0, xmax: m.Vmax, ymin: 0, ymax: 14, vlines: LV() > 0 || st.Vt > 0 ? eqLines : [], ribbon: showReg ? regionRibbon(m) : null, bands, markers: mk, cursor: hoverV });
       const kinds = [...new Set(m.curve.map(p => p.reg.kind))];
-      keyHtml = (st.showRegions ? kinds.map(k => `<span><i style="background:${AB.REGION_COLORS[k]}"></i>${regionKindName(k)}</span>`).join('') : '') + (I.range ? `<span><i style="background:rgba(232,67,147,0.35)"></i>${esc(I.name)} color change</span>` : '') + `<span><i style="background:#14323a;height:8px;width:8px;border-radius:50%"></i>your readings</span>` + (st.runs.length ? `<span><i style="background:#b9b4aa"></i>saved runs</span>` : '');
+      keyHtml = (blind ? '<span>Unknown sample: the model curve and equivalence lines are hidden. Find the end point from your own readings.</span>' : '') + (showReg ? kinds.map(k => `<span><i style="background:${AB.REGION_COLORS[k]}"></i>${regionKindName(k)}</span>`).join('') : '') + (I.range ? `<span><i style="background:rgba(232,67,147,0.35)"></i>${esc(I.name)} color change</span>` : '') + `<span><i style="background:#14323a;height:8px;width:8px;border-radius:50%"></i>your readings</span>` + (st.runs.length ? `<span><i style="background:#b9b4aa"></i>saved runs</span>` : '');
     } else if (st.ct === 'cond') {
       const series = [];
       const mk = (p) => st.dil ? p.k * (st.Va + p.V) / st.Va : p.k;
-      if (st.showModel && LV() > 0 || LV() === 0) series.push({ points: m.curve.map(p => [p.V, mk(p)]), color: '#9aa', width: LV() === 0 ? 3 : 2.2, colors: st.showRegions ? m.curve.map(p => AB.REGION_COLORS[p.reg.kind]) : null });
+      if ((st.showModel && LV() > 0 || LV() === 0) && !blind) series.push({ points: m.curve.map(p => [p.V, mk(p)]), color: '#9aa', width: LV() === 0 ? 3 : 2.2, colors: showReg ? m.curve.map(p => AB.REGION_COLORS[p.reg.kind]) : null });
       series.push({ points: data.map(p => [p[0], kShown(p)]), color: '#14323a', dotsOnly: true, r: 3 });
       const ce = condEndpoint(); const vl = (LV() > 0 || st.Vt > 0 ? eqLines : []).concat(ce ? [{ x: ce.V, label: 'line crossing ' + fmt(ce.V, 2) + ' mL', color: '#6b4fbb', dash: [2, 2] }] : []);
       if (ce) { series.push({ points: ce.l1, color: '#6b4fbb', width: 1.2, dash: [6, 4] }); series.push({ points: ce.l2, color: '#6b4fbb', width: 1.2, dash: [6, 4] }); }
-      lastPlot = plotIn(c, rect, { series, xlabel: 'Volume of ' + shortName(st.titrant.id) + ' added (mL)', ylabel: st.dil ? 'κ·(Va+V)/Va (µS/cm)' : 'Conductivity κ (µS/cm)', xmin: 0, xmax: m.Vmax, ymin: 0, vlines: vl, ribbon: st.showRegions ? regionRibbon(m) : null, cursor: hoverV });
+      lastPlot = plotIn(c, rect, { series, xlabel: 'Volume of ' + shortName(st.titrant.id) + ' added (mL)', ylabel: st.dil ? 'κ·(Va+V)/Va (µS/cm)' : 'Conductivity κ (µS/cm)', xmin: 0, xmax: m.Vmax, ymin: 0, vlines: vl, ribbon: showReg ? regionRibbon(m) : null, cursor: hoverV });
       const kinds = [...new Set(m.curve.map(p => p.reg.kind))];
-      keyHtml = (st.showRegions ? kinds.map(k => `<span><i style="background:${AB.REGION_COLORS[k]}"></i>${regionKindName(k)}</span>`).join('') : '') + '<span><i style="background:#14323a;height:8px;width:8px;border-radius:50%"></i>your readings</span>' + (ce ? '<span><i style="background:#6b4fbb"></i>' + (st.dil ? 'straight-line fits; they cross at the end point' : 'end point from straight-line fits of the dilution-corrected readings') + '</span>' : '');
+      keyHtml = (showReg ? kinds.map(k => `<span><i style="background:${AB.REGION_COLORS[k]}"></i>${regionKindName(k)}</span>`).join('') : '') + '<span><i style="background:#14323a;height:8px;width:8px;border-radius:50%"></i>your readings</span>' + (ce ? '<span><i style="background:#6b4fbb"></i>' + (st.dil ? 'straight-line fits; they cross at the end point' : 'end point from straight-line fits of the dilution-corrected readings') + '</span>' : '');
     } else if (st.ct === 'species') {
       const sids = Object.keys(m.curve[0].r.species).filter(s => !AB.SYSTEMS[s].metal);
       const top = { x: 0, y: 0, w: W, h: H * 0.5 }, bot = { x: 0, y: H * 0.5, w: W, h: H * 0.5 };
@@ -1763,7 +1796,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   }
   function regionKindName(k) { return { start: 'weak acid/base alone', strong: 'strong acid or base sets pH', buffer: 'buffer (weak pair)', amph: 'amphiprotic species', eq: 'equivalence point', excess: 'excess titrant', buffer2: 'titrant buffer', none: 'no reaction' }[k]; }
   chartCv.addEventListener('mousemove', (e) => {
-    if (st.tech !== 'titr' || (st.ct !== 'curve' && st.ct !== 'cond') || !lastPlot) return; const rc = chartCv.getBoundingClientRect(); const px = e.clientX - rc.left, py = e.clientY - rc.top;
+    if (st.tech !== 'titr' || (st.ct !== 'curve' && st.ct !== 'cond') || !lastPlot || hideConc()) return; const rc = chartCv.getBoundingClientRect(); const px = e.clientX - rc.left, py = e.clientY - rc.top;
     if (px < lastPlot.x0 || px > lastPlot.x1 || py < lastPlot.y0 - 40 || py > lastPlot.y1) { hideTip(); return; }
     const V = lastPlot.inv(px); const m = model(); let best = m.curve[0]; for (const p of m.curve) if (Math.abs(p.V - V) < Math.abs(best.V - V)) best = p;
     hoverV = best.V; const tip = $('tip'); const reg = best.reg;
@@ -1795,9 +1828,12 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     const sp = speciesNow(); const lv = LV();
     const lp = st.pts[st.pts.length - 1];
     let h = `<div class="bigph"><b>${hasPH() ? 'pH ' + fmt(lp ? lp[1] : r.pH, 2) : 'κ ' + fmtK(lp ? lp[2] : 0) + ' <small style="font-size:.9rem">µS/cm' + (lp && st.prange !== 'auto' && lp[2] >= +st.prange ? ' (over range: pick a higher range)' : '') + '</small>'}</b><span>${fmt(st.Vt, 2)} mL added${st.dc ? ' · ' + st.drops + ' drops' : ''}</span></div>`;
-    h += `<div class="regionbox" style="border-color:${col}"><div class="rt" style="color:${shade(col, -0.2)}">${esc(reg.title)}</div>${lv > 0 ? `<div class="re">${esc(reg.eq)}</div>` : ''}</div><p style="font-size:.88rem;margin:4px 0 8px">${explainKind(reg.kind)}</p>`;
-    if (m.steps.length) {
-      h += '<h3>Equivalence points</h3>' + UI.table(lv > 0 ? ['#', 'Volume', 'pH there', 'Break'] : ['#', 'Volume', 'pH there'], m.steps.map((s, i) => { const row = [i + 1, fmt(s.Veq, 2) + ' mL', fmt(s.pHeq, 2)]; if (lv > 0) row.push(s.sharp ? '<span class="good">sharp</span>' : '<span class="meh">none</span>'); return row; }));
+    const hon = HON(), blind = hideConc();
+    h += `<div class="regionbox" style="border-color:${col}"><div class="rt" style="color:${shade(col, -0.2)}">${esc(reg.title)}</div>${lv > 0 || hon ? `<div class="re">${esc(reg.eq)}</div>` : ''}</div><p style="font-size:.88rem;margin:4px 0 8px">${explainKind(reg.kind)}</p>`;
+    if (m.steps.length && blind) h += '<h3>Equivalence points</h3><p class="hint">Hidden for this unknown. Find the end point from your own readings (watch for the steep jump or the indicator color change).</p>';
+    else if (m.steps.length) {
+      h += '<h3>Equivalence points</h3>' + UI.table(lv > 0 || hon ? ['#', 'Volume', 'pH there', 'Break'] : ['#', 'Volume', 'pH there'], m.steps.map((s, i) => { const row = [i + 1, fmt(s.Veq, 2) + ' mL', fmt(s.pHeq, 2)]; if (lv > 0 || hon) row.push(s.sharp ? '<span class="good">sharp</span>' : '<span class="meh">none</span>'); return row; }));
+      if (hon) h += curveShape(m);
       if (lv > 0) { const half = []; let prev = 0; for (const s of m.steps) { if (!s.strong) half.push(`At ${fmt((prev + s.Veq) / 2, 2)} mL (half-way to Veq${m.steps.length > 1 ? m.steps.indexOf(s) + 1 : ''}), pH ≈ pKa = ${hideIdentity() ? '?' : fmt(s.pKa, 2)}`); prev = s.Veq; } if (half.length) h += `<p class="mini">${half.join('<br>')}</p>`; }
     }
     const closeP = []; for (const a of st.analytes) { if (hideIdentity() || m.steps.every(x => x.sharp)) break; const cp = AB.COMPOUNDS[a.id]; for (const [sid] of cp.sys) { const pk = AB.SYSTEMS[sid].pKa; for (let j = 1; j < pk.length; j++) if (pk[j] - pk[j - 1] < 3.5 && pk[j - 1] > 0) closeP.push(`${AB.SYSTEMS[sid].name}: pKa ${fmt(pk[j - 1], 2)} and ${fmt(pk[j], 2)} are only ${fmt(pk[j] - pk[j - 1], 1)} units apart, so the end point for proton ${j} is blurred into the next one.`); } }
@@ -1813,6 +1849,18 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
       if (!setup().activity && r.I > 0.05) h += '<div class="note">Ionic strength is above 0.05 M. Turn on activity corrections: a real pH meter would read lower here.</div>';
     }
     $('now').innerHTML = h;
+  }
+
+  // Honors: plain-language reading of the curve shape (starting pH, number of sharp breaks, pH at each equivalence point).
+  function curveShape(m) {
+    const p0 = m.curve[0].pH, sharp = m.steps.filter(s => s.sharp).length;
+    const kind = (pH) => pH > 7.5 ? 'basic' : pH < 6.5 ? 'acidic' : 'close to neutral';
+    const why = (s, i) => i < m.steps.length - 1 ? 'the in-between (amphiprotic) form can both give and take H⁺, so the pH sits between two pKa values' : s.pHeq > 7.5 ? 'the product is a weak base that pulls H⁺ from water' : s.pHeq < 6.5 ? 'the product is a weak acid that gives H⁺ to water' : 'only spectator ions and water are left';
+    let h = `<h3>Reading the curve shape</h3><ul class="mini" style="margin:4px 0 8px 18px;padding:0">`;
+    h += `<li>Starts at pH ${fmt(p0, 2)}${m.rising ? (p0 < 2 ? ': very low, so the acid is strong or has a fairly strong first proton.' : ': higher than a strong acid of the same concentration would give, so the acid is weak.') : (p0 > 12 ? ': very high, so the base is strong.' : ': lower than a strong base of the same concentration would give, so the base is weak.')}</li>`;
+    h += `<li>${m.steps.length} equivalence point${m.steps.length > 1 ? 's' : ''}, ${sharp} with a sharp break you can see.${m.steps.length > sharp ? ' A break disappears when two pKa values are close together or the last proton is very weak.' : ''}</li>`;
+    m.steps.forEach((s, i) => { h += `<li>Equivalence ${m.steps.length > 1 ? i + 1 + ' ' : ''}is ${kind(s.pHeq)} (pH ${fmt(s.pHeq, 2)}) because ${why(s, i)}.</li>`; });
+    return h + '</ul>';
   }
 
   function condSection(r, m) {
@@ -1839,13 +1887,13 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   function renderInd() {
     if (st.tech !== 'titr') { $('indTab').innerHTML = '<p class="hint">Indicators are used in the titration activity.</p>'; return; }
     const m = model(); if (!m.steps.length) { $('indTab').innerHTML = '<p>No equivalence point with this titrant.</p>'; return; }
-    const rows = []; const lv = LV();
+    const rows = []; const lv = HON() ? 1 : LV(); const blind = hideConc(); // Honors sees the numeric end-point error, as Investigate does
     for (const [k, I] of Object.entries(AB.INDICATORS)) {
       if (!I.range) continue; const ep = AB.endpoint(m.curve, I.pK, m.rising);
       let best = null; if (ep != null) for (const s of m.steps) { const e = (ep - s.Veq) / s.Veq * 100; if (!best || Math.abs(e) < Math.abs(best.e)) best = { e, s }; }
       const cls = !best ? 'bad' : Math.abs(best.e) < 0.5 ? 'good' : Math.abs(best.e) < 2 ? 'meh' : 'bad';
       const a = AB.indicatorRGBA(k, 0), b = AB.indicatorRGBA(k, 14);
-      rows.push([k, `<span class="sw2" style="background:${rgba([a[0], a[1], a[2], Math.max(a[3], 0.25)])}"></span><span class="sw2" style="background:${rgba([b[0], b[1], b[2], Math.max(b[3], 0.25)])}"></span>`, esc(I.name), I.range[0] + '–' + I.range[1], ep == null ? '—' : fmt(ep, 2) + ' mL', !best ? '<span class="bad">no change in this titration</span>' : `<span class="${cls}">${lv === 0 ? (cls === 'good' ? 'good' : cls === 'meh' ? 'OK' : 'poor') : Math.abs(best.e) > 10 ? (best.e < 0 ? 'far too early' : 'far too late') : (best.e > 0 ? '+' : '') + fmt(best.e, 2) + '%'}</span>`]);
+      rows.push([k, `<span class="sw2" style="background:${rgba([a[0], a[1], a[2], Math.max(a[3], 0.25)])}"></span><span class="sw2" style="background:${rgba([b[0], b[1], b[2], Math.max(b[3], 0.25)])}"></span>`, esc(I.name), I.range[0] + '–' + I.range[1], ep == null ? '—' : blind ? '? mL' : fmt(ep, 2) + ' mL', !best ? '<span class="bad">no change in this titration</span>' : `<span class="${cls}">${lv === 0 ? (cls === 'good' ? 'good' : cls === 'meh' ? 'OK' : 'poor') : Math.abs(best.e) > 10 ? (best.e < 0 ? 'far too early' : 'far too late') : (best.e > 0 ? '+' : '') + fmt(best.e, 2) + '%'}</span>`]);
     }
     let h = `<p style="font-size:.88rem">An indicator is itself a weak acid. It changes color when the pH passes its pKIn. It works only if that happens inside the steep jump at the equivalence point.</p>`;
     h += '<table class="indtable"><tr><th></th><th>Indicator</th><th>pH range</th><th>Color change at</th><th>' + (lv === 0 ? 'Choice' : 'Titration error') + '</th><th></th></tr>' + rows.map(r => `<tr class="${r[0] === st.ind ? 'sel' : ''}"><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td><td><button class="small" data-pick="${r[0]}">use</button></td></tr>`).join('') + '</table>';
@@ -1861,20 +1909,22 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     if (data.length < 8) h += '<p class="hint">Record at least 8 readings (smaller steps near the end point) to analyze your own data.</p>';
     else if (hasPH()) {
       const eps = AB.findEndpoints(data);
-      h += '<h3>End points found in your data</h3>' + (eps.length ? UI.table(['#', 'From ΔpH/ΔV max', 'pH at the end point'], eps.map((e, i) => [i + 1, fmt(e.V, 2) + ' mL', fmt(interp(data, e.V), 2)])) : '<p class="hint">No clear end point yet.</p>');
+      if (HON() && !eps.length) h += '<p class="hint">No clear end point yet.</p>';
+      if (!HON()) h += '<h3>End points found in your data</h3>' + (eps.length ? UI.table(['#', 'From ΔpH/ΔV max', 'pH at the end point'], eps.map((e, i) => [i + 1, fmt(e.V, 2) + ' mL', fmt(interp(data, e.V), 2)])) : '<p class="hint">No clear end point yet.</p>');
       if (eps.length) {
         const e1 = eps[0].V; const tC = st.titrant.C * m.info.eqStrength; const molT = tC * e1 / 1000;
-        h += `<div class="recipe"><b>Concentration from the first end point</b><div class="eqn">moles ${m.rising ? 'OH⁻' : 'H⁺'} = ${fmt(st.titrant.C, 4)} M × ${m.info.eqStrength > 1 ? m.info.eqStrength + ' × ' : ''}${fmt(e1, 2)} mL = ${sig(molT * 1000, 4)} mmol\nC(analyte) = ${sig(molT * 1000, 4)} mmol ÷ ${fmt(st.Va, 2)} mL = ${(molT / st.Va * 1000).toFixed(4)} M (if it reacts 1 : 1)</div></div>`;
-        const half = interp(data, e1 / 2); if (half != null && !m.steps[0].strong) h += `<p>pH at half the first end point volume (${fmt(e1 / 2, 2)} mL) = <b>${fmt(half, 2)}</b> → pKa ≈ ${fmt(m.rising ? half : half, 2)}${m.rising ? '' : ' (pKa of the conjugate acid)'}.</p>`;
+        if (HON()) h += honorsAnalysis(m, data, eps);
+        else h += `<div class="recipe"><b>Concentration from the first end point</b><div class="eqn">moles ${m.rising ? 'OH⁻' : 'H⁺'} = ${fmt(st.titrant.C, 4)} M × ${m.info.eqStrength > 1 ? m.info.eqStrength + ' × ' : ''}${fmt(e1, 2)} mL = ${sig(molT * 1000, 4)} mmol\nC(analyte) = ${sig(molT * 1000, 4)} mmol ÷ ${fmt(st.Va, 2)} mL = ${(molT / st.Va * 1000).toFixed(4)} M (if it reacts 1 : 1)</div></div>`;
+        const half = interp(data, e1 / 2); if (half != null && !m.steps[0].strong && !HON()) h += `<p>pH at half the first end point volume (${fmt(e1 / 2, 2)} mL) = <b>${fmt(half, 2)}</b> → pKa ≈ ${fmt(m.rising ? half : half, 2)}${m.rising ? '' : ' (pKa of the conjugate acid)'}.</p>`;
         if (lv === 2) {
           const g = AB.gran(data, st.Va, m.rising, AB.pKw(setup().T)); const fitB = AB.fitLine(g.before.filter(p => p[0] > 0.1 * e1 && p[0] < 0.9 * e1)); const fitA = AB.fitLine(g.after.filter(p => p[0] > 1.05 * e1 && p[0] < 1.6 * e1));
           h += '<h3>Gran analysis</h3><div class="kv">' + (fitB ? `<span>Ve from before-end-point line</span><b>${fmt(fitB.x0, 2)} mL (R² ${fmt(fitB.r2, 4)})</b>` + (m.rising && !m.steps[0].strong ? `<span>Ka(app) from slope</span><b>${sig(-fitB.m, 3)} (pKa ${fmt(-Math.log10(-fitB.m), 2)})</b>` : '') : '') + (fitA ? `<span>Ve from after-end-point line</span><b>${fmt(fitA.x0, 2)} mL (R² ${fmt(fitA.r2, 4)})</b>` : '') + '</div>';
           h += '<p class="mini">With activity corrections on, the slope gives an apparent Ka that includes activity coefficients, as in real Gran work.</p>';
         }
-        if (!hideIdentity() && lv > 0) h += `<p class="mini">Model equivalence volume: ${m.steps.map(s => fmt(s.Veq, 2) + ' mL').join(', ')}.</p>`;
+        if (!hideConc() && !hideIdentity() && lv > 0) h += `<p class="mini">Model equivalence volume: ${m.steps.map(s => fmt(s.Veq, 2) + ' mL').join(', ')}.</p>`;
       }
     }
-    if (hasK()) { const ce = condEndpoint(); h += '<h3>Conductometric end point</h3>' + (ce ? `<p>The straight lines before and after the end point cross at <b>${fmt(ce.V, 2)} mL</b>${!hideIdentity() && m.steps.length ? ' (model Veq ' + fmt((m.steps.find(x => x.sharp) || m.steps[0]).Veq, 2) + ' mL)' : ''}. Slopes: ${sig(ce.a.m, 3)} and ${sig(ce.b.m, 3)} µS cm⁻¹ per mL.${st.dil ? '' : ' (Fitted on dilution-corrected values κ·(Va+V)/Va; turn the correction on to see the lines.)'}</p>` : '<p class="hint">Record readings on both sides of the end point (from about 15% to 190% of it) to fit the two lines.</p>'); }
+    if (hasK()) { const ce = condEndpoint(); h += '<h3>Conductometric end point</h3>' + (ce ? `<p>The straight lines before and after the end point cross at <b>${fmt(ce.V, 2)} mL</b>${!hideIdentity() && !hideConc() && m.steps.length ? ' (model Veq ' + fmt((m.steps.find(x => x.sharp) || m.steps[0]).Veq, 2) + ' mL)' : ''}. Slopes: ${sig(ce.a.m, 3)} and ${sig(ce.b.m, 3)} µS cm⁻¹ per mL.${st.dil ? '' : ' (Fitted on dilution-corrected values κ·(Va+V)/Va; turn the correction on to see the lines.)'}</p>` : '<p class="hint">Record readings on both sides of the end point (from about 15% to 190% of it) to fit the two lines.</p>'); }
     // predictions
     const pv = st.predV, pp = st.predPH;
     if ((pv != null || pp != null) && m.steps.length) {
@@ -1882,6 +1932,25 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
       h += '<h3>Your predictions</h3>' + (passed ? `<div class="kv">${pv != null ? `<span>Equivalence volume</span><b>you ${fmt(pv, 2)} · model ${fmt(s0.Veq, 2)} mL ${Math.abs(pv - s0.Veq) / s0.Veq < 0.02 ? '<span class="good">✓</span>' : '<span class="bad">✗</span>'}</b>` : ''}${pp != null ? `<span>pH at equivalence</span><b>you ${fmt(pp, 2)} · model ${fmt(s0.pHeq, 2)} ${Math.abs(pp - s0.pHeq) < 0.3 ? '<span class="good">✓</span>' : '<span class="bad">✗</span>'}</b>` : ''}</div>` : '<p class="hint">Titrate past the first equivalence point to check them.</p>');
     }
     $('analysis').innerHTML = h || '<p class="hint">Titrate to collect data.</p>';
+  }
+  // Honors analysis: the student's own end point (indicator color change and steepest jump), the moles of titrant,
+  // a box for the student's calculated concentration, and percent error against the known concentration.
+  // The number of protons per molecule is left for the student to decide; nothing here gives pKa.
+  function honorsAnalysis(m, data, eps) {
+    const I = AB.INDICATORS[st.ind]; let vInd = null;
+    if (I.pK != null) for (let k = 1; k < data.length; k++) { const a = data[k - 1][1], b = data[k][1]; if (m.rising ? (a < I.pK && b >= I.pK) : (a > I.pK && b <= I.pK)) { vInd = data[k][0]; break; } }
+    const tStr = m.info.eqStrength; const vEnd = vInd != null ? vInd : eps[eps.length - 1].V;
+    let h = '<h3>Your end point</h3><div class="kv">';
+    h += `<span>Indicator color change (${esc(I.name)})</span><b>${vInd != null ? fmt(vInd, 2) + ' mL' : (I.pK != null ? 'not seen yet' : 'no indicator in use')}</b>`;
+    h += `<span>Steepest jump between readings</span><b>${eps.map(e => fmt(e.V, 2) + ' mL').join(', ')}</b></div>`;
+    const molT = st.titrant.C * tStr * vEnd; // mmol of H⁺ or OH⁻ delivered
+    h += `<div class="recipe"><b>From the ${vInd != null ? 'indicator' : 'last steep'} end point (${fmt(vEnd, 2)} mL)</b><div class="eqn">mmol ${m.rising ? 'OH⁻' : 'H⁺'} added = ${fmt(st.titrant.C, 4)} M × ${tStr > 1 ? tStr + ' × ' : ''}${fmt(vEnd, 2)} mL = ${sig(molT, 4)} mmol\nmmol ${m.rising ? 'acid' : 'base'} = mmol ${m.rising ? 'OH⁻' : 'H⁺'} ÷ (${m.rising ? 'protons each molecule has given up' : 'protons each molecule has taken'} at this end point)\nC = mmol ${m.rising ? 'acid' : 'base'} ÷ ${fmt(st.Va, 2)} mL</div></div>`;
+    h += `<div class="fld"><div class="fh"><span>Your concentration</span><span class="fv"><input type="number" id="honC" step="0.0001" placeholder="?" value="${st.honC != null ? st.honC : ''}"><em>M</em></span></div></div>`;
+    if (st.analytes.length === 1 && st.honC != null) {
+      if (hideConc()) h += `<p class="mini">The true concentration is hidden in this scenario. Your teacher can check it from data set #${+ctx.dataSet || 1}.</p>`;
+      else { const tr = st.analytes[0].C, pe = (st.honC - tr) / tr * 100; h += `<div class="kv"><span>Known concentration</span><b>${tr.toFixed(4)} M</b><span>Percent error</span><b class="${Math.abs(pe) < 2 ? 'good' : Math.abs(pe) < 10 ? 'meh' : 'bad'}">${(pe > 0 ? '+' : '') + fmt(pe, 1)}%</b></div><p class="mini">Percent error = (yours − known) ÷ known × 100. ${Math.abs(pe) > 40 ? 'An error near ±50%, 100% or 200% usually means the proton count is off.' : 'Part of the error comes from where the indicator changes color compared with the true equivalence point.'}</p>`; }
+    }
+    return h;
   }
   function interp(pts, V) { for (let k = 1; k < pts.length; k++) if (pts[k - 1][0] <= V && pts[k][0] >= V) { const a = pts[k - 1], b = pts[k]; return b[0] === a[0] ? a[1] : a[1] + (V - a[0]) / (b[0] - a[0]) * (b[1] - a[1]); } return null; }
 
@@ -2086,6 +2155,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   on('ind', 'change', e => { st.ind = e.target.value; indBar(); renderAll(); });
   on('predV', 'change', e => { st.predV = e.target.value === '' ? null : +e.target.value; renderAnalysis(); });
   on('predPH', 'change', e => { st.predPH = e.target.value === '' ? null : +e.target.value; renderAnalysis(); });
+  on('analysis', 'change', e => { if (e.target.id === 'honC') { st.honC = e.target.value === '' ? null : +e.target.value; renderAnalysis(); } });
   function addVol(dv) {
     if (st.dc) { const n = Math.max(1, Math.round(dv / st.dropVol)); for (let i = 0; i < n && st.Vt < 100; i++) { st.Vt = Math.min(100, +(st.Vt + st.dropVol).toFixed(4)); st.drops++; record(); } if (drops.length < 6) drops.push({ y: 250 }); swirl += 0.6; checkPred(); return; }
     const nv = Math.min(100, +(st.Vt + dv).toFixed(3)); if (nv === st.Vt) return; st.Vt = nv; record();
@@ -2124,11 +2194,11 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   let rz = null; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(renderAll, 80); });
   const ctx = UI.init({
     app: 'equilibrium', hideNames: true,
-    onMode: () => { fillTitr(); fillBuf(); fillChartTabs(); M = null; renderAll(); }, onTab: () => renderAll(), onTeacher: () => { fillTitr(); noiseR = null; restart(); },
+    onMode: () => { fillTitr(); fillBuf(); fillChartTabs(); M = null; renderAll(); }, onTab: () => renderAll(), onTeacher: () => { noiseR = null; if (hideConc()) applyScenario(st.scen); else { fillTitr(); restart(); } }, // a new data set # draws a new unknown
     getSetup: () => ({ tech: st.tech, scen: st.scen, analytes: st.analytes, Va: st.Va, titrant: st.titrant, ind: st.ind, T: st.T, activity: st.activity, bg: st.bg, co2: st.co2, bPair: st.bPair, bpH: st.bpH, bC: st.bC, unknownSeed: st.unknownSeed, det: st.det, prange: st.prange, dc: st.dc, dropVol: st.dropVol, dil: st.dil }),
     setSetup: (s) => { if (s) Object.assign(st, s); fillTech(); fillTitr(); fillBuf(); fillPpt(); restart(); },
-    teacherExtra: () => `<h3>Unknown acid</h3><p class="hint">The "Unknown weak acid" scenario picks the acid and concentration from the data set number, so each student gets a different one.</p><div class="row"><span>Unknown #</span><input type="number" id="tUnk" value="${st.unknownSeed}"></div>`,
-    teacherWire: () => { const u = $('tUnk'); if (u) u.onchange = () => { st.unknownSeed = +u.value || 1; if (st.scen === 'unknown') applyScenario('unknown'); }; },
+    teacherExtra: () => LEVEL_GUIDE + `<h3>Unknown acid</h3><p class="hint">The "Unknown weak acid" and "Unknown concentration" scenarios pick the sample from the data set number and this unknown number, so each student gets a different one.</p><div class="row"><span>Unknown #</span><input type="number" id="tUnk" value="${st.unknownSeed}"></div>`,
+    teacherWire: () => { const u = $('tUnk'); if (u) u.onchange = () => { st.unknownSeed = +u.value || 1; if (hideConc()) applyScenario(st.scen); }; },
     accuracyIntro: 'pH values come from the full charge balance with published pKa values. They are compared with textbook answers, with NIST standard buffer pH values (activity model on), and with known titration results.',
     howItWorks: `<h2>How the predictions are made</h2>
       <p><b>pH</b> is found by solving the charge balance numerically: [H₃O⁺] + Σ cations = [OH⁻] + Σ anions. Every protonation state of every acid-base system comes from its published thermodynamic pKa values (CRC Handbook, Martell &amp; Smith), and the spectator ions (Na⁺, K⁺, Cl⁻, ...) from the compounds you add. There are no shortcut formulas: the same solver handles strong, weak, polyprotic, amphiprotic and mixed systems at every point of the curve.</p>
@@ -2144,6 +2214,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
       <p><b>Qualitative analysis</b> compares the ion product Q with published Ksp values, with complex formation constants for NH₃, OH⁻, Cl⁻ and SCN⁻. <b>Le Chatelier</b> uses Kp(298 K) = 0.148 atm and ΔH° = +57.2 kJ/mol for N₂O₄ ⇌ 2 NO₂.</p>
       <p><b>Honest limits</b>: the Davies equation is good to about I = 0.5 M; Ksp is applied with activity corrections only when the activity option is on; Le Chatelier (N₂O₄ ⇌ 2 NO₂) is the one activity where temperature is the variable.</p>`
   });
+  $('levelInfo').onclick = () => UI.modal(LEVEL_GUIDE);
   fillTech(); fillTitr(); fillBuf(); fillPpt(); restart();
 
   // ------------------------------------------------------------------ animation loop
