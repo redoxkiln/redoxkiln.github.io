@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Molecular Vibrations · Chem Lab Playground</title>
+<style>
+:root{--bg:#f4f1ea;--panel:#fffdf8;--ink:#1d2430;--muted:#6b7280;--line:#e2ddd2;--acc:#0f6e6e;--acc2:#c2571a;--soft:#e9f3f2;--warn:#b45309;--ok:#15803d;font-size:15px}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+button,select,input{font:inherit;color:inherit}
+button{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
+button.small{padding:4px 10px;font-size:.87rem}
+button:disabled{opacity:.45;cursor:default}
+select{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:100%}
+input[type=number]{border:1px solid var(--line);border-radius:6px;padding:3px 5px;width:78px}
+a{color:var(--acc)}
+.top{display:flex;align-items:center;gap:20px;padding:10px 18px;background:#14323a;color:#fff}
+.brand{display:flex;gap:10px;align-items:center;color:#fff;text-decoration:none}.brand small{display:block;opacity:.75;font-size:.8rem}
+.logo{font-size:1.6rem}
+.modes{display:flex;background:#0d252b;border-radius:10px;padding:3px;margin-left:auto}
+.modes button{background:transparent;border:0;color:#cfe;padding:6px 16px}
+.modes button.on{background:#fff;color:#14323a;font-weight:600}
+.topbtns{display:flex;gap:8px}.topbtns button{background:transparent;color:#fff;border-color:#3b5a62}
+.layout{display:grid;grid-template-columns:330px minmax(0,1fr) 370px;gap:12px;padding:12px;min-height:calc(100vh - 56px)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;overflow:auto;max-height:calc(100vh - 80px)}
+.panel section{margin-bottom:16px}
+.lbl{display:block;font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:6px 0 4px}
+.intro{font-size:.9rem;line-height:1.38;margin:6px 0 0}
+.hint{font-size:.82rem;color:var(--muted);margin:4px 0;line-height:1.35}
+.seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{flex:1 1 auto;min-width:0;padding-left:6px;padding-right:6px}.seg button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.row{display:grid;grid-template-columns:92px minmax(0,1fr) 78px;align-items:center;gap:8px;margin:6px 0;font-size:.88rem}
+.row b{text-align:right;font-size:.85rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row input[type=range]{width:100%}
+.chk{display:flex;gap:6px;align-items:flex-start;font-size:.88rem;margin:5px 0;line-height:1.3}
+.chk input{margin-top:2px}
+.countbox{background:var(--soft);border-radius:8px;padding:8px 10px;font-size:.88rem;margin-top:8px;line-height:1.4}
+.countbox b{font-size:1.05rem}
+.isorow{display:grid;grid-template-columns:28px 46px minmax(0,1fr) 70px;gap:6px;align-items:center;font-size:.84rem;margin:3px 0}
+.isorow select{padding:3px 4px}
+.isorow span:last-child{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.fcrow{display:grid;grid-template-columns:minmax(0,1fr) 78px 84px;gap:6px;align-items:center;font-size:.82rem;margin:4px 0}
+.fcrow small{color:var(--muted)}
+.fcrow.off{opacity:.55}
+.stage{display:flex;flex-direction:column;gap:8px;min-width:0}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.toolbar .sp{flex:1}
+.readout{font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.readout b{color:var(--ink)}
+.cards{display:flex;gap:6px;flex-wrap:wrap}
+.card{flex:1 1 128px;max-width:220px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 9px;cursor:pointer;text-align:left;font-size:.82rem;line-height:1.3}
+.card:hover{border-color:var(--acc)}
+.card.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset;background:var(--soft)}
+.card .t{font-weight:600;font-size:.86rem;display:flex;justify-content:space-between;gap:4px}
+.card .nu{font-size:1.02rem;font-weight:700;font-variant-numeric:tabular-nums}
+.card .meas{color:var(--muted);font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:.7rem;font-weight:600;padding:1px 7px;border-radius:9px;margin-top:3px}
+.tag.act{background:#dcfce7;color:#166534}.tag.ina{background:#eceae4;color:#57534e}
+.deg{font-size:.7rem;background:#f1efe9;border-radius:6px;padding:0 5px;color:#57534e;font-weight:600}
+.canvaswrap{flex:1;background:radial-gradient(circle at 50% 35%,#ffffff,#e8e3d8);border:1px solid var(--line);border-radius:12px;min-height:400px;position:relative;overflow:hidden}
+.canvaswrap canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+.canvaswrap canvas:active{cursor:grabbing}
+.specwrap{background:#fff;border:1px solid var(--line);border-radius:12px;height:230px;position:relative}
+.specwrap canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.foot{font-size:.78rem;color:var(--muted);margin:0 4px;line-height:1.4}
+.tabs{display:flex;gap:4px;margin-bottom:10px}.tabs button{flex:1;padding:6px 4px;font-size:.86rem}.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.tab{overflow-x:auto}
+.tabcv{width:100%;height:auto;display:block;background:#fbfaf6;border:1px solid var(--line);border-radius:10px}
+.stat{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dashed var(--line);font-size:.86rem}
+.stat b{font-variant-numeric:tabular-nums;text-align:right}
+.note{background:#fff7e6;border-left:3px solid var(--acc2);padding:6px 8px;font-size:.85rem;margin:8px 0;border-radius:4px;line-height:1.38}
+.why p{font-size:.88rem;line-height:1.42;margin:6px 0}
+.why h3{font-size:1rem;margin:10px 0 4px}
+.pedrow{display:grid;grid-template-columns:minmax(0,1fr) 90px 40px;gap:6px;align-items:center;font-size:.82rem;margin:3px 0}
+.pedbar{height:10px;background:#f1efe9;border-radius:3px;overflow:hidden}.pedbar i{display:block;height:100%;background:var(--acc)}
+.ladder{display:grid;grid-template-columns:62px minmax(0,1fr) 70px;gap:6px;align-items:center;font-size:.82rem;margin:3px 0}
+.ladder .bar{height:12px;background:#f1efe9;border-radius:3px;overflow:hidden}.ladder .bar i{display:block;height:100%}
+table{border-collapse:collapse;width:100%;font-size:.82rem}th,td{padding:4px 5px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--muted);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.modal{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:20}
+.modal .box{background:#fff;border-radius:14px;max-width:900px;width:92vw;max-height:88vh;overflow:auto;padding:22px;position:relative;line-height:1.45}
+.modal .x{position:absolute;right:12px;top:10px;border:0;font-size:1.4rem}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:.88rem;margin:8px 0}.kv span{color:var(--muted)}
+.hidden{display:none!important}
+.pass{color:var(--ok);font-weight:600}.fail{color:#b91c1c;font-weight:600}
+.legal{font-size:.74rem;color:var(--muted);text-align:center;padding:0 0 10px}
+body[data-mode=explore] [data-min=investigate],body[data-mode=explore] [data-min=research],body[data-mode=investigate] [data-min=research]{display:none!important}
+body[data-mode=investigate] [data-max=explore],body[data-mode=research] [data-max=explore]{display:none!important}
+body[data-view=molecule] [data-view-only=spring],body[data-view=spring] [data-view-only=molecule]{display:none!important}
+@media (max-width:1250px){.layout{grid-template-columns:310px minmax(0,1fr)}.panel.right{grid-column:1/-1;max-height:none}}
+@media (max-width:820px){.layout{grid-template-columns:1fr}.panel{max-height:none}}
+
+</style>
+</head>
+<body data-mode="explore" data-view="molecule">
+<header class="top">
+  <a class="brand" href="index.html"><span class="logo">⚗</span><div><b>Chem Lab Playground</b><small>Molecular Vibrations</small></div></a>
+  <div class="modes" role="tablist">
+    <button data-setmode="explore" class="on">Explore</button>
+    <button data-setmode="investigate">Investigate</button>
+    <button data-setmode="research">Research</button>
+  </div>
+  <div class="topbtns">
+    <button id="btnAccuracy" title="How well the model matches published data">Model accuracy</button>
+    <button id="btnTeacher" title="Teacher controls">Teacher</button>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="panel left">
+    <section>
+      <label class="lbl">Experiment</label>
+      <select id="experiment"></select>
+      <p id="intro" class="intro"></p>
+    </section>
+    <section>
+      <label class="lbl">View</label>
+      <div class="seg" id="viewSeg"><button data-view="molecule">Molecules</button><button data-view="spring">Spring lab (diatomics)</button></div>
+    </section>
+
+    <!-- molecule view -->
+    <section data-view-only="molecule">
+      <label class="lbl">Molecule</label>
+      <select id="molecule"></select>
+      <div id="countBox" class="countbox"></div>
+    </section>
+    <section data-view-only="molecule">
+      <label class="lbl">Isotopes</label>
+      <div id="isoQuick"></div>
+      <div id="isoAtoms" data-min="research"></div>
+      <p class="hint" id="isoHint"></p>
+    </section>
+    <section data-view-only="molecule">
+      <label class="lbl">Motion</label>
+      <div class="row"><span>Speed</span><input type="range" id="speed" min="0.1" max="3" step="0.05" value="1"><b id="speedVal"></b></div>
+      <div class="row"><span>Amplitude</span><input type="range" id="amp" min="0.05" max="0.4" step="0.01" value="0.2"><b id="ampVal"></b></div>
+      <p class="hint">Real vibrations are about 0.01 Å and repeat 10¹³ to 10¹⁴ times per second. The motion here is enlarged and slowed so you can see it.</p>
+    </section>
+    <section data-view-only="molecule">
+      <label class="lbl">Show</label>
+      <label class="chk"><input type="checkbox" id="optArrows" checked> Displacement arrows</label>
+      <label class="chk"><input type="checkbox" id="optDipole" checked> Dipole arrow (points to the δ− end)</label>
+      <label class="chk"><input type="checkbox" id="optCharges"> Partial charges (blue δ+, red δ−)</label>
+      <label class="chk"><input type="checkbox" id="optLabels" checked> Atom labels</label>
+      <label class="chk"><input type="checkbox" id="optSpace"> Space-filling atoms</label>
+    </section>
+    <section data-view-only="molecule" data-min="investigate">
+      <label class="lbl">Spectrum</label>
+      <div class="seg" id="specSeg"><button data-spec="T">% Transmittance</button><button data-spec="A">Absorbance</button></div>
+      <label class="chk"><input type="checkbox" id="optEarth"> Earth's outgoing infrared glow (288 K) and the atmospheric window</label>
+      <label class="chk"><input type="checkbox" id="optMeasTicks" checked> Measured band positions (▲)</label>
+      <div class="row" data-min="research"><span>Band width</span><input type="range" id="width" min="4" max="80" step="1" value="24"><b id="widthVal"></b></div>
+    </section>
+    <section data-view-only="molecule" data-min="research">
+      <label class="lbl">Force field (edit to experiment)</label>
+      <div id="fcEdit"></div>
+      <button id="fcReset" class="small">Reset to fitted values</button>
+      <p class="hint">Fitted values reproduce the measured fundamentals of the normal molecule. Change one and every mode, isotope result and spectrum recomputes. Greyed constants were held fixed in the fit.</p>
+    </section>
+
+    <!-- spring lab view -->
+    <section data-view-only="spring">
+      <label class="lbl">Real molecule</label>
+      <select id="springPreset"></select>
+      <p class="hint" id="springNote"></p>
+    </section>
+    <section data-view-only="spring">
+      <label class="lbl">Build your own spring</label>
+      <div class="row"><span>Atom 1</span><select id="springA1"></select><b id="springM1"></b></div>
+      <div class="row"><span>Atom 2</span><select id="springA2"></select><b id="springM2"></b></div>
+      <div class="row"><span>Bond k</span><input type="range" id="springK" min="50" max="2400" step="1"><b id="springKVal"></b></div>
+      <div class="row" data-min="research"><span>Mass 1</span><input type="range" id="springMass1" min="1" max="130" step="0.01"><b id="springMass1Val"></b></div>
+      <div class="row" data-min="research"><span>Mass 2</span><input type="range" id="springMass2" min="1" max="130" step="0.01"><b id="springMass2Val"></b></div>
+      <label class="chk" data-min="research"><input type="checkbox" id="springAnh"> Real bonds are not perfect springs: add anharmonicity (Morse correction)</label>
+      <div id="springOut"></div>
+    </section>
+  </aside>
+
+  <section class="stage">
+    <div class="toolbar">
+      <button id="play" class="primary">❚❚ Pause</button>
+      <button id="thermal" data-view-only="molecule" title="Every mode at once, the way molecules really move">All modes at once</button>
+      <button id="partner" data-view-only="molecule" class="hidden">Show partner</button>
+      <button id="resetView" class="small">↺ Reset view</button>
+      <span class="sp"></span>
+      <span id="reading" class="readout"></span>
+    </div>
+    <div id="cards" class="cards" data-view-only="molecule"></div>
+    <div class="canvaswrap"><canvas id="rig"></canvas></div>
+    <div class="specwrap"><canvas id="spec"></canvas></div>
+    <p class="foot">Frequencies are calculated from a valence force field and the atoms' masses. Model values are labeled "Model"; values from published spectra are labeled "Measured" with their source. Drag the molecule to rotate it, scroll to zoom, click a peak to play its vibration. <a href="#" id="howLink">How it works</a></p>
+  </section>
+
+  <aside class="panel right">
+    <div class="tabs"><button data-tab="zoom" class="on">Close-up</button><button data-tab="dipole">Dipole</button><button data-tab="why">Why?</button><button data-tab="data">Data</button></div>
+    <div class="tab" id="tab-zoom">
+      <canvas id="bubble" class="tabcv" width="680" height="440"></canvas>
+      <div class="row"><span>IR light</span><input type="range" id="light" min="200" max="4000" step="1" value="1595"><b id="lightVal"></b></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><button id="scan" class="small">Scan the light 4000 → 200 cm⁻¹</button><button id="toMode" class="small">Tune to selected mode</button><button id="clearScan" class="small">Clear</button></div>
+      <canvas id="scanCv" class="tabcv" width="680" height="220" style="margin-top:8px"></canvas>
+      <div id="zoomStats"></div>
+    </div>
+    <div class="tab hidden" id="tab-dipole">
+      <canvas id="dipCv" class="tabcv" width="680" height="380"></canvas>
+      <div id="dipStats"></div>
+    </div>
+    <div class="tab hidden" id="tab-why"><div id="why" class="why"></div></div>
+    <div class="tab hidden" id="tab-data"><div id="dataT"></div><button id="csv" class="small" style="margin-top:8px">Download CSV</button></div>
+  </aside>
+</main>
+<p class="legal">Made with Claude. Code: PolyForm Noncommercial 1.0.0. Text and data compilation: CC BY-NC-SA 4.0. Free for teaching; not for sale.</p>
+
+<div id="modal" class="modal hidden"><div class="box"><button class="x" id="modalX">×</button><div id="modalBody"></div></div></div>
+
+<script>
+/* Chem Lab Playground - molecular vibrations: normal-mode model.
+ * A valence force field (stretch, bend, linear-bend and out-of-plane force constants plus a few
+ * interaction constants) is turned into a Cartesian force-constant matrix, F_cart = B^T F B, where
+ * B holds the derivatives of each internal coordinate with respect to the atom positions (Wilson's
+ * GF method in Cartesian form). F_cart is mass weighted and diagonalized with a Jacobi eigen solver.
+ * Eigenvalues give the vibrational wavenumbers, eigenvectors give the mode shapes. Because the
+ * force constants do not depend on the masses, isotope swaps simply recompute with new masses.
+ * IR intensity: fixed partial charges q_i give dmu/dQ = sum q_i * dx_i/dQ, A = 42.255 |dmu/dQ|^2
+ * km/mol (dmu/dQ in D / (A amu^1/2)). Fixed charges reproduce the selection rules exactly but the
+ * peak heights are only qualitative (real molecules also move charge as bonds stretch).
+ * Code: PolyForm Noncommercial 1.0.0. Made with Claude.
+ */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  const V = CLP.VIB = CLP.VIB || {};
+
+  // Isotope masses (u), IUPAC / AME2016 atomic masses.
+  V.ISO = {
+    H: [['1H', 1.007825], ['2H (D)', 2.014102], ['3H (T)', 3.016049]],
+    C: [['12C', 12.0], ['13C', 13.003355], ['14C', 14.003242]],
+    N: [['14N', 14.003074], ['15N', 15.000109]],
+    O: [['16O', 15.994915], ['17O', 16.999132], ['18O', 17.999160]],
+    F: [['19F', 18.998403]],
+    S: [['32S', 31.972071], ['34S', 33.967867]],
+    Cl: [['35Cl', 34.968853], ['37Cl', 36.965903]],
+    Br: [['79Br', 78.918338], ['81Br', 80.916291]],
+    I: [['127I', 126.904473]],
+    Li: [['7Li', 7.016003]], Na: [['23Na', 22.989770]]
+  };
+  V.mass = (el, iso) => (V.ISO[el][iso || 0] || V.ISO[el][0])[1];
+  V.CM = 1302.7915; // wavenumber (cm-1) for an eigenvalue of 1 mdyn A^-1 amu^-1
+  V.DEBYE = 4.80320; // D per e*A
+  V.KMMOL = 42.2547; // km/mol per (D A^-1 amu^-1/2)^2
+
+  // ---------- small vector helpers ----------
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const norm = (a) => Math.hypot(a[0], a[1], a[2]);
+  const unit = (a) => { const n = norm(a); return [a[0] / n, a[1] / n, a[2] / n]; };
+  V.vec = { sub, add, dot, cross, norm, unit };
+
+  // ---------- internal coordinates (value as a function of all positions) ----------
+  // c = {t:'s', a:[i,j]} stretch | {t:'b', a:[i,j,k]} bend at j | {t:'l', a:[i,j,k], ax:[x,y,z]} linear bend component
+  // {t:'o', a:[i,j,k,l]} out-of-plane: angle of bond j-i from the plane k-j-l
+  V.icValue = function (c, X) {
+    const p = (n) => X[c.a[n]];
+    if (c.t === 's') return norm(sub(p(0), p(1)));
+    if (c.t === 'b') { const e1 = unit(sub(p(0), p(1))), e2 = unit(sub(p(2), p(1))); return Math.acos(Math.max(-1, Math.min(1, dot(e1, e2)))); }
+    if (c.t === 'l') { const e1 = unit(sub(p(0), p(1))), e2 = unit(sub(p(2), p(1))); return dot(c.ax, add(e1, e2)); }
+    if (c.t === 'o') { const e = unit(sub(p(0), p(1))); const n = unit(cross(sub(p(2), p(1)), sub(p(3), p(1)))); return Math.asin(Math.max(-1, Math.min(1, dot(n, e)))); }
+    throw new Error('unknown coordinate ' + c.t);
+  };
+  // B matrix (nIC x 3N) by central differences; exact enough (h^2 error) and works for every coordinate type.
+  V.bMatrix = function (ics, X) {
+    const N = X.length, h = 1e-5, B = [];
+    for (const c of ics) {
+      const row = new Array(3 * N).fill(0);
+      for (const ai of new Set(c.a)) for (let d = 0; d < 3; d++) {
+        const Xp = X.map((v) => v.slice()), Xm = X.map((v) => v.slice());
+        Xp[ai][d] += h; Xm[ai][d] -= h;
+        row[3 * ai + d] = (V.icValue(c, Xp) - V.icValue(c, Xm)) / (2 * h);
+      }
+      B.push(row);
+    }
+    return B;
+  };
+
+  // ---------- Jacobi eigen solver for a symmetric matrix ----------
+  V.jacobi = function (A0) {
+    const n = A0.length, A = A0.map((r) => r.slice()), E = [];
+    for (let i = 0; i < n; i++) { E.push(new Array(n).fill(0)); E[i][i] = 1; }
+    for (let sweep = 0; sweep < 100; sweep++) {
+      let off = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) off += A[i][j] * A[i][j];
+      if (off < 1e-22) break;
+      for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) {
+        if (Math.abs(A[p][q]) < 1e-300) continue;
+        const th = (A[q][q] - A[p][p]) / (2 * A[p][q]);
+        const t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1));
+        const c = 1 / Math.sqrt(t * t + 1), s = t * c;
+        for (let k = 0; k < n; k++) { const akp = A[k][p], akq = A[k][q]; A[k][p] = c * akp - s * akq; A[k][q] = s * akp + c * akq; }
+        for (let k = 0; k < n; k++) { const apk = A[p][k], aqk = A[q][k]; A[p][k] = c * apk - s * aqk; A[q][k] = s * apk + c * aqk; }
+        for (let k = 0; k < n; k++) { const ekp = E[k][p], ekq = E[k][q]; E[k][p] = c * ekp - s * ekq; E[k][q] = s * ekp + c * ekq; }
+      }
+    }
+    const vals = A.map((r, i) => r[i]);
+    const vecs = vals.map((_, j) => E.map((r) => r[j]));
+    return { vals, vecs };
+  };
+
+  // ---------- geometry helpers ----------
+  V.centered = function (X, m) {
+    const M = m.reduce((a, b) => a + b, 0); const c = [0, 0, 0];
+    X.forEach((x, i) => { for (let d = 0; d < 3; d++) c[d] += m[i] * x[d] / M; });
+    return X.map((x) => sub(x, c));
+  };
+
+  // Internal force-constant matrix from a parameter list. Each parameter adds its value to the listed
+  // (i,j) coordinate pairs (symmetric).
+  V.fMatrix = function (mol, fc) {
+    const n = mol.ics.length, F = []; for (let i = 0; i < n; i++) F.push(new Array(n).fill(0));
+    mol.params.forEach((p, pi) => {
+      const v = fc[pi];
+      for (const [i, j] of p.terms) { F[i][j] += v; if (i !== j) F[j][i] += v; }
+    });
+    return F;
+  };
+
+  // ---------- normal-mode analysis ----------
+  // mol: {atoms:[{el,x,y,z}], ics, params, linear, charges}; masses: array (u); fc: parameter values
+  V.analyze = function (mol, masses, fc) {
+    const N = mol.atoms.length;
+    const X = V.centered(mol.atoms.map((a) => [a.x, a.y, a.z]), masses);
+    const B = V.bMatrix(mol.ics, X);
+    const F = V.fMatrix(mol, fc);
+    const nI = mol.ics.length, n3 = 3 * N;
+    // FB = F * B (nI x 3N); Fc = B^T F B (3N x 3N)
+    const FB = F.map((row) => { const r = new Array(n3).fill(0); for (let k = 0; k < nI; k++) if (row[k]) for (let c = 0; c < n3; c++) r[c] += row[k] * B[k][c]; return r; });
+    const H = []; for (let a = 0; a < n3; a++) { H.push(new Array(n3).fill(0)); }
+    for (let a = 0; a < n3; a++) for (let b = a; b < n3; b++) {
+      let s = 0; for (let k = 0; k < nI; k++) s += B[k][a] * FB[k][b];
+      const w = s / Math.sqrt(masses[Math.floor(a / 3)] * masses[Math.floor(b / 3)]);
+      H[a][b] = w; H[b][a] = w;
+    }
+    const { vals, vecs } = V.jacobi(H);
+    const nVib = mol.atoms.length === 2 ? 1 : 3 * N - (mol.linear ? 5 : 6);
+    const order = vals.map((v, i) => i).sort((i, j) => vals[j] - vals[i]).slice(0, nVib);
+    const q = V.charges(mol);
+    const modes = order.map((idx) => {
+      const lam = vals[idx], e = vecs[idx];
+      const nu = Math.sign(lam) * V.CM * Math.sqrt(Math.abs(lam));
+      // Cartesian displacement per unit normal coordinate: L = M^-1/2 e (A amu^-1/2)
+      const L = []; for (let i = 0; i < N; i++) L.push([0, 1, 2].map((d) => e[3 * i + d] / Math.sqrt(masses[i])));
+      const dmu = [0, 0, 0]; L.forEach((l, i) => { for (let d = 0; d < 3; d++) dmu[d] += q[i] * l[d] * V.DEBYE; });
+      const I = V.KMMOL * dot(dmu, dmu);
+      // internal-coordinate displacement and potential energy distribution (diagonal terms)
+      const dq = B.map((row) => row.reduce((s, b, c) => s + b * L[Math.floor(c / 3)][c % 3], 0));
+      const pe = dq.map((v, k) => F[k][k] * v * v); const pet = pe.reduce((a, b) => a + b, 0) || 1;
+      const ped = pe.map((v) => v / pet);
+      return { nu, lam, L, dmu, I, dq, ped };
+    });
+    return { X, masses, modes, charges: q, mu: V.dipole(X, q) };
+  };
+
+  V.dipole = (X, q) => { const m = [0, 0, 0]; X.forEach((x, i) => { for (let d = 0; d < 3; d++) m[d] += q[i] * x[d] * V.DEBYE; }); return m; };
+
+  // Partial charges: a relative pattern, scaled to reproduce the measured dipole moment when one is given
+  V.charges = function (mol) {
+    if (mol._q) return mol._q;
+    const pat = mol.atoms.map((a) => a.q || 0);
+    let q = pat.slice();
+    if (mol.dipole && mol.dipole.D > 0) {
+      const X = mol.atoms.map((a) => [a.x, a.y, a.z]);
+      const mu = norm(V.dipole(X, pat));
+      if (mu > 1e-9) q = pat.map((v) => v * mol.dipole.D / mu);
+    }
+    mol._q = q; return q;
+  };
+
+  // ---------- mode assignment ----------
+  // Reference: the parent isotopologue with default force constants, matched to the measured list in
+  // descending order (verified by the validation script). Any other state is assigned by the overlap of
+  // its internal-coordinate displacements with the reference modes, so labels follow the motion.
+  V.reference = function (mol) {
+    if (mol._ref) return mol._ref;
+    const masses = mol.atoms.map((a) => V.mass(a.el, 0));
+    const R = V.analyze(mol, masses, mol.params.map((p) => p.value));
+    const sets = []; // expanded measured list, descending
+    mol.modes.forEach((m, mi) => { for (let k = 0; k < (m.deg || 1); k++) sets.push(mi); });
+    const order = sets.map((s, i) => i).sort((a, b) => mol.modes[sets[b]].nu - mol.modes[sets[a]].nu);
+    const assign = new Array(R.modes.length);
+    order.forEach((oi, rank) => { assign[rank] = sets[oi]; });
+    mol._ref = { R, assign, vecs: R.modes.map((m) => { const n = Math.hypot(...m.dq) || 1; return m.dq.map((v) => v / n); }) };
+    return mol._ref;
+  };
+  V.assign = function (mol, R) {
+    const ref = V.reference(mol);
+    const nSet = mol.modes.length, cap = mol.modes.map((m) => m.deg || 1);
+    const cand = [];
+    R.modes.forEach((m, i) => {
+      const n = Math.hypot(...m.dq) || 1; const v = m.dq.map((x) => x / n);
+      const ov = new Array(nSet).fill(0);
+      ref.vecs.forEach((rv, j) => { const d = rv.reduce((s, x, k) => s + x * v[k], 0); ov[ref.assign[j]] += d * d; });
+      ov.forEach((o, s) => cand.push([o, i, s]));
+    });
+    cand.sort((a, b) => b[0] - a[0]);
+    const out = new Array(R.modes.length).fill(-1);
+    for (const [, i, s] of cand) { if (out[i] >= 0 || cap[s] <= 0) continue; out[i] = s; cap[s]--; }
+    return out;
+  };
+
+  // Full computation for the app: returns grouped modes (degenerate pairs merged)
+  V.compute = function (mol, isoIdx, fc) {
+    const masses = mol.atoms.map((a, i) => V.mass(a.el, isoIdx ? isoIdx[i] : 0));
+    fc = fc || mol.params.map((p) => p.value);
+    const R = V.analyze(mol, masses, fc);
+    const asg = V.assign(mol, R);
+    // group computed modes: same measured set and close frequency (degenerate)
+    const groups = [];
+    R.modes.forEach((m, i) => {
+      const g = groups.find((g) => g.set === asg[i] && Math.abs(g.nu - m.nu) < 0.5);
+      if (g) { g.members.push(i); g.I += m.I; }
+      else groups.push({ set: asg[i], nu: m.nu, members: [i], I: m.I });
+    });
+    groups.forEach((g) => { g.deg = g.members.length; g.ref = mol.modes[g.set]; g.active = g.I > 1e-3; });
+    groups.sort((a, b) => b.nu - a.nu);
+    return { R, groups, masses, fc };
+  };
+
+  // Diatomic oscillator (spring lab)
+  V.hooke = (k_Nm, m1, m2) => { const mu = m1 * m2 / (m1 + m2); return Math.sqrt(k_Nm / 100 / mu) * V.CM; };
+  V.kFromNu = (nu, m1, m2) => { const mu = m1 * m2 / (m1 + m2); return Math.pow(nu / V.CM, 2) * mu * 100; };
+
+  // ---------- least-squares fit of force constants to measured fundamentals (used by tools/vibrations/fit.js) ----------
+  V.fit = function (mol, opt) {
+    opt = opt || {};
+    const masses = mol.atoms.map((a) => V.mass(a.el, 0));
+    const fi = mol.params.map((p, i) => p.fit === false ? -1 : i).filter((i) => i >= 0);
+    let fc = mol.params.map((p) => p.value);
+    const target = []; mol.modes.forEach((m) => { for (let k = 0; k < (m.deg || 1); k++) target.push(m.nu); });
+    target.sort((a, b) => b - a);
+    const resid = (f) => {
+      const R = V.analyze(mol, masses, f);
+      const r = R.modes.map((m, i) => m.nu / target[i] - 1);
+      fi.forEach((i) => r.push(0.002 * (f[i] - mol.params[i].value) / (Math.abs(mol.params[i].value) + 0.1)));
+      return r;
+    };
+    let lambda = 1e-3, r = resid(fc), cost = r.reduce((s, x) => s + x * x, 0);
+    for (let it = 0; it < 200; it++) {
+      const J = fi.map((i) => { const h = 1e-5 * (Math.abs(fc[i]) + 0.01); const f2 = fc.slice(); f2[i] += h; const r2 = resid(f2); return r2.map((x, k) => (x - r[k]) / h); });
+      const n = fi.length;
+      const A = []; const g = new Array(n).fill(0);
+      for (let a = 0; a < n; a++) { A.push(new Array(n).fill(0)); for (let b = 0; b < n; b++) for (let k = 0; k < r.length; k++) A[a][b] += J[a][k] * J[b][k]; for (let k = 0; k < r.length; k++) g[a] += J[a][k] * r[k]; }
+      let improved = false;
+      for (let tries = 0; tries < 12; tries++) {
+        const M = A.map((row, a) => row.map((v, b) => v + (a === b ? lambda * (A[a][a] + 1e-12) : 0)));
+        const step = solve(M, g.map((x) => -x));
+        const f2 = fc.slice(); fi.forEach((i, a) => { f2[i] += step[a]; });
+        const r2 = resid(f2), c2 = r2.reduce((s, x) => s + x * x, 0);
+        if (c2 < cost) { fc = f2; r = r2; const dc = cost - c2; cost = c2; lambda = Math.max(1e-9, lambda / 4); improved = dc > 1e-16; break; }
+        lambda *= 8;
+      }
+      if (!improved) break;
+    }
+    return fc;
+  };
+  function solve(A, b) {
+    const n = b.length, M = A.map((r, i) => r.concat([b[i]]));
+    for (let c = 0; c < n; c++) {
+      let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      [M[c], M[p]] = [M[p], M[c]];
+      if (Math.abs(M[c][c]) < 1e-300) continue;
+      for (let r = 0; r < n; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; }
+    }
+    return M.map((r, i) => r[n] / (r[i] || 1));
+  }
+
+  if (typeof module !== 'undefined') module.exports = CLP;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* Chem Lab Playground - molecular vibrations: molecule library.
+ * Geometries: experimental equilibrium (re) or ground-state structures as listed in the NIST CCCBDB
+ * (cccbdb.nist.gov, experimental geometry section) and Herzberg, Electronic Spectra of Polyatomic Molecules (1966).
+ * Measured fundamentals: Shimanouchi, Tables of Molecular Vibrational Frequencies, Consolidated Vol. I,
+ * NSRDS-NBS 39 (1972), as served by the NIST Chemistry WebBook; diatomics from Huber & Herzberg,
+ * Constants of Diatomic Molecules (1979). Dipole moments: CRC Handbook of Chemistry and Physics.
+ * Force constants: valence force field, fitted in tools/vibrations/fit.js to the measured fundamentals of the
+ * normal isotopologue (the classic Wilson GF method). Isotopologue frequencies are NOT used in the fit,
+ * so they test the model. Fitted values are written into FITTED below by tools/vibrations/fit.js.
+ * Code: PolyForm Noncommercial 1.0.0. Made with Claude.
+ */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  const V = CLP.VIB = CLP.VIB || {};
+  const D2R = Math.PI / 180;
+  const SH = 'Shimanouchi 1972 (NIST WebBook)';
+  const HH = 'Huber & Herzberg 1979';
+
+  // ----- coordinate and parameter builders -----
+  const S = (i, j, lbl) => ({ t: 's', a: [i, j], lbl });
+  const Bd = (i, j, k, lbl) => ({ t: 'b', a: [i, j, k], lbl });
+  const Lb = (i, j, k, ax, lbl) => ({ t: 'l', a: [i, j, k], ax, lbl });
+  const O = (i, j, k, l, lbl) => ({ t: 'o', a: [i, j, k, l], lbl });
+  const P = (id, label, unit, value, terms, fit) => ({ id, label, unit, value, terms, fit: fit !== false });
+  const diag = (...ix) => ix.map((i) => [i, i]);
+  const pairs = (ix) => { const o = []; for (let a = 0; a < ix.length; a++) for (let b = a + 1; b < ix.length; b++) o.push([ix[a], ix[b]]); return o; };
+  const ST = 'mdyn/Å', BE = 'mdyn·Å/rad²', SB = 'mdyn/rad';
+  const atom = (el, x, y, z, q) => ({ el, x, y, z, q: q || 0 });
+
+  function diatomic(e1, e2, r, k0, q) {
+    return { atoms: [atom(e1, -r / 2, 0, 0, q || 0), atom(e2, r / 2, 0, 0, -(q || 0))], linear: true,
+      ics: [S(0, 1, e1 + '–' + e2 + ' stretch')], params: [P('k', 'Bond stretch k', ST, k0, diag(0))] };
+  }
+  function bentXY2(X, Y, r, th, g, qX) {
+    const s = Math.sin(th * D2R / 2) * r, c = Math.cos(th * D2R / 2) * r;
+    const b = X + '–' + Y;
+    return { atoms: [atom(X, 0, 0, 0, qX), atom(Y, -s, c, 0, -qX / 2), atom(Y, s, c, 0, -qX / 2)], linear: false,
+      ics: [S(0, 1, b + ' stretch'), S(0, 2, b + ' stretch'), Bd(1, 0, 2, Y + '–' + X + '–' + Y + ' bend')],
+      params: [P('fr', b + ' stretch', ST, g[0], diag(0, 1)), P('frr', 'stretch–stretch interaction', ST, g[1], [[0, 1]]),
+        P('fa', 'angle bend', BE, g[2], diag(2)), P('fra', 'stretch–bend interaction', SB, g[3], [[0, 2], [1, 2]], false)] };
+  }
+  function linYXY(X, Y, r, g, qX) {
+    const b = X + '–' + Y;
+    return { atoms: [atom(Y, -r, 0, 0, -qX / 2), atom(X, 0, 0, 0, qX), atom(Y, r, 0, 0, -qX / 2)], linear: true,
+      ics: [S(1, 0, b + ' stretch'), S(1, 2, b + ' stretch'), Lb(0, 1, 2, [0, 1, 0], 'bend (in plane)'), Lb(0, 1, 2, [0, 0, 1], 'bend (out of plane)')],
+      params: [P('fr', b + ' stretch', ST, g[0], diag(0, 1)), P('frr', 'stretch–stretch interaction', ST, g[1], [[0, 1]]), P('fb', 'linear bend', BE, g[2], diag(2, 3))] };
+  }
+  function linABC(A, Bc, C, r1, r2, g, q) {
+    return { atoms: [atom(A, -r1, 0, 0, q[0]), atom(Bc, 0, 0, 0, q[1]), atom(C, r2, 0, 0, q[2])], linear: true,
+      ics: [S(1, 0, Bc + '–' + A + ' stretch'), S(1, 2, Bc + '–' + C + ' stretch'), Lb(0, 1, 2, [0, 1, 0], 'bend (in plane)'), Lb(0, 1, 2, [0, 0, 1], 'bend (out of plane)')],
+      params: [P('f1', A + '–' + Bc + ' stretch', ST, g[0], diag(0)), P('f2', Bc + '–' + C + ' stretch', ST, g[1], diag(1)),
+        P('f12', 'stretch–stretch interaction', ST, g[2], [[0, 1]], false), P('fb', 'linear bend', BE, g[3], diag(2, 3))] };
+  }
+  // pyramidal XY3 (and the XY3 part of CH3Cl): bond angle alpha, apex along +z
+  function pyrPos(r, alpha) {
+    const sb = 2 / Math.sqrt(3) * Math.sin(alpha * D2R / 2), beta = Math.asin(Math.min(1, sb));
+    return [0, 1, 2].map((k) => { const ph = k * 2 * Math.PI / 3; return [r * Math.sin(beta) * Math.cos(ph), r * Math.sin(beta) * Math.sin(ph), -r * Math.cos(beta)]; });
+  }
+  function pyrXY3(X, Y, r, alpha, g, qX) {
+    const H = pyrPos(r, alpha); const b = X + '–' + Y;
+    const atoms = [atom(X, 0, 0, 0, qX)].concat(H.map((p) => atom(Y, p[0], p[1], p[2], -qX / 3)));
+    const ics = [S(0, 1, b + ' stretch'), S(0, 2, b + ' stretch'), S(0, 3, b + ' stretch'), Bd(1, 0, 2, Y + X + Y + ' bend'), Bd(2, 0, 3, Y + X + Y + ' bend'), Bd(3, 0, 1, Y + X + Y + ' bend')];
+    return { atoms, linear: false, ics, params: [P('fr', b + ' stretch', ST, g[0], diag(0, 1, 2)), P('frr', 'stretch–stretch interaction', ST, g[1], pairs([0, 1, 2])),
+      P('fa', 'angle bend', BE, g[2], diag(3, 4, 5)), P('faa', 'bend–bend interaction', BE, g[3], pairs([3, 4, 5]))] };
+  }
+  function tetXY4(X, Y, r, g, qX) {
+    const s = r / Math.sqrt(3); const v = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]];
+    const atoms = [atom(X, 0, 0, 0, qX)].concat(v.map((p) => atom(Y, p[0] * s, p[1] * s, p[2] * s, -qX / 4)));
+    const b = X + '–' + Y; const ics = [S(0, 1, b + ' stretch'), S(0, 2, b + ' stretch'), S(0, 3, b + ' stretch'), S(0, 4, b + ' stretch')];
+    const ang = []; for (let i = 1; i <= 4; i++) for (let j = i + 1; j <= 4; j++) { ang.push([i, j]); ics.push(Bd(i, 0, j, Y + X + Y + ' bend')); }
+    const adj = [], opp = [];
+    for (let a = 0; a < 6; a++) for (let c = a + 1; c < 6; c++) { const sh = ang[a].filter((x) => ang[c].includes(x)).length; (sh ? adj : opp).push([4 + a, 4 + c]); }
+    const sbt = []; for (let k = 0; k < 4; k++) ang.forEach((an, a) => { if (an.includes(k + 1)) sbt.push([k, 4 + a]); });
+    return { atoms, linear: false, ics, params: [P('fr', b + ' stretch', ST, g[0], diag(0, 1, 2, 3)), P('frr', 'stretch–stretch interaction', ST, g[1], pairs([0, 1, 2, 3])),
+      P('fa', 'angle bend', BE, g[2], diag(4, 5, 6, 7, 8, 9)), P('faa', 'bend–bend interaction (shared bond)', BE, g[3], adj),
+      P('faa2', 'bend–bend interaction (opposite angles)', BE, 0, opp), P('fra', 'stretch–bend interaction', SB, 0, sbt)] };
+  }
+
+  // ----- the library -----
+  const L = [];
+  const add = (o) => { L.push(o); return o; };
+  const M = (sym, type, nu, deg, src, extra) => Object.assign({ sym, type, nu, deg: deg || 1, src: src || SH }, extra || {});
+
+  // Diatomics. Fundamentals nu0 from Huber & Herzberg; N2 and O2 from Raman (they have no IR band).
+  add(Object.assign(diatomic('N', 'N', 1.0977, 22.4), { id: 'N2', name: 'Nitrogen', f: 'N₂', cat: 'Diatomic', geoSrc: 'CCCBDB / Huber & Herzberg re',
+    modes: [M('σg⁺', 'N≡N stretch', 2330, 1, HH + ' (Raman)')], note: 'Makes up 78% of the air but absorbs no infrared: stretching two identical atoms never creates a dipole.' }));
+  add(Object.assign(diatomic('O', 'O', 1.2075, 11.4), { id: 'O2', name: 'Oxygen', f: 'O₂', cat: 'Diatomic', geoSrc: 'CCCBDB / Huber & Herzberg re',
+    modes: [M('σg⁺', 'O=O stretch', 1556, 1, HH + ' (Raman)')], note: 'A double bond: softer than N₂ and IR inactive for the same reason.' }));
+  add(Object.assign(diatomic('H', 'Cl', 1.2746, 4.8, 0.18), { id: 'HCl', name: 'Hydrogen chloride', f: 'HCl', cat: 'Diatomic', dipole: { D: 1.109 }, geoSrc: 'CCCBDB re',
+    modes: [M('σ⁺', 'H–Cl stretch', 2886, 1, HH)], note: 'The classic physical chemistry IR lab molecule. Try the H→D swap: DCl is measured at 2091 cm⁻¹.' }));
+  add(Object.assign(diatomic('C', 'O', 1.1283, 18.6, 0.3), { id: 'CO', name: 'Carbon monoxide', f: 'CO', cat: 'Diatomic', geoSrc: 'CCCBDB re',
+    chargeNote: 'CO has a tiny permanent dipole (0.11 D) but a large dipole change when it stretches, so its charges are set for that change, not the dipole.',
+    modes: [M('σ⁺', 'C≡O stretch', 2143, 1, HH)], note: 'Polar enough to absorb strongly; used to probe metal surfaces and in car exhaust monitors.' }));
+  add(Object.assign(diatomic('H', 'F', 0.9168, 8.8, 0.4), { id: 'HF', name: 'Hydrogen fluoride', f: 'HF', cat: 'Diatomic', dipole: { D: 1.827 }, geoSrc: 'CCCBDB re',
+    modes: [M('σ⁺', 'H–F stretch', 3961, 1, HH)], note: 'Light H and a strong bond give the highest stretch in the library after H₂.' }));
+  add(Object.assign(diatomic('Cl', 'Cl', 1.9879, 3.2), { id: 'Cl2', name: 'Chlorine', f: 'Cl₂', cat: 'Diatomic', geoSrc: 'CCCBDB re',
+    modes: [M('σg⁺', 'Cl–Cl stretch', 554, 1, HH + ' (Raman)')], note: 'Heavy atoms and a single bond: a slow, low-frequency vibration.' }));
+
+  // Triatomics
+  add(Object.assign(bentXY2('O', 'H', 0.9575, 104.51, [8.0, -0.1, 0.7, 0.25], -0.8), { id: 'H2O', name: 'Water', f: 'H₂O', cat: 'Bent triatomic', dipole: { D: 1.855 }, geoSrc: 'CCCBDB re (r 0.9575 Å, 104.51°)',
+    modes: [M('a₁', 'symmetric stretch', 3657), M('a₁', 'bend (scissor)', 1595), M('b₁', 'asymmetric stretch', 3756)],
+    note: 'All three vibrations change the dipole, so water vapor absorbs across the infrared. It is the largest natural greenhouse gas.' }));
+  add(Object.assign(bentXY2('S', 'H', 1.3356, 92.11, [4.1, 0, 0.42, 0], -0.4), { id: 'H2S', name: 'Hydrogen sulfide', f: 'H₂S', cat: 'Bent triatomic', dipole: { D: 0.97 }, geoSrc: 'CCCBDB re',
+    modes: [M('a₁', 'symmetric stretch', 2615), M('a₁', 'bend (scissor)', 1183), M('b₁', 'asymmetric stretch', 2626)],
+    note: 'Same shape as water but S is heavier and the S–H bond is weaker, so every mode is lower.' }));
+  add(Object.assign(bentXY2('S', 'O', 1.4308, 119.33, [10.0, 0.0, 0.8, 0], 1.0), { id: 'SO2', name: 'Sulfur dioxide', f: 'SO₂', cat: 'Bent triatomic', dipole: { D: 1.633 }, geoSrc: 'CCCBDB re',
+    modes: [M('a₁', 'symmetric stretch', 1151), M('a₁', 'bend (scissor)', 518), M('b₁', 'asymmetric stretch', 1362)],
+    note: 'Bent, so even the symmetric stretch changes the dipole. Compare with linear CO₂.' }));
+  add(Object.assign(bentXY2('O', 'O', 1.2716, 116.78, [5.7, 1.5, 1.3, 0], 0.4), { id: 'O3', fitAlso: ['fra'], name: 'Ozone', f: 'O₃', cat: 'Bent triatomic', dipole: { D: 0.53 }, geoSrc: 'CCCBDB re',
+    modes: [M('a₁', 'symmetric stretch', 1103), M('a₁', 'bend (scissor)', 701), M('b₁', 'asymmetric stretch', 1042)],
+    note: 'Three identical atoms, yet a dipole: the central O carries a partial positive charge. The 1042 cm⁻¹ band sits in the atmospheric window.' }));
+  add(Object.assign(linYXY('C', 'O', 1.1600, [16.0, 1.3, 0.57], 0.7), { id: 'CO2', name: 'Carbon dioxide', f: 'CO₂', cat: 'Linear triatomic', geoSrc: 'CCCBDB re (1.1600 Å)',
+    chargeNote: 'CO₂ has no net dipole; the charges (C +0.70, O −0.35) are an electronegativity estimate.',
+    modes: [M('σg⁺', 'symmetric stretch', 1333, 1, SH, { fermi: 'Fermi resonance with 2ν₂: Raman shows 1388 and 1285 cm⁻¹; 1333 is the unperturbed value.' }), M('πu', 'bend', 667, 2), M('σu⁺', 'asymmetric stretch', 2349)],
+    note: 'Symmetric stretch: the two C=O dipoles cancel at every instant, so no IR. The bend and asymmetric stretch do absorb, and the 667 cm⁻¹ bend sits right where Earth glows brightest.' }));
+  add(Object.assign(linYXY('C', 'S', 1.5526, [7.5, 0.6, 0.23], 0.2), { id: 'CS2', name: 'Carbon disulfide', f: 'CS₂', cat: 'Linear triatomic', geoSrc: 'CCCBDB re',
+    chargeNote: 'No net dipole; charges are an electronegativity estimate.',
+    modes: [M('σg⁺', 'symmetric stretch', 658), M('πu', 'bend', 397, 2), M('σu⁺', 'asymmetric stretch', 1535)],
+    note: 'Same shape as CO₂ with heavier S atoms and weaker bonds.' }));
+  add(Object.assign(linABC('O', 'C', 'S', 1.1578, 1.5601, [15.0, 8.0, 0, 0.38], [-0.4, 0.55, -0.15]), { id: 'OCS', name: 'Carbonyl sulfide', f: 'OCS', cat: 'Linear triatomic', dipole: { D: 0.715 }, geoSrc: 'CCCBDB re',
+    modes: [M('σ⁺', 'C=O stretch', 2062), M('π', 'bend', 520, 2), M('σ⁺', 'C=S stretch', 859)],
+    note: 'Linear like CO₂ but the two ends differ, so every mode is IR active.' }));
+  add(Object.assign(linABC('H', 'C', 'N', 1.0655, 1.1532, [5.8, 17.9, 0, 0.2], [0.25, 0.05, -0.30]), { id: 'HCN', name: 'Hydrogen cyanide', f: 'HCN', cat: 'Linear triatomic', dipole: { D: 2.985 }, geoSrc: 'CCCBDB re',
+    modes: [M('σ⁺', 'C–H stretch', 3311), M('π', 'bend', 712, 2), M('σ⁺', 'C≡N stretch', 2097)],
+    note: 'A triple bond at 2097 cm⁻¹ and an isolated C–H stretch. DCN is measured at 2630, 569 and 1925 cm⁻¹.' }));
+  add(Object.assign(linABC('N', 'N', 'O', 1.1273, 1.1851, [18.0, 11.0, 0, 0.49], [-0.15, 0.45, -0.30]), { id: 'N2O', fitAlso: ['f12'], name: 'Nitrous oxide', f: 'N₂O', cat: 'Linear triatomic', dipole: { D: 0.161 }, geoSrc: 'CCCBDB re',
+    modes: [M('σ⁺', 'N–O stretch (mostly)', 1285), M('π', 'bend', 589, 2), M('σ⁺', 'N≡N stretch (mostly)', 2224)],
+    note: 'A potent greenhouse gas: about 270 times CO₂ per molecule over a century, partly because its bands fall in the atmospheric window.' }));
+
+  // Four atoms and up
+  add(Object.assign(pyrXY3('N', 'H', 1.0124, 106.67, [6.4, -0.02, 0.6, -0.05], -0.9), { id: 'NH3', name: 'Ammonia', f: 'NH₃', cat: 'Pyramidal', dipole: { D: 1.47 }, geoSrc: 'CCCBDB re',
+    modes: [M('a₁', 'symmetric stretch', 3337), M('a₁', 'umbrella (symmetric bend)', 950, 1, SH, { fermi: 'Inversion doubling splits this band into 932 and 968 cm⁻¹ (N tunnels through the H₃ plane); a harmonic model cannot show that.' }), M('e', 'asymmetric stretch', 3444, 2), M('e', 'asymmetric bend', 1627, 2)],
+    note: 'Four atoms, 3N − 6 = 6 vibrations: two single modes and two degenerate pairs.' }));
+  add(Object.assign(tetXY4('C', 'H', 1.0870, [5.0, 0.03, 0.45, -0.02], -0.4), { id: 'CH4', name: 'Methane', f: 'CH₄', cat: 'Tetrahedral', geoSrc: 'CCCBDB re (1.087 Å)',
+    chargeNote: 'No net dipole; charges (C −0.40, H +0.10) are an electronegativity estimate.',
+    modes: [M('a₁', 'symmetric stretch', 2917), M('e', 'bend (scissor pair)', 1534, 2), M('t₂', 'asymmetric stretch', 3019, 3), M('t₂', 'asymmetric bend (umbrella)', 1306, 3)],
+    note: '9 vibrations but only 4 distinct frequencies. The two triply degenerate t₂ modes absorb; the symmetric stretch and the e bend do not.' }));
+  add(Object.assign(tetXY4('C', 'F', 1.3151, [6.5, 0.8, 1.2, -0.1], 0.8), { id: 'CF4', name: 'Tetrafluoromethane', f: 'CF₄', cat: 'Tetrahedral', geoSrc: 'CCCBDB re',
+    chargeNote: 'No net dipole; charges (C +0.80, F −0.20) are an electronegativity estimate.',
+    modes: [M('a₁', 'symmetric stretch', 909), M('e', 'bend (scissor pair)', 435, 2), M('t₂', 'asymmetric stretch', 1281, 3, SH, { fermi: 'In Fermi resonance with 2ν₄.' }), M('t₂', 'asymmetric bend', 632, 3)],
+    note: 'Same shape as CH₄. Its 1281 cm⁻¹ band in the atmospheric window and 50,000-year lifetime make it an extreme greenhouse gas.' }));
+  add(Object.assign(tetXY4('C', 'Cl', 1.767, [2.8, 0.4, 0.5, -0.05], 0.2), { id: 'CCl4', name: 'Carbon tetrachloride', f: 'CCl₄', cat: 'Tetrahedral', geoSrc: 'CCCBDB r',
+    chargeNote: 'No net dipole; charges (C +0.20, Cl −0.05) are an electronegativity estimate.',
+    modes: [M('a₁', 'symmetric stretch', 459), M('e', 'bend (scissor pair)', 217, 2), M('t₂', 'asymmetric stretch', 776, 3, SH, { fermi: 'Split by Fermi resonance into 789 and 768 cm⁻¹.' }), M('t₂', 'asymmetric bend', 314, 3)],
+    note: 'Heavy Cl atoms: every mode is far lower than in CH₄.' }));
+  // formaldehyde: C at origin, O along +y, H below
+  (function () {
+    const rCO = 1.2033, rCH = 1.1005, hch = 116.13 * D2R; const sx = rCH * Math.sin(hch / 2), sy = -rCH * Math.cos(hch / 2);
+    add({ id: 'H2CO', name: 'Formaldehyde', f: 'H₂CO', cat: 'Planar', dipole: { D: 2.332 }, geoSrc: 'CCCBDB re', linear: false,
+      atoms: [atom('C', 0, 0, 0, 0.3), atom('O', 0, rCO, 0, -0.5), atom('H', -sx, sy, 0, 0.1), atom('H', sx, sy, 0, 0.1)],
+      ics: [S(0, 1, 'C=O stretch'), S(0, 2, 'C–H stretch'), S(0, 3, 'C–H stretch'), Bd(2, 0, 1, 'H–C=O bend'), Bd(3, 0, 1, 'H–C=O bend'), O(1, 0, 2, 3, 'out-of-plane wag')],
+      params: [P('fCO', 'C=O stretch', ST, 12.6), P('fCH', 'C–H stretch', ST, 4.3), P('fCHCH', 'C–H/C–H interaction', ST, 0.2), P('fa', 'H–C=O bend', BE, 0.6), P('faa', 'bend–bend interaction', BE, 0.1), P('fg', 'out-of-plane wag', BE, 0.4)]
+        .map((p, i) => Object.assign(p, { terms: [diag(0), diag(1, 2), [[1, 2]], diag(3, 4), [[3, 4]], diag(5)][i] })),
+      modes: [M('a₁', 'C–H symmetric stretch', 2783), M('a₁', 'C=O stretch', 1746), M('a₁', 'CH₂ scissor', 1500), M('b₁', 'C–H asymmetric stretch', 2843), M('b₁', 'CH₂ rock', 1249), M('b₂', 'CH₂ wag (out of plane)', 1167)],
+      note: 'The simplest carbonyl. Its C=O stretch near 1746 cm⁻¹ is the same band organic chemists use to spot aldehydes and ketones.' });
+  })();
+  // chloromethane: C origin, Cl along -z, H3 up
+  (function () {
+    const rCCl = 1.7760, rCH = 1.0854, hch = 110.37; const H = pyrPos(rCH, hch).map((p) => [p[0], p[1], -p[2]]);
+    const atoms = [atom('C', 0, 0, 0, -0.1), atom('Cl', 0, 0, -rCCl, -0.25)].concat(H.map((p) => atom('H', p[0], p[1], p[2], 0.1167)));
+    const ics = [S(0, 1, 'C–Cl stretch'), S(0, 2, 'C–H stretch'), S(0, 3, 'C–H stretch'), S(0, 4, 'C–H stretch'), Bd(2, 0, 3, 'H–C–H bend'), Bd(3, 0, 4, 'H–C–H bend'), Bd(4, 0, 2, 'H–C–H bend'), Bd(2, 0, 1, 'H–C–Cl bend'), Bd(3, 0, 1, 'H–C–Cl bend'), Bd(4, 0, 1, 'H–C–Cl bend')];
+    add({ id: 'CH3Cl', name: 'Chloromethane', f: 'CH₃Cl', cat: 'Tetrahedral', dipole: { D: 1.892 }, geoSrc: 'CCCBDB re', linear: false, atoms, ics,
+      params: [P('fCCl', 'C–Cl stretch', ST, 3.4, diag(0)), P('fCH', 'C–H stretch', ST, 5.0, diag(1, 2, 3)), P('fCHCH', 'C–H/C–H interaction', ST, 0.03, pairs([1, 2, 3])),
+        P('fa', 'H–C–H bend', BE, 0.5, diag(4, 5, 6)), P('fb', 'H–C–Cl bend', BE, 0.6, diag(7, 8, 9)), P('fbb', 'H–C–Cl bend interaction', BE, -0.05, pairs([7, 8, 9]))],
+      modes: [M('a₁', 'CH₃ symmetric stretch', 2937, 1, SH, { fermi: 'In Fermi resonance with 2ν₅.' }), M('a₁', 'CH₃ umbrella', 1355), M('a₁', 'C–Cl stretch', 732), M('e', 'CH₃ asymmetric stretch', 3039, 2), M('e', 'CH₃ asymmetric bend', 1452, 2), M('e', 'CH₃ rock', 1017, 2)],
+      note: 'Replace one H of methane with Cl: the symmetry drops, so every mode becomes IR active and the degenerate sets split.' });
+  })();
+  // acetylene: H-C≡C-H along x
+  (function () {
+    const rCH = 1.0625, rCC = 1.2033; const x1 = rCC / 2, x2 = rCC / 2 + rCH;
+    const atoms = [atom('H', -x2, 0, 0, 0.2), atom('C', -x1, 0, 0, -0.2), atom('C', x1, 0, 0, -0.2), atom('H', x2, 0, 0, 0.2)];
+    const ics = [S(1, 0, 'C–H stretch'), S(2, 3, 'C–H stretch'), S(1, 2, 'C≡C stretch'), Lb(0, 1, 2, [0, 1, 0], 'C–C–H bend'), Lb(0, 1, 2, [0, 0, 1], 'C–C–H bend'), Lb(1, 2, 3, [0, 1, 0], 'C–C–H bend'), Lb(1, 2, 3, [0, 0, 1], 'C–C–H bend')];
+    add({ id: 'C2H2', name: 'Acetylene', f: 'C₂H₂', cat: 'Linear', geoSrc: 'CCCBDB re', linear: true, atoms, ics,
+      chargeNote: 'No net dipole; charges (C −0.20, H +0.20) are an electronegativity estimate.',
+      params: [P('fCH', 'C–H stretch', ST, 5.9, diag(0, 1)), P('fCC', 'C≡C stretch', ST, 15.7, diag(2)), P('fCHCH', 'C–H/C–H interaction', ST, 0.0, [[0, 1]]), P('fCHCC', 'C–H/C≡C interaction', ST, 0.0, [[0, 2], [1, 2]], false),
+        P('fb', 'C–C–H bend', BE, 0.2, diag(3, 4, 5, 6)), P('fbb', 'bend–bend interaction', BE, 0.05, [[3, 5], [4, 6]])],
+      modes: [M('σg⁺', 'C–H symmetric stretch', 3374), M('σg⁺', 'C≡C stretch', 1974), M('σu⁺', 'C–H asymmetric stretch', 3289, 1, SH, { fermi: 'Split by Fermi resonance into 3295 and 3282 cm⁻¹.' }), M('πg', 'trans bend', 612, 2), M('πu', 'cis bend', 730, 2)],
+      note: '4 atoms in a line: 3N − 5 = 7 vibrations. The center of symmetry makes the symmetric (g) modes IR inactive.' });
+  })();
+
+  L.forEach((m) => (m.fitAlso || []).forEach((id) => { m.params.find((p) => p.id === id).fit = true; }));
+  V.LIB = L;
+  V.byId = (id) => L.find((m) => m.id === id);
+  V.FITTED = V.FITTED || {}; // filled by vib-fitted.js
+  V.applyFitted = function () {
+    for (const m of L) { const f = V.FITTED[m.id]; if (f) m.params.forEach((p, i) => { p.guess = p.value; p.value = f[i]; }); m._ref = null; }
+  };
+
+  // Spring lab: diatomics with Huber & Herzberg constants. we = harmonic wavenumber, wexe = anharmonicity,
+  // nu0 = measured fundamental (band origin, v=0 -> 1), bo = bond order, r = re (A).
+  V.DIATOMICS = [
+    { id: 'H2', f: 'H₂', a: ['H', 'H'], iso: [0, 0], we: 4401.21, wexe: 121.34, nu0: 4161.2, bo: 1, ir: false },
+    { id: 'D2', f: 'D₂', a: ['H', 'H'], iso: [1, 1], we: 3115.50, wexe: 61.82, nu0: 2993.6, bo: 1, ir: false },
+    { id: 'HF', f: 'HF', a: ['H', 'F'], iso: [0, 0], we: 4138.32, wexe: 89.88, nu0: 3961.4, bo: 1, ir: true },
+    { id: 'HCl', f: 'H³⁵Cl', a: ['H', 'Cl'], iso: [0, 0], we: 2990.95, wexe: 52.82, nu0: 2886.0, bo: 1, ir: true },
+    { id: 'DCl', f: 'D³⁵Cl', a: ['H', 'Cl'], iso: [1, 0], we: 2145.16, wexe: 27.18, nu0: 2091.0, bo: 1, ir: true },
+    { id: 'HBr', f: 'H⁷⁹Br', a: ['H', 'Br'], iso: [0, 0], we: 2648.98, wexe: 45.22, nu0: 2558.9, bo: 1, ir: true },
+    { id: 'HI', f: 'HI', a: ['H', 'I'], iso: [0, 0], we: 2309.01, wexe: 39.64, nu0: 2229.6, bo: 1, ir: true },
+    { id: 'CO', f: 'CO', a: ['C', 'O'], iso: [0, 0], we: 2169.81, wexe: 13.29, nu0: 2143.3, bo: 3, ir: true },
+    { id: 'NO', f: 'NO', a: ['N', 'O'], iso: [0, 0], we: 1904.20, wexe: 14.08, nu0: 1876.0, bo: 2.5, ir: true },
+    { id: 'N2', f: 'N₂', a: ['N', 'N'], iso: [0, 0], we: 2358.57, wexe: 14.32, nu0: 2329.9, bo: 3, ir: false },
+    { id: 'O2', f: 'O₂', a: ['O', 'O'], iso: [0, 0], we: 1580.19, wexe: 11.98, nu0: 1556.2, bo: 2, ir: false },
+    { id: 'F2', f: 'F₂', a: ['F', 'F'], iso: [0, 0], we: 916.64, wexe: 11.24, nu0: 894.2, bo: 1, ir: false },
+    { id: 'Cl2', f: '³⁵Cl₂', a: ['Cl', 'Cl'], iso: [0, 0], we: 559.72, wexe: 2.68, nu0: 554.4, bo: 1, ir: false },
+    { id: 'Br2', f: '⁷⁹Br⁸¹Br', a: ['Br', 'Br'], iso: [0, 1], we: 325.32, wexe: 1.08, nu0: 323.2, bo: 1, ir: false },
+    { id: 'I2', f: 'I₂', a: ['I', 'I'], iso: [0, 0], we: 214.50, wexe: 0.61, nu0: 213.3, bo: 1, ir: false }
+  ];
+  V.DIATOMIC_NOTE = 'Spring-lab constants: Huber & Herzberg, Constants of Diatomic Molecules (1979), via the NIST Chemistry WebBook. ' +
+    'Fundamentals nu0 are the measured band origins (Raman for the IR-inactive homonuclear molecules); where only constants were available, nu0 = we − 2wexe.';
+
+  // Isotopologue frequencies used to TEST the model (not used in the fit). Order: matches the parent mode list.
+  V.ISO_TESTS = [
+    { mol: 'H2O', label: 'D₂O', sub: { H: 1 }, nu: [2671, 1178, 2788], src: SH + ', D₂O' },
+    { mol: 'H2O', label: 'HDO', sub: { at: { 1: 1 } }, nu: [2727, 1402, 3707], types: ['O–D stretch', 'bend', 'O–H stretch'], src: SH + ', HDO' },
+    { mol: 'H2S', label: 'D₂S', sub: { H: 1 }, nu: [1896, 855, 1999], src: SH + ', D₂S' },
+    { mol: 'NH3', label: 'ND₃', sub: { H: 1 }, nu: [2420, 748, 2564, 1191], src: SH + ', ND₃' },
+    { mol: 'CH4', label: 'CD₄', sub: { H: 1 }, nu: [2109, 1092, 2259, 996], src: SH + ', CD₄' },
+    { mol: 'HCN', label: 'DCN', sub: { H: 1 }, nu: [2630, 569, 1925], src: SH + ', DCN' },
+    { mol: 'HCl', label: 'DCl', sub: { H: 1 }, nu: [2091], src: HH }
+  ];
+
+  if (typeof module !== 'undefined') module.exports = CLP;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* Generated by tools/fit.js: valence force constants fitted to measured fundamentals (parent isotopologue only). */
+(function (G) { const V = (G.CLP = G.CLP || {}).VIB = G.CLP.VIB || {}; V.FITTED = {"N2":[22.395],"O2":[11.408],"HCl":[4.8072],"CO":[18.551],"HF":[8.847],"Cl2":[3.1617],"H2O":[7.6859,-0.07943,0.65845,0.25],"H2S":[3.9525,-0.012463,0.71856,0],"SO2":[9.8574,-0.14715,1.6654,0],"O3":[4.834,0.65859,2.6098,0.11516],"CO2":[15.465,1.2802,0.76948],"CS2":[7.5846,0.57132,0.56542],"OCS":[13.819,8.0653,0,0.64197],"HCN":[5.8206,18.026,0,0.24903],"N2O":[13.778,14.671,0.27874,0.64959],"NH3":[6.4281,-0.0077615,0.55088,-0.080632],"CH4":[4.8985,0.051282,0.50118,-0.024025,0.0011036,0.0020681],"CF4":[5.8532,1.1319,2.0597,0.35934,-0.11992,0.55162],"CCl4":[2.7437,0.5323,1.441,0.15665,-0.11798,0.41195],"H2CO":[11.916,4.2928,0.21361,0.92333,0.22849,0.64708],"CH3Cl":[3.5721,4.9322,0.024065,0.51603,0.63669,-0.068885],"C2H2":[5.934,15.67,0.008079,0,0.2412,0.088345]}; if (V.applyFitted) V.applyFitted(); if (typeof module !== "undefined") module.exports = G.CLP; })(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+<script>
+(function (G) { const V = (G.CLP = G.CLP || {}).VIB = G.CLP.VIB || {}; V.VALIDATION = {"counts":[{"mol":"N2","N":2,"linear":true,"expected":1,"model":1,"distinct":1,"pass":true},{"mol":"O2","N":2,"linear":true,"expected":1,"model":1,"distinct":1,"pass":true},{"mol":"HCl","N":2,"linear":true,"expected":1,"model":1,"distinct":1,"pass":true},{"mol":"CO","N":2,"linear":true,"expected":1,"model":1,"distinct":1,"pass":true},{"mol":"HF","N":2,"linear":true,"expected":1,"model":1,"distinct":1,"pass":true},{"mol":"Cl2","N":2,"linear":true,"expected":1,"model":1,"distinct":1,"pass":true},{"mol":"H2O","N":3,"linear":false,"expected":3,"model":3,"distinct":3,"pass":true},{"mol":"H2S","N":3,"linear":false,"expected":3,"model":3,"distinct":3,"pass":true},{"mol":"SO2","N":3,"linear":false,"expected":3,"model":3,"distinct":3,"pass":true},{"mol":"O3","N":3,"linear":false,"expected":3,"model":3,"distinct":3,"pass":true},{"mol":"CO2","N":3,"linear":true,"expected":4,"model":4,"distinct":3,"pass":true},{"mol":"CS2","N":3,"linear":true,"expected":4,"model":4,"distinct":3,"pass":true},{"mol":"OCS","N":3,"linear":true,"expected":4,"model":4,"distinct":3,"pass":true},{"mol":"HCN","N":3,"linear":true,"expected":4,"model":4,"distinct":3,"pass":true},{"mol":"N2O","N":3,"linear":true,"expected":4,"model":4,"distinct":3,"pass":true},{"mol":"NH3","N":4,"linear":false,"expected":6,"model":6,"distinct":4,"pass":true},{"mol":"CH4","N":5,"linear":false,"expected":9,"model":9,"distinct":4,"pass":true},{"mol":"CF4","N":5,"linear":false,"expected":9,"model":9,"distinct":4,"pass":true},{"mol":"CCl4","N":5,"linear":false,"expected":9,"model":9,"distinct":4,"pass":true},{"mol":"H2CO","N":4,"linear":false,"expected":6,"model":6,"distinct":6,"pass":true},{"mol":"CH3Cl","N":5,"linear":false,"expected":9,"model":9,"distinct":6,"pass":true},{"mol":"C2H2","N":4,"linear":true,"expected":7,"model":7,"distinct":5,"pass":true}],"activity":[{"mol":"N2","mode":"N≡N stretch","expected":false,"model":false,"I":0,"pass":true},{"mol":"O2","mode":"O=O stretch","expected":false,"model":false,"I":0,"pass":true},{"mol":"HCl","mode":"H–Cl stretch","expected":true,"model":true,"I":32.655,"pass":true},{"mol":"CO","mode":"C≡O stretch","expected":true,"model":true,"I":12.797,"pass":true},{"mol":"HF","mode":"H–F stretch","expected":true,"model":true,"I":175.334,"pass":true},{"mol":"Cl2","mode":"Cl–Cl stretch","expected":false,"model":false,"I":0,"pass":true},{"mol":"H2O","mode":"symmetric stretch","expected":true,"model":true,"I":78.72,"pass":true},{"mol":"H2O","mode":"bend (scissor)","expected":true,"model":true,"I":157.71,"pass":true},{"mol":"H2O","mode":"asymmetric stretch","expected":true,"model":true,"I":154.305,"pass":true},{"mol":"H2S","mode":"symmetric stretch","expected":true,"model":true,"I":12.319,"pass":true},{"mol":"H2S","mode":"bend (scissor)","expected":true,"model":true,"I":12.088,"pass":true},{"mol":"H2S","mode":"asymmetric stretch","expected":true,"model":true,"I":13.025,"pass":true},{"mol":"SO2","mode":"symmetric stretch","expected":true,"model":true,"I":6.565,"pass":true},{"mol":"SO2","mode":"bend (scissor)","expected":true,"model":true,"I":6.929,"pass":true},{"mol":"SO2","mode":"asymmetric stretch","expected":true,"model":true,"I":11.522,"pass":true},{"mol":"O3","mode":"symmetric stretch","expected":true,"model":true,"I":2.358,"pass":true},{"mol":"O3","mode":"bend (scissor)","expected":true,"model":true,"I":0.147,"pass":true},{"mol":"O3","mode":"asymmetric stretch","expected":true,"model":true,"I":2.225,"pass":true},{"mol":"CO2","mode":"symmetric stretch","expected":false,"model":false,"I":0,"pass":true},{"mol":"CO2","mode":"bend","expected":true,"model":true,"I":109.477,"pass":true},{"mol":"CO2","mode":"asymmetric stretch","expected":true,"model":true,"I":54.738,"pass":true},{"mol":"CS2","mode":"symmetric stretch","expected":false,"model":false,"I":0,"pass":true},{"mol":"CS2","mode":"bend","expected":true,"model":true,"I":7.719,"pass":true},{"mol":"CS2","mode":"asymmetric stretch","expected":true,"model":true,"I":3.859,"pass":true},{"mol":"OCS","mode":"C=O stretch","expected":true,"model":true,"I":14.774,"pass":true},{"mol":"OCS","mode":"bend","expected":true,"model":true,"I":29.04,"pass":true},{"mol":"OCS","mode":"C=S stretch","expected":true,"model":true,"I":0.007,"pass":true},{"mol":"HCN","mode":"C–H stretch","expected":true,"model":true,"I":46.77,"pass":true},{"mol":"HCN","mode":"bend","expected":true,"model":true,"I":71.543,"pass":true},{"mol":"HCN","mode":"C≡N stretch","expected":true,"model":true,"I":22.163,"pass":true},{"mol":"N2O","mode":"N–O stretch (mostly)","expected":true,"model":true,"I":0.022,"pass":true},{"mol":"N2O","mode":"bend","expected":true,"model":true,"I":1.313,"pass":true},{"mol":"N2O","mode":"N≡N stretch (mostly)","expected":true,"model":true,"I":0.662,"pass":true},{"mol":"NH3","mode":"symmetric stretch","expected":true,"model":true,"I":43.407,"pass":true},{"mol":"NH3","mode":"umbrella (symmetric bend)","expected":true,"model":true,"I":208.724,"pass":true},{"mol":"NH3","mode":"asymmetric stretch","expected":true,"model":true,"I":248.968,"pass":true},{"mol":"NH3","mode":"asymmetric bend","expected":true,"model":true,"I":147.33,"pass":true},{"mol":"CH4","mode":"symmetric stretch","expected":false,"model":false,"I":0,"pass":true},{"mol":"CH4","mode":"bend (scissor pair)","expected":false,"model":false,"I":0,"pass":true},{"mol":"CH4","mode":"asymmetric stretch","expected":true,"model":true,"I":66.79,"pass":true},{"mol":"CH4","mode":"asymmetric bend (umbrella)","expected":true,"model":true,"I":88.277,"pass":true},{"mol":"CF4","mode":"symmetric stretch","expected":false,"model":false,"I":0,"pass":true},{"mol":"CF4","mode":"bend (scissor pair)","expected":false,"model":false,"I":0,"pass":true},{"mol":"CF4","mode":"asymmetric stretch","expected":true,"model":true,"I":176.581,"pass":true},{"mol":"CF4","mode":"asymmetric bend","expected":true,"model":true,"I":4.024,"pass":true},{"mol":"CCl4","mode":"symmetric stretch","expected":false,"model":false,"I":0,"pass":true},{"mol":"CCl4","mode":"bend (scissor pair)","expected":false,"model":false,"I":0,"pass":true},{"mol":"CCl4","mode":"asymmetric stretch","expected":true,"model":true,"I":10.365,"pass":true},{"mol":"CCl4","mode":"asymmetric bend","expected":true,"model":true,"I":0.22,"pass":true},{"mol":"H2CO","mode":"C–H symmetric stretch","expected":true,"model":true,"I":3.101,"pass":true},{"mol":"H2CO","mode":"C=O stretch","expected":true,"model":true,"I":6.598,"pass":true},{"mol":"H2CO","mode":"CH₂ scissor","expected":true,"model":true,"I":1.418,"pass":true},{"mol":"H2CO","mode":"C–H asymmetric stretch","expected":true,"model":true,"I":0.774,"pass":true},{"mol":"H2CO","mode":"CH₂ rock","expected":true,"model":true,"I":11.78,"pass":true},{"mol":"H2CO","mode":"CH₂ wag (out of plane)","expected":true,"model":true,"I":0.436,"pass":true},{"mol":"CH3Cl","mode":"CH₃ symmetric stretch","expected":true,"model":true,"I":2.387,"pass":true},{"mol":"CH3Cl","mode":"CH₃ umbrella","expected":true,"model":true,"I":12.523,"pass":true},{"mol":"CH3Cl","mode":"C–Cl stretch","expected":true,"model":true,"I":5.545,"pass":true},{"mol":"CH3Cl","mode":"CH₃ asymmetric stretch","expected":true,"model":true,"I":18.681,"pass":true},{"mol":"CH3Cl","mode":"CH₃ asymmetric bend","expected":true,"model":true,"I":8.756,"pass":true},{"mol":"CH3Cl","mode":"CH₃ rock","expected":true,"model":true,"I":5.442,"pass":true},{"mol":"C2H2","mode":"C–H symmetric stretch","expected":false,"model":false,"I":0,"pass":true},{"mol":"C2H2","mode":"C≡C stretch","expected":false,"model":false,"I":0,"pass":true},{"mol":"C2H2","mode":"C–H asymmetric stretch","expected":true,"model":true,"I":83.881,"pass":true},{"mol":"C2H2","mode":"trans bend","expected":false,"model":false,"I":0,"pass":true},{"mol":"C2H2","mode":"cis bend","expected":true,"model":true,"I":167.762,"pass":true}],"parents":[{"mol":"N2","mode":"N≡N stretch","sym":"σg⁺","deg":1,"measured":2330,"model":2330,"err":0,"deg_ok":true,"pass":true},{"mol":"O2","mode":"O=O stretch","sym":"σg⁺","deg":1,"measured":1556,"model":1556,"err":0,"deg_ok":true,"pass":true},{"mol":"HCl","mode":"H–Cl stretch","sym":"σ⁺","deg":1,"measured":2886,"model":2886,"err":0,"deg_ok":true,"pass":true},{"mol":"CO","mode":"C≡O stretch","sym":"σ⁺","deg":1,"measured":2143,"model":2143,"err":0,"deg_ok":true,"pass":true},{"mol":"HF","mode":"H–F stretch","sym":"σ⁺","deg":1,"measured":3961,"model":3961,"err":0,"deg_ok":true,"pass":true},{"mol":"Cl2","mode":"Cl–Cl stretch","sym":"σg⁺","deg":1,"measured":554,"model":554,"err":0,"deg_ok":true,"pass":true},{"mol":"H2O","mode":"symmetric stretch","sym":"a₁","deg":1,"measured":3657,"model":3656.9,"err":0,"deg_ok":true,"pass":true},{"mol":"H2O","mode":"bend (scissor)","sym":"a₁","deg":1,"measured":1595,"model":1595,"err":0,"deg_ok":true,"pass":true},{"mol":"H2O","mode":"asymmetric stretch","sym":"b₁","deg":1,"measured":3756,"model":3756.1,"err":0,"deg_ok":true,"pass":true},{"mol":"H2S","mode":"symmetric stretch","sym":"a₁","deg":1,"measured":2615,"model":2615,"err":0,"deg_ok":true,"pass":true},{"mol":"H2S","mode":"bend (scissor)","sym":"a₁","deg":1,"measured":1183,"model":1183,"err":0,"deg_ok":true,"pass":true},{"mol":"H2S","mode":"asymmetric stretch","sym":"b₁","deg":1,"measured":2626,"model":2625.9,"err":0,"deg_ok":true,"pass":true},{"mol":"SO2","mode":"symmetric stretch","sym":"a₁","deg":1,"measured":1151,"model":1151.7,"err":0.06,"deg_ok":true,"pass":true},{"mol":"SO2","mode":"bend (scissor)","sym":"a₁","deg":1,"measured":518,"model":518,"err":0,"deg_ok":true,"pass":true},{"mol":"SO2","mode":"asymmetric stretch","sym":"b₁","deg":1,"measured":1362,"model":1361.2,"err":-0.06,"deg_ok":true,"pass":true},{"mol":"O3","mode":"symmetric stretch","sym":"a₁","deg":1,"measured":1103,"model":1103.1,"err":0.01,"deg_ok":true,"pass":true},{"mol":"O3","mode":"bend (scissor)","sym":"a₁","deg":1,"measured":701,"model":700.9,"err":-0.01,"deg_ok":true,"pass":true},{"mol":"O3","mode":"asymmetric stretch","sym":"b₁","deg":1,"measured":1042,"model":1042,"err":0,"deg_ok":true,"pass":true},{"mol":"CO2","mode":"symmetric stretch","sym":"σg⁺","deg":1,"measured":1333,"model":1333,"err":0,"deg_ok":true,"pass":true},{"mol":"CO2","mode":"bend","sym":"πu","deg":2,"measured":667,"model":667,"err":0,"deg_ok":true,"pass":true},{"mol":"CO2","mode":"asymmetric stretch","sym":"σu⁺","deg":1,"measured":2349,"model":2349,"err":0,"deg_ok":true,"pass":true},{"mol":"CS2","mode":"symmetric stretch","sym":"σg⁺","deg":1,"measured":658,"model":658,"err":0,"deg_ok":true,"pass":true},{"mol":"CS2","mode":"bend","sym":"πu","deg":2,"measured":397,"model":397,"err":0,"deg_ok":true,"pass":true},{"mol":"CS2","mode":"asymmetric stretch","sym":"σu⁺","deg":1,"measured":1535,"model":1535,"err":0,"deg_ok":true,"pass":true},{"mol":"OCS","mode":"C=O stretch","sym":"σ⁺","deg":1,"measured":2062,"model":2062,"err":0,"deg_ok":true,"pass":true},{"mol":"OCS","mode":"bend","sym":"π","deg":2,"measured":520,"model":520,"err":0,"deg_ok":true,"pass":true},{"mol":"OCS","mode":"C=S stretch","sym":"σ⁺","deg":1,"measured":859,"model":859,"err":0,"deg_ok":true,"pass":true},{"mol":"HCN","mode":"C–H stretch","sym":"σ⁺","deg":1,"measured":3311,"model":3311,"err":0,"deg_ok":true,"pass":true},{"mol":"HCN","mode":"bend","sym":"π","deg":2,"measured":712,"model":712,"err":0,"deg_ok":true,"pass":true},{"mol":"HCN","mode":"C≡N stretch","sym":"σ⁺","deg":1,"measured":2097,"model":2097,"err":0,"deg_ok":true,"pass":true},{"mol":"N2O","mode":"N–O stretch (mostly)","sym":"σ⁺","deg":1,"measured":1285,"model":1282.9,"err":-0.16,"deg_ok":true,"pass":true},{"mol":"N2O","mode":"bend","sym":"π","deg":2,"measured":589,"model":589,"err":0,"deg_ok":true,"pass":true},{"mol":"N2O","mode":"N≡N stretch (mostly)","sym":"σ⁺","deg":1,"measured":2224,"model":2227.4,"err":0.16,"deg_ok":true,"pass":true},{"mol":"NH3","mode":"symmetric stretch","sym":"a₁","deg":1,"measured":3337,"model":3337,"err":0,"deg_ok":true,"pass":true},{"mol":"NH3","mode":"umbrella (symmetric bend)","sym":"a₁","deg":1,"measured":950,"model":950,"err":0,"deg_ok":true,"pass":true},{"mol":"NH3","mode":"asymmetric stretch","sym":"e","deg":2,"measured":3444,"model":3444,"err":0,"deg_ok":true,"pass":true},{"mol":"NH3","mode":"asymmetric bend","sym":"e","deg":2,"measured":1627,"model":1627,"err":0,"deg_ok":true,"pass":true},{"mol":"CH4","mode":"symmetric stretch","sym":"a₁","deg":1,"measured":2917,"model":2916.9,"err":0,"deg_ok":true,"pass":true},{"mol":"CH4","mode":"bend (scissor pair)","sym":"e","deg":2,"measured":1534,"model":1534,"err":0,"deg_ok":true,"pass":true},{"mol":"CH4","mode":"asymmetric stretch","sym":"t₂","deg":3,"measured":3019,"model":3019,"err":0,"deg_ok":true,"pass":true},{"mol":"CH4","mode":"asymmetric bend (umbrella)","sym":"t₂","deg":3,"measured":1306,"model":1306,"err":0,"deg_ok":true,"pass":true},{"mol":"CF4","mode":"symmetric stretch","sym":"a₁","deg":1,"measured":909,"model":909,"err":0,"deg_ok":true,"pass":true},{"mol":"CF4","mode":"bend (scissor pair)","sym":"e","deg":2,"measured":435,"model":435,"err":0,"deg_ok":true,"pass":true},{"mol":"CF4","mode":"asymmetric stretch","sym":"t₂","deg":3,"measured":1281,"model":1281.1,"err":0.01,"deg_ok":true,"pass":true},{"mol":"CF4","mode":"asymmetric bend","sym":"t₂","deg":3,"measured":632,"model":631.8,"err":-0.02,"deg_ok":true,"pass":true},{"mol":"CCl4","mode":"symmetric stretch","sym":"a₁","deg":1,"measured":459,"model":459,"err":0,"deg_ok":true,"pass":true},{"mol":"CCl4","mode":"bend (scissor pair)","sym":"e","deg":2,"measured":217,"model":217,"err":0,"deg_ok":true,"pass":true},{"mol":"CCl4","mode":"asymmetric stretch","sym":"t₂","deg":3,"measured":776,"model":776,"err":0,"deg_ok":true,"pass":true},{"mol":"CCl4","mode":"asymmetric bend","sym":"t₂","deg":3,"measured":314,"model":314,"err":-0.01,"deg_ok":true,"pass":true},{"mol":"H2CO","mode":"C–H symmetric stretch","sym":"a₁","deg":1,"measured":2783,"model":2783,"err":0,"deg_ok":true,"pass":true},{"mol":"H2CO","mode":"C=O stretch","sym":"a₁","deg":1,"measured":1746,"model":1746,"err":0,"deg_ok":true,"pass":true},{"mol":"H2CO","mode":"CH₂ scissor","sym":"a₁","deg":1,"measured":1500,"model":1500,"err":0,"deg_ok":true,"pass":true},{"mol":"H2CO","mode":"C–H asymmetric stretch","sym":"b₁","deg":1,"measured":2843,"model":2843,"err":0,"deg_ok":true,"pass":true},{"mol":"H2CO","mode":"CH₂ rock","sym":"b₁","deg":1,"measured":1249,"model":1249,"err":0,"deg_ok":true,"pass":true},{"mol":"H2CO","mode":"CH₂ wag (out of plane)","sym":"b₂","deg":1,"measured":1167,"model":1167,"err":0,"deg_ok":true,"pass":true},{"mol":"CH3Cl","mode":"CH₃ symmetric stretch","sym":"a₁","deg":1,"measured":2937,"model":2937,"err":0,"deg_ok":true,"pass":true},{"mol":"CH3Cl","mode":"CH₃ umbrella","sym":"a₁","deg":1,"measured":1355,"model":1355,"err":0,"deg_ok":true,"pass":true},{"mol":"CH3Cl","mode":"C–Cl stretch","sym":"a₁","deg":1,"measured":732,"model":732,"err":0,"deg_ok":true,"pass":true},{"mol":"CH3Cl","mode":"CH₃ asymmetric stretch","sym":"e","deg":2,"measured":3039,"model":3039,"err":0,"deg_ok":true,"pass":true},{"mol":"CH3Cl","mode":"CH₃ asymmetric bend","sym":"e","deg":2,"measured":1452,"model":1452,"err":0,"deg_ok":true,"pass":true},{"mol":"CH3Cl","mode":"CH₃ rock","sym":"e","deg":2,"measured":1017,"model":1017,"err":0,"deg_ok":true,"pass":true},{"mol":"C2H2","mode":"C–H symmetric stretch","sym":"σg⁺","deg":1,"measured":3374,"model":3373.9,"err":0,"deg_ok":true,"pass":true},{"mol":"C2H2","mode":"C≡C stretch","sym":"σg⁺","deg":1,"measured":1974,"model":1974,"err":0,"deg_ok":true,"pass":true},{"mol":"C2H2","mode":"C–H asymmetric stretch","sym":"σu⁺","deg":1,"measured":3289,"model":3289.1,"err":0,"deg_ok":true,"pass":true},{"mol":"C2H2","mode":"trans bend","sym":"πg","deg":2,"measured":612,"model":612,"err":0,"deg_ok":true,"pass":true},{"mol":"C2H2","mode":"cis bend","sym":"πu","deg":2,"measured":730,"model":730,"err":0,"deg_ok":true,"pass":true}],"isotopes":[{"iso":"D₂O","measured":2788,"model":2752.1,"err":-1.29,"src":"Shimanouchi 1972 (NIST WebBook), D₂O","pass":true},{"iso":"D₂O","measured":2671,"model":2635.3,"err":-1.34,"src":"Shimanouchi 1972 (NIST WebBook), D₂O","pass":true},{"iso":"D₂O","measured":1178,"model":1167.8,"err":-0.87,"src":"Shimanouchi 1972 (NIST WebBook), D₂O","pass":true},{"iso":"HDO","measured":3707,"model":3708.2,"err":0.03,"src":"Shimanouchi 1972 (NIST WebBook), HDO","pass":true},{"iso":"HDO","measured":2727,"model":2692.2,"err":-1.27,"src":"Shimanouchi 1972 (NIST WebBook), HDO","pass":true},{"iso":"HDO","measured":1402,"model":1398.3,"err":-0.26,"src":"Shimanouchi 1972 (NIST WebBook), HDO","pass":true},{"iso":"D₂S","measured":1999,"model":1886.7,"err":-5.62,"src":"Shimanouchi 1972 (NIST WebBook), D₂S","pass":true},{"iso":"D₂S","measured":1896,"model":1877.5,"err":-0.98,"src":"Shimanouchi 1972 (NIST WebBook), D₂S","pass":true},{"iso":"D₂S","measured":855,"model":848.6,"err":-0.75,"src":"Shimanouchi 1972 (NIST WebBook), D₂S","pass":true},{"iso":"ND₃","measured":2564,"model":2542,"err":-0.86,"src":"Shimanouchi 1972 (NIST WebBook), ND₃","pass":true},{"iso":"ND₃","measured":2420,"model":2396.7,"err":-0.96,"src":"Shimanouchi 1972 (NIST WebBook), ND₃","pass":true},{"iso":"ND₃","measured":1191,"model":1177.4,"err":-1.15,"src":"Shimanouchi 1972 (NIST WebBook), ND₃","pass":true},{"iso":"ND₃","measured":748,"model":718.1,"err":-3.99,"src":"Shimanouchi 1972 (NIST WebBook), ND₃","pass":true},{"iso":"CD₄","measured":2259,"model":2251.4,"err":-0.34,"src":"Shimanouchi 1972 (NIST WebBook), CD₄","pass":true},{"iso":"CD₄","measured":2109,"model":2063.4,"err":-2.16,"src":"Shimanouchi 1972 (NIST WebBook), CD₄","pass":true},{"iso":"CD₄","measured":1092,"model":1085.1,"err":-0.63,"src":"Shimanouchi 1972 (NIST WebBook), CD₄","pass":true},{"iso":"CD₄","measured":996,"model":980.2,"err":-1.59,"src":"Shimanouchi 1972 (NIST WebBook), CD₄","pass":true},{"iso":"DCN","measured":2630,"model":2600.6,"err":-1.12,"src":"Shimanouchi 1972 (NIST WebBook), DCN","pass":true},{"iso":"DCN","measured":1925,"model":1923.5,"err":-0.08,"src":"Shimanouchi 1972 (NIST WebBook), DCN","pass":true},{"iso":"DCN","measured":569,"model":567.8,"err":-0.21,"src":"Shimanouchi 1972 (NIST WebBook), DCN","pass":true},{"iso":"DCl","measured":2091,"model":2069.9,"err":-1.01,"src":"Huber & Herzberg 1979","pass":true}],"ratios":[{"mol":"H2O → D₂O","model":0.7327,"measured":0.7423,"invSqrt2":0.7071,"pass":true},{"mol":"H2S → D₂S","model":0.7185,"measured":0.7612,"invSqrt2":0.7071,"pass":true},{"mol":"NH3 → ND₃","model":0.7381,"measured":0.7445,"invSqrt2":0.7071,"pass":true},{"mol":"CH4 → CD₄","model":0.7457,"measured":0.7483,"invSqrt2":0.7071,"pass":true},{"mol":"HCN → DCN","model":0.7854,"measured":0.7943,"invSqrt2":0.7071,"pass":true},{"mol":"HCl → DCl","model":0.7172,"measured":0.7245,"invSqrt2":0.7071,"pass":true}],"labels":[{"mol":"N2","mode":"N≡N stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"O2","mode":"O=O stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"HCl","mode":"H–Cl stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"CO","mode":"C≡O stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"HF","mode":"H–F stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"Cl2","mode":"Cl–Cl stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"H2O","mode":"symmetric stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"H2O","mode":"bend (scissor)","stretchPct":3,"bendPct":97,"pass":true},{"mol":"H2O","mode":"asymmetric stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"H2S","mode":"symmetric stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"H2S","mode":"bend (scissor)","stretchPct":0,"bendPct":100,"pass":true},{"mol":"H2S","mode":"asymmetric stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"SO2","mode":"symmetric stretch","stretchPct":97,"bendPct":3,"pass":true},{"mol":"SO2","mode":"bend (scissor)","stretchPct":3,"bendPct":97,"pass":true},{"mol":"SO2","mode":"asymmetric stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"O3","mode":"symmetric stretch","stretchPct":51,"bendPct":49,"pass":true},{"mol":"O3","mode":"bend (scissor)","stretchPct":42,"bendPct":58,"pass":true},{"mol":"O3","mode":"asymmetric stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"CO2","mode":"symmetric stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"CO2","mode":"bend","stretchPct":0,"bendPct":100,"pass":true},{"mol":"CO2","mode":"asymmetric stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"CS2","mode":"symmetric stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"CS2","mode":"bend","stretchPct":0,"bendPct":100,"pass":true},{"mol":"CS2","mode":"asymmetric stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"OCS","mode":"C=O stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"OCS","mode":"bend","stretchPct":0,"bendPct":100,"pass":true},{"mol":"OCS","mode":"C=S stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"HCN","mode":"C–H stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"HCN","mode":"bend","stretchPct":0,"bendPct":100,"pass":true},{"mol":"HCN","mode":"C≡N stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"N2O","mode":"N–O stretch (mostly)","stretchPct":100,"bendPct":0,"pass":true},{"mol":"N2O","mode":"bend","stretchPct":0,"bendPct":100,"pass":true},{"mol":"N2O","mode":"N≡N stretch (mostly)","stretchPct":100,"bendPct":0,"pass":true},{"mol":"NH3","mode":"symmetric stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"NH3","mode":"umbrella (symmetric bend)","stretchPct":0,"bendPct":100,"pass":true},{"mol":"NH3","mode":"asymmetric stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"NH3","mode":"asymmetric bend","stretchPct":0,"bendPct":100,"pass":true},{"mol":"CH4","mode":"symmetric stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"CH4","mode":"bend (scissor pair)","stretchPct":0,"bendPct":100,"pass":true},{"mol":"CH4","mode":"asymmetric stretch","stretchPct":99,"bendPct":1,"pass":true},{"mol":"CH4","mode":"asymmetric bend (umbrella)","stretchPct":1,"bendPct":99,"pass":true},{"mol":"CF4","mode":"symmetric stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"CF4","mode":"bend (scissor pair)","stretchPct":0,"bendPct":100,"pass":true},{"mol":"CF4","mode":"asymmetric stretch","stretchPct":61,"bendPct":39,"pass":true},{"mol":"CF4","mode":"asymmetric bend","stretchPct":50,"bendPct":50,"pass":true},{"mol":"CCl4","mode":"symmetric stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"CCl4","mode":"bend (scissor pair)","stretchPct":0,"bendPct":100,"pass":true},{"mol":"CCl4","mode":"asymmetric stretch","stretchPct":64,"bendPct":36,"pass":true},{"mol":"CCl4","mode":"asymmetric bend","stretchPct":44,"bendPct":56,"pass":true},{"mol":"H2CO","mode":"C–H symmetric stretch","stretchPct":99,"bendPct":1,"pass":true},{"mol":"H2CO","mode":"C=O stretch","stretchPct":88,"bendPct":12,"pass":true},{"mol":"H2CO","mode":"CH₂ scissor","stretchPct":0,"bendPct":100,"pass":true},{"mol":"H2CO","mode":"C–H asymmetric stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"H2CO","mode":"CH₂ rock","stretchPct":18,"bendPct":82,"pass":true},{"mol":"H2CO","mode":"CH₂ wag (out of plane)","stretchPct":1,"bendPct":99,"pass":true},{"mol":"CH3Cl","mode":"CH₃ symmetric stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"CH3Cl","mode":"CH₃ umbrella","stretchPct":9,"bendPct":91,"pass":true},{"mol":"CH3Cl","mode":"C–Cl stretch","stretchPct":89,"bendPct":11,"pass":true},{"mol":"CH3Cl","mode":"CH₃ asymmetric stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"CH3Cl","mode":"CH₃ asymmetric bend","stretchPct":0,"bendPct":100,"pass":true},{"mol":"CH3Cl","mode":"CH₃ rock","stretchPct":0,"bendPct":100,"pass":true},{"mol":"C2H2","mode":"C–H symmetric stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"C2H2","mode":"C≡C stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"C2H2","mode":"C–H asymmetric stretch","stretchPct":100,"bendPct":0,"pass":true},{"mol":"C2H2","mode":"trans bend","stretchPct":0,"bendPct":100,"pass":true},{"mol":"C2H2","mode":"cis bend","stretchPct":0,"bendPct":100,"pass":true}],"summary":{"counts":"22/22","activity":"66/66","parents":"66/66","isotopes":"21/21","ratios":"6/6","labels":"66/66","parentMAE":0.01,"isotopeMAE":1.26,"isotopeMax":5.62}}; })(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+<script>
+/* Chem Lab Playground - Molecular Vibrations app.
+ * All drawing is plain Canvas 2D, written from scratch. Code: PolyForm Noncommercial 1.0.0. Made with Claude.
+ */
+(function () {
+  const V = CLP.VIB;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const fmt = (x, d) => (x == null || !isFinite(x)) ? '–' : Number(x).toFixed(d == null ? 0 : d);
+  const C_CM = 2.99792458e10;
+  const SUB = ['₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉'];
+
+  // ---------------- appearance ----------------
+  const COL = { H: '#f3f3f1', C: '#3c4049', N: '#3a6bd4', O: '#dc4436', F: '#79c95a', S: '#e3bd33', Cl: '#3cae48', Br: '#9a3f27', I: '#7a3d9e' };
+  const ISO_COL = { H1: '#c9d9ff', H2: '#ffd9a8', C1: '#5c6577', C2: '#7b8698', O1: '#e8725f', O2: '#f08d6a', N1: '#5f8ae8' };
+  const RB = { H: 0.25, C: 0.36, N: 0.35, O: 0.34, F: 0.32, S: 0.46, Cl: 0.45, Br: 0.5, I: 0.58 };
+  const RV = { H: 0.94, C: 1.45, N: 1.32, O: 1.29, F: 1.25, S: 1.53, Cl: 1.49, Br: 1.57, I: 1.68 }; // 0.85 x van der Waals radii
+  const RCOV = { H: 0.32, C: 0.75, N: 0.71, O: 0.66, F: 0.64, S: 1.04, Cl: 0.99, Br: 1.14, I: 1.33 };
+  const BO = { N2: { '0-1': 3 }, O2: { '0-1': 2 }, CO: { '0-1': 3 }, CO2: { '0-1': 2, '1-2': 2 }, CS2: { '0-1': 2, '1-2': 2 }, OCS: { '0-1': 2, '1-2': 2 },
+    HCN: { '1-2': 3 }, N2O: { '0-1': 3, '1-2': 1 }, SO2: { '0-1': 2, '0-2': 2 }, O3: { '0-1': 1.5, '0-2': 1.5 }, H2CO: { '0-1': 2 }, C2H2: { '1-2': 3 } };
+  const BCH = { 1: '–', 1.5: '–', 2: '=', 3: '≡' };
+
+  // ---------------- state ----------------
+  const st = {
+    mode: 'explore', view: 'molecule', molId: 'H2O', iso: null, fc: null, sel: 0, member: 0,
+    playing: true, thermal: false, speed: 1, amp: 0.2, t: 0,
+    arrows: true, dipole: true, charges: false, labels: true, space: false,
+    spec: 'T', earth: false, measTicks: true, width: 24, light: 1595, scan: [], scanning: false,
+    rot: null, zoom: 1, tab: 'zoom', expId: 'free',
+    teacher: { hidden: [], lockMode: false, hideMeasured: false },
+    spring: { preset: 'HCl', a1: 'H', a2: 'Cl', m1: 1.007825, m2: 34.968853, k: 480, anh: false }
+  };
+  let C = null, mol = null, meas = null;
+
+  // ---------------- experiments ----------------
+  const EXP = [
+    { id: 'free', title: 'Free exploration', intro: 'Pick any molecule, click a vibration to play it, and watch its peak light up in the spectrum. Click a peak to play the motion behind it.', set: () => ({ view: 'molecule', molId: 'H2O' }) },
+    { id: 'still', title: 'Molecules are never still', intro: 'Press "All modes at once": this is closer to how a real water molecule moves, every vibration happening together. Then play each mode on its own. Which motions are fastest? Which atoms move the most, and why do the light H atoms move more than the O?', set: () => ({ view: 'molecule', molId: 'H2O', thermal: true }) },
+    { id: 'count', title: 'Counting vibrations: 3N − 6', intro: 'A molecule with N atoms can move its atoms in 3N ways. Three of those just move the whole molecule and three rotate it (two for a linear molecule), so 3N − 6 are vibrations (3N − 5 if linear). Predict the count for H₂O, CO₂, NH₃ and CH₄, then check the mode cards. Degenerate modes (×2, ×3) count more than once.', set: () => ({ view: 'molecule', molId: 'NH3' }) },
+    { id: 'greenhouse', title: 'Why CO₂ traps heat and N₂ does not', intro: 'A vibration absorbs infrared light only if it makes the dipole change. Play each CO₂ mode with the dipole arrow on. Then switch to N₂ and O₂. The shaded curve is the infrared glow leaving Earth: which CO₂ mode sits in it?', set: () => ({ view: 'molecule', molId: 'CO2', earth: true, sel: 0 }), min: 'investigate' },
+    { id: 'symmetry', title: 'Symmetry decides the peaks: CH₄ vs CH₃Cl', intro: 'Methane has 9 vibrations but only two kinds give peaks. Replace one H with Cl (chloromethane) and count the peaks again. What happened to the symmetry, and to the degenerate sets?', set: () => ({ view: 'molecule', molId: 'CH4' }) },
+    { id: 'heavy', title: 'Heavy water: the H → D swap', intro: 'Deuterium has a neutron as well as a proton: same charge, same bonds, twice the mass. Turn on H → D and watch every peak move. Which modes shift the most? Compare the model with the measured D₂O values.', set: () => ({ view: 'molecule', molId: 'H2O' }) },
+    { id: 'spring', title: 'Spring lab: HCl vs DCl', intro: 'A diatomic molecule behaves like two balls on a spring: ν̃ = (1/2πc)√(k/μ). Keep k fixed and swap H for D. Does the frequency drop by exactly √2? Why not quite?', set: () => ({ view: 'spring', springPreset: 'HCl' }) },
+    { id: 'bondorder', title: 'Bond order and bond stiffness', intro: 'Compare F₂ (single bond), O₂ (double) and N₂ (triple) in the spring lab. How does k change with bond order? The Why? tab shows the whole ladder.', set: () => ({ view: 'spring', springPreset: 'N2' }), min: 'investigate' },
+    { id: 'carbonyl', title: 'The carbonyl stretch', intro: 'Formaldehyde has the simplest C=O group. Find its C=O stretch, then try ¹³C and ¹⁸O. Organic chemists use this strong band near 1700 cm⁻¹ to spot carbonyl compounds.', set: () => ({ view: 'molecule', molId: 'H2CO', sel: 2 }), min: 'investigate' },
+    { id: 'ff', title: 'Edit the force field', intro: 'Every frequency comes from force constants. Change one in the left panel (for example the water bend) and see which modes move, then predict the D₂O spectrum with your new force field.', set: () => ({ view: 'molecule', molId: 'H2O' }), min: 'research' }
+  ];
+
+  // ---------------- helpers ----------------
+  const supNum = (t) => t.replace(/^(\d+)/, (d) => d.split('').map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]).join(''));
+  const isoName = (el, k) => supNum((V.ISO[el][k] || V.ISO[el][0])[0]);
+  const atomSym = (i) => { const a = mol.atoms[i], k = st.iso[i] || 0; if (a.el === 'H') return ['H', 'D', 'T'][k]; if (!k) return a.el; return isoName(a.el, k); };
+  const bondChar = (i, j) => { const b = (BO[mol.id] || {})[Math.min(i, j) + '-' + Math.max(i, j)] || 1; return BCH[b] || '–'; };
+  const icLabel = (ic) => {
+    const a = ic.a;
+    if (ic.t === 's') return atomSym(a[0]) + bondChar(a[0], a[1]) + atomSym(a[1]) + ' stretch';
+    if (ic.t === 'b' || ic.t === 'l') return atomSym(a[0]) + '–' + atomSym(a[1]) + '–' + atomSym(a[2]) + ' bend';
+    return 'out-of-plane wag';
+  };
+  const symBroken = () => { const seen = {}; let br = false; mol.atoms.forEach((a, i) => { if (a.el in seen && seen[a.el] !== st.iso[i]) br = true; seen[a.el] = st.iso[i]; }); return br; };
+  const groupPED = (g) => {
+    const m = C.R.modes[g.members[0]]; const agg = {};
+    m.ped.forEach((p, k) => { const l = icLabel(mol.ics[k]); agg[l] = (agg[l] || 0) + p; });
+    return Object.entries(agg).sort((a, b) => b[1] - a[1]);
+  };
+  const groupType = (g) => {
+    if (!symBroken()) return g.ref.type;
+    const p = groupPED(g); return p[1] && p[1][1] > 0.25 ? p[0][0] + ' + ' + p[1][0].replace(/ (stretch|bend)$/, '') : p[0][0];
+  };
+  const groupSym = (g) => symBroken() ? '' : g.ref.sym;
+  const isoUniformKey = () => st.iso.join(',');
+  function measuredFor() {
+    // returns array (per group) of {nu, src} or null
+    const out = C.groups.map(() => null);
+    if (st.iso.every((k) => !k)) { C.groups.forEach((g, i) => { out[i] = { nu: g.ref.nu, src: g.ref.src, fermi: g.ref.fermi }; }); return out; }
+    for (const t of V.ISO_TESTS) {
+      if (t.mol !== mol.id) continue;
+      const iso = mol.atoms.map((a, i) => (t.sub.at && t.sub.at[i] != null) ? t.sub.at[i] : (t.sub[a.el] || 0));
+      if (iso.join(',') !== isoUniformKey()) continue;
+      const ms = t.nu.slice().sort((a, b) => b - a);
+      C.groups.map((g, i) => i).sort((i, j) => C.groups[j].nu - C.groups[i].nu).forEach((gi, r) => { if (ms[r] != null) out[gi] = { nu: ms[r], src: t.src }; });
+      return out;
+    }
+    return out;
+  }
+  const pct = (a, b) => { const e = (a - b) / b * 100; return Math.abs(e) < 0.05 ? '0.0%' : (e > 0 ? '+' : '−') + Math.abs(e).toFixed(1) + '%'; };
+  const modeName = (i) => { const g = C && C.groups[i]; const n = g && !symBroken() ? g.set : i; return 'ν' + (SUB[n] || (n + 1)); };
+  const visibleMols = () => V.LIB.filter((m) => !st.teacher.hidden.includes(m.id));
+
+  // ---------------- compute ----------------
+  function setMolecule(id) {
+    mol = V.byId(id) || V.LIB[0]; st.molId = mol.id;
+    st.iso = mol.atoms.map(() => 0); st.fc = mol.params.map((p) => p.value); st.sel = 0; st.member = 0; st.scan = [];
+    resetRot(); recompute();
+  }
+  function recompute() {
+    C = V.compute(mol, st.iso, st.fc);
+    if (!symBroken()) C.groups.sort((a, b) => a.set - b.set);
+    meas = measuredFor();
+    if (st.sel >= C.groups.length) st.sel = 0;
+    if (st.member >= C.groups[st.sel].deg) st.member = 0;
+    // amplitude normalization per computed mode
+    C.R.modes.forEach((m) => { m.maxL = Math.max(...m.L.map((l) => Math.hypot(l[0], l[1], l[2]))) || 1; });
+    C.maxAll = Math.max(...C.R.modes.map((m) => m.maxL));
+    C.Imax = Math.max(1e-9, ...C.groups.map((g) => g.I));
+    renderLeft(); renderCards(); renderTab(); drawSpec(); updateReading();
+  }
+
+  // ---------------- left panel ----------------
+  function renderLeft() {
+    const N = mol.atoms.length, lin = !!mol.linear, n = 3 * N - (lin ? 5 : 6);
+    const shape = mol.cat.toLowerCase();
+    $('countBox').innerHTML = `<div>${esc(mol.name)} (${mol.f}): ${N} atoms, ${lin ? 'linear' : 'not linear'}</div>
+      <div><b>3N − ${lin ? 5 : 6} = ${3 * N} − ${lin ? 5 : 6} = ${n}</b> vibrations in <b>${C.groups.length}</b> distinct frequenc${C.groups.length === 1 ? 'y' : 'ies'}</div>
+      <div class="hint" style="margin-top:4px">${esc(mol.note)}</div>`;
+    // quick isotope toggles
+    const els = [...new Set(mol.atoms.map((a) => a.el))];
+    const swaps = [['H', 1, 'Swap all H → D (deuterium)', 'explore'], ['C', 1, '¹²C → ¹³C', 'investigate'], ['O', 2, '¹⁶O → ¹⁸O', 'investigate'], ['N', 1, '¹⁴N → ¹⁵N', 'investigate'], ['S', 1, '³²S → ³⁴S', 'investigate'], ['Cl', 1, '³⁵Cl → ³⁷Cl', 'investigate']];
+    $('isoQuick').innerHTML = swaps.filter((s) => els.includes(s[0])).map((s) => {
+      const on = mol.atoms.every((a, i) => a.el !== s[0] || st.iso[i] === s[1]);
+      return `<label class="chk" ${s[3] !== 'explore' ? 'data-min="investigate"' : ''}><input type="checkbox" data-swap="${s[0]}" data-k="${s[1]}" ${on ? 'checked' : ''}> ${s[2]}</label>`;
+    }).join('') + (els.includes('H') ? '' : '<p class="hint" data-max="explore">No H atoms to swap here. The Investigate level adds heavier isotopes such as ¹³C and ¹⁸O.</p>');
+    document.querySelectorAll('[data-swap]').forEach((cb) => cb.onchange = () => {
+      const el = cb.dataset.swap, k = +cb.dataset.k;
+      mol.atoms.forEach((a, i) => { if (a.el === el) st.iso[i] = cb.checked ? k : 0; });
+      st.scan = []; recompute();
+    });
+    $('isoAtoms').innerHTML = '<p class="hint" style="margin-top:8px">Each atom (or click an atom in the 3D view to cycle its isotope):</p>' + mol.atoms.map((a, i) =>
+      `<div class="isorow"><span>#${i + 1}</span><span><b>${a.el}</b></span><select data-atom="${i}">${V.ISO[a.el].map((iso, k) => `<option value="${k}" ${st.iso[i] === k ? 'selected' : ''}>${supNum(iso[0])}</option>`).join('')}</select><span>${fmt(V.mass(a.el, st.iso[i]), 3)} u</span></div>`).join('');
+    document.querySelectorAll('[data-atom]').forEach((s) => s.onchange = () => { st.iso[+s.dataset.atom] = +s.value; st.scan = []; recompute(); });
+    const m = meas.some((x) => x) ? '' : ' No measured spectrum for this isotope combination is in the library, so only model values are shown.';
+    $('isoHint').textContent = (st.iso.some((k) => k) ? 'Isotopes change the masses only; the bonds (force constants) stay the same.' : 'Isotopes have the same bonds but different masses.') + m;
+    // force constants
+    $('fcEdit').innerHTML = mol.params.map((p, i) => `<div class="fcrow ${p.fit === false ? 'off' : ''}"><span>${esc(p.label)}<br><small>fitted ${fmt(p.value, 3)}</small></span><input type="number" step="${Math.abs(p.value) > 2 ? 0.1 : 0.01}" data-fc="${i}" value="${+st.fc[i].toFixed(4)}"><small>${p.unit}</small></div>`).join('');
+    document.querySelectorAll('[data-fc]').forEach((inp) => inp.onchange = () => { const v = parseFloat(inp.value); if (isFinite(v)) { st.fc[+inp.dataset.fc] = v; st.scan = []; recompute(); } });
+  }
+
+  // ---------------- mode cards ----------------
+  function renderCards() {
+    $('cards').innerHTML = C.groups.map((g, i) => {
+      const m = meas[i]; const hideM = st.teacher.hideMeasured;
+      const neg = g.nu < 0;
+      return `<button class="card ${i === st.sel && !st.thermal ? 'on' : ''}" data-card="${i}" title="${esc(m ? 'Measured: ' + m.src : 'No measured value in the library for this isotope combination')}">
+        <div class="t"><span>${modeName(i)} <span data-min="investigate" style="font-weight:400;color:var(--muted)">${groupSym(g)}</span></span>${g.deg > 1 ? `<span class="deg">×${g.deg}</span>` : ''}</div>
+        <div>${esc(groupType(g))}</div>
+        <div class="nu">${neg ? 'unstable' : fmt(g.nu) + ' cm⁻¹'} <span style="font-weight:400;font-size:.75rem;color:var(--muted)">model</span></div>
+        <div class="meas">${hideM ? 'Measured: hidden by teacher' : m ? 'Measured ' + fmt(m.nu) + ' cm⁻¹' : 'Measured: not in library'}${m && !hideM ? `<span data-min="investigate"> (${pct(g.nu, m.nu)})</span>` : ''}</div>
+        <span class="tag ${g.active ? 'act' : 'ina'}">${g.active ? 'IR active' : 'IR inactive'}</span></button>`;
+    }).join('');
+    document.querySelectorAll('[data-card]').forEach((b) => b.onclick = () => selectMode(+b.dataset.card));
+    const g = C.groups[st.sel];
+    $('partner').classList.toggle('hidden', !(g && g.deg > 1) || st.thermal);
+    if (g && g.deg > 1) $('partner').textContent = `Degenerate partner ${st.member + 1} of ${g.deg}`;
+  }
+  function selectMode(i) {
+    st.sel = i; st.member = 0; st.thermal = false; $('thermal').classList.remove('primary');
+    if (!st.playing) togglePlay();
+    renderCards(); renderTab(); drawSpec(); updateReading();
+  }
+
+  const sup = (x) => { const e = Math.round(Math.log10(x)); return '10' + String(e).split('').map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]).join(''); };
+  function updateReading() {
+    if (st.view === 'spring') { const s = springCalc(); $('reading').innerHTML = `Model <b>${fmt(s.nu)} cm⁻¹</b> · ${fmt(s.nu * C_CM / 1e12, 1)} THz · one vibration every ${fmt(1e15 / (s.nu * C_CM), 1)} fs`; return; }
+    if (st.thermal) { $('reading').innerHTML = `All ${C.R.modes.length} vibrations together, each with its own frequency`; return; }
+    const g = C.groups[st.sel]; if (!g) return;
+    const hz = g.nu * C_CM;
+    $('reading').innerHTML = `${modeName(st.sel)} ${esc(groupType(g))}: model <b>${fmt(g.nu)} cm⁻¹</b> = ${(hz / 1e13).toFixed(1)} × 10¹³ Hz (shown about ${sup(hz / (g.nu / 2000 * st.speed))} times slower)`;
+  }
+
+  // ---------------- 3D view ----------------
+  function resetRot() { st.rot = mat(-18, 28); st.zoom = 1; }
+  function mat(ax, ay) { const a = ax * Math.PI / 180, b = ay * Math.PI / 180; const Rx = [[1, 0, 0], [0, Math.cos(a), -Math.sin(a)], [0, Math.sin(a), Math.cos(a)]]; const Ry = [[Math.cos(b), 0, Math.sin(b)], [0, 1, 0], [-Math.sin(b), 0, Math.cos(b)]]; return mm(Rx, Ry); }
+  function mm(A, B) { return A.map((r) => [0, 1, 2].map((j) => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j])); }
+  const mv = (R, v) => [R[0][0] * v[0] + R[0][1] * v[1] + R[0][2] * v[2], R[1][0] * v[0] + R[1][1] * v[1] + R[1][2] * v[2], R[2][0] * v[0] + R[2][1] * v[1] + R[2][2] * v[2]];
+  function fitCanvas(cv) { const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1; const w = Math.max(10, Math.round(r.width * d)), h = Math.max(10, Math.round(r.height * d)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } return { w, h, d }; }
+
+  // positions at time t, plus normal-coordinate value Q for the dipole
+  function framePositions(t) {
+    const X = C.R.X.map((x) => x.slice()); let dmu = [0, 0, 0];
+    const addMode = (m, s, ph) => { const q = s * Math.cos(ph); m.L.forEach((l, i) => { X[i][0] += q * l[0]; X[i][1] += q * l[1]; X[i][2] += q * l[2]; }); dmu = dmu.map((v, d) => v + q * m.dmu[d]); };
+    const disp = [];
+    if (st.thermal) {
+      C.R.modes.forEach((m, k) => { if (m.nu <= 0) return; const s = st.amp * 0.55 * (900 / m.nu) / C.maxAll; addMode(m, s, 2 * Math.PI * (m.nu / 2000) * st.speed * t + k * 2.39); });
+    } else {
+      const g = C.groups[st.sel]; const m = C.R.modes[g.members[st.member] ?? g.members[0]];
+      const s = st.amp / m.maxL, ph = 2 * Math.PI * (Math.abs(m.nu) / 2000) * st.speed * t;
+      addMode(m, s, ph);
+      m.L.forEach((l) => disp.push(l.map((v) => v * s * Math.sin(ph) * -1)));
+    }
+    return { X, mu: C.R.mu.map((v, d) => v + dmu[d]), disp };
+  }
+
+  function bondsOf() { const B = []; const X = C.R.X; for (let i = 0; i < X.length; i++) for (let j = i + 1; j < X.length; j++) { const d = Math.hypot(X[i][0] - X[j][0], X[i][1] - X[j][1], X[i][2] - X[j][2]); if (d < 1.25 * (RCOV[mol.atoms[i].el] + RCOV[mol.atoms[j].el])) B.push([i, j, (BO[mol.id] || {})[i + '-' + j] || 1]); } return B; }
+  function atomColor(i) { const a = mol.atoms[i], k = st.iso[i]; return k ? (ISO_COL[a.el + k] || COL[a.el]) : COL[a.el]; }
+  function shade(hex, f) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const t = f < 0 ? 0 : 255, p = Math.abs(f); r = Math.round((t - r) * p + r); g = Math.round((t - g) * p + g); b = Math.round((t - b) * p + b); return `rgb(${r},${g},${b})`; }
+
+  let lastProj = [];
+  function drawRig() {
+    const cv = $('rig'); const { w, h, d } = fitCanvas(cv); const g = cv.getContext('2d');
+    g.clearRect(0, 0, w, h);
+    if (st.view === 'spring') return drawSpring(g, w, h, d);
+    const F = framePositions(st.t);
+    const ext = Math.max(1.2, ...C.R.X.map((x) => Math.hypot(x[0], x[1], x[2]))) + (st.space ? 1.5 : 0.6) + st.amp;
+    const sc = Math.min(w, h) * 0.42 / ext * st.zoom, cx = w / 2, cy = h / 2;
+    const P = F.X.map((x) => { const p = mv(st.rot, x); const f = 14 / (14 - p[2]); return { x: cx + p[0] * sc * f, y: cy - p[1] * sc * f, z: p[2], f }; });
+    lastProj = P.map((p, i) => ({ ...p, r: (st.space ? RV : RB)[mol.atoms[i].el] * sc * p.f }));
+    const items = [];
+    if (!st.space) bondsOf().forEach(([i, j, o]) => items.push({ z: (P[i].z + P[j].z) / 2 - 0.05, draw: () => drawBond(g, P[i], P[j], i, j, o, sc) }));
+    mol.atoms.forEach((a, i) => items.push({ z: P[i].z, draw: () => drawAtom(g, P[i], i, (st.space ? RV : RB)[a.el] * sc * P[i].f, d) }));
+    items.sort((a, b) => a.z - b.z).forEach((it) => it.draw());
+    // atom labels last, only where no nearer atom covers the label
+    if (st.labels) lastProj.forEach((p, i) => { const covered = lastProj.some((q, j) => j !== i && q.z > p.z && Math.hypot(q.x - p.x, q.y - p.y) < q.r * 0.95); if (!covered) drawLabel(g, p, i, p.r, d); });
+    // displacement arrows (drawn on top so they stay readable)
+    if (st.arrows && !st.thermal && F.disp.length) {
+      const gm = C.groups[st.sel]; const m = C.R.modes[gm.members[st.member] ?? gm.members[0]]; const s = st.amp / m.maxL;
+      m.L.forEach((l, i) => {
+        const v = mv(st.rot, l.map((x) => x * s)); const len = Math.hypot(v[0], v[1]); if (len * sc < 4 * d) return;
+        const k = 1.9, ux = v[0] / len, uy = -v[1] / len, rr = lastProj[i].r * 1.02, al = len * sc * k;
+        const xs = P[i].x + ux * rr, ys = P[i].y + uy * rr; arrow(g, xs, ys, xs + ux * al, ys + uy * al, '#0f6e6e', 2.6 * d, 9 * d);
+        const xb = P[i].x - ux * rr, yb = P[i].y - uy * rr; arrow(g, xb, yb, xb - ux * al, yb - uy * al, 'rgba(15,110,110,0.35)', 2 * d, 7 * d);
+      });
+    }
+    // dipole arrow, chemistry convention: from the δ+ end toward the δ− end (opposite to the physics vector)
+    if (st.dipole) {
+      const mu = mv(st.rot, F.mu); const mag = Math.hypot(...F.mu);
+      if (mag > 0.02) {
+        const L = 0.55 * sc; const ux = -mu[0] / mag, uy = mu[1] / mag; const len = mag * L; const ox = w - 70 * d, oy = 70 * d;
+        g.save(); g.fillStyle = 'rgba(255,255,255,0.85)'; g.strokeStyle = '#e2ddd2'; g.lineWidth = d; roundRect(g, ox - 58 * d, oy - 58 * d, 116 * d, 116 * d, 10 * d); g.fill(); g.stroke(); g.restore();
+        const sl = Math.min(len, 46 * d) / 1; // inset arrow, so it never covers the atoms
+        const x0 = ox - ux * sl / 2, y0 = oy - uy * sl / 2, x1 = ox + ux * sl / 2, y1 = oy + uy * sl / 2;
+        arrow(g, x0, y0, x1, y1, '#c2571a', 3.2 * d, 11 * d);
+        g.strokeStyle = '#c2571a'; g.lineWidth = 2.4 * d; const px = -uy * 6 * d, py = ux * 6 * d, tx = x0 + ux * 8 * d, ty = y0 + uy * 8 * d; g.beginPath(); g.moveTo(tx - px, ty - py); g.lineTo(tx + px, ty + py); g.stroke();
+      }
+      g.fillStyle = '#6b7280'; g.font = `${11 * d}px Segoe UI, system-ui, sans-serif`; g.textAlign = 'center';
+      g.fillText('dipole μ = ' + mag.toFixed(2) + ' D', w - 70 * d, 140 * d);
+    }
+    g.textAlign = 'left'; g.fillStyle = '#6b7280'; g.font = `${11 * d}px Segoe UI, system-ui, sans-serif`;
+    g.fillText(st.thermal ? 'All modes, enlarged and slowed' : 'Motion enlarged and slowed', 12 * d, h - 12 * d);
+  }
+  function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+  function arrow(g, x0, y0, x1, y1, col, lw, hd) {
+    const a = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0); if (L < 1) return; const hh = Math.min(hd, L * 0.6);
+    g.strokeStyle = col; g.fillStyle = col; g.lineWidth = lw; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1 - Math.cos(a) * hh * 0.8, y1 - Math.sin(a) * hh * 0.8); g.stroke();
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x1 - Math.cos(a - 0.42) * hh, y1 - Math.sin(a - 0.42) * hh); g.lineTo(x1 - Math.cos(a + 0.42) * hh, y1 - Math.sin(a + 0.42) * hh); g.closePath(); g.fill();
+  }
+  function drawBond(g, A, B, i, j, order, sc) {
+    const dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy) || 1; const nx = -dy / L, ny = dx / L;
+    const n = order >= 3 ? 3 : order >= 2 ? 2 : order === 1.5 ? 2 : 1; const rw = (n === 1 ? 0.12 : n === 2 ? 0.075 : 0.06) * sc * (A.f + B.f) / 2; const gap = rw * 2.3;
+    for (let k = 0; k < n; k++) {
+      const off = (k - (n - 1) / 2) * gap; const dashed = order === 1.5 && k === 1;
+      const ax = A.x + nx * off, ay = A.y + ny * off, bx = B.x + nx * off, by = B.y + ny * off, mx = (ax + bx) / 2, my = (ay + by) / 2;
+      [[ax, ay, mx, my, i], [mx, my, bx, by, j]].forEach(([x0, y0, x1, y1, ai]) => {
+        const col = atomColor(ai); const gr = g.createLinearGradient(x0 + nx * rw, y0 + ny * rw, x0 - nx * rw, y0 - ny * rw);
+        gr.addColorStop(0, shade(col, -0.45)); gr.addColorStop(0.45, shade(col, 0.35)); gr.addColorStop(1, shade(col, -0.5));
+        g.strokeStyle = gr; g.lineWidth = rw * 2; g.lineCap = 'butt'; if (dashed) g.setLineDash([rw * 1.6, rw * 1.2]);
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.setLineDash([]);
+      });
+    }
+  }
+  function drawAtom(g, p, i, r, d) {
+    const col = atomColor(i); const q = C.R.charges[i];
+    if (st.charges && Math.abs(q) > 0.005) { g.beginPath(); g.arc(p.x, p.y, r + 5 * d, 0, 7); g.fillStyle = q > 0 ? 'rgba(59,130,246,0.30)' : 'rgba(220,38,38,0.28)'; g.fill(); }
+    const gr = g.createRadialGradient(p.x - r * 0.35, p.y - r * 0.4, r * 0.1, p.x, p.y, r);
+    gr.addColorStop(0, shade(col, 0.75)); gr.addColorStop(0.55, col); gr.addColorStop(1, shade(col, -0.45));
+    g.beginPath(); g.arc(p.x, p.y, r, 0, 7); g.fillStyle = gr; g.fill(); g.lineWidth = 0.8 * d; g.strokeStyle = 'rgba(0,0,0,0.25)'; g.stroke();
+  }
+  function drawLabel(g, p, i, r, d) {
+    const q = C.R.charges[i];
+    if (r > 9 * d) {
+      const light = ['H', 'F', 'S'].includes(mol.atoms[i].el) && !st.iso[i] || mol.atoms[i].el === 'H';
+      g.fillStyle = light ? '#1d2430' : '#fff'; g.font = `600 ${Math.max(10 * d, Math.min(r * 0.8, 18 * d))}px Segoe UI, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(atomSym(i), p.x, p.y + 0.5 * d); g.textBaseline = 'alphabetic';
+      if (st.charges && Math.abs(q) > 0.005) { g.font = `${Math.max(9 * d, r * 0.42)}px Segoe UI, system-ui, sans-serif`; g.fillText(q > 0 ? 'δ+' : 'δ−', p.x, p.y + r * 0.62); }
+    }
+  }
+
+  // ---------------- spring lab ----------------
+  const SPRING_ATOMS = [['H', 0], ['H', 1], ['H', 2], ['C', 0], ['C', 1], ['N', 0], ['N', 1], ['O', 0], ['O', 2], ['F', 0], ['Cl', 0], ['Cl', 1], ['Br', 0], ['Br', 1], ['I', 0]];
+  const saLabel = (e, k) => (e === 'H' ? ['H', 'D', 'T'][k] : isoName(e, k));
+  function springCalc() {
+    const s = st.spring; const mu = s.m1 * s.m2 / (s.m1 + s.m2);
+    const nu = V.hooke(s.k, s.m1, s.m2);
+    const P = V.DIATOMICS.find((x) => x.id === s.preset);
+    let nuAnh = nu; if (s.anh && P) { const xe = P.wexe / P.we; nuAnh = nu * (1 - 2 * xe); }
+    return { mu, nu: s.anh ? nuAnh : nu, nuH: nu, P };
+  }
+  function applyPreset(id) {
+    const P = V.DIATOMICS.find((x) => x.id === id); if (!P) return; const s = st.spring;
+    s.preset = id; s.a1 = P.a[0] + ':' + P.iso[0]; s.a2 = P.a[1] + ':' + P.iso[1];
+    s.m1 = V.mass(P.a[0], P.iso[0]); s.m2 = V.mass(P.a[1], P.iso[1]); s.k = Math.round(V.kFromNu(P.we, s.m1, s.m2));
+    renderSpring();
+  }
+  function renderSpring() {
+    const s = st.spring; const P = V.DIATOMICS.find((x) => x.id === s.preset);
+    $('springPreset').value = s.preset;
+    $('springA1').value = s.a1; $('springA2').value = s.a2;
+    $('springK').value = s.k; $('springKVal').textContent = s.k + ' N/m';
+    $('springM1').textContent = fmt(s.m1, 3) + ' u'; $('springM2').textContent = fmt(s.m2, 3) + ' u';
+    $('springMass1').value = s.m1; $('springMass2').value = s.m2; $('springMass1Val').textContent = fmt(s.m1, 2) + ' u'; $('springMass2Val').textContent = fmt(s.m2, 2) + ' u';
+    const r = springCalc();
+    const match = P && Math.abs(V.mass(P.a[0], P.iso[0]) - s.m1) < 1e-3 && Math.abs(V.mass(P.a[1], P.iso[1]) - s.m2) < 1e-3;
+    const kP = P ? V.kFromNu(P.we, V.mass(P.a[0], P.iso[0]), V.mass(P.a[1], P.iso[1])) : null;
+    $('springNote').textContent = P ? `${P.f}: bond order ${P.bo}, k = ${fmt(kP)} N/m from the measured harmonic wavenumber ωe = ${fmt(P.we, 1)} cm⁻¹ (Huber & Herzberg 1979). ${P.ir ? 'IR active.' : 'Two identical atoms: IR inactive (seen by Raman).'}` : '';
+    $('springOut').innerHTML = `<div class="stat"><span>Reduced mass μ = m₁m₂/(m₁+m₂)</span><b>${fmt(r.mu, 4)} u</b></div>
+      <div class="stat"><span>Model ν̃ = (1/2πc)√(k/μ)${s.anh ? ', anharmonic' : ''}</span><b>${fmt(r.nu, 1)} cm⁻¹</b></div>
+      <div class="stat"><span>Frequency</span><b>${fmt(r.nu * C_CM / 1e12, 2)} THz</b></div>
+      <div class="stat"><span>Time for one vibration</span><b>${fmt(1e15 / (r.nu * C_CM), 2)} fs</b></div>
+      ${P && match && !st.teacher.hideMeasured ? `<div class="stat"><span>Measured fundamental, ${P.f}</span><b>${fmt(P.nu0, 1)} cm⁻¹</b></div>
+      <div class="stat"><span>Model vs measured</span><b>${pct(r.nu, P.nu0)}</b></div>` : P && !match ? `<p class="hint">Masses differ from ${P.f}, so there is no measured value to compare.</p>` : ''}
+      <p class="hint">${s.anh ? 'Morse correction: the first vibrational step is ωe − 2ωexe, which brings the model onto the measured band.' : 'A perfect spring predicts the harmonic value ωe. Real bonds soften as they stretch, so the measured band is a few percent lower. Research level adds that correction.'}</p>`;
+    $('springOut').querySelectorAll('.stat').forEach(() => {});
+    drawSpec(); updateReading(); if (st.tab === 'why' || st.tab === 'data') renderTab();
+  }
+  function drawSpring(g, w, h, d) {
+    const s = st.spring, r = springCalc(); const e1 = s.a1.split(':')[0], e2 = s.a2.split(':')[0];
+    const R1 = (18 + 22 * Math.cbrt(s.m1 / 130)) * d * 1.4, R2 = (18 + 22 * Math.cbrt(s.m2 / 130)) * d * 1.4;
+    const L0 = Math.min(w * 0.45, 360 * d); const ph = 2 * Math.PI * (r.nu / 2000) * st.speed * st.t;
+    const ext = 0.22 * L0 * st.amp / 0.2 * Math.cos(ph); // stretch; each atom moves inversely to its mass
+    const x1 = w / 2 - L0 / 2 - ext * s.m2 / (s.m1 + s.m2), x2 = w / 2 + L0 / 2 + ext * s.m1 / (s.m1 + s.m2), y = h * 0.48;
+    // spring coil
+    g.strokeStyle = '#7b8494'; g.lineWidth = 3 * d; g.beginPath(); const nC = 14, a0 = x1 + R1 * 0.7, a1 = x2 - R2 * 0.7;
+    g.moveTo(a0, y); for (let k = 1; k < nC * 2; k++) { const xx = a0 + (a1 - a0) * k / (nC * 2); g.lineTo(xx, y + (k % 2 ? -1 : 1) * 16 * d); } g.lineTo(a1, y); g.stroke();
+    const ball = (x, R, el, lbl) => { const col = COL[el]; const gr = g.createRadialGradient(x - R * 0.35, y - R * 0.4, R * 0.1, x, y, R); gr.addColorStop(0, shade(col, 0.75)); gr.addColorStop(0.55, col); gr.addColorStop(1, shade(col, -0.45)); g.beginPath(); g.arc(x, y, R, 0, 7); g.fillStyle = gr; g.fill(); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = d; g.stroke(); g.fillStyle = ['H', 'F', 'S'].includes(el) ? '#1d2430' : '#fff'; g.font = `600 ${16 * d}px Segoe UI, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(lbl, x, y); g.textBaseline = 'alphabetic'; };
+    ball(x1, R1, e1, saLabel(e1, +s.a1.split(':')[1])); ball(x2, R2, e2, saLabel(e2, +s.a2.split(':')[1]));
+    g.fillStyle = '#6b7280'; g.font = `${12 * d}px Segoe UI, system-ui, sans-serif`; g.textAlign = 'center';
+    g.fillText(`${fmt(s.m1, 2)} u`, x1, y + R1 + 22 * d); g.fillText(`${fmt(s.m2, 2)} u`, x2, y + R2 + 22 * d);
+    g.fillText(`k = ${s.k} N/m`, w / 2, y - 44 * d);
+    g.textAlign = 'left'; g.fillText('Motion enlarged and slowed. The lighter atom moves more: the center of mass stays put.', 12 * d, h - 12 * d);
+  }
+
+  // ---------------- spectrum ----------------
+  let specHit = [];
+  function specLines() {
+    if (st.view === 'spring') { const r = springCalc(); const P = r.P; const s = st.spring; const homo = s.a1.split(':')[0] === s.a2.split(':')[0]; return [{ nu: r.nu, I: homo ? 0 : 1, active: !homo, sel: true, idx: 0, meas: (P && Math.abs(V.mass(P.a[0], P.iso[0]) - s.m1) < 1e-3 && Math.abs(V.mass(P.a[1], P.iso[1]) - s.m2) < 1e-3) ? P.nu0 : null }]; }
+    return C.groups.map((g, i) => ({ nu: g.nu, I: g.I / C.Imax, active: g.active, sel: i === st.sel && !st.thermal, idx: i, meas: meas[i] && !st.teacher.hideMeasured ? meas[i].nu : null }));
+  }
+  function drawSpec(hover) {
+    const cv = $('spec'); const { w, h, d } = fitCanvas(cv); const g = cv.getContext('2d'); g.clearRect(0, 0, w, h);
+    const lines = specLines(); const lo = 200, hi = 4000;
+    const L = 56 * d, R = w - 16 * d, T = 30 * d, B = h - 34 * d; const X = (nu) => L + (hi - nu) / (hi - lo) * (R - L);
+    const absMode = st.spec === 'A' && st.mode !== 'explore';
+    // Earth glow and atmospheric window
+    if (st.earth && st.view === 'molecule' && st.mode !== 'explore') {
+      g.fillStyle = 'rgba(56,120,200,0.08)'; g.fillRect(X(1250), T, X(800) - X(1250), B - T);
+      const pl = (nu) => nu * nu * nu / (Math.exp(1.4388 * nu / 288) - 1); const pmax = pl(565);
+      g.beginPath(); g.moveTo(X(hi), B); for (let nu = hi; nu >= lo; nu -= 10) g.lineTo(X(nu), B - pl(nu) / pmax * (B - T) * 0.92); g.lineTo(X(lo), B); g.closePath(); g.fillStyle = 'rgba(194,87,26,0.13)'; g.fill();
+    }
+    // axes
+    g.strokeStyle = '#d6d0c4'; g.lineWidth = d; g.font = `${11 * d}px Segoe UI, system-ui, sans-serif`; g.fillStyle = '#6b7280'; g.textAlign = 'center';
+    for (let nu = 4000; nu >= 400; nu -= 400) { const x = X(nu); g.beginPath(); g.moveTo(x, T); g.lineTo(x, B); g.stroke(); g.fillText(nu, x, B + 15 * d); }
+    g.fillText('Wavenumber (cm⁻¹)', (L + R) / 2, h - 4 * d);
+    g.save(); g.translate(14 * d, (T + B) / 2); g.rotate(-Math.PI / 2); g.fillText(absMode ? 'Absorbance (relative)' : '% Transmittance', 0, 0); g.restore();
+    g.textAlign = 'right'; for (const f of [0, 0.5, 1]) { const y = B - f * (B - T); g.fillText(absMode ? f.toFixed(1) : String(Math.round(f * 100)), L - 6 * d, y + 4 * d); }
+    g.strokeStyle = '#9aa1ab'; g.strokeRect(L, T, R - L, B - T);
+    // curve: absorbance = sum of Lorentzians (strongest peak -> A = 1)
+    const wd = st.width; const A = (nu) => lines.reduce((s, l) => s + (l.active ? l.I / (1 + Math.pow((nu - l.nu) / (wd / 2), 2)) : 0), 0);
+    const yOf = (a) => absMode ? B - Math.min(1.05, a) * (B - T) : T + (1 - Math.pow(10, -a)) * (B - T) / 0.9 * 0.9;
+    g.beginPath(); for (let px = 0; px <= R - L; px += 1) { const nu = hi - px / (R - L) * (hi - lo); const y = yOf(A(nu)); px ? g.lineTo(L + px, y) : g.moveTo(L + px, y); }
+    g.strokeStyle = '#14323a'; g.lineWidth = 1.7 * d; g.stroke();
+    // highlight selected peak
+    specHit = [];
+    lines.forEach((l) => {
+      const x = X(l.nu); if (l.nu < lo || l.nu > hi) return;
+      specHit.push({ x, idx: l.idx, l });
+      if (l.sel) { g.fillStyle = l.active ? 'rgba(15,110,110,0.14)' : 'rgba(120,113,108,0.12)'; g.fillRect(x - 9 * d, T, 18 * d, B - T); }
+      if (!l.active) { // inactive: hollow diamond on the baseline
+        const y = absMode ? B - 6 * d : T + 6 * d; g.beginPath(); g.moveTo(x, y - 5 * d); g.lineTo(x + 5 * d, y); g.lineTo(x, y + 5 * d); g.lineTo(x - 5 * d, y); g.closePath(); g.strokeStyle = '#78716c'; g.lineWidth = 1.4 * d; g.stroke();
+      }
+      if (st.measTicks && l.meas && st.mode !== 'explore' || (st.mode === 'explore' && l.meas && l.sel)) { const xm = X(l.meas); g.fillStyle = '#c2571a'; g.beginPath(); g.moveTo(xm, B - 1); g.lineTo(xm - 4.5 * d, B + 7 * d); g.lineTo(xm + 4.5 * d, B + 7 * d); g.closePath(); g.fill(); }
+    });
+    // legend strip above the plot (never inside it)
+    g.textAlign = 'left'; g.font = `${11 * d}px Segoe UI, system-ui, sans-serif`; let lx = L;
+    const leg = (draw, txt) => { draw(lx, T - 13 * d); g.fillStyle = '#4b5563'; g.fillText(txt, lx + 14 * d, T - 9 * d); lx += g.measureText(txt).width + 30 * d; };
+    leg((x, y) => { g.strokeStyle = '#14323a'; g.lineWidth = 2 * d; g.beginPath(); g.moveTo(x, y + 4 * d); g.lineTo(x + 10 * d, y + 4 * d); g.stroke(); }, 'Model spectrum');
+    leg((x, y) => { g.beginPath(); g.moveTo(x + 5 * d, y); g.lineTo(x + 10 * d, y + 5 * d); g.lineTo(x + 5 * d, y + 10 * d); g.lineTo(x, y + 5 * d); g.closePath(); g.strokeStyle = '#78716c'; g.lineWidth = 1.4 * d; g.stroke(); }, 'IR inactive (no peak)');
+    if (lines.some((l) => l.meas)) leg((x, y) => { g.fillStyle = '#c2571a'; g.beginPath(); g.moveTo(x + 5 * d, y); g.lineTo(x, y + 9 * d); g.lineTo(x + 10 * d, y + 9 * d); g.closePath(); g.fill(); }, 'Measured band');
+    if (st.earth && st.view === 'molecule' && st.mode !== 'explore') { leg((x, y) => { g.fillStyle = 'rgba(194,87,26,0.3)'; g.fillRect(x, y, 10 * d, 10 * d); }, "Earth's glow"); leg((x, y) => { g.fillStyle = 'rgba(56,120,200,0.25)'; g.fillRect(x, y, 10 * d, 10 * d); }, 'Window'); }
+    g.textAlign = 'right'; g.fillStyle = '#9aa1ab'; g.fillText('Peak heights: model, qualitative', R, T - 9 * d);
+    // hover tooltip
+    if (hover) {
+      const hit = specHit.reduce((b, s) => Math.abs(s.x - hover.x) < Math.abs((b ? b.x : 1e9) - hover.x) ? s : b, null);
+      if (hit && Math.abs(hit.x - hover.x) < 14 * d) {
+        const l = hit.l; const txt = (st.view === 'spring' ? 'Model ' : modeName(l.idx) + ' model ') + fmt(l.nu) + ' cm⁻¹' + (l.meas ? ' · measured ' + fmt(l.meas) : '') + (l.active ? '' : ' · IR inactive');
+        g.font = `${12 * d}px Segoe UI, system-ui, sans-serif`; const tw = g.measureText(txt).width + 14 * d; let tx = Math.min(R - tw, Math.max(L, hit.x - tw / 2));
+        g.fillStyle = 'rgba(20,50,58,0.92)'; roundRect(g, tx, T + 6 * d, tw, 22 * d, 6 * d); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(txt, tx + 7 * d, T + 21 * d);
+      }
+    }
+  }
+
+  // ---------------- right panel: close-up (IR light), dipole, why, data ----------------
+  function renderTab() {
+    document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === st.tab));
+    ['zoom', 'dipole', 'why', 'data'].forEach((t) => $('tab-' + t).classList.toggle('hidden', t !== st.tab));
+    if (st.tab === 'why') renderWhy(); if (st.tab === 'data') renderData(); if (st.tab === 'zoom') renderZoomStats(); if (st.tab === 'dipole') renderDipStats();
+  }
+  const lorentz = (nu, nu0, w) => 1 / (1 + Math.pow((nu - nu0) / (w / 2), 2));
+  function response(nu) { // absorbed power per mode at light wavenumber nu (relative)
+    if (st.view === 'spring') { const l = specLines()[0]; return [l.active ? lorentz(nu, l.nu, st.width) : 0]; }
+    return C.groups.map((g) => g.active ? (g.I / C.Imax) * lorentz(nu, g.nu, st.width) : 0);
+  }
+  function renderZoomStats() {
+    $('lightVal').textContent = st.light + ' cm⁻¹';
+    const r = response(st.light); const tot = r.reduce((a, b) => a + b, 0); const k = r.indexOf(Math.max(...r));
+    const lam = 1e4 / st.light;
+    $('zoomStats').innerHTML = `<div class="stat"><span>Light wavelength</span><b>${fmt(lam, 2)} µm</b></div>
+      <div class="stat"><span>Photon energy</span><b>${fmt(st.light * 1.98645e-23 * 6.02214e23 / 1000, 1)} kJ/mol</b></div>
+      <div class="stat"><span>Absorbed (relative)</span><b>${fmt(Math.min(1, tot) * 100)}%</b></div>
+      <p class="hint">${tot > 0.3 && st.view === 'molecule' ? `In tune with ${modeName(k)} (${esc(groupType(C.groups[k]))}): the light's electric field pushes the δ+ and δ− atoms in step with the vibration, so the molecule takes energy from the light.` : 'The light passes through. It is absorbed only when its frequency matches a vibration that changes the dipole.'}</p>`;
+  }
+  function drawBubble() {
+    const cv = $('bubble'); const g = cv.getContext('2d'); const w = cv.width, h = cv.height; g.clearRect(0, 0, w, h);
+    const r = response(st.light); const tot = Math.min(1, r.reduce((a, b) => a + b, 0));
+    const lamPx = 40 + (4000 - st.light) / 3800 * 150; const tt = st.t * 2; const cy = h * 0.5;
+    // incoming wave (left) and transmitted wave (right, weaker when absorbed)
+    const wave = (x0, x1, amp, col) => { g.beginPath(); for (let x = x0; x <= x1; x += 2) { const y = cy + amp * Math.sin(2 * Math.PI * (x / lamPx - tt)); x === x0 ? g.moveTo(x, y) : g.lineTo(x, y); } g.strokeStyle = col; g.lineWidth = 3; g.stroke(); };
+    wave(10, w * 0.3, 60, '#c2571a'); wave(w * 0.7, w - 10, 60 * Math.sqrt(1 - 0.85 * tot), '#c2571a');
+    g.fillStyle = '#6b7280'; g.font = '26px Segoe UI, system-ui, sans-serif'; g.textAlign = 'left'; g.fillText('IR light in', 14, 36); g.textAlign = 'right'; g.fillText(tot > 0.05 ? 'weaker light out' : 'light out', w - 14, 34);
+    // molecule: 2D projection, driven by the light
+    if (st.view === 'spring') { g.textAlign = 'center'; g.fillText('Spring view: tune the light to the bond', w / 2, h - 18); return; }
+    const X = C.R.X.map((x) => x.slice());
+    C.groups.forEach((gm, k) => { if (!r[k]) return; const m = C.R.modes[gm.members[0]]; const s = 0.25 * Math.sqrt(r[k]) / m.maxL; const q = s * Math.cos(2 * Math.PI * tt); m.L.forEach((l, i) => { for (let dd = 0; dd < 3; dd++) X[i][dd] += q * l[dd]; }); });
+    const ext = Math.max(1, ...C.R.X.map((x) => Math.hypot(x[0], x[1], x[2]))) + 0.8; const sc = Math.min(w * 0.36, h * 0.8) / 2 / ext;
+    const P = X.map((x) => { const p = mv(st.rot, x); return { x: w / 2 + p[0] * sc, y: cy - p[1] * sc, z: p[2] }; });
+    g.fillStyle = `rgba(194,87,26,${0.08 + 0.25 * tot})`; g.beginPath(); g.arc(w / 2, cy, ext * sc * 1.05, 0, 7); g.fill();
+    bondsOf().forEach(([i, j]) => { g.strokeStyle = '#8b929c'; g.lineWidth = 6; g.beginPath(); g.moveTo(P[i].x, P[i].y); g.lineTo(P[j].x, P[j].y); g.stroke(); });
+    mol.atoms.map((a, i) => i).sort((a, b) => P[a].z - P[b].z).forEach((i) => {
+      const q = C.R.charges[i]; const R = RB[mol.atoms[i].el] * sc * 1.1;
+      g.beginPath(); g.arc(P[i].x, P[i].y, R, 0, 7); g.fillStyle = Math.abs(q) < 0.005 ? '#d6d3cd' : q > 0 ? '#93b8f5' : '#f2a094'; g.fill(); g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 1.5; g.stroke();
+      g.fillStyle = '#1d2430'; g.font = `600 ${Math.max(16, R * 0.75)}px Segoe UI, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(Math.abs(q) < 0.005 ? atomSym(i) : (q > 0 ? 'δ+' : 'δ−'), P[i].x, P[i].y); g.textBaseline = 'alphabetic';
+    });
+    // energy meter
+    g.fillStyle = '#f1efe9'; g.fillRect(w * 0.3, h - 34, w * 0.4, 14); g.fillStyle = '#c2571a'; g.fillRect(w * 0.3, h - 34, w * 0.4 * tot, 14);
+    g.fillStyle = '#6b7280'; g.font = '24px Segoe UI, system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('energy absorbed', w / 2, h - 44);
+  }
+  function drawScan() {
+    const cv = $('scanCv'); const g = cv.getContext('2d'); const w = cv.width, h = cv.height; g.clearRect(0, 0, w, h);
+    const L = 56, R = w - 14, T = 14, B = h - 62; const X = (nu) => L + (4000 - nu) / 3800 * (R - L);
+    g.strokeStyle = '#d6d0c4'; g.lineWidth = 1; g.fillStyle = '#6b7280'; g.font = '22px Segoe UI, system-ui, sans-serif'; g.textAlign = 'center';
+    for (let nu = 4000; nu >= 400; nu -= 900) { g.beginPath(); g.moveTo(X(nu), T); g.lineTo(X(nu), B); g.stroke(); g.fillText(nu, X(nu), B + 22); }
+    g.fillText('light wavenumber (cm⁻¹)', (L + R) / 2, h - 6);
+    g.save(); g.translate(22, (T + B) / 2); g.rotate(-Math.PI / 2); g.fillText('absorbed', 0, 0); g.restore();
+    g.strokeStyle = '#9aa1ab'; g.strokeRect(L, T, R - L, B - T);
+    if (st.scan.length) { g.beginPath(); st.scan.forEach(([nu, a], i) => { const x = X(nu), y = B - Math.min(1, a) * (B - T); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.strokeStyle = '#0f6e6e'; g.lineWidth = 2.5; g.stroke(); }
+    else { g.fillStyle = '#9aa1ab'; g.fillText('Press Scan, or drag the light slider', (L + R) / 2, (T + B) / 2 + 8); }
+    g.strokeStyle = '#c2571a'; g.lineWidth = 2; g.beginPath(); g.moveTo(X(st.light), T); g.lineTo(X(st.light), B); g.stroke();
+  }
+  function recordScanPoint() { const a = Math.min(1, response(st.light).reduce((x, y) => x + y, 0)); st.scan = st.scan.filter((p) => Math.abs(p[0] - st.light) > 2); st.scan.push([st.light, a]); st.scan.sort((p, q) => q[0] - p[0]); }
+
+  function dipoleSeries() {
+    const g = C.groups[st.sel]; const m = C.R.modes[g.members[st.member] ?? g.members[0]]; const s = st.amp / m.maxL;
+    const pts = []; for (let k = 0; k <= 200; k++) { const ph = k / 200 * 4 * Math.PI; const q = s * Math.cos(ph); pts.push(C.R.mu.map((v, d) => v + q * m.dmu[d])); }
+    return { pts, m, s };
+  }
+  function renderDipStats() {
+    if (st.view === 'spring') { $('dipStats').innerHTML = '<p class="hint">Switch to Molecules to see dipoles.</p>'; return; }
+    const g = C.groups[st.sel]; const { m, s } = dipoleSeries(); const d0 = Math.hypot(...C.R.mu); const dd = Math.hypot(...m.dmu);
+    $('dipStats').innerHTML = `<div class="stat"><span>Dipole at rest (model charges)</span><b>${fmt(d0, 2)} D</b></div>
+      ${mol.dipole ? `<div class="stat"><span>Measured dipole</span><b>${fmt(mol.dipole.D, 3)} D</b></div>` : ''}
+      <div class="stat"><span>Change during ${modeName(st.sel)} (enlarged motion)</span><b>± ${fmt(dd * s, 2)} D</b></div>
+      <div class="stat" data-min="research"><span>dμ/dQ</span><b>${fmt(dd, 3)} D Å⁻¹ u⁻½</b></div>
+      <div class="stat" data-min="research"><span>Model intensity A = 42.26 |dμ/dQ|²</span><b>${fmt(g.I, 1)} km/mol</b></div>
+      <p class="hint">${g.active ? 'The dipole swings back and forth as the atoms move. An oscillating dipole can absorb light of the same frequency: IR active.' : 'The dipole does not change at all during this motion (the changes from each bond cancel by symmetry), so light has nothing to push on: IR inactive.'}</p>
+      ${mol.chargeNote ? `<p class="hint">${esc(mol.chargeNote)}</p>` : mol.dipole ? '<p class="hint">Partial charges are scaled to reproduce the measured dipole moment (CRC Handbook).</p>' : ''}`;
+  }
+  function drawDipole() {
+    const cv = $('dipCv'); const g = cv.getContext('2d'); const w = cv.width, h = cv.height; g.clearRect(0, 0, w, h);
+    if (st.view === 'spring' || !C) return;
+    const { pts } = dipoleSeries(); const comps = [0, 1, 2].map((dd) => pts.map((p) => p[dd])); const mag = pts.map((p) => Math.hypot(...p));
+    const all = comps.flat().concat(mag); let mx = Math.max(0.2, ...all.map(Math.abs)) * 1.15;
+    const L = 92, R = w - 14, T = 44, B = h - 46; const Y = (v) => (T + B) / 2 - v / mx * (B - T) / 2;
+    g.strokeStyle = '#d6d0c4'; g.lineWidth = 1; g.beginPath(); g.moveTo(L, Y(0)); g.lineTo(R, Y(0)); g.stroke(); g.strokeStyle = '#9aa1ab'; g.strokeRect(L, T, R - L, B - T);
+    g.fillStyle = '#6b7280'; g.font = '22px Segoe UI, system-ui, sans-serif'; g.textAlign = 'right'; [mx, 0, -mx].forEach((v) => g.fillText(fmt(v / 1.15 * (v ? 1 : 0), 2), L - 6, Y(v / 1.15) + 6));
+    g.textAlign = 'center'; g.fillText('two vibration cycles', (L + R) / 2, h - 12);
+    g.save(); g.translate(22, (T + B) / 2); g.rotate(-Math.PI / 2); g.fillText('dipole (D)', 0, 0); g.restore();
+    const cols = ['#3a6bd4', '#15803d', '#a855f7'];
+    const series = [[mag, '#c2571a', '|μ| total', 3.5]].concat([0, 1, 2].filter((dd) => Math.max(...comps[dd].map(Math.abs)) > 0.01).map((dd) => [comps[dd], cols[dd], 'μ' + 'xyz'[dd], 2]));
+    series.forEach(([s, col, , lw]) => { g.beginPath(); s.forEach((v, k) => { const x = L + k / 200 * (R - L); k ? g.lineTo(x, Y(v)) : g.moveTo(x, Y(v)); }); g.strokeStyle = col; g.lineWidth = lw; g.stroke(); });
+    // legend row above the plot
+    let lx = L; g.textAlign = 'left'; series.forEach(([, col, name]) => { g.fillStyle = col; g.fillRect(lx, 16, 20, 7); g.fillStyle = '#4b5563'; g.fillText(name, lx + 26, 27); lx += g.measureText(name).width + 50; });
+    // moving cursor (follows the animation phase)
+    const gm = C.groups[st.sel]; const m = C.R.modes[gm.members[st.member] ?? gm.members[0]]; const ph = (2 * Math.PI * (Math.abs(m.nu) / 2000) * st.speed * st.t) % (4 * Math.PI);
+    const x = L + ph / (4 * Math.PI) * (R - L); g.strokeStyle = 'rgba(20,50,58,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, T); g.lineTo(x, B); g.stroke();
+  }
+
+  function renderWhy() {
+    if (st.view === 'spring') return renderWhySpring();
+    const g = C.groups[st.sel]; const m = C.R.modes[g.members[0]]; const ped = groupPED(g);
+    const muEff = 1 / m.L.reduce((s, l) => s + l[0] * l[0] + l[1] * l[1] + l[2] * l[2], 0); const kEff = m.lam * muEff * 100;
+    const me = meas[st.sel];
+    const heavy = st.iso.some((k) => k);
+    let h = `<h3>${modeName(st.sel)}: ${esc(groupType(g))}${g.deg > 1 ? ` (×${g.deg})` : ''}</h3>
+      <p><b>What moves:</b> ${ped.filter(([, p]) => p >= 0.05).slice(0, 3).map(([l, p]) => `${esc(l)} ${Math.round(p * 100)}%`).join(', ')}.${g.deg > 1 ? ` ${g.deg} different motions share exactly this frequency (degenerate); together they count ${g.deg} times in 3N − ${mol.linear ? 5 : 6}.` : ''}</p>
+      <p><b>Why this frequency:</b> every mode behaves like one spring, ν̃ = (1/2πc)√(k/μ). For this motion the effective stiffness is <b>${fmt(kEff)} N/m</b> and the effective moving mass is <b>${fmt(muEff, 2)} u</b>. ${/stretch/.test(groupType(g)) ? 'Stretching a bond is stiff, so stretches sit high.' : 'Bending is much softer than stretching, so bends sit lower.'} ${muEff < 2 ? 'Mostly light H atoms move, so the frequency is high for its stiffness.' : ''}</p>
+      <p><b>IR:</b> ${g.active ? 'The dipole oscillates during this motion, so it absorbs infrared light at this frequency.' : 'The dipole stays constant, so there is no peak. It still exists and shows up in Raman spectra.'}</p>
+      ${me ? `<p><b>Model ${fmt(g.nu)} cm⁻¹ vs measured ${st.teacher.hideMeasured ? '(hidden)' : fmt(me.nu) + ' cm⁻¹'}</b>${st.teacher.hideMeasured ? '' : ` (${me.src}).`}</p>` : '<p>No measured value for this isotope combination is in the library.</p>'}
+      ${me && me.fermi ? `<div class="note">${esc(me.fermi)}</div>` : ''}
+      ${heavy ? '<p><b>Isotopes:</b> the force constants (bonds) are unchanged; only the masses changed. Modes that move the swapped atoms shift the most.</p>' : ''}`;
+    h += `<div data-min="research"><h3>Potential energy distribution</h3>${ped.map(([l, p]) => `<div class="pedrow"><span>${esc(l)}</span><div class="pedbar"><i style="width:${(p * 100).toFixed(0)}%"></i></div><span>${Math.round(p * 100)}%</span></div>`).join('')}
+      <h3>Normal coordinate (Cartesian displacement, Å u⁻½)</h3><table><tr><th>Atom</th><th class="n">x</th><th class="n">y</th><th class="n">z</th></tr>${m.L.map((l, i) => `<tr><td>${i + 1} ${atomSym(i)}</td>${l.map((v) => `<td class="n">${v.toFixed(3)}</td>`).join('')}</tr>`).join('')}</table>
+      <p class="hint">Symmetry species: ${groupSym(g) || '(symmetry lowered by isotopes)'}. Eigenvalue λ = ${m.lam.toFixed(4)} mdyn Å⁻¹ u⁻¹; ν̃ = 1302.79 √λ.</p></div>`;
+    $('why').innerHTML = h;
+  }
+  function renderWhySpring() {
+    const max = Math.max(...V.DIATOMICS.map((x) => V.kFromNu(x.we, V.mass(x.a[0], x.iso[0]), V.mass(x.a[1], x.iso[1]))));
+    const bcol = { 1: '#9bb8d8', 2: '#3a8a8a', 2.5: '#2a7070', 3: '#14323a' };
+    $('why').innerHTML = `<h3>Bond stiffness ladder</h3><p>k from each molecule's measured ωe (Huber & Herzberg 1979). Darker bars are higher bond orders.</p>
+      ${V.DIATOMICS.filter((x) => x.id !== 'D2' && x.id !== 'DCl').map((x) => { const k = V.kFromNu(x.we, V.mass(x.a[0], x.iso[0]), V.mass(x.a[1], x.iso[1])); return `<div class="ladder"><span>${x.f}</span><div class="bar"><i style="width:${(k / max * 100).toFixed(0)}%;background:${bcol[x.bo]}"></i></div><span style="text-align:right">${fmt(k)} N/m</span></div>`; }).join('')}
+      <p><b>Mass matters too.</b> H₂ and HF have modest k but the highest frequencies, because H is so light. Swapping H for D doubles one mass: for HCl, μ goes from 0.980 to 1.904 u, so ν̃ drops by √(1.904/0.980) = 1.39, close to √2.</p>
+      <p><b>Why not exactly √2?</b> μ for H–X is not exactly the H mass, and real bonds are not perfect springs. Both effects make the measured ratio a little smaller than √2.</p>`;
+  }
+  function renderData() {
+    if (st.view === 'spring') {
+      $('dataT').innerHTML = `<table><tr><th>Molecule</th><th class="n">ωe</th><th class="n">ν₀ measured</th><th class="n">k (N/m)</th><th class="n">μ (u)</th></tr>${V.DIATOMICS.map((x) => { const m1 = V.mass(x.a[0], x.iso[0]), m2 = V.mass(x.a[1], x.iso[1]); return `<tr><td>${x.f}</td><td class="n">${fmt(x.we, 1)}</td><td class="n">${fmt(x.nu0, 1)}</td><td class="n">${fmt(V.kFromNu(x.we, m1, m2))}</td><td class="n">${fmt(m1 * m2 / (m1 + m2), 3)}</td></tr>`; }).join('')}</table><p class="hint">${esc(V.DIATOMIC_NOTE)}</p>`;
+      return;
+    }
+    const hide = st.teacher.hideMeasured;
+    $('dataT').innerHTML = `<table><tr><th>Mode</th><th data-min="investigate">Sym.</th><th>Type</th><th class="n">Model</th><th class="n">Measured</th><th>IR</th><th class="n" data-min="research">km/mol</th></tr>
+      ${C.groups.map((g, i) => `<tr><td>${modeName(i)}${g.deg > 1 ? ' ×' + g.deg : ''}</td><td data-min="investigate">${groupSym(g)}</td><td>${esc(groupType(g))}</td><td class="n">${fmt(g.nu)}</td><td class="n">${hide ? '–' : meas[i] ? fmt(meas[i].nu) : '–'}</td><td>${g.active ? 'active' : 'inactive'}</td><td class="n" data-min="research">${fmt(g.I, 1)}</td></tr>`).join('')}</table>
+      <p class="hint">Wavenumbers in cm⁻¹. Measured: ${esc([...new Set(meas.filter(Boolean).map((m) => m.src))].join('; ') || 'none for this isotope combination')}. Geometry: ${esc(mol.geoSrc)}. Intensities are model values from fixed partial charges and are qualitative.</p>`;
+  }
+  function csv() {
+    let rows;
+    if (st.view === 'spring') rows = [['molecule', 'we_cm-1', 'nu0_measured_cm-1', 'k_N/m']].concat(V.DIATOMICS.map((x) => [x.id, x.we, x.nu0, V.kFromNu(x.we, V.mass(x.a[0], x.iso[0]), V.mass(x.a[1], x.iso[1])).toFixed(1)]));
+    else rows = [['molecule', 'isotopes', 'mode', 'symmetry', 'type', 'degeneracy', 'model_cm-1', 'measured_cm-1', 'measured_source', 'IR', 'model_intensity_km/mol']].concat(C.groups.map((g, i) => [mol.id, st.iso.map((k, j) => isoName(mol.atoms[j].el, k)).join(' '), modeName(i), groupSym(g), groupType(g), g.deg, g.nu.toFixed(1), meas[i] && !st.teacher.hideMeasured ? meas[i].nu : '', meas[i] && !st.teacher.hideMeasured ? meas[i].src : '', g.active ? 'active' : 'inactive', g.I.toFixed(2)]));
+    const blob = new Blob([rows.map((r) => r.map((c) => /[",]/.test(String(c)) ? '"' + String(c).replace(/"/g, '""') + '"' : c).join(',')).join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (st.view === 'spring' ? 'diatomics' : mol.id) + '-vibrations.csv'; a.click();
+  }
+
+  // ---------------- modals ----------------
+  function modal(html) { $('modalBody').innerHTML = html; $('modal').classList.remove('hidden'); }
+  function closeModal() { $('modal').classList.add('hidden'); }
+  function accuracy() {
+    const R = V.VALIDATION; if (!R) return modal('<p>No validation report found. Run node validation/vibrations.js.</p>');
+    const ok = (p) => p ? '<span class="pass">✓</span>' : '<span class="fail">miss</span>';
+    modal(`<h2>How well does the model match published data?</h2>
+      <p>These checks run with <code>node validation/vibrations.js</code> every time the model changes.</p>
+      <div class="kv"><span>Mode counts (3N − 6 or 3N − 5)</span><b>${R.summary.counts}</b><span>IR active / inactive correct</span><b>${R.summary.activity}</b>
+      <span>Mode character matches its label</span><b>${R.summary.labels}</b><span>Normal molecules within 10%</span><b>${R.summary.parents} (mean ${R.summary.parentMAE}%)</b>
+      <span>Isotope predictions within 10%</span><b>${R.summary.isotopes} (mean ${R.summary.isotopeMAE}%, worst ${R.summary.isotopeMax.toFixed(1)}%)</b><span>H → D shift close to measured</span><b>${R.summary.ratios}</b></div>
+      <div class="note">Read this first: the force constants were fitted to the measured frequencies of each normal molecule, so the normal-molecule agreement mostly shows the fit worked. The real test is the isotope table: those measured values were never used in the fit, so the model is predicting them from masses alone.</div>
+      <h3>Isotope predictions (not used in the fit)</h3><table><tr><th>Molecule</th><th class="n">Measured</th><th class="n">Model</th><th class="n">Error</th><th>Source</th><th></th></tr>${R.isotopes.map((x) => `<tr><td>${x.iso}</td><td class="n">${x.measured}</td><td class="n">${x.model}</td><td class="n">${x.err > 0 ? '+' : ''}${x.err}%</td><td>${esc(x.src)}</td><td>${ok(x.pass)}</td></tr>`).join('')}</table>
+      <p class="hint">The model runs 1 to 2% low for deuterated molecules. That is expected: real bonds are slightly anharmonic, and a harmonic model fitted to H-compound bands carries that into the D predictions. D₂S's asymmetric stretch (−5.6%) is the largest miss.</p>
+      <h3>H → D ratio for the highest X–H stretch</h3><table><tr><th>Swap</th><th class="n">Model ratio</th><th class="n">Measured ratio</th><th class="n">1/√2</th><th></th></tr>${R.ratios.map((x) => `<tr><td>${x.mol}</td><td class="n">${x.model}</td><td class="n">${x.measured}</td><td class="n">0.7071</td><td>${ok(x.pass)}</td></tr>`).join('')}</table>
+      <h3>IR activity</h3><table><tr><th>Molecule</th><th>Mode</th><th>Known</th><th>Model</th><th></th></tr>${R.activity.map((x) => `<tr><td>${x.mol}</td><td>${esc(x.mode)}</td><td>${x.expected ? 'active' : 'inactive'}</td><td>${x.model ? 'active' : 'inactive'}</td><td>${ok(x.pass)}</td></tr>`).join('')}</table>
+      <h3>Normal molecules (fitted)</h3><table><tr><th>Molecule</th><th>Mode</th><th class="n">Measured</th><th class="n">Model</th><th class="n">Error</th><th></th></tr>${R.parents.map((x) => `<tr><td>${x.mol}</td><td>${esc(x.mode)}${x.deg > 1 ? ' ×' + x.deg : ''}</td><td class="n">${x.measured}</td><td class="n">${x.model}</td><td class="n">${x.err}%</td><td>${ok(x.pass)}</td></tr>`).join('')}</table>
+      <h3>Mode counts</h3><table><tr><th>Molecule</th><th class="n">N</th><th>Shape</th><th class="n">3N − 6/5</th><th class="n">Model</th><th></th></tr>${R.counts.map((x) => `<tr><td>${x.mol}</td><td class="n">${x.N}</td><td>${x.linear ? 'linear' : 'nonlinear'}</td><td class="n">${x.expected}</td><td class="n">${x.model}</td><td>${ok(x.pass)}</td></tr>`).join('')}</table>`);
+  }
+  function howItWorks() {
+    modal(`<h2>How the vibrations are calculated</h2>
+      <p><b>Bonds as springs.</b> Each bond stretch, angle bend and out-of-plane motion has a force constant: how hard it pushes back when distorted. A few interaction constants describe how distorting one bond changes another. Together these make a <i>valence force field</i>.</p>
+      <p><b>From springs to vibrations.</b> The app converts the force field into forces on every atom (Wilson's GF method in Cartesian form), divides by the atoms' masses, and solves for the patterns where all atoms move at one shared frequency. Those patterns are the normal modes. A molecule with N atoms gives 3N − 6 of them (3N − 5 if linear); the remaining solutions are the whole molecule moving or turning, which have zero frequency.</p>
+      <p><b>Isotopes.</b> Swapping H for D leaves the force constants alone and changes only the mass, so every mode is recalculated from the same bonds. That is how the model predicts D₂O, CD₄ and ND₃ without seeing their spectra.</p>
+      <p><b>IR activity.</b> Each atom carries a fixed partial charge (scaled to the measured dipole moment for polar molecules). As a mode plays, the app adds up charge × displacement to get the changing dipole. If it never changes, the mode cannot absorb infrared light. This gets the selection rules exactly right. Peak heights are only rough, because real molecules also shift electrons as bonds stretch.</p>
+      <p><b>Where the numbers come from.</b> Geometries: experimental bond lengths and angles from the NIST Computational Chemistry Comparison and Benchmark Database (CCCBDB). Measured frequencies: Shimanouchi, <i>Tables of Molecular Vibrational Frequencies</i>, NSRDS-NBS 39 (1972), via the NIST Chemistry WebBook; diatomic constants from Huber & Herzberg, <i>Constants of Diatomic Molecules</i> (1979). Dipole moments: CRC Handbook of Chemistry and Physics. Force constants: fitted in this app to the measured fundamentals of each normal molecule, the same way published valence force fields are built. For CO₂ the fit gives 15.5 mdyn/Å for C=O, close to the classic textbook value.</p>
+      <p><b>Honest limits.</b> The model is harmonic: it cannot show anharmonic effects such as overtones, Fermi resonance (CO₂ 1388/1285, CCl₄ 789/768) or ammonia's inversion doubling, which the notes flag. Gas-phase spectra also have rotational fine structure (P and R branches) that this view leaves out; the Spectroscopy app's IR mode shows that for HCl. Charges for nonpolar molecules (CO₂, CH₄, CF₄, CCl₄, C₂H₂) are electronegativity estimates.</p>
+      <p class="hint">Written and coded from scratch for Chem Lab Playground. Made with Claude.</p>`);
+  }
+  function teacher() {
+    const T = st.teacher;
+    modal(`<h2>Teacher controls</h2>
+      <label class="chk"><input type="checkbox" id="tLock" ${T.lockMode ? 'checked' : ''}> Lock the level at <b>${st.mode}</b></label>
+      <label class="chk"><input type="checkbox" id="tHideM" ${T.hideMeasured ? 'checked' : ''}> Hide measured values (students predict first, then you reveal)</label>
+      <h3>Molecules students see</h3><div style="columns:2">${V.LIB.map((m) => `<label class="chk"><input type="checkbox" data-tmol="${m.id}" ${T.hidden.includes(m.id) ? '' : 'checked'}> ${m.f} ${esc(m.name)}</label>`).join('')}</div>
+      <h3>Share this exact setup</h3><p class="hint">Copy this code to students. They paste it here, or open the app with it after #s= in the address.</p>
+      <textarea id="tCode" style="width:100%;height:70px">${encodeSetup()}</textarea>
+      <div style="display:flex;gap:6px"><button id="tCopy">Copy code</button><button id="tLoad">Load pasted code</button></div><p class="hint" id="tMsg"></p>`);
+    $('tLock').onchange = (e) => { T.lockMode = e.target.checked; $('tCode').value = encodeSetup(); };
+    $('tHideM').onchange = (e) => { T.hideMeasured = e.target.checked; recompute(); if (st.view === 'spring') renderSpring(); $('tCode').value = encodeSetup(); };
+    document.querySelectorAll('[data-tmol]').forEach((cb) => cb.onchange = () => { const id = cb.dataset.tmol; T.hidden = T.hidden.filter((x) => x !== id); if (!cb.checked) T.hidden.push(id); if (T.hidden.length >= V.LIB.length) { T.hidden = T.hidden.filter((x) => x !== id); cb.checked = true; } fillMolecules(); $('tCode').value = encodeSetup(); });
+    $('tCopy').onclick = () => { const ta = $('tCode'); ta.value = encodeSetup(); ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (e) { document.execCommand('copy'); } $('tMsg').textContent = 'Copied.'; };
+    $('tLoad').onclick = () => { try { decodeSetup($('tCode').value.trim()); $('tMsg').textContent = 'Loaded.'; } catch (e) { $('tMsg').textContent = 'That code did not load.'; } };
+  }
+  function encodeSetup() { const o = { m: st.mode, v: st.view, id: st.molId, iso: st.iso, e: st.expId, T: st.teacher, sp: st.spring }; return btoa(unescape(encodeURIComponent(JSON.stringify(o)))); }
+  function decodeSetup(code) {
+    const o = JSON.parse(decodeURIComponent(escape(atob(code))));
+    Object.assign(st.teacher, o.T || {}); if (o.sp) Object.assign(st.spring, o.sp);
+    st.expId = o.e || 'free'; $('experiment').value = st.expId; $('intro').textContent = (EXP.find((x) => x.id === st.expId) || EXP[0]).intro;
+    fillMolecules(); setMolecule(o.id); if (o.iso && o.iso.length === mol.atoms.length) { st.iso = o.iso; recompute(); }
+    setView(o.v || 'molecule'); setMode(o.m || 'explore', true);
+  }
+
+  // ---------------- mode / view / experiment ----------------
+  function setMode(m, force) {
+    if (st.teacher.lockMode && !force) return;
+    st.mode = m; document.body.dataset.mode = m;
+    document.querySelectorAll('[data-setmode]').forEach((b) => b.classList.toggle('on', b.dataset.setmode === m));
+    fillExperiments(); if (st.view === 'spring') renderSpring(); else recompute();
+  }
+  function setView(v) {
+    st.view = v; document.body.dataset.view = v;
+    document.querySelectorAll('#viewSeg button').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
+    if (v === 'spring') renderSpring(); else recompute();
+    renderTab(); updateReading();
+  }
+  const rank = { explore: 0, investigate: 1, research: 2 };
+  function fillExperiments() {
+    const sel = $('experiment'); sel.innerHTML = EXP.filter((x) => rank[x.min || 'explore'] <= rank[st.mode]).map((x) => `<option value="${x.id}">${esc(x.title)}</option>`).join('');
+    if (![...sel.options].some((o) => o.value === st.expId)) st.expId = 'free'; sel.value = st.expId;
+  }
+  function fillMolecules() {
+    const cats = [...new Set(visibleMols().map((m) => m.cat))];
+    $('molecule').innerHTML = cats.map((c) => `<optgroup label="${esc(c)}">${visibleMols().filter((m) => m.cat === c).map((m) => `<option value="${m.id}">${m.f} · ${esc(m.name)}</option>`).join('')}</optgroup>`).join('');
+    if (!visibleMols().some((m) => m.id === st.molId)) setMolecule(visibleMols()[0].id); $('molecule').value = st.molId;
+  }
+  function loadExperiment(id) {
+    const E = EXP.find((x) => x.id === id) || EXP[0]; st.expId = E.id; $('intro').textContent = E.intro;
+    const o = E.set();
+    if (o.molId && visibleMols().some((m) => m.id === o.molId)) { setMolecule(o.molId); $('molecule').value = o.molId; }
+    st.thermal = !!o.thermal; $('thermal').classList.toggle('primary', st.thermal);
+    if (o.earth != null) { st.earth = o.earth; $('optEarth').checked = st.earth; }
+    if (o.sel != null) { const i = o.sel; st.sel = Math.min(i, C.groups.length - 1); }
+    if (o.springPreset) applyPreset(o.springPreset);
+    setView(o.view || 'molecule'); renderCards(); drawSpec();
+  }
+  function togglePlay() { st.playing = !st.playing; $('play').textContent = st.playing ? '❚❚ Pause' : '▶ Play'; }
+
+  // ---------------- wiring ----------------
+  function wire() {
+    document.querySelectorAll('[data-setmode]').forEach((b) => b.onclick = () => setMode(b.dataset.setmode));
+    document.querySelectorAll('#viewSeg button').forEach((b) => b.onclick = () => setView(b.dataset.view));
+    document.querySelectorAll('#specSeg button').forEach((b) => b.onclick = () => { st.spec = b.dataset.spec; document.querySelectorAll('#specSeg button').forEach((x) => x.classList.toggle('on', x === b)); drawSpec(); });
+    document.querySelector('#specSeg button[data-spec=T]').classList.add('on');
+    document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => { st.tab = b.dataset.tab; renderTab(); });
+    $('experiment').onchange = (e) => loadExperiment(e.target.value);
+    $('molecule').onchange = (e) => setMolecule(e.target.value);
+    $('speed').oninput = (e) => { st.speed = +e.target.value; $('speedVal').textContent = st.speed.toFixed(2) + '×'; updateReading(); };
+    $('amp').oninput = (e) => { st.amp = +e.target.value; $('ampVal').textContent = st.amp.toFixed(2) + ' Å'; if (st.tab === 'dipole') renderDipStats(); };
+    $('width').oninput = (e) => { st.width = +e.target.value; $('widthVal').textContent = st.width + ' cm⁻¹'; drawSpec(); };
+    const opt = (id, key, after) => $(id).onchange = (e) => { st[key] = e.target.checked; if (after) after(); };
+    opt('optArrows', 'arrows'); opt('optDipole', 'dipole'); opt('optCharges', 'charges'); opt('optLabels', 'labels'); opt('optSpace', 'space');
+    opt('optEarth', 'earth', drawSpec); opt('optMeasTicks', 'measTicks', drawSpec);
+    $('play').onclick = togglePlay;
+    $('thermal').onclick = () => { st.thermal = !st.thermal; $('thermal').classList.toggle('primary', st.thermal); if (!st.playing) togglePlay(); renderCards(); drawSpec(); updateReading(); };
+    $('partner').onclick = () => { const g = C.groups[st.sel]; st.member = (st.member + 1) % g.deg; renderCards(); if (st.tab === 'why' || st.tab === 'dipole') renderTab(); };
+    $('resetView').onclick = () => { resetRot(); };
+    $('fcReset').onclick = () => { st.fc = mol.params.map((p) => p.value); st.scan = []; recompute(); };
+    $('howLink').onclick = (e) => { e.preventDefault(); howItWorks(); };
+    $('btnAccuracy').onclick = accuracy; $('btnTeacher').onclick = teacher;
+    $('modalX').onclick = closeModal; $('modal').onclick = (e) => { if (e.target === $('modal')) closeModal(); };
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+    $('csv').onclick = csv;
+    // light / scan
+    $('light').oninput = (e) => { st.light = +e.target.value; recordScanPoint(); renderZoomStats(); };
+    $('scan').onclick = () => { st.scan = []; st.scanning = true; st.light = 4000; };
+    $('toMode').onclick = () => { if (st.view === 'spring') st.light = Math.round(springCalc().nu); else st.light = Math.round(C.groups[st.sel].nu); $('light').value = st.light; recordScanPoint(); renderZoomStats(); };
+    $('clearScan').onclick = () => { st.scan = []; };
+    // spring lab
+    $('springPreset').innerHTML = V.DIATOMICS.map((x) => `<option value="${x.id}">${x.f}</option>`).join('');
+    const atomOpts = SPRING_ATOMS.map(([e, k]) => `<option value="${e}:${k}">${saLabel(e, k)}</option>`).join('');
+    $('springA1').innerHTML = atomOpts; $('springA2').innerHTML = atomOpts;
+    $('springPreset').onchange = (e) => applyPreset(e.target.value);
+    const setAtom = (n) => (e) => { const [el, k] = e.target.value.split(':'); st.spring['a' + n] = e.target.value; st.spring['m' + n] = V.mass(el, +k); renderSpring(); };
+    $('springA1').onchange = setAtom(1); $('springA2').onchange = setAtom(2);
+    $('springK').oninput = (e) => { st.spring.k = +e.target.value; renderSpring(); };
+    $('springMass1').oninput = (e) => { st.spring.m1 = +e.target.value; renderSpring(); };
+    $('springMass2').oninput = (e) => { st.spring.m2 = +e.target.value; renderSpring(); };
+    $('springAnh').onchange = (e) => { st.spring.anh = e.target.checked; renderSpring(); };
+    // 3D interaction
+    const cv = $('rig'); let drag = null;
+    cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, moved: false }; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointermove', (e) => { if (!drag || st.view === 'spring') return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true; drag.x = e.clientX; drag.y = e.clientY; st.rot = mm(mat(dy * 0.5, dx * 0.5), st.rot); });
+    cv.addEventListener('pointerup', (e) => {
+      if (drag && !drag.moved && st.mode === 'research' && st.view === 'molecule') { // click an atom to cycle its isotope
+        const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1; const x = (e.clientX - r.left) * d, y = (e.clientY - r.top) * d;
+        const hit = lastProj.map((p, i) => ({ i, z: p.z, ok: Math.hypot(p.x - x, p.y - y) < p.r })).filter((h) => h.ok).sort((a, b) => b.z - a.z)[0];
+        if (hit) { const el = mol.atoms[hit.i].el; st.iso[hit.i] = (st.iso[hit.i] + 1) % V.ISO[el].length; st.scan = []; recompute(); }
+      }
+      drag = null;
+    });
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); st.zoom = Math.max(0.4, Math.min(3, st.zoom * Math.exp(-e.deltaY * 0.001))); }, { passive: false });
+    cv.addEventListener('dblclick', resetRot);
+    const sp = $('spec');
+    sp.addEventListener('mousemove', (e) => { const r = sp.getBoundingClientRect(), d = window.devicePixelRatio || 1; drawSpec({ x: (e.clientX - r.left) * d }); });
+    sp.addEventListener('mouseleave', () => drawSpec());
+    sp.addEventListener('click', (e) => {
+      if (st.view !== 'molecule') return; const r = sp.getBoundingClientRect(), d = window.devicePixelRatio || 1; const x = (e.clientX - r.left) * d;
+      const hit = specHit.reduce((b, s) => Math.abs(s.x - x) < Math.abs((b ? b.x : 1e9) - x) ? s : b, null);
+      if (hit && Math.abs(hit.x - x) < 24 * d) selectMode(hit.idx);
+    });
+    window.addEventListener('resize', () => drawSpec());
+  }
+
+  // ---------------- animation loop ----------------
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (st.playing) st.t += dt;
+    if (st.scanning) { st.light -= Math.round(1400 * dt); if (st.light <= 200) { st.light = 200; st.scanning = false; } $('light').value = st.light; recordScanPoint(); renderZoomStats(); }
+    try {
+      drawRig();
+      if (st.tab === 'zoom') { drawBubble(); drawScan(); }
+      if (st.tab === 'dipole') drawDipole();
+    } catch (err) { console.error(err); }
+    requestAnimationFrame(frame);
+  }
+
+  // ---------------- start ----------------
+  function start() {
+    wire();
+    $('speedVal').textContent = st.speed.toFixed(2) + '×'; $('ampVal').textContent = st.amp.toFixed(2) + ' Å'; $('widthVal').textContent = st.width + ' cm⁻¹';
+    fillExperiments(); fillMolecules(); setMolecule('H2O'); $('molecule').value = 'H2O';
+    applyPreset('HCl'); $('intro').textContent = EXP[0].intro;
+    setView('molecule'); setMode('explore', true);
+    const m = location.hash.match(/s=([^&]+)/); if (m) { try { decodeSetup(decodeURIComponent(m[1])); } catch (e) { /* ignore a bad code */ } }
+    requestAnimationFrame(frame);
+  }
+  start();
+})();
+
+</script>
+</body>
+</html>
