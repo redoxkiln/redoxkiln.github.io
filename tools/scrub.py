@@ -310,11 +310,29 @@ class Scanner(object):
     def allowed(self, text):
         return text.strip().casefold() in self.allow
 
+    def allowed_in_context(self, line, m):
+        """True if a longer allow entry (such as one exact link) appears in
+        the line and covers this match. Other matches of the same pattern
+        elsewhere still count."""
+        hit = m.group(0).casefold()
+        low = line.casefold()
+        if len(low) != len(line):
+            return False
+        for entry in self.allow:
+            if hit not in entry or entry == hit:
+                continue
+            start = low.find(entry)
+            while start != -1:
+                if start <= m.start() and start + len(entry) >= m.end():
+                    return True
+                start = low.find(entry, start + 1)
+        return False
+
     def scan_builtins(self, line, loc):
         for label, rx, level in BUILTIN_PATTERNS:
             for m in rx.finditer(line):
                 hit = m.group(0)
-                if self.allowed(hit):
+                if self.allowed(hit) or self.allowed_in_context(line, m):
                     continue
                 if label == "email address":
                     low = hit.lower()
