@@ -150,6 +150,190 @@ select[size] option{font-size:.88rem;color:var(--ink);padding:2px 4px}
 #main { touch-action: none; }
 
 </style>
+<style>
+/* Phone and tablet layer shared by every playground. Loaded after each app's own style sheet.
+   Desktop layouts are unchanged: every rule here sits behind a narrow-screen, short-screen or touch query. */
+
+/* ---------- header: wrap instead of running off the right edge ---------- */
+.top{flex-wrap:wrap;row-gap:8px}
+.top a.brand{color:inherit;text-decoration:none}
+.topbtns{flex-wrap:wrap}
+@media (max-width:900px){
+  .top{gap:10px;padding:8px 10px}
+  .topbtns{margin-left:auto}
+  .topbtns button{padding:6px 10px}
+}
+@media (max-width:700px){
+  .top .brand{flex:1 1 auto;min-width:0}
+  .top .brand b{font-size:.95rem}
+  .top .brand small{font-size:.72rem}
+  .modes{order:3;flex:1 1 100%;margin-left:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:2px}
+  .modes button{padding:6px 4px;font-size:.86rem;min-width:0;white-space:normal}
+  .modes button small{font-size:.6rem;white-space:normal}
+  .modes .lvlinfo{padding:6px 10px}
+  .topbtns{order:2;gap:6px}
+  .topbtns button{font-size:.8rem;padding:5px 8px}
+}
+
+/* ---------- narrow screens: one column, and bars that wrap instead of overflowing ---------- */
+@media (max-width:820px){
+  .layout{grid-template-columns:minmax(0,1fr)!important}
+  .layout>.panel.right{grid-column:auto!important}
+}
+@media (max-width:700px){
+  .stage .toolbar,.wsnav{flex-wrap:wrap;row-gap:6px}
+}
+
+/* ---------- touch: bigger tap targets, finger-friendly canvases ---------- */
+html.touch .panel button,html.touch .stage button,html.touch .toolbar button,html.touch .tabs button{min-height:32px}
+html.touch .panel select,html.touch .stage select{min-height:32px}
+html.touch .panel button,html.touch .stage button{min-width:28px}
+html.touch .panel input[type=number],html.touch .panel input[type=text]{min-height:30px}
+html.touch input[type=range]{min-height:28px}
+/* plots: a sideways finger slide reads values; up/down still scrolls the page */
+html.touch canvas{touch-action:pan-y pinch-zoom}
+/* canvases you rotate or drag with a finger: the page must not scroll under the finger */
+html.touch canvas.touch-drag{touch-action:none}
+html.touch canvas.touch-zoom{touch-action:pan-y}
+
+/* ---------- phone, upright: keep the bench in view while you change controls ---------- */
+.pinbtn{display:none}
+@media (max-width:700px) and (orientation:portrait){
+  .pinbtn{display:inline-block}
+  body.pin-bench .layout>.stage,body.pin-bench .klayout>.stage{order:-1;position:sticky!important;top:0;z-index:30;
+    max-height:56vh;max-height:56dvh;height:auto!important;min-height:0!important;overflow-y:auto;overscroll-behavior:contain;
+    background:var(--bg,#f4f1ea);box-shadow:0 6px 14px -8px rgba(0,0,0,.45);padding-bottom:6px;align-self:start}
+  body.pin-bench .stage>.mbench{order:-1;min-height:0!important;height:36vh;height:36dvh;flex:0 0 auto}
+  body.pin-bench .stage .mbench-first{order:-1}
+  body.pin-bench .stage>.mbench.mbench-multi{height:auto}
+  body:not(.pin-bench) .layout>.stage,body:not(.pin-bench) .klayout>.stage{order:-1}
+}
+
+/* ---------- phone on its side: controls left, bench right ---------- */
+@media (max-height:500px) and (orientation:landscape){
+  .layout,.klayout{grid-template-columns:minmax(250px,40%) minmax(0,1fr)!important;height:auto!important}
+  .layout>.panel.left,.klayout>.panel.left{max-height:none!important}
+  .layout>.stage,.klayout>.stage{position:sticky!important;top:0;align-self:start;max-height:100vh;max-height:100dvh;height:auto!important;min-height:0!important;overflow-y:auto}
+  .top{padding:4px 10px;row-gap:4px}.modes button{padding:3px 12px}.modes button small{display:none}.topbtns button{padding:3px 10px}
+  .layout>.stage>.mbench,.klayout>.stage>.mbench{order:-1}
+  .layout>.stage>.mbench.mbench-multi{height:auto}.layout>.stage .mbench-first{order:-1}
+  .layout>.stage .mbench,.klayout>.stage .mbench{min-height:0!important;height:78vh;height:78dvh;flex:0 0 auto}
+  .layout>.panel.right,.klayout>.panel.right{grid-column:1/-1!important}
+}
+
+</style>
+<script>
+/* Phone and tablet support shared by every playground. Loaded in <head>, before the app's own scripts.
+   - Caps the drawing resolution at 2x, so 3x phones don't paint 9 pixels for every 1 on screen.
+   - Marks touch devices (html.touch) so mobile.css can enlarge tap targets.
+   - Finger slide on a plot sends the same "mousemove" the hover readouts already use.
+   - Two-finger pinch on a 3D view or a zoomable plot sends the same "wheel" zoom a mouse uses.
+   - Canvases the app rotates or drags (pointer handlers) get touch-action:none so the page doesn't scroll instead.
+   - Phone held upright: a "Pin bench" button keeps the bench on screen while you scroll the controls. */
+(function () {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return; // model checks load core/ in Node
+  try {
+    const real = window.devicePixelRatio || 1;
+    if (real > 2) Object.defineProperty(window, 'devicePixelRatio', { get: () => 2, configurable: true });
+  } catch (e) { /* some browsers don't allow this; the app still works at full resolution */ }
+
+  const touch = ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0;
+  if (touch) document.documentElement.classList.add('touch');
+
+  // An app lists the canvases it rotates or drags in <meta name="clp-touch-drag" content="#view">,
+  // and plots that zoom with the mouse wheel in <meta name="clp-touch-zoom" content="#spec">.
+  const meta = n => { const m = document.querySelector(`meta[name="${n}"]`); return m ? m.content : ''; };
+  const PIN_KEY = 'clp-pin-bench';
+
+  function mark() {
+    const DRAG = meta('clp-touch-drag'), ZOOM = meta('clp-touch-zoom');
+    document.querySelectorAll('canvas').forEach(cv => {
+      // canvases with a pointerdown property handler, or listed in the meta tag, are drag canvases
+      if (cv.onpointerdown || (DRAG && cv.matches(DRAG))) cv.classList.add('touch-drag');
+      else if ((ZOOM && cv.matches(ZOOM)) || cv.onwheel) cv.classList.add('touch-zoom');
+    });
+    const stage = document.querySelector('.layout > .stage, .klayout > .stage');
+    if (stage && !stage.querySelector('.mbench')) {
+      // the bench canvas: a known bench id first, else the largest canvas on the stage
+      let best = [...stage.querySelectorAll('#main, #rig, #bench, #plate, #view, #gl')].find(c => c.offsetParent), area = 0;
+      if (!best) stage.querySelectorAll('canvas').forEach(c => { const r = c.getBoundingClientRect(), a = r.width * r.height; if (a > area) { area = a; best = c; } });
+      let el = best; while (el && el.parentElement && el.parentElement !== stage) el = el.parentElement; // the stage's child that holds the bench
+      if (el && el !== best && el.parentElement === stage) {
+        el.classList.add('mbench');
+        // the bench shares its box with other canvases (titration: close-up + rig): put the bench first in that box
+        if (best.parentElement !== el && el.querySelectorAll('canvas').length > 1) { let w = best.parentElement; while (w.parentElement !== el) w = w.parentElement; w.classList.add('mbench-first'); el.classList.add('mbench-multi'); }
+      }
+    }
+  }
+
+  function at(t) { return { clientX: t.clientX, clientY: t.clientY, screenX: t.screenX, screenY: t.screenY, bubbles: true, cancelable: true, view: window }; }
+
+  let pinch = null, owned = false;
+  // the app handled this touch itself (it called preventDefault on touchstart), so send no mouse copies
+  function onStartBubble(e) { owned = e.defaultPrevented; }
+  function onStart(e) {
+    const cv = e.target;
+    if (!(cv instanceof HTMLCanvasElement)) return;
+    if (e.touches.length === 2 && (cv.classList.contains('touch-drag') || cv.classList.contains('touch-zoom'))) {
+      const [a, b] = e.touches;
+      pinch = { cv, d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) };
+    }
+  }
+  function onMove(e) {
+    const cv = e.target;
+    if (!(cv instanceof HTMLCanvasElement)) return;
+    if (pinch && e.touches.length === 2) {
+      const [a, b] = e.touches, d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      if (Math.abs(d - pinch.d) > 4) {
+        const w = new WheelEvent('wheel', Object.assign(at({ clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2, screenX: 0, screenY: 0 }), { deltaY: (pinch.d - d) * 3, deltaMode: 0 }));
+        pinch.cv.dispatchEvent(w); pinch.d = d;
+      }
+      if (e.cancelable) e.preventDefault();
+      return;
+    }
+    if (e.touches.length !== 1 || owned || e.defaultPrevented || cv.classList.contains('touch-drag')) return;
+    cv.dispatchEvent(new MouseEvent('mousemove', at(e.touches[0]))); // hover readouts follow the finger
+  }
+  function onEnd(e) { if (e.touches.length < 2) pinch = null; }
+  // while two fingers pinch, keep the second finger from also rotating the molecule
+  function onPointerMove(e) { if (pinch && e.pointerType === 'touch') e.stopImmediatePropagation(); }
+
+  function pinButton() {
+    const host = document.querySelector('.top .topbtns');
+    if (!host || host.querySelector('.pinbtn')) return;
+    const b = document.createElement('button');
+    b.className = 'pinbtn'; b.type = 'button';
+    b.title = 'Keep the bench on screen while you scroll the controls';
+    const set = on => {
+      document.body.classList.toggle('pin-bench', on); b.classList.toggle('on', on);
+      b.textContent = on ? 'Bench pinned' : 'Pin bench';
+      try { localStorage.setItem(PIN_KEY, on ? '1' : '0'); } catch (e) {}
+      setTimeout(() => window.dispatchEvent(new Event('resize')), 30);
+    };
+    let saved = null; try { saved = localStorage.getItem(PIN_KEY); } catch (e) {}
+    b.onclick = () => set(!document.body.classList.contains('pin-bench'));
+    host.prepend(b);
+    set(saved == null ? true : saved === '1');
+  }
+
+  function init() {
+    mark(); pinButton();
+    setTimeout(mark, 800); // some apps build their canvases after load
+    if (touch) {
+      document.addEventListener('touchstart', onStart, { passive: true, capture: true });
+      window.addEventListener('touchstart', onStartBubble, { passive: true });
+      document.addEventListener('touchmove', onMove, { passive: false });
+      document.addEventListener('touchend', onEnd, { passive: true, capture: true });
+      document.addEventListener('touchcancel', onEnd, { passive: true, capture: true });
+      window.addEventListener('pointermove', onPointerMove, true);
+    }
+    let last = innerWidth + 'x' + innerHeight;
+    window.addEventListener('orientationchange', () => setTimeout(() => { if (innerWidth + 'x' + innerHeight !== last) { last = innerWidth + 'x' + innerHeight; window.dispatchEvent(new Event('resize')); } }, 250));
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+
+</script>
 </head>
 <body data-mode="explore" data-view="bench">
 <header class="top">
@@ -808,7 +992,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
 </script>
 <script>
 /* Generated by validation/gaslaws.js */
-(function(){var G=globalThis.CLP=globalThis.CLP||{};G.GAS=G.GAS||{};G.GAS.REPORT={"date":"2026-12-11","nGases":53,"nPts":6920,"Z":[{"model":"Ideal gas","n":6920,"all":"19.14%","low":"2.55%","mid":"23.91%","high":"31.92%","worst":"Hydrogen chloride 325 K 100 bar: 1.000 vs 0.201"},{"model":"van der Waals","n":6920,"all":"4.54%","low":"0.64%","mid":"3.67%","high":"11.57%","worst":"Fluoromethane (R-41) 325 K 400 bar: 1.155 vs 0.728"},{"model":"Redlich–Kwong","n":6920,"all":"1.64%","low":"0.31%","mid":"1.54%","high":"3.66%","worst":"Xenon 200 K 5 bar: 0.015 vs 0.908"},{"model":"Soave–Redlich–Kwong","n":6920,"all":"1.97%","low":"0.22%","mid":"1.80%","high":"4.69%","worst":"Water (steam) 375 K 1 bar: 0.001 vs 0.985"},{"model":"Peng–Robinson","n":6920,"all":"1.67%","low":"0.24%","mid":"1.64%","high":"3.66%","worst":"Methanol 600 K 300 bar: 0.641 vs 0.491"},{"model":"Virial (2nd coefficient, Tsonopoulos)","n":3661,"all":"0.44%","low":"0.20%","mid":"0.77%","high":"1.09%","worst":"Chloromethane 375 K 30 bar: 0.790 vs 0.711"}],"props":[{"label":"Vapor pressure, Peng–Robinson (T/Tc = 0.7, 0.9)","n":104,"mae":"0.8 %","worst":"Dry air -8.5 %"},{"label":"Vapor pressure, Soave–Redlich–Kwong","n":104,"mae":"1.0 %","worst":"Dry air -8.9 %"},{"label":"Vapor pressure, van der Waals","n":104,"mae":"120.7 %","worst":"Ethanol +788.9 %"},{"label":"Saturated liquid density, Peng–Robinson (T/Tc = 0.7)","n":51,"mae":"8.0 %","worst":"Helium +25.2 %"},{"label":"Saturated liquid density, SRK","n":51,"mae":"8.6 %","worst":"Water (steam) -27.1 %"},{"label":"Second virial B, Tsonopoulos (T ≥ Tc)","n":223,"mae":"3.1 cm³/mol","worst":"Toluene 700 K +23.7 cm³/mol"},{"label":"Second virial B, Peng–Robinson","n":223,"mae":"10.9 cm³/mol","worst":"Diethyl ether 500 K -44.7 cm³/mol"},{"label":"Second virial B, van der Waals","n":223,"mae":"9.1 cm³/mol","worst":"Fluoromethane (R-41) 323.15 K +39.6 cm³/mol"},{"label":"Boyle temperature, van der Waals (27/8 Tc; quantum gases He, H₂, D₂, Ne left out)","n":10,"mae":"33.5 %","worst":"Tetrafluoromethane +57.1 %"},{"label":"Boyle temperature, Peng–Robinson","n":7,"mae":"11.3 %","worst":"Argon +12.9 %"},{"label":"Boyle temperature, Tsonopoulos","n":10,"mae":"2.5 %","worst":"Tetrafluoromethane +12.8 %"},{"label":"Molar volume at 0 °C and 1 atm, ideal gas","n":37,"mae":"1.22 %","worst":"Butane +4.26 %"},{"label":"Molar volume at 0 °C and 1 atm, Peng–Robinson","n":37,"mae":"0.14 %","worst":"Chloromethane +0.63 %"},{"label":"Gas viscosity at 300 K, Chapman–Enskog","n":26,"mae":"2.0 %","worst":"Chlorodifluoromethane (R-22) -12.3 %"},{"label":"Water vapor pressure, Wagner–Pruss vs IAPWS-95","n":11,"mae":"0.003 %","worst":"283.15 K -0.007 %"},{"label":"Particle box: pressure from wall hits vs measured (Ar, N₂, CH₄)","n":7,"mae":"2.8 %","worst":"N2 150 K 30 bar +4.5 %"}],"checks":[{"name":"Ideal molar volume: 22.414 L at 0 °C and 1 atm, 22.711 L at 1 bar","pass":true,"detail":"22.414 L, 22.711 L"},{"name":"Critical compressibility: van der Waals 0.375, Peng–Robinson 0.307 (real gases 0.23–0.30)","pass":true,"detail":"each model's isotherm at Tc passes through Pc at Vc = Zc·RTc/Pc; measured N₂ Zc = 0.289"},{"name":"van der Waals Boyle temperature = 27/8 Tc","pass":true,"detail":"N₂: 426 K = 3.375 Tc (measured 326 K)"},{"name":"Helium at 25 °C and 1 atm is ideal within 0.1% (measured)","pass":true,"detail":"Z = 1.00051"},{"name":"Hydrogen has Z > 1 at 25 °C and 50 bar, both measured and Peng–Robinson","pass":true,"detail":"measured 1.0297, PR 1.0157"},{"name":"CO₂ has Z < 1 at 50 °C and 50 bar (attraction wins), measured and van der Waals","pass":true,"detail":"measured 0.780, vdW 0.792"},{"name":"Peng–Robinson condenses CO₂ at 25 °C within 3% of the measured vapor pressure","pass":true,"detail":"PR 64.5 bar, measured 64.4 bar"},{"name":"Peng–Robinson vapor pressures average within 5% (van der Waals much worse)","pass":true,"detail":"PR 0.8%, vdW 120.7%"},{"name":"Corresponding states: Ar, N₂ and CH₄ agree within 0.02 in Z at T/Tc = 1.2, P/Pc = 1 (measured)","pass":true,"detail":"Ar 0.7864, N2 0.7909, CH4 0.7872"},{"name":"Maxwell–Boltzmann speeds of N₂ at 25 °C: most probable 421 m/s, rms 515 m/s","pass":true,"detail":"421 and 515 m/s"},{"name":"Graham's law: He escapes 3.16× faster than Ar through a small hole","pass":true,"detail":"rate ratio 3.1592"},{"name":"UF₆ isotope separation factor per effusion stage = 1.0043","pass":true,"detail":"α = 1.00430"},{"name":"Big hole (Kn ≪ 1): flow is hydrodynamic and the He/SF₆ ratio departs from Graham's law","pass":true,"detail":"ratio 6.996 vs Graham 6.041 (γ = 1.666 vs 1.094)"},{"name":"Water vapor pressure at 25 °C = 23.76 mmHg","pass":true,"detail":"23.776 mmHg"},{"name":"Diffusion of CO₂ in air at 25 °C (Chapman–Enskog) within 10% of the measured 0.16 cm²/s","pass":true,"detail":"CO₂ 0.154 cm²/s (water, a polar molecule, comes out 0.214 vs measured 0.25, -15%: listed under limits)"},{"name":"Molar volume lab, all corrections: 22.41 L/mol within 0.5%","pass":true,"detail":"22.406 L/mol (-0.04%)"},{"name":"Skipping the water-vapor correction at 22 °C makes the molar volume about 2.6% high","pass":true,"detail":"+2.63%"},{"name":"Butane lab: ideal-gas assumption reads 2.5–4% high (Z of butane ≈ 0.97)","pass":true,"detail":"+3.24%; Z used 0.9705"},{"name":"Dumas (acetone): uncorrected result is 10–20% low; both corrections recover 58.08 within 0.5%","pass":true,"detail":"uncorrected -13.7%, corrected 58.08 g/mol"},{"name":"NH₃/HCl tube (100 cm): ring on the HCl side, but closer to the middle than Graham's √M ratio (diffusion through air, not effusion), within 3–20 minutes","pass":true,"detail":"ring at 55.4 cm from NH₃ (Graham 59.4 cm; diffusion-in-air estimate 55.1 cm), after 10.9 min"},{"name":"NH₃/HCl tube, \"Graham's law only\" option: ring lands on Graham's line within 2 cm","pass":true,"detail":"ring at 61.3 cm vs Graham 59.4 cm"},{"name":"Particle box at 1 bar: wall-hit pressure matches the gauge within 3%","pass":true,"detail":"1.004 bar"},{"name":"Particle box: wall-hit and virial pressures agree within 3% (two independent routes)","pass":true,"detail":"0.5%, -0.5%, -0.4%, 0.3%, -0.1%, -0.9%, -0.3%"},{"name":"Particle box: kinetic temperature within 3% of the wall temperature","pass":true,"detail":"0.999, 1.006, 1.002, 1.009, 1.002, 0.994, 1.000"},{"name":"Particle box: speed distribution matches Maxwell–Boltzmann (largest CDF gap < 0.03)","pass":true,"detail":"KS distance 0.0181 over 24000 speeds"},{"name":"Kinetic-energy distribution: integrates to 1, average 3/2 RT, and matches the speed distribution of He and Kr after changing variables","pass":true,"detail":"area 1.00001, average 3.7184 kJ/mol vs 3.7184, largest mismatch 2.5e-10"},{"name":"Particle box He + Kr mixture (Kr started 4× too hot): both gases settle at 3/2 kT within 5%, and He is √(M_Kr/M_He) = 4.58× faster (rms) within 5%","pass":true,"detail":"average KE / (3/2 kT): He 0.994, Kr 1.012; rms speed ratio 4.53"},{"name":"Particle box effusion: He/Ar escape ratio within 15% of Graham's 3.16","pass":true,"detail":"1800 He vs 591 Ar escaped: ratio 3.05"}]};})();
+(function(){var G=globalThis.CLP=globalThis.CLP||{};G.GAS=G.GAS||{};G.GAS.REPORT={"date":"2026-12-11","nGases":53,"nPts":6920,"Z":[{"model":"Ideal gas","n":6920,"all":"19.14%","low":"2.55%","mid":"23.91%","high":"31.92%","worst":"Hydrogen chloride 325 K 100 bar: 1.000 vs 0.201"},{"model":"van der Waals","n":6920,"all":"4.54%","low":"0.64%","mid":"3.67%","high":"11.57%","worst":"Fluoromethane (R-41) 325 K 400 bar: 1.155 vs 0.728"},{"model":"Redlich–Kwong","n":6920,"all":"1.64%","low":"0.31%","mid":"1.54%","high":"3.66%","worst":"Xenon 200 K 5 bar: 0.015 vs 0.908"},{"model":"Soave–Redlich–Kwong","n":6920,"all":"1.97%","low":"0.22%","mid":"1.80%","high":"4.69%","worst":"Water (steam) 375 K 1 bar: 0.001 vs 0.985"},{"model":"Peng–Robinson","n":6920,"all":"1.67%","low":"0.24%","mid":"1.64%","high":"3.66%","worst":"Methanol 600 K 300 bar: 0.641 vs 0.491"},{"model":"Virial (2nd coefficient, Tsonopoulos)","n":3661,"all":"0.44%","low":"0.20%","mid":"0.77%","high":"1.09%","worst":"Chloromethane 375 K 30 bar: 0.790 vs 0.711"}],"props":[{"label":"Vapor pressure, Peng–Robinson (T/Tc = 0.7, 0.9)","n":104,"mae":"0.8 %","worst":"Dry air -8.5 %"},{"label":"Vapor pressure, Soave–Redlich–Kwong","n":104,"mae":"1.0 %","worst":"Dry air -8.9 %"},{"label":"Vapor pressure, van der Waals","n":104,"mae":"120.7 %","worst":"Ethanol +788.9 %"},{"label":"Saturated liquid density, Peng–Robinson (T/Tc = 0.7)","n":51,"mae":"8.0 %","worst":"Helium +25.2 %"},{"label":"Saturated liquid density, SRK","n":51,"mae":"8.6 %","worst":"Water (steam) -27.1 %"},{"label":"Second virial B, Tsonopoulos (T ≥ Tc)","n":223,"mae":"3.1 cm³/mol","worst":"Toluene 700 K +23.7 cm³/mol"},{"label":"Second virial B, Peng–Robinson","n":223,"mae":"10.9 cm³/mol","worst":"Diethyl ether 500 K -44.7 cm³/mol"},{"label":"Second virial B, van der Waals","n":223,"mae":"9.1 cm³/mol","worst":"Fluoromethane (R-41) 323.15 K +39.6 cm³/mol"},{"label":"Boyle temperature, van der Waals (27/8 Tc; quantum gases He, H₂, D₂, Ne left out)","n":10,"mae":"33.5 %","worst":"Tetrafluoromethane +57.1 %"},{"label":"Boyle temperature, Peng–Robinson","n":7,"mae":"11.3 %","worst":"Argon +12.9 %"},{"label":"Boyle temperature, Tsonopoulos","n":10,"mae":"2.5 %","worst":"Tetrafluoromethane +12.8 %"},{"label":"Molar volume at 0 °C and 1 atm, ideal gas","n":37,"mae":"1.22 %","worst":"Butane +4.26 %"},{"label":"Molar volume at 0 °C and 1 atm, Peng–Robinson","n":37,"mae":"0.14 %","worst":"Chloromethane +0.63 %"},{"label":"Gas viscosity at 300 K, Chapman–Enskog","n":26,"mae":"2.0 %","worst":"Chlorodifluoromethane (R-22) -12.3 %"},{"label":"Water vapor pressure, Wagner–Pruss vs IAPWS-95","n":11,"mae":"0.003 %","worst":"283.15 K -0.007 %"},{"label":"Particle box: pressure from wall hits vs measured (Ar, N₂, CH₄)","n":7,"mae":"3.4 %","worst":"N2 150 K 30 bar +5.7 %"}],"checks":[{"name":"Ideal molar volume: 22.414 L at 0 °C and 1 atm, 22.711 L at 1 bar","pass":true,"detail":"22.414 L, 22.711 L"},{"name":"Critical compressibility: van der Waals 0.375, Peng–Robinson 0.307 (real gases 0.23–0.30)","pass":true,"detail":"each model's isotherm at Tc passes through Pc at Vc = Zc·RTc/Pc; measured N₂ Zc = 0.289"},{"name":"van der Waals Boyle temperature = 27/8 Tc","pass":true,"detail":"N₂: 426 K = 3.375 Tc (measured 326 K)"},{"name":"Helium at 25 °C and 1 atm is ideal within 0.1% (measured)","pass":true,"detail":"Z = 1.00051"},{"name":"Hydrogen has Z > 1 at 25 °C and 50 bar, both measured and Peng–Robinson","pass":true,"detail":"measured 1.0297, PR 1.0157"},{"name":"CO₂ has Z < 1 at 50 °C and 50 bar (attraction wins), measured and van der Waals","pass":true,"detail":"measured 0.780, vdW 0.792"},{"name":"Peng–Robinson condenses CO₂ at 25 °C within 3% of the measured vapor pressure","pass":true,"detail":"PR 64.5 bar, measured 64.4 bar"},{"name":"Peng–Robinson vapor pressures average within 5% (van der Waals much worse)","pass":true,"detail":"PR 0.8%, vdW 120.7%"},{"name":"Corresponding states: Ar, N₂ and CH₄ agree within 0.02 in Z at T/Tc = 1.2, P/Pc = 1 (measured)","pass":true,"detail":"Ar 0.7864, N2 0.7909, CH4 0.7872"},{"name":"Maxwell–Boltzmann speeds of N₂ at 25 °C: most probable 421 m/s, rms 515 m/s","pass":true,"detail":"421 and 515 m/s"},{"name":"Graham's law: He escapes 3.16× faster than Ar through a small hole","pass":true,"detail":"rate ratio 3.1592"},{"name":"UF₆ isotope separation factor per effusion stage = 1.0043","pass":true,"detail":"α = 1.00430"},{"name":"Big hole (Kn ≪ 1): flow is hydrodynamic and the He/SF₆ ratio departs from Graham's law","pass":true,"detail":"ratio 6.996 vs Graham 6.041 (γ = 1.666 vs 1.094)"},{"name":"Water vapor pressure at 25 °C = 23.76 mmHg","pass":true,"detail":"23.776 mmHg"},{"name":"Diffusion of CO₂ in air at 25 °C (Chapman–Enskog) within 10% of the measured 0.16 cm²/s","pass":true,"detail":"CO₂ 0.154 cm²/s (water, a polar molecule, comes out 0.214 vs measured 0.25, -15%: listed under limits)"},{"name":"Molar volume lab, all corrections: 22.41 L/mol within 0.5%","pass":true,"detail":"22.406 L/mol (-0.04%)"},{"name":"Skipping the water-vapor correction at 22 °C makes the molar volume about 2.6% high","pass":true,"detail":"+2.63%"},{"name":"Butane lab: ideal-gas assumption reads 2.5–4% high (Z of butane ≈ 0.97)","pass":true,"detail":"+3.24%; Z used 0.9705"},{"name":"Dumas (acetone): uncorrected result is 10–20% low; both corrections recover 58.08 within 0.5%","pass":true,"detail":"uncorrected -13.7%, corrected 58.08 g/mol"},{"name":"NH₃/HCl tube (100 cm): ring on the HCl side, but closer to the middle than Graham's √M ratio (diffusion through air, not effusion), within 3–20 minutes","pass":true,"detail":"ring at 55.4 cm from NH₃ (Graham 59.4 cm; diffusion-in-air estimate 55.1 cm), after 10.9 min"},{"name":"NH₃/HCl tube, \"Graham's law only\" option: ring lands on Graham's line within 2 cm","pass":true,"detail":"ring at 61.3 cm vs Graham 59.4 cm"},{"name":"Particle box at 1 bar: wall-hit pressure matches the gauge within 3%","pass":true,"detail":"0.999 bar"},{"name":"Particle box: wall-hit and virial pressures agree within 3% (two independent routes)","pass":true,"detail":"-0.1%, 0.4%, 0.4%, 0.1%, 0.5%, 0.2%, 0.0%"},{"name":"Particle box: kinetic temperature within 3% of the wall temperature","pass":true,"detail":"1.000, 1.006, 0.996, 0.995, 1.004, 1.000, 1.004"},{"name":"Particle box: speed distribution matches Maxwell–Boltzmann (largest CDF gap < 0.03)","pass":true,"detail":"KS distance 0.0285 over 24000 speeds"},{"name":"Kinetic-energy distribution: integrates to 1, average 3/2 RT, and matches the speed distribution of He and Kr after changing variables","pass":true,"detail":"area 1.00001, average 3.7184 kJ/mol vs 3.7184, largest mismatch 2.5e-10"},{"name":"Particle box He + Kr mixture (Kr started 4× too hot): both gases settle at 3/2 kT within 5%, and He is √(M_Kr/M_He) = 4.58× faster (rms) within 5%","pass":true,"detail":"average KE / (3/2 kT): He 1.010, Kr 0.991; rms speed ratio 4.62"},{"name":"Particle box effusion: He/Ar escape ratio within 15% of Graham's 3.16","pass":true,"detail":"1888 He vs 647 Ar escaped: ratio 2.92"}]};})();
 
 </script>
 <script>
@@ -1957,9 +2141,11 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
   function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 
   function bindDrag(cv) {
-    cv.addEventListener('mousedown', e => { if (PV.busy) return; PV.drag = [e.clientX, e.clientY, PV.yaw, PV.pitch]; });
-    window.addEventListener('mouseup', () => PV.drag = null);
-    window.addEventListener('mousemove', e => { if (!PV.drag || document.body.dataset.view !== 'particles') return; PV.yaw = PV.drag[2] + (e.clientX - PV.drag[0]) * 0.008; PV.pitch = Math.max(-0.2, Math.min(1.2, PV.drag[3] + (e.clientY - PV.drag[1]) * 0.006)); });
+    // pointer events, so a finger can turn the box too (the canvas has touch-action:none)
+    cv.addEventListener('pointerdown', e => { if (PV.busy || !e.isPrimary) return; PV.drag = [e.clientX, e.clientY, PV.yaw, PV.pitch]; });
+    window.addEventListener('pointerup', () => PV.drag = null);
+    window.addEventListener('pointercancel', () => PV.drag = null);
+    window.addEventListener('pointermove', e => { if (!e.isPrimary) return; if (!PV.drag || PV.busy || document.body.dataset.view !== 'particles') return; PV.yaw = PV.drag[2] + (e.clientX - PV.drag[0]) * 0.008; PV.pitch = Math.max(-0.2, Math.min(1.2, PV.drag[3] + (e.clientY - PV.drag[1]) * 0.006)); });
   }
   G.GAS.PARTICLES = { PV, ensure, sync, advance, draw, distData, bindDrag };
 })();
