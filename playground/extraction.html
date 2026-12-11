@@ -1149,7 +1149,9 @@ body.xl-lock{overflow:hidden}
       const perm = CLP.isPermanentIon(m);
       let Pn = 0, Pi = 0, ks = 0, lp = null;
       if (org && !miscible && !perm) { lp = CLP.logP(m, org.solvent); ks = CLP.ksalt(m); Pn = pow10(lp.logP + ks * nacl); Pi = org.solvent === 'octanol' ? Pn * pow10(-3.5) : 0; }
-      const s0 = x.S0 != null ? x.S0 / m.MW : Infinity; // mol/L of neutral form in water
+      let s0 = x.S0 != null ? x.S0 / m.MW : Infinity; // mol/L of neutral form in water
+      // a flask cooled (ice bath) or warmed: opts.T in C uses the published solubility curve where there is one (no T: 25 C, S0)
+      if (opts.T != null && opts.T !== 25 && x.S0 != null && CLP.SOLUBILITY_WATER && CLP.SOLUBILITY_WATER[id]) s0 = CLP.solubilityFit(id).S(opts.T) / m.MW;
       // a neutral molecule with nowhere to go but water still has its solubility limit; in an organic layer we
       // take solubility as unlimited (organic solvents dissolve these compounds far better than water).
       info[id] = { m, perm, Pn, Pi, ks, lp, s0, pk: CLP.pKaOf(m) };
@@ -2114,6 +2116,8 @@ globalThis.CLP=globalThis.CLP||{};CLP.EX_VALIDATION={"logP":[{"solvent":"1-Octan
  *   app, title, levels                 app key, display name, level keys in order
  *   unknowns: [{ id, n, exp, level, intro, gen(r) -> u, brief(u) -> html for the student, key(u) -> text for the key }]
  *        The ORDER of this list is part of the class code. Only ever add to the end.
+ *        Optional same(u) -> text: what the student has to identify (e.g. the metal), so the key can mark students who
+ *        share an identity even when their measured numbers (sample mass, volume...) differ. Without it the key text is compared.
  *   sabotage: [{ id, n, fits(expId) -> bool, gen(r) -> p, what(p) -> teacher text, clue -> what it does to the data }]
  *        Same rule: only add to the end.
  *   experiments() -> [[id, name, level]]  for the unknown picker labels
@@ -2279,7 +2283,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.EX_VALIDATION={"logP":[{"solvent":"1-Octan
     function showTask() {
       const J = C.joined; if (!J) return; const U = J.unknown;
       modal(`<h2>Your lab</h2><p><b>${esc(J.name)}</b>, sample <span class="code" style="font-size:1rem;padding:2px 8px">${J.tag}</span></p>
-        ${U ? `<h3>${esc(U.def.n)}</h3><p>${U.def.intro || ''}</p><div class="note">${U.def.brief(U.u)}</div><p class="muted">Your sample stays the same for this whole session, even if you reset or reload. It is made from your name, so your classmates almost certainly have different samples and copying their numbers won't work.</p>` : '<p>Your teacher has set up a class lab. Follow their instructions.</p>'}
+        ${U ? `<h3>${esc(U.def.n)}</h3><p>${U.def.intro || ''}</p><div class="note">${U.def.brief(U.u)}</div><p class="muted">Your sample stays the same for this whole session, even if you reset or reload. It is made from your name, so your numbers are your own: copying a classmate's numbers won't work.</p>` : '<p>Your teacher has set up a class lab. Follow their instructions.</p>'}
         ${J.set.predict ? `<p>🔒 <b>Predict first:</b> before ${J.set.predict === 2 ? 'every run' : 'your first run'}, you'll write down what you expect. Your prediction is drawn on top of your results.</p>` : ''}
         ${J.set.check ? '<p>🗣 <b>Check card:</b> after a run you get three questions about your own data. Your teacher may ask you them in person.</p>' : ''}
         ${J.set.sabMode && J.set.announce ? '<div class="warnbox"><b>Something in your lab may be faulty.</b> Real equipment fails: a probe reads wrong, a label is wrong, a seal leaks. Look at your data closely. If it doesn\'t make sense, use <b>Report a fault</b> to say what you think is wrong and what evidence you have. Your lab might also be fine.</div>' : ''}
@@ -2546,10 +2550,15 @@ globalThis.CLP=globalThis.CLP||{};CLP.EX_VALIDATION={"logP":[{"solvent":"1-Octan
         const rows = names.map(n => assignment(set, n));
         const seen = {}; rows.forEach(r => { seen[norm(r.name)] = (seen[norm(r.name)] || 0) + 1; });
         const code = packCode(set, app), U = set.unk ? spec.unknowns[set.unk - 1] : null;
-        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}</tr>${rows.map(r => `<tr><td>${esc(r.name)}${seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}</td>` : ''}${set.sabMode ? `<td>${r.sab ? `<b>${esc(r.sab.def.n)}</b>: ${esc(r.sab.def.what(r.sab.p))}` : 'none (working lab)'}</td>` : ''}</tr>`).join('')}</table>`;
+        // students who got the same answer (same identity, or the same key when the unknown has no identity) share a group letter
+        const grp = {}; let dupNote = '';
+        if (U) { const by = {}; rows.forEach((r, i) => { const k = U.same ? U.same(r.unknown.u) : U.key(r.unknown.u); (by[k] = by[k] || []).push(i); });
+          let g = 0; Object.values(by).filter(l => l.length > 1).forEach(l => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[g % 26] + (g >= 26 ? Math.floor(g / 26) : ''); g++; l.forEach(i => grp[i] = L); });
+          if (g) dupNote = `<p class="note">${Object.keys(grp).length} students share an answer with someone else (marked <b>same A</b>, <b>same B</b>, …)${U.same ? ', though their measured numbers still differ' : ''}. Seat them apart, or change the passphrase to reshuffle the whole class.</p>`; }
+        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sab ? `<b>${esc(r.sab.def.n)}</b>: ${esc(r.sab.def.what(r.sab.p))}` : 'none (working lab)'}</td>` : ''}</tr>`).join('')}</table>`;
         const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? 'Faults: ' + (set.sabMode === 1 ? esc(sab[set.sab].n) : sab.filter((s, i) => set.sab & (1 << i)).map(s => esc(s.n)).join(', ')) + '. ' : ''}Check the tag on the student's screen matches.</p>`;
-        $('cmKeyOut').innerHTML = head + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each fault does to the data</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}</td></tr>`).join('')}</table></details>` : ''}`;
-        $('cmKeyPrint').onclick = () => printHTML(head + table);
+        $('cmKeyOut').innerHTML = head + dupNote + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each fault does to the data</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}</td></tr>`).join('')}</table></details>` : ''}`;
+        $('cmKeyPrint').onclick = () => printHTML(head + dupNote + table);
         $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sab ? [r.sab.def.n, r.sab.def.what(r.sab.p)] : ['none', '']) : []))).map(l => l.join('\t')).join('\n'), e.target);
       };
       $('cmLoadGo').onclick = () => {
@@ -2757,7 +2766,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.EX_VALIDATION={"logP":[{"solvent":"1-Octan
     status(`${which === 'bottom' ? 'Drained the bottom layer' : 'Poured out the top layer'} into <b>${f.label}</b>: ${esc(label)}.`);
     afterChange();
   }
-  const flaskEq = (f) => C.equilibrate(f.liquids);
+  const flaskEq = (f) => C.equilibrate(f.liquids, f.T != null ? { T: f.T } : undefined); // f.T: an ice bath (0 C); otherwise room temperature (25 C)
   function compactFlask(f) {
     const aqs = f.liquids.filter(L => L.kind === 'aq'); if (aqs.length < 2) return;
     const m = { kind: 'aq', V: 0, na: 0, cl: 0, ct: 0, nacl: 0, buffer: null, comp: {} };
@@ -2780,6 +2789,11 @@ globalThis.CLP=globalThis.CLP||{};CLP.EX_VALIDATION={"logP":[{"solvent":"1-Octan
       logStep(`Added ${fmt(added, 1)} mL ${C.REAGENTS[reag].name} to ${f.label} → pH ${fmt(e.pH, 1)}`);
       schemeFlask(f, (op === 'acid' ? 'Acidify' : 'Basify') + ` to pH ${fmt(e.pH, 1)}` + (solids.length ? ' → ' + solids.join(', ') + ' comes out' : ''));
       status(`Added ${fmt(added, 1)} mL of ${C.REAGENTS[reag].name}: pH ${fmt(e.pH, 1)}. ${solids.length ? 'Out of solution: <b>' + solids.map(esc).join(', ') + '</b>. Filter it off.' : 'Nothing came out of solution.'}${gas > 1 ? ` It fizzed: ${Math.round(gas)} mL of CO2.` : ''}`);
+    } else if (op === 'ice') {
+      const before = eq.ids.map(id => eq.comp[id].solid); if (f.T != null) { delete f.T; } else f.T = 0;
+      const e = flaskEq(f), more = e.ids.filter((id, i) => !isMetal(id) && e.comp[id].solid > before[i] + 1e-9).map(id => compName(id));
+      logStep((f.T === 0 ? 'Cooled ' + f.label + ' in an ice bath (0 °C)' : 'Took ' + f.label + ' out of the ice bath (25 °C)')); schemeFlask(f, f.T === 0 ? 'Cool in ice (0 °C)' : 'Warm to 25 °C');
+      status(f.T === 0 ? `${f.label} is in an ice bath at 0 °C.${more.length ? ' More <b>' + more.map(esc).join(', ') + '</b> comes out of solution: cold water dissolves less.' : ''}` : `${f.label} is back at room temperature (25 °C).`);
     } else if (op === 'salt') { const a = f.liquids.find(L => L.kind === 'aq'); if (a) { C.addNaCl(a, 1); logStep('Added NaCl (1 M) to ' + f.label); schemeFlask(f, 'Add NaCl'); } }
     else if (op === 'evap') {
       const comp = {}; for (const id of eq.ids) { if (isMetal(id)) continue; const c = eq.comp[id]; const keep = c.org + c.solid + (f.liquids.some(L => L.kind === 'aq') ? 0 : c.aqN + c.aqI); if (keep > 1e-12) comp[id] = keep; }
@@ -3287,8 +3301,8 @@ globalThis.CLP=globalThis.CLP||{};CLP.EX_VALIDATION={"logP":[{"solvent":"1-Octan
       const e = flaskEq(f), isOrg = f.liquids.some(L => L.kind === 'org'), hasAq = f.liquids.some(L => L.kind === 'aq'), solid = e.ids.filter(id => e.comp[id].solid > 1e-9);
       const contents = hid('amounts') ? '' : e.ids.filter(id => e.comp[id].n * (isMetal(id) ? MET[id].MW : MOL[id].MW) * 1000 > 0.5).map(id => `${esc(shortName(id))} ${fmt(e.comp[id].n * (isMetal(id) ? MET[id].MW : MOL[id].MW) * 1000, 0)} mg`).join(', ');
       return `<div class="flask ${st.selFlask === f.n ? 'sel' : ''}" data-fl="${f.n}"><div class="fh"><b>${f.label}</b><small>${esc(f.desc || '')}</small></div>
-        <div class="hint">${fmt(f.liquids.reduce((a, L) => a + (L.V || 0), 0), 0)} mL${hasAq && e.pH != null ? ' · pH ' + fmt(e.pH, 1) : ''}${solid.length ? ' · <b>solid present</b>' : ''}${contents ? '<br>' + contents : ''}</div>
-        <div class="fa"><button data-op="back">Back to funnel</button>${hasAq ? '<button data-op="acid">Acidify (6 M HCl)</button><button data-op="base">Basify (NaOH)</button>' : ''}${hasAq && lvl >= 1 ? '<button data-op="salt">＋ NaCl</button>' : ''}${solid.length ? '<button data-op="filter">Filter the solid</button>' : ''}${isOrg && !hasAq ? '<button data-op="evap">Dry and evaporate</button>' : ''}<button data-op="discard">Discard</button></div></div>`;
+        <div class="hint">${fmt(f.liquids.reduce((a, L) => a + (L.V || 0), 0), 0)} mL${hasAq && e.pH != null ? ' · pH ' + fmt(e.pH, 1) : ''}${f.T != null ? ' · ' + f.T + ' °C (ice bath)' : ''}${solid.length ? ' · <b>solid present</b>' : ''}${contents ? '<br>' + contents : ''}</div>
+        <div class="fa"><button data-op="back">Back to funnel</button>${hasAq ? '<button data-op="acid">Acidify (6 M HCl)</button><button data-op="base">Basify (NaOH)</button><button data-op="ice">' + (f.T != null ? 'Out of the ice' : 'Ice bath (0 °C)') + '</button>' : ''}${hasAq && lvl >= 1 ? '<button data-op="salt">＋ NaCl</button>' : ''}${solid.length ? '<button data-op="filter">Filter the solid</button>' : ''}${isOrg && !hasAq ? '<button data-op="evap">Dry and evaporate</button>' : ''}<button data-op="discard">Discard</button></div></div>`;
     }).join('');
     h += st.products.map(p => { const r = p.rep, rec = initialMg(r.main) ? r.rows[0].g * 1000 * p.noise / initialMg(r.main) : null;
       return `<div class="prod"><b>Product ${p.n}</b>: ${fmt(r.mass * 1000 * p.noise, 0)} mg ${r.state === 'oil' ? 'oil' : 'solid'}, ${hid('purity') ? 'mostly' : pct(r.purity)} ${esc(shortName(r.main))}${rec != null && !hid('amounts') ? ', ' + pct(rec) + ' recovered' : ''}${r.mp != null && r.state !== 'oil' ? `, mp ${r.dT != null ? fmt(r.mp - r.dT, 1) : r.mp} °C${r.dT != null && !hid('puremp') ? ' (pure ' + r.mp + ')' : ''}` : ''}
@@ -3347,7 +3361,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.EX_VALIDATION={"logP":[{"solvent":"1-Octan
       <p><b>How a neutral molecule splits</b> comes from the Abraham solvation equation, log P = c + eE + sS + aA + bB + vV: five published descriptors for the molecule (the same ones the chromatography app uses) and published coefficients for each solvent.</p>
       <p><b>Acids and bases</b> follow Henderson–Hasselbalch; ions stay in the water. The water's pH is solved from a full charge balance of everything in it, so too little bicarbonate really fails, and bicarbonate plus acid really makes CO2.</p>
       <p><b>Metal ions</b> are extracted as neutral chelates with 8-hydroxyquinoline: D = K<sub>ex</sub>[HOx]ⁿ/[H⁺]ⁿ, with published extraction constants (Stary 1964).</p>
-      <p><b>Salting out</b> uses the Setschenow equation. <b>The liquids dissolve a little of each other</b> (published mutual solubilities). Compounds above their water solubility come out as a solid or an oil.</p>
+      <p><b>Salting out</b> uses the Setschenow equation. <b>The liquids dissolve a little of each other</b> (published mutual solubilities). Compounds above their water solubility come out as a solid or an oil. Water layers are at 25 °C unless you put the flask in an ice bath: then compounds with a published solubility curve (benzoic acid: 3.4 g/L at 25 °C, 1.7 g/L at 0 °C) use the 0 °C value, so cooling before filtering brings more solid out. Whatever stays dissolved is lost unless you back-extract the water with fresh organic solvent.</p>
       <p><b>Droplets and emulsions:</b> shaking breaks one liquid into droplets whose largest stable size follows Hinze's theory from the interfacial tension; they settle by Stokes' law from the density difference. Low interfacial tension (ethyl acetate, detergent) or small density differences give emulsions; brine helps by making the water denser.</p>
       <p><b>The interface close-up</b> is driven by the same numbers: neutral molecules cross the boundary with probabilities whose ratio is P, gain or lose H⁺ at rates whose ratio is 10<sup>pH − pKa</sup>, and ions are turned back.</p>
       <p><b>Countercurrent distribution</b> (Craig) follows the binomial distribution; <b>recrystallization</b> uses published solubility curves (Apelblat fit), ideal and regular-solution theory where no curve exists, and freezing-point depression for the melting point.</p>
@@ -3494,7 +3508,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.EX_VALIDATION={"logP":[{"solvent":"1-Octan
   };
 
   const AP = {
-    '1.2': 'Mass Spectra of Elements', '1.5': 'Atomic Structure and Electron Configuration', '1.6': 'Photoelectron Spectroscopy',
+    '1.2': 'Mass Spectra of Elements', '1.5': 'Atomic Structure and Electron Configuration', '1.6': 'Photoelectron Spectroscopy', '1.7': 'Periodic Trends', '1.8': 'Valence Electrons and Ionic Compounds',
     '2.1': 'Types of Chemical Bonds', '2.2': 'Intramolecular Force and Potential Energy', '2.5': 'Lewis Diagrams',
     '2.6': 'Resonance and Formal Charge', '2.7': 'VSEPR and Hybridization',
     '3.1': 'Intermolecular and Interparticle Forces', '3.2': 'Properties of Solids', '3.3': 'Solids, Liquids, and Gases',
@@ -3518,7 +3532,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.EX_VALIDATION={"logP":[{"solvent":"1-Octan
   };
 
   const IB = {
-    'S1.1': 'Introduction to the particulate nature of matter', 'S1.3': 'Electron configurations', 'S1.5': 'Ideal gases',
+    'S1.1': 'Introduction to the particulate nature of matter', 'S1.2': 'The nuclear atom', 'S3.1': 'The periodic table: classification of elements', 'S1.3': 'Electron configurations', 'S1.5': 'Ideal gases',
     'S2.1': 'The ionic model', 'S2.2': 'The covalent model', 'S3.2': 'Functional groups (and spectroscopic identification)',
     'R1.1': 'Measuring enthalpy changes', 'R1.2': 'Energy cycles in reactions', 'R1.3': 'Energy from fuels',
     'R2.1': 'How much? The amount of chemical change', 'R2.2': 'How fast? The rate of chemical change', 'R2.3': 'How far? The extent of chemical change',
@@ -3673,6 +3687,16 @@ globalThis.CLP=globalThis.CLP||{};CLP.EX_VALIDATION={"logP":[{"solvent":"1-Octan
         research: { college: 'Analytical chemistry: speciation, activity coefficients, ion pairs and complexes, gravimetric and qualitative analysis' }
       }
     },
+    'atomic-structure': {
+      name: 'Atom Builder and atomic structure',
+      uses: 'flame tests and gas-tube spectra without the burners or high voltage; PES and mass spec practice; absent students.',
+      levels: {
+        explore: { ngss: ['HS-PS1-1', 'HS-PS4-1'], ap: ['1.2', '1.5', '1.7'], ib: ['S1.2', 'S1.3', 'S3.1'] },
+        honors: { ngss: ['HS-PS1-1', 'HS-PS1-2', 'HS-PS4-1'], ap: ['1.2', '1.5', '1.6', '1.7', '1.8', '3.11', '3.12'], ib: ['S1.2', 'S1.3', 'S3.1'] },
+        investigate: { ngss: ['HS-PS1-1', 'HS-PS4-1', 'HS-PS4-3'], ap: ['1.2', '1.5', '1.6', '1.7', '1.8', '3.11', '3.12'], ib: ['S1.2', 'S1.3', 'S3.1'] },
+        research: { college: 'General and physical chemistry: Slater shielding, quantum defects, Rydberg fits, spin-orbit splitting, relativistic effects in heavy atoms' }
+      }
+    },
     'molecular-vibrations': {
       name: 'Molecular vibrations',
       uses: 'an IR spectroscopy intro; demos; physical chemistry.',
@@ -3799,21 +3823,24 @@ globalThis.CLP=globalThis.CLP||{};CLP.EX_VALIDATION={"logP":[{"solvent":"1-Octan
     { id: 'comp', n: 'Percent composition of an acid + neutral mixture', exp: 'acidneutral', level: 'explore',
       intro: 'Separate benzoic acid from naphthalene by acid-base extraction, weigh what you recover, and work out the percent composition.',
       gen: r => ({ pct: 20 + Math.floor(r() * 61) }),
-      brief: () => `Your funnel holds <b>1.000 g</b> of a mixture of <b>benzoic acid</b> (a carboxylic acid, pKa 4.2) and <b>naphthalene</b> (neutral), dissolved in 50 mL ether. The amounts of each are hidden.<br>Pull the acid out with sodium bicarbonate (vent!), acidify the water layer and filter off the benzoic acid. Dry and evaporate the ether to get the naphthalene. Weigh both and find the <b>percent benzoic acid by mass</b>. Press <b>✓ Record my result</b> when you are done.`,
-      key: u => `${u.pct}% benzoic acid (${u.pct * 10} mg benzoic acid + ${1000 - u.pct * 10} mg naphthalene). From the benzoic acid alone students usually come out 5 to 15% low (benzoic acid stays dissolved in the acidified water, about 3.4 g/L); 100% minus the naphthalene percentage is much closer.`,
+      brief: () => `Your funnel holds <b>1.000 g</b> of a mixture of <b>benzoic acid</b> (a carboxylic acid, pKa 4.2) and <b>naphthalene</b> (neutral), dissolved in 50 mL ether. The amounts of each are hidden.<br>Pull the acid out with sodium bicarbonate (vent!), acidify the water layer and filter off the benzoic acid. Dry and evaporate the ether to get the naphthalene. Weigh both and find the <b>percent benzoic acid by mass</b>.<br><b>Watch out:</b> benzoic acid dissolves a little in water, even when acidified: about <b>3.4 g/L at 25 °C</b> and <b>1.7 g/L at 0 °C</b>. That much stays in the water when you filter. Cool the flask in an ice bath before filtering, keep the water volume small, or back-extract the filtered water with fresh ether to get it back. You may correct your benzoic acid mass for what stayed dissolved (solubility × volume of water), or report the composition from the naphthalene (100% − % naphthalene). Either is fine if you say which you used and why. Press <b>✓ Record my result</b> when you are done.`,
+      key: u => `${u.pct}% benzoic acid (${u.pct * 10} mg benzoic acid + ${1000 - u.pct * 10} mg naphthalene). Direct from the benzoic acid mass after a warm (25 °C) filtration: about ${u.pct - 14} to ${u.pct - 10}% (3.4 g/L × about 30 mL of water ≈ 100 mg stays dissolved; one bicarbonate wash also leaves a little acid in the ether). Accept within 3%: 100% − % naphthalene (best after two bicarbonate washes), the benzoic acid mass corrected for solubility (+ 3.4 g/L at 25 °C or 1.7 g/L at 0 °C × the filtrate volume), or a direct result after an ice bath (about 5% low with 30 mL) plus back-extracting the filtrate (within about 1 to 3%).`,
+      same: u => `${Math.round(u.pct)}%`,
       setup: u => { Object.assign(st, { mix: [{ id: 'benzoicacid', mg: u.pct * 10 }, { id: 'naphthalene', mg: 1000 - u.pct * 10 }] }); return 'Your own sample: 1.000 g of benzoic acid + naphthalene in ether, amounts hidden. Find the percent benzoic acid by mass.'; } },
     { id: 'identify', n: 'Identify an unknown by acid-base extraction', exp: 'threeway', level: 'explore',
       intro: 'Find out which reagent pulls your unknown into the water layer, recover it as a solid, take its melting point, and identify it.',
-      gen: r => ({ id: ID_CANDS[Math.floor(r() * ID_CANDS.length)] }),
-      brief: () => `<b>500 mg</b> of an unknown solid is dissolved in ether in the funnel. It is one of these:<table>${ID_CANDS.map(id => `<tr><td>${esc(MOL[id].name)}</td><td>${kindOf(id)}</td><td>mp ${mpOf(id)} °C</td></tr>`).join('')}</table>Shake it with water layers of different pH (sodium bicarbonate, NaOH, HCl). Find which one takes it out of the ether, get it back as a solid (acidify or basify the water layer and filter, or evaporate the ether), and take its melting point. Press <b>✓ Record my result</b> when you have a solid.`,
-      key: u => `${MOL[u.id].name}: ${kindOf(u.id)}, mp ${mpOf(u.id)} °C`,
-      setup: u => { Object.assign(st, { mix: [{ id: u.id, mg: 500 }], extraAq: [], solvent: 'ether', orgmL: 50, startIn: 'org' }); return 'Your own unknown solid (500 mg) in ether. Which reagent takes it into the water? What is its melting point? Identify it from the table in My task.'; } },
+      gen: r => ({ id: ID_CANDS[Math.floor(r() * ID_CANDS.length)], mg: 400 + Math.floor(r() * 201) }), // per student: 400 to 600 mg
+      same: u => u.id,
+      brief: u => `<b>${u.mg || 500} mg</b> of an unknown solid is dissolved in ether in the funnel. It is one of these:<table>${ID_CANDS.map(id => `<tr><td>${esc(MOL[id].name)}</td><td>${kindOf(id)}</td><td>mp ${mpOf(id)} °C</td></tr>`).join('')}</table>Shake it with water layers of different pH (sodium bicarbonate, NaOH, HCl). Find which one takes it out of the ether, get it back as a solid (acidify or basify the water layer and filter, or evaporate the ether), and take its melting point. Press <b>✓ Record my result</b> when you have a solid.`,
+      key: u => `${MOL[u.id].name}: ${kindOf(u.id)}, mp ${mpOf(u.id)} °C; ${u.mg || 500} mg in the funnel`,
+      setup: u => { Object.assign(st, { mix: [{ id: u.id, mg: u.mg || 500 }], extraAq: [], solvent: 'ether', orgmL: 50, startIn: 'org' }); return `Your own unknown solid (${u.mg || 500} mg) in ether. Which reagent takes it into the water? What is its melting point? Identify it from the table in My task.`; } },
     { id: 'pka', n: 'Identify an unknown acid from its pKa and log P', exp: 'solvents', level: 'research',
       intro: 'Measure how your unknown acid splits between toluene and buffers of different pH, work out its log P and pKa, and identify it.',
-      gen: r => ({ id: PKA_CANDS[Math.floor(r() * PKA_CANDS.length)] }),
-      brief: () => `<b>200 mg</b> of an unknown acid is dissolved in 50 mL toluene. It is one of these:<table><tr><th></th><th>pKa</th><th>log P (toluene/water, model)</th></tr>${PKA_CANDS.map(id => `<tr><td>${esc(MOL[id].name)}</td><td>${CLP.pKaOf(MOL[id]).acid}</td><td>${logPtol(id).toFixed(2)}</td></tr>`).join('')}</table>Shake it with buffers of several pH values (Water layer: Buffer) and read the percent in the organic layer from the Data tab. At low pH the acid is neutral, so D = P. When D has dropped to half of P, pH = pKa. D = (amount in toluene ÷ V<sub>toluene</sub>) ÷ (amount in water ÷ V<sub>water</sub>). Press <b>✓ Record my result</b> after your last shake.`,
-      key: u => `${MOL[u.id].name}: pKa ${CLP.pKaOf(MOL[u.id]).acid}, log P (toluene) ${logPtol(u.id).toFixed(2)}`,
-      setup: u => { Object.assign(st, { mix: [{ id: u.id, mg: 200 }], extraAq: [], solvent: 'toluene', orgmL: 50, reagent: 'buffer', aqmL: 50, bufferPH: 2, startIn: 'org' }); return 'Your own unknown acid (200 mg) in toluene. Measure the percent in the toluene at several buffer pH values, then find its log P and pKa.'; } }
+      gen: r => ({ id: PKA_CANDS[Math.floor(r() * PKA_CANDS.length)], mg: 150 + Math.floor(r() * 101) }), // per student: 150 to 250 mg
+      same: u => u.id,
+      brief: u => `<b>${u.mg || 200} mg</b> of an unknown acid is dissolved in 50 mL toluene. It is one of these:<table><tr><th></th><th>pKa</th><th>log P (toluene/water, model)</th></tr>${PKA_CANDS.map(id => `<tr><td>${esc(MOL[id].name)}</td><td>${CLP.pKaOf(MOL[id]).acid}</td><td>${logPtol(id).toFixed(2)}</td></tr>`).join('')}</table>Shake it with buffers of several pH values (Water layer: Buffer) and read the percent in the organic layer from the Data tab. At low pH the acid is neutral, so D = P. When D has dropped to half of P, pH = pKa. D = (amount in toluene ÷ V<sub>toluene</sub>) ÷ (amount in water ÷ V<sub>water</sub>). Press <b>✓ Record my result</b> after your last shake.`,
+      key: u => `${MOL[u.id].name}: pKa ${CLP.pKaOf(MOL[u.id]).acid}, log P (toluene) ${logPtol(u.id).toFixed(2)}; ${u.mg || 200} mg in toluene`,
+      setup: u => { Object.assign(st, { mix: [{ id: u.id, mg: u.mg || 200 }], extraAq: [], solvent: 'toluene', orgmL: 50, reagent: 'buffer', aqmL: 50, bufferPH: 2, startIn: 'org' }); return `Your own unknown acid (${u.mg || 200} mg) in toluene. Measure the percent in the toluene at several buffer pH values, then find its log P and pKa.`; } }
   ];
 
   // ---------------------------------------------------------------- planted faults (ORDER IS PART OF THE CLASS CODE: only add to the end)
@@ -3842,6 +3869,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.EX_VALIDATION={"logP":[{"solvent":"1-Octan
   // ---------------------------------------------------------------- run tracking
   let shakes = [], pts = [], recorded = true, bypass = false; // shakes: this separation; pts: every shake since the last recorded trial
   const C = { discards: 0 };
+  let filt = {};   // comp unknown: flask n -> { V (mL), T (°C), S (g/L) } of the water the benzoic acid was last filtered from
   const target = () => { const u = unkHere(); if (u) return u.def.id === 'comp' ? 'benzoicacid' : u.u.id; const m = st.mix[0]; return m ? m.id : null; };
   const initMol = id => { const m = st.mix.find(x => x.id === id) || st.extraAq.find(x => x.id === id); const mw = MOL[id] ? MOL[id].MW : CLP.EX_METALS && CLP.EX_METALS[id] ? CLP.EX_METALS[id].MW : null; return m && mw ? m.mg / 1000 / mw : 0; };
   const topName = top => top === 'org' ? 'organic' : 'water';
@@ -3857,6 +3885,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.EX_VALIDATION={"logP":[{"solvent":"1-Octan
     if (type === 'comp') {
       const acid = prods.filter(p => p.main === 'benzoicacid').reduce((a, p) => a + p.mg, 0), neut = prods.filter(p => p.main === 'naphthalene').reduce((a, p) => a + p.mg, 0);
       f.acid = acid; f.neut = neut; f.pct = r1(acid / 10); values.pct = f.pct;
+      f.filt = Object.values(filt); f.bx = prods.some(p => p.main === 'benzoicacid' && !p.filtered);
       result = `benzoic acid ${Math.round(acid)} mg, naphthalene ${Math.round(neut)} mg → ${f.pct}% benzoic acid from the acid, ${r1(100 - neut / 10)}% from 100% − naphthalene`;
     } else if (type === 'identify') {
       const pU = prods.filter(p => p.main === tid && p.mp != null).pop(); f.mpU = pU ? pU.mp : null; values.mp = f.mpU;
@@ -3900,7 +3929,12 @@ globalThis.CLP=globalThis.CLP||{};CLP.EX_VALIDATION={"logP":[{"solvent":"1-Octan
   function questions(run) {
     const f = run.facts || {}, q = [], mg = x => `${Math.round(x)} mg`;
     // 1: always the student's own headline result
-    if (f.type === 'comp') q.push({ q: `You recovered ${mg(f.acid)} of benzoic acid and ${mg(f.neut)} of naphthalene from 1.000 g. What percent benzoic acid does that give? Is the true value probably higher or lower than your number? Why?`, look: 'Mass of acid ÷ 1.000 g × 100. Probably higher: some benzoic acid stays dissolved in the acidified water (about 3.4 g/L) and on the filter paper; a wet product would push it the other way. A strong answer also uses the naphthalene: 100% − % naphthalene.' });
+    if (f.type === 'comp') q.push({ q: `You recovered ${mg(f.acid)} of benzoic acid and ${mg(f.neut)} of naphthalene from 1.000 g. What percent benzoic acid does that give? Is the true value probably higher or lower than your number? Why?`, look: 'Mass of acid ÷ 1.000 g × 100. Probably higher: some benzoic acid stays dissolved in the acidified water (3.4 g/L at 25 °C, 1.7 g/L at 0 °C) and on the filter paper; a wet product would push it the other way. A strong answer also uses the naphthalene: 100% − % naphthalene.' });
+    if (f.type === 'comp' && f.filt && f.filt.length) {
+      const V = f.filt.reduce((a, x) => a + x.V, 0), lost = f.filt.reduce((a, x) => a + x.V * x.S, 0), Ts = [...new Set(f.filt.map(x => x.T))];
+      q.push({ q: `You filtered your benzoic acid out of about ${Math.round(V)} mL of acidified water at ${Ts.join(' and ')} °C. Benzoic acid dissolves to 3.4 g/L at 25 °C and 1.7 g/L at 0 °C. About how many mg stayed dissolved in your water? ${f.bx ? 'You back-extracted that water: how much of it did you get back?' : 'Add it to your ' + mg(f.acid) + ': does that explain the gap to 100% − naphthalene (' + r1(100 - f.neut / 10) + '%)?'}`,
+        look: `Solubility × volume: about ${Math.round(lost)} mg (g/L × L = g). ${f.bx ? 'The ether back-extraction takes most of it out of the water (benzoic acid prefers ether), so it shows up in the evaporated ether product.' : 'Corrected: ' + r1((f.acid + lost) / 10) + '% benzoic acid. Whatever gap is left is acid left in the ether (a second bicarbonate wash), on the paper, or measurement scatter.'} Colder water and a smaller volume lose less.` });
+    }
     else if (f.type === 'identify') q.push({ q: `Your unknown ${f.movedBy ? 'went into the water layer with ' + f.movedBy : 'stayed in the ether with every reagent you tried'}${f.mpU != null ? ', and the solid you recovered melted at ' + f.mpU + ' °C' : ''}. Which compound is it? Which two pieces of evidence rule out the others?`, look: 'Bicarbonate (pH about 8) takes carboxylic acids (pKa about 4); only NaOH takes phenols (pKa about 10); HCl takes amines; neutral compounds stay in the organic layer. The melting point then picks between the two candidates of that kind.' });
     else if (f.type === 'pka' && f.lo) q.push({ q: `At pH ${f.lo.pH} about ${f.lo.f}% of your unknown was in the toluene; at pH ${f.hi.pH}, ${f.hi.f}%. What do these numbers tell you about its log P and its pKa? Which candidate fits?`, look: 'At low pH the acid is neutral, so D = P (from the percent and the two volumes). The pKa is the pH where D has fallen to half of P. Both numbers together pick one candidate.' });
     else if (f.prods && f.prods.length) { const p = f.prods[f.prods.length - 1]; q.push({ q: `You isolated ${mg(p.mg)} of ${esc(p.name)}${p.mp != null ? ' (mp ' + p.mp + ' °C)' : ''}. Walk me through the steps that got it out of the mixture, and why each step worked.`, look: 'Which reagent changed it into an ion (or left it neutral), which layer it went to, and how it was recovered (acidify/basify and filter, or dry and evaporate).' }); }
@@ -3960,6 +3994,13 @@ globalThis.CLP=globalThis.CLP||{};CLP.EX_VALIDATION={"logP":[{"solvent":"1-Octan
       const v = A.view(); if (!v.shaken && !v.oneLayer && st.funnel.some(L => L.kind === 'org') && st.funnel.some(L => L.kind === 'aq')) slip('Drained without shaking first: nothing moved between the layers.', 'info');
     },
     flaskOp(f, op, eq) {
+      const ba = unkHere('comp') && f.liquids.some(L => L.kind === 'aq') && eq.comp.benzoicacid;
+      if (ba && op === 'filter' && ba.solid > 1e-9) {
+        filt[f.n] = { V: eq.Vaq, T: f.T != null ? f.T : 25, S: ba.info.s0 * MOL.benzoicacid.MW };
+        if (f.T == null) slip(`Filtered ${f.label} at room temperature (25 °C) without cooling it in an ice bath: more benzoic acid stays dissolved in the water.`);
+      }
+      if (ba && op === 'discard' && eq.pH != null && eq.pH < 5 && (ba.aqN + ba.aqI) * MOL.benzoicacid.MW * 1000 > 15 && ba.n / initMol('benzoicacid') <= 0.25)
+        slip(`Threw away the acidified water in ${f.label} without back-extracting it: the benzoic acid still dissolved in it is lost.`);
       if (op !== 'discard') return;
       const lost = eq.ids.filter(id => initMol(id) > 0 && eq.comp[id].n / initMol(id) > 0.25);
       if (lost.length) { C.discards++; slip(`Threw away ${f.label}, which still held a lot of the ${lost.map(id => A.compName(id)).join(' and ')}.`); }
@@ -3973,7 +4014,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.EX_VALIDATION={"logP":[{"solvent":"1-Octan
       recorded = false;
       CLX().log(`Isolated product ${p.n} (${filtered ? 'filtered' : 'evaporated'}): ${Math.round(rep.mass * 1000 * p.noise)} mg${rep.mp != null && rep.state !== 'oil' ? ', mp ' + r1(rep.mp - (rep.dT || 0)) + ' °C' : rep.state === 'oil' ? ', an oil' : ''}`);
     },
-    reset() { record(true); shakes = []; C.discards = 0; flags(); },
+    reset() { record(true); shakes = []; filt = {}; C.discards = 0; flags(); },
     setup(id) {
       const u = unk(); if (!u || u.def.exp !== id || !isExtract(id)) { flags(); return; }
       const intro = u.def.setup(u.u); $('intro').textContent = intro; flags();
@@ -4009,7 +4050,7 @@ body.clx-props #addComp,body.clx-props .prod [data-rc],body.clx-props #technique
     if (!show && b) b.remove();
   }
   function apply(J) {
-    shakes = []; pts = []; recorded = true; C.discards = 0; doneButton(!!J);
+    shakes = []; pts = []; filt = {}; recorded = true; C.discards = 0; doneButton(!!J);
     if (!J) { document.body.classList.remove('clx-props', 'clx-sab'); A.loadExperiment(st.expId); return; }
     const U = J.unknown, ex = U ? U.def.exp : st.expId;
     if (U && A.LEVEL[U.def.level] > A.LEVEL[st.mode]) { const lk = st.teacher.lockMode; A.setMode(U.def.level, true); st.teacher.lockMode = lk; }
@@ -4022,7 +4063,7 @@ body.clx-props #addComp,body.clx-props .prod [data-rc],body.clx-props #technique
     setLevel: (lv, lock) => { if (lv) { st.teacher.lockMode = false; A.setMode(lv, true); st.teacher.lockMode = !!lock; } else st.teacher.lockMode = false; },
     apply, predict, questions,
     about: {
-      unknowns: 'Percent composition: 1.000 g of benzoic acid + naphthalene with 20 to 80% benzoic acid (whole percent), per student; the per-compound amounts, the flowchart percentages, flask contents and percent recovery are hidden. Identify: one of benzoic acid, salicylic acid (carboxylic acids), 2-naphthol, 1-naphthol (phenols), p-toluidine, 4-chloroaniline (amines), naphthalene, fluorene (neutral), 500 mg in ether; the name becomes "Unknown compound", and the Molecule, Why?, pH curves, Edit data, close-up and countercurrent views, the predicted-percent table and the "pure" melting point are hidden. pKa: one of salicylic acid, aspirin, benzoic acid, phenol, p-cresol, 2-naphthol, 200 mg in toluene against buffers; the same views are hidden. Students record a separation with the "Record my result" button (or it is recorded when they reset); the prediction is asked before the first shake of each separation.',
+      unknowns: 'Percent composition: 1.000 g of benzoic acid + naphthalene with 20 to 80% benzoic acid (whole percent), per student; the per-compound amounts, the flowchart percentages, flask contents and percent recovery are hidden. Benzoic acid stays dissolved in the acidified water (published 3.4 g/L at 25 °C, 1.7 g/L at 0 °C), so a warm filtration of about 30 mL reads about 10% low. The brief tells students this and lets them correct for it or use 100% − naphthalene; an ice bath (new flask button) halves the loss and back-extracting the filtrate with ether recovers nearly all of it. Filtering warm and throwing away acidified water that still holds benzoic acid are logged as slips, and the check card asks how much stayed in their own water. Identify: one of benzoic acid, salicylic acid (carboxylic acids), 2-naphthol, 1-naphthol (phenols), p-toluidine, 4-chloroaniline (amines), naphthalene, fluorene (neutral), 400 to 600 mg in ether (per student); the name becomes "Unknown compound", and the Molecule, Why?, pH curves, Edit data, close-up and countercurrent views, the predicted-percent table and the "pure" melting point are hidden. pKa: one of salicylic acid, aspirin, benzoic acid, phenol, p-cresol, 2-naphthol, 150 to 250 mg in toluene (per student) against buffers; the same views are hidden. Students record a separation with the "Record my result" button (or it is recorded when they reset); the prediction is asked before the first shake of each separation.',
       sabotage: 'The faults are: a balance that was not zeroed, filtered solids that are still wet, base bottles weaker than their labels, a stopcock that leaks a little of the bottom layer at every shake, a melting-point apparatus that reads high, and a harmless trap (tap water instead of distilled). In sabotage mode the app hides product purity, impurity masses, percent recovery, flask contents and the "pure" melting point for everyone, because those are true model values that would show the fault directly; students work from masses, melting points, pH and volumes, like a real lab.'
     } });
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -4199,7 +4240,9 @@ body.clx-props #addComp,body.clx-props .prod [data-rc],body.clx-props #technique
   };
 
   // ---------------------------------------------------------------- measured properties
-  M.IE = (Z, i) => { const L = RAW.IE[Z]; return L && L[i || 0] ? L[i || 0][0] : null; }; // eV, i = 0 for IE1
+  // NIST lists placeholder estimates of 50 and 65 eV for IE1 of Mt and Ds (no measurement, no reliable calculation); treat them as unknown
+  const BAD_IE = { 109: 1, 110: 1 };
+  M.IE = (Z, i) => { if (!i && BAD_IE[Z]) return null; const L = RAW.IE[Z]; return L && L[i || 0] ? L[i || 0][0] : null; }; // eV, i = 0 for IE1
   M.IEflag = (Z, i) => { const L = RAW.IE[Z]; return L && L[i || 0] ? L[i || 0][1] : null; };
   M.IEall = Z => (RAW.IE[Z] || []).map(x => x[0]);
   M.ionicRadius = (Z, q) => { const v = RAW.IONR[Z + ':' + q]; return v ? { r: v[0], cn: v[1] } : null; };

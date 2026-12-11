@@ -2333,6 +2333,8 @@ window.SP_EXPERIMENTS = [
  *   app, title, levels                 app key, display name, level keys in order
  *   unknowns: [{ id, n, exp, level, intro, gen(r) -> u, brief(u) -> html for the student, key(u) -> text for the key }]
  *        The ORDER of this list is part of the class code. Only ever add to the end.
+ *        Optional same(u) -> text: what the student has to identify (e.g. the metal), so the key can mark students who
+ *        share an identity even when their measured numbers (sample mass, volume...) differ. Without it the key text is compared.
  *   sabotage: [{ id, n, fits(expId) -> bool, gen(r) -> p, what(p) -> teacher text, clue -> what it does to the data }]
  *        Same rule: only add to the end.
  *   experiments() -> [[id, name, level]]  for the unknown picker labels
@@ -2498,7 +2500,7 @@ window.SP_EXPERIMENTS = [
     function showTask() {
       const J = C.joined; if (!J) return; const U = J.unknown;
       modal(`<h2>Your lab</h2><p><b>${esc(J.name)}</b>, sample <span class="code" style="font-size:1rem;padding:2px 8px">${J.tag}</span></p>
-        ${U ? `<h3>${esc(U.def.n)}</h3><p>${U.def.intro || ''}</p><div class="note">${U.def.brief(U.u)}</div><p class="muted">Your sample stays the same for this whole session, even if you reset or reload. It is made from your name, so your classmates almost certainly have different samples and copying their numbers won't work.</p>` : '<p>Your teacher has set up a class lab. Follow their instructions.</p>'}
+        ${U ? `<h3>${esc(U.def.n)}</h3><p>${U.def.intro || ''}</p><div class="note">${U.def.brief(U.u)}</div><p class="muted">Your sample stays the same for this whole session, even if you reset or reload. It is made from your name, so your numbers are your own: copying a classmate's numbers won't work.</p>` : '<p>Your teacher has set up a class lab. Follow their instructions.</p>'}
         ${J.set.predict ? `<p>🔒 <b>Predict first:</b> before ${J.set.predict === 2 ? 'every run' : 'your first run'}, you'll write down what you expect. Your prediction is drawn on top of your results.</p>` : ''}
         ${J.set.check ? '<p>🗣 <b>Check card:</b> after a run you get three questions about your own data. Your teacher may ask you them in person.</p>' : ''}
         ${J.set.sabMode && J.set.announce ? '<div class="warnbox"><b>Something in your lab may be faulty.</b> Real equipment fails: a probe reads wrong, a label is wrong, a seal leaks. Look at your data closely. If it doesn\'t make sense, use <b>Report a fault</b> to say what you think is wrong and what evidence you have. Your lab might also be fine.</div>' : ''}
@@ -2765,10 +2767,15 @@ window.SP_EXPERIMENTS = [
         const rows = names.map(n => assignment(set, n));
         const seen = {}; rows.forEach(r => { seen[norm(r.name)] = (seen[norm(r.name)] || 0) + 1; });
         const code = packCode(set, app), U = set.unk ? spec.unknowns[set.unk - 1] : null;
-        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}</tr>${rows.map(r => `<tr><td>${esc(r.name)}${seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}</td>` : ''}${set.sabMode ? `<td>${r.sab ? `<b>${esc(r.sab.def.n)}</b>: ${esc(r.sab.def.what(r.sab.p))}` : 'none (working lab)'}</td>` : ''}</tr>`).join('')}</table>`;
+        // students who got the same answer (same identity, or the same key when the unknown has no identity) share a group letter
+        const grp = {}; let dupNote = '';
+        if (U) { const by = {}; rows.forEach((r, i) => { const k = U.same ? U.same(r.unknown.u) : U.key(r.unknown.u); (by[k] = by[k] || []).push(i); });
+          let g = 0; Object.values(by).filter(l => l.length > 1).forEach(l => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[g % 26] + (g >= 26 ? Math.floor(g / 26) : ''); g++; l.forEach(i => grp[i] = L); });
+          if (g) dupNote = `<p class="note">${Object.keys(grp).length} students share an answer with someone else (marked <b>same A</b>, <b>same B</b>, …)${U.same ? ', though their measured numbers still differ' : ''}. Seat them apart, or change the passphrase to reshuffle the whole class.</p>`; }
+        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sab ? `<b>${esc(r.sab.def.n)}</b>: ${esc(r.sab.def.what(r.sab.p))}` : 'none (working lab)'}</td>` : ''}</tr>`).join('')}</table>`;
         const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? 'Faults: ' + (set.sabMode === 1 ? esc(sab[set.sab].n) : sab.filter((s, i) => set.sab & (1 << i)).map(s => esc(s.n)).join(', ')) + '. ' : ''}Check the tag on the student's screen matches.</p>`;
-        $('cmKeyOut').innerHTML = head + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each fault does to the data</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}</td></tr>`).join('')}</table></details>` : ''}`;
-        $('cmKeyPrint').onclick = () => printHTML(head + table);
+        $('cmKeyOut').innerHTML = head + dupNote + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each fault does to the data</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}</td></tr>`).join('')}</table></details>` : ''}`;
+        $('cmKeyPrint').onclick = () => printHTML(head + dupNote + table);
         $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sab ? [r.sab.def.n, r.sab.def.what(r.sab.p)] : ['none', '']) : []))).map(l => l.join('\t')).join('\n'), e.target);
       };
       $('cmLoadGo').onclick = () => {
@@ -3654,12 +3661,14 @@ window.SP_EXPERIMENTS = [
       key: u => `${u.c} ${S.SPECIES[u.id].unit} ${S.SPECIES[u.id].name}` },
     { id: 'ind', n: 'Identify an indicator from its pKa', exp: 'pka', level: 'investigate',
       intro: 'Your flask holds an unknown acid–base indicator. Record its absorbance across a range of pH, find the pKa from the middle of the curve, and identify it.',
-      gen: r => ({ key: UNK_IND[Math.floor(r() * UNK_IND.length)] }),
-      brief: () => `Your flask holds an <b>unknown acid–base indicator</b>, ${20} µM. It is one of these (25 °C):<table>${UNK_IND.slice().sort((a, b) => S.INDICATORS[a].pKa - S.INDICATORS[b].pKa).map(k => `<tr><td>${esc(S.INDICATORS[k].name)}</td><td>pKa ${S.INDICATORS[k].pKa}</td></tr>`).join('')}</table>Scan it at low and high pH and pick a wavelength where the two forms differ. Record A at that wavelength at several pH values, find the pH where A is halfway between its low-pH and high-pH values (that pH is the pKa), and say which indicator it is.`,
-      key: u => `${S.INDICATORS[u.key].name} (pKa ${S.INDICATORS[u.key].pKa})` },
+      gen: r => ({ key: UNK_IND[Math.floor(r() * UNK_IND.length)], c: Math.round(140 + r() * 100) / 10 }), // per student: 14.0 to 24.0 µM, so every A reading differs
+      same: u => u.key,
+      brief: u => `Your flask holds an <b>unknown acid–base indicator</b>, ${(u.c || 20).toFixed(1)} µM. It is one of these (25 °C):<table>${UNK_IND.slice().sort((a, b) => S.INDICATORS[a].pKa - S.INDICATORS[b].pKa).map(k => `<tr><td>${esc(S.INDICATORS[k].name)}</td><td>pKa ${S.INDICATORS[k].pKa}</td></tr>`).join('')}</table>Scan it at low and high pH and pick a wavelength where the two forms differ. Record A at that wavelength at several pH values, find the pH where A is halfway between its low-pH and high-pH values (that pH is the pKa), and say which indicator it is.`,
+      key: u => `${S.INDICATORS[u.key].name} (pKa ${S.INDICATORS[u.key].pKa}), ${(u.c || 20).toFixed(1)} µM` },
     { id: 'compound', n: 'Identify a compound from IR, NMR and mass spectra', exp: 'unknown', level: 'investigate',
       intro: 'Use the IR, ¹H NMR and mass spectrum of your compound together to decide which compound it is.',
       gen: r => ({ key: UNK_CMP[Math.floor(r() * UNK_CMP.length)] }),
+      same: u => u.key,
       brief: () => `Your compound is one of these:<table>${UNK_CMP.slice().sort((a, b) => S.LIBRARY[a].name.localeCompare(S.LIBRARY[b].name)).map(k => `<tr><td>${esc(S.LIBRARY[k].name)}</td><td>${S.formulaString(S.formula(getMol(k)))}</td></tr>`).join('')}</table>Look at all three spectra (IR, NMR and Mass spec buttons on the left). Choose your answer in the Analysis tab and lock it in, with one piece of evidence from each spectrum.`,
       key: u => `${S.LIBRARY[u.key].name} (${S.formulaString(S.formula(getMol(u.key)))})` }
   ];
@@ -3815,7 +3824,7 @@ window.SP_EXPERIMENTS = [
   function clsOnLoad(e) {
     const U = inClass() && CLX().unknown(); if (!U || U.def.exp !== e.id) return; const u = st.uv;
     if (U.def.id === 'dye') { const sp = S.SPECIES[U.u.id]; u.mix = { [U.u.id]: sp.def }; u.unknown = { id: U.u.id, c: U.u.c }; u.lam = 550; u.view = 'scan'; }
-    if (U.def.id === 'ind') { u.ind = { key: U.u.key, c: 20, pH: 7 }; u.lam = 550; }
+    if (U.def.id === 'ind') { u.ind = { key: U.u.key, c: U.u.c || 20, pH: 7 }; u.lam = 550; }
     if (U.def.id === 'compound') { st.unknown = { key: U.u.key, revealed: false, msg: '' }; clsSeen[st.tech] = 1; }
     $('intro').textContent = U.def.intro;
   }
@@ -3853,7 +3862,7 @@ window.SP_EXPERIMENTS = [
     experiments: () => EXP.map(e => [e.id, e.name, e.level]), currentExp: () => st.exp,
     setLevel: (lv, lock) => { if (lv) { ctx.teacher.lockMode = false; ctx.setMode(lv, true); ctx.teacher.lockMode = !!lock; } else ctx.teacher.lockMode = false; },
     apply: clsApply, predict: clsPredict, questions: clsQuestions,
-    about: { unknowns: 'Dye in a drink: one of FD&C Blue 1, Red 40, Yellow 5, Yellow 6 or Red 3 at 15 to 60% of its slider range (for Blue 1, 2.3 to 9.0 µM; for Red 40, 12 to 48 µM), so the drink reads below A = 1.3; the dye is named, the concentration is found from the student\'s own calibration curve. Indicator: one of methyl orange (pKa 3.4), bromocresol green (4.7), bromothymol blue (7.1), phenol red (7.9) or phenolphthalein (9.4), identified from the pKa the student reads off their A vs pH data. Compound: one of 20 compounds (ketones, aldehydes, alcohols, acids, esters, ethers, an amine, alkyl halides, aromatics and nitromethane), identified from IR, ¹H NMR and MS; students lock in an answer and the app does not say if it is right. While an unknown is active the app hides the true concentration, the computed unknown concentration, the fitted and literature pKa, the indicator\'s name, the structure and formula, band assignments, shift calculations and ion labels; it shows the readings, spectra, the least-squares line and peak positions.',
+    about: { unknowns: 'Dye in a drink: one of FD&C Blue 1, Red 40, Yellow 5, Yellow 6 or Red 3 at 15 to 60% of its slider range (for Blue 1, 2.3 to 9.0 µM; for Red 40, 12 to 48 µM), so the drink reads below A = 1.3; the dye is named, the concentration is found from the student\'s own calibration curve. Indicator (14 to 24 µM, per student): one of methyl orange (pKa 3.4), bromocresol green (4.7), bromothymol blue (7.1), phenol red (7.9) or phenolphthalein (9.4), identified from the pKa the student reads off their A vs pH data. Compound: one of 20 compounds (ketones, aldehydes, alcohols, acids, esters, ethers, an amine, alkyl halides, aromatics and nitromethane), identified from IR, ¹H NMR and MS; students lock in an answer and the app does not say if it is right. While an unknown is active the app hides the true concentration, the computed unknown concentration, the fitted and literature pKa, the indicator\'s name, the structure and formula, band assignments, shift calculations and ion labels; it shows the readings, spectra, the least-squares line and peak positions.',
       sabotage: 'The faults are: stray light, a wavelength scale that is off by a few nm, a spectrophotometer zeroed on a dirty blank (all readings low), standards made from a stock weaker than its label, fingerprints on the unknown\'s cuvette, a lamp near the end of its life (noise), and rinse water left in the cuvette (a harmless trap: about 1% low on everything, which cancels in a calibration). They apply to the UV-Vis experiments. In sabotage mode the app hides the "true absorbance" overlay and the model\'s own ε × c table in the Why? tab for everyone, because they would show the fault directly; the published ε and λmax stay available, so comparing with them is one way to find a fault.' } });
 })();
 
@@ -3894,7 +3903,7 @@ window.SP_EXPERIMENTS = [
   };
 
   const AP = {
-    '1.2': 'Mass Spectra of Elements', '1.5': 'Atomic Structure and Electron Configuration', '1.6': 'Photoelectron Spectroscopy',
+    '1.2': 'Mass Spectra of Elements', '1.5': 'Atomic Structure and Electron Configuration', '1.6': 'Photoelectron Spectroscopy', '1.7': 'Periodic Trends', '1.8': 'Valence Electrons and Ionic Compounds',
     '2.1': 'Types of Chemical Bonds', '2.2': 'Intramolecular Force and Potential Energy', '2.5': 'Lewis Diagrams',
     '2.6': 'Resonance and Formal Charge', '2.7': 'VSEPR and Hybridization',
     '3.1': 'Intermolecular and Interparticle Forces', '3.2': 'Properties of Solids', '3.3': 'Solids, Liquids, and Gases',
@@ -3918,7 +3927,7 @@ window.SP_EXPERIMENTS = [
   };
 
   const IB = {
-    'S1.1': 'Introduction to the particulate nature of matter', 'S1.3': 'Electron configurations', 'S1.5': 'Ideal gases',
+    'S1.1': 'Introduction to the particulate nature of matter', 'S1.2': 'The nuclear atom', 'S3.1': 'The periodic table: classification of elements', 'S1.3': 'Electron configurations', 'S1.5': 'Ideal gases',
     'S2.1': 'The ionic model', 'S2.2': 'The covalent model', 'S3.2': 'Functional groups (and spectroscopic identification)',
     'R1.1': 'Measuring enthalpy changes', 'R1.2': 'Energy cycles in reactions', 'R1.3': 'Energy from fuels',
     'R2.1': 'How much? The amount of chemical change', 'R2.2': 'How fast? The rate of chemical change', 'R2.3': 'How far? The extent of chemical change',
@@ -4071,6 +4080,16 @@ window.SP_EXPERIMENTS = [
         explore: { ngss: ['HS-PS1-2', 'HS-PS1-3'], ap: ['3.10', '4.2', '7.11'], ib: ['S2.1'] },
         investigate: { ngss: ['HS-PS1-6', 'HS-PS1-7'], ap: ['3.13', '4.2', '4.5', '7.11', '7.12', '8.11', '9.6'], ib: ['R2.3'] },
         research: { college: 'Analytical chemistry: speciation, activity coefficients, ion pairs and complexes, gravimetric and qualitative analysis' }
+      }
+    },
+    'atomic-structure': {
+      name: 'Atom Builder and atomic structure',
+      uses: 'flame tests and gas-tube spectra without the burners or high voltage; PES and mass spec practice; absent students.',
+      levels: {
+        explore: { ngss: ['HS-PS1-1', 'HS-PS4-1'], ap: ['1.2', '1.5', '1.7'], ib: ['S1.2', 'S1.3', 'S3.1'] },
+        honors: { ngss: ['HS-PS1-1', 'HS-PS1-2', 'HS-PS4-1'], ap: ['1.2', '1.5', '1.6', '1.7', '1.8', '3.11', '3.12'], ib: ['S1.2', 'S1.3', 'S3.1'] },
+        investigate: { ngss: ['HS-PS1-1', 'HS-PS4-1', 'HS-PS4-3'], ap: ['1.2', '1.5', '1.6', '1.7', '1.8', '3.11', '3.12'], ib: ['S1.2', 'S1.3', 'S3.1'] },
+        research: { college: 'General and physical chemistry: Slater shielding, quantum defects, Rydberg fits, spin-orbit splitting, relativistic effects in heavy atoms' }
       }
     },
     'molecular-vibrations': {
@@ -4332,7 +4351,9 @@ window.SP_EXPERIMENTS = [
   };
 
   // ---------------------------------------------------------------- measured properties
-  M.IE = (Z, i) => { const L = RAW.IE[Z]; return L && L[i || 0] ? L[i || 0][0] : null; }; // eV, i = 0 for IE1
+  // NIST lists placeholder estimates of 50 and 65 eV for IE1 of Mt and Ds (no measurement, no reliable calculation); treat them as unknown
+  const BAD_IE = { 109: 1, 110: 1 };
+  M.IE = (Z, i) => { if (!i && BAD_IE[Z]) return null; const L = RAW.IE[Z]; return L && L[i || 0] ? L[i || 0][0] : null; }; // eV, i = 0 for IE1
   M.IEflag = (Z, i) => { const L = RAW.IE[Z]; return L && L[i || 0] ? L[i || 0][1] : null; };
   M.IEall = Z => (RAW.IE[Z] || []).map(x => x[0]);
   M.ionicRadius = (Z, q) => { const v = RAW.IONR[Z + ':' + q]; return v ? { r: v[0], cn: v[1] } : null; };

@@ -1459,6 +1459,8 @@ body.xl-lock{overflow:hidden}
  *   app, title, levels                 app key, display name, level keys in order
  *   unknowns: [{ id, n, exp, level, intro, gen(r) -> u, brief(u) -> html for the student, key(u) -> text for the key }]
  *        The ORDER of this list is part of the class code. Only ever add to the end.
+ *        Optional same(u) -> text: what the student has to identify (e.g. the metal), so the key can mark students who
+ *        share an identity even when their measured numbers (sample mass, volume...) differ. Without it the key text is compared.
  *   sabotage: [{ id, n, fits(expId) -> bool, gen(r) -> p, what(p) -> teacher text, clue -> what it does to the data }]
  *        Same rule: only add to the end.
  *   experiments() -> [[id, name, level]]  for the unknown picker labels
@@ -1624,7 +1626,7 @@ body.xl-lock{overflow:hidden}
     function showTask() {
       const J = C.joined; if (!J) return; const U = J.unknown;
       modal(`<h2>Your lab</h2><p><b>${esc(J.name)}</b>, sample <span class="code" style="font-size:1rem;padding:2px 8px">${J.tag}</span></p>
-        ${U ? `<h3>${esc(U.def.n)}</h3><p>${U.def.intro || ''}</p><div class="note">${U.def.brief(U.u)}</div><p class="muted">Your sample stays the same for this whole session, even if you reset or reload. It is made from your name, so your classmates almost certainly have different samples and copying their numbers won't work.</p>` : '<p>Your teacher has set up a class lab. Follow their instructions.</p>'}
+        ${U ? `<h3>${esc(U.def.n)}</h3><p>${U.def.intro || ''}</p><div class="note">${U.def.brief(U.u)}</div><p class="muted">Your sample stays the same for this whole session, even if you reset or reload. It is made from your name, so your numbers are your own: copying a classmate's numbers won't work.</p>` : '<p>Your teacher has set up a class lab. Follow their instructions.</p>'}
         ${J.set.predict ? `<p>🔒 <b>Predict first:</b> before ${J.set.predict === 2 ? 'every run' : 'your first run'}, you'll write down what you expect. Your prediction is drawn on top of your results.</p>` : ''}
         ${J.set.check ? '<p>🗣 <b>Check card:</b> after a run you get three questions about your own data. Your teacher may ask you them in person.</p>' : ''}
         ${J.set.sabMode && J.set.announce ? '<div class="warnbox"><b>Something in your lab may be faulty.</b> Real equipment fails: a probe reads wrong, a label is wrong, a seal leaks. Look at your data closely. If it doesn\'t make sense, use <b>Report a fault</b> to say what you think is wrong and what evidence you have. Your lab might also be fine.</div>' : ''}
@@ -1891,10 +1893,15 @@ body.xl-lock{overflow:hidden}
         const rows = names.map(n => assignment(set, n));
         const seen = {}; rows.forEach(r => { seen[norm(r.name)] = (seen[norm(r.name)] || 0) + 1; });
         const code = packCode(set, app), U = set.unk ? spec.unknowns[set.unk - 1] : null;
-        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}</tr>${rows.map(r => `<tr><td>${esc(r.name)}${seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}</td>` : ''}${set.sabMode ? `<td>${r.sab ? `<b>${esc(r.sab.def.n)}</b>: ${esc(r.sab.def.what(r.sab.p))}` : 'none (working lab)'}</td>` : ''}</tr>`).join('')}</table>`;
+        // students who got the same answer (same identity, or the same key when the unknown has no identity) share a group letter
+        const grp = {}; let dupNote = '';
+        if (U) { const by = {}; rows.forEach((r, i) => { const k = U.same ? U.same(r.unknown.u) : U.key(r.unknown.u); (by[k] = by[k] || []).push(i); });
+          let g = 0; Object.values(by).filter(l => l.length > 1).forEach(l => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[g % 26] + (g >= 26 ? Math.floor(g / 26) : ''); g++; l.forEach(i => grp[i] = L); });
+          if (g) dupNote = `<p class="note">${Object.keys(grp).length} students share an answer with someone else (marked <b>same A</b>, <b>same B</b>, …)${U.same ? ', though their measured numbers still differ' : ''}. Seat them apart, or change the passphrase to reshuffle the whole class.</p>`; }
+        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sab ? `<b>${esc(r.sab.def.n)}</b>: ${esc(r.sab.def.what(r.sab.p))}` : 'none (working lab)'}</td>` : ''}</tr>`).join('')}</table>`;
         const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? 'Faults: ' + (set.sabMode === 1 ? esc(sab[set.sab].n) : sab.filter((s, i) => set.sab & (1 << i)).map(s => esc(s.n)).join(', ')) + '. ' : ''}Check the tag on the student's screen matches.</p>`;
-        $('cmKeyOut').innerHTML = head + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each fault does to the data</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}</td></tr>`).join('')}</table></details>` : ''}`;
-        $('cmKeyPrint').onclick = () => printHTML(head + table);
+        $('cmKeyOut').innerHTML = head + dupNote + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each fault does to the data</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}</td></tr>`).join('')}</table></details>` : ''}`;
+        $('cmKeyPrint').onclick = () => printHTML(head + dupNote + table);
         $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sab ? [r.sab.def.n, r.sab.def.what(r.sab.p)] : ['none', '']) : []))).map(l => l.join('\t')).join('\n'), e.target);
       };
       $('cmLoadGo').onclick = () => {
@@ -2666,8 +2673,8 @@ body.xl-lock{overflow:hidden}
   const PSEUDO = ['X', 'Q', 'Z', 'J', 'R', 'G'];
   const PSEUDO_COL = { X: '#4b5563', Q: '#e5e7eb', Z: '#8b5cf6', J: '#f5c542', R: '#14b8a6', G: '#f9a8d4' };
   const PG_CHOICES = ['C1', 'Cs', 'Ci', 'C2', 'C3', 'S4', 'C2h', 'C3h', 'C2v', 'C3v', 'C4v', 'C5v', 'D2', 'D3', 'D2h', 'D3h', 'D4h', 'D5h', 'D6h', 'D2d', 'D3d', 'D4d', 'Td', 'Oh', 'Ih', 'Cinfv', 'Dinfh'];
-  const SYM_POOL_EASY = ['OF2', 'NF3', 'BCl3', 'SiF4', 'SeF6', 'BrF4', 'IF5', 'HOCl', 'N2F2t', 'BeCl2'];                 // ORDER MATTERS (class codes)
-  const SYM_POOL = ['allene', 'C2Cl6', 'N2H4', 'C2H2Cl2t', 'B2H6', 'C3H6', 'SF4', 'CH3CCl3', 'XeF5m', 'C2H6tw'];          // ORDER MATTERS
+  const SYM_POOL_EASY = ['OF2', 'NF3', 'BCl3', 'SiF4', 'SeF6', 'BrF4', 'IF5', 'HOCl', 'N2F2t', 'BeCl2', 'HCN', 'CHFClBr', 'C6H6'];                 // ORDER MATTERS (class codes); one molecule per point group
+  const SYM_POOL = ['allene', 'C2Cl6', 'N2H4', 'C2H2Cl2t', 'B2H6', 'C3H6', 'SF4', 'CH3CCl3', 'XeF5m', 'C2H6tw', 'BOH3', 'mesoCHClBr', 'S8', 'biphenyl'];  // ORDER MATTERS
   let unkMol = null, unkRevealed = false;
   const unkS = { tested: {}, order: [], last: null, probes: null, probesFor: null };
   const unkDef = () => { const u = inClass() && CLX().unknown(); return u && /^pg/.test(u.def.id) ? u : null; };
@@ -2771,12 +2778,12 @@ body.xl-lock{overflow:hidden}
       unknowns: [ // ORDER IS PART OF THE CLASS CODE: only add to the end
         { id: 'pgeasy', n: 'Assign the point group of an unknown molecule', exp: 'free', level: 'explore', pool: SYM_POOL_EASY,
           intro: 'Your unknown molecule is on screen. Its atoms are letters, not element symbols, and its point group is hidden.',
-          gen: (r) => ({ id: SYM_POOL_EASY[Math.floor(r() * SYM_POOL_EASY.length)] }),
+          gen: (r) => ({ id: SYM_POOL_EASY[Math.floor(r() * SYM_POOL_EASY.length)] }), same: (u) => u.id,
           brief: () => 'Pick moves from <b>Test a move</b> under the model and watch each one. A move counts only if every atom lands on an identical atom (same letter). Some moves in the list are real symmetry elements and some are not. Use what you find to work down the flowchart, then press <b>Lock in my answer</b> and choose the point group.',
           key: (u) => { const m = LIB.find((x) => x.id === u.id); return `${m.f} (${m.name}): ${PG.pretty(m.lit)}`; } },
         { id: 'pghard', n: 'Assign the point group of a harder unknown', exp: 'free', level: 'investigate', pool: SYM_POOL,
           intro: 'Your unknown molecule is on screen, drawn with letters instead of element symbols. Its point group is hidden.',
-          gen: (r) => ({ id: SYM_POOL[Math.floor(r() * SYM_POOL.length)] }),
+          gen: (r) => ({ id: SYM_POOL[Math.floor(r() * SYM_POOL.length)] }), same: (u) => u.id,
           brief: () => 'Test every kind of move under the model: rotations Cₙ, mirror planes σ, inversion i and improper rotations Sₙ. Count how many of each work. Watch for C₂ axes perpendicular to the main axis and for planes between them. Then press <b>Lock in my answer</b> and choose the point group.',
           key: (u) => { const m = LIB.find((x) => x.id === u.id); return `${m.f} (${m.name}): ${PG.pretty(m.lit)}`; } }],
       experiments: () => EXP.map((x) => [x.id, x.name, x.min || 'explore']), currentExp: () => st.expId,
@@ -2878,7 +2885,7 @@ body.xl-lock{overflow:hidden}
   };
 
   const AP = {
-    '1.2': 'Mass Spectra of Elements', '1.5': 'Atomic Structure and Electron Configuration', '1.6': 'Photoelectron Spectroscopy',
+    '1.2': 'Mass Spectra of Elements', '1.5': 'Atomic Structure and Electron Configuration', '1.6': 'Photoelectron Spectroscopy', '1.7': 'Periodic Trends', '1.8': 'Valence Electrons and Ionic Compounds',
     '2.1': 'Types of Chemical Bonds', '2.2': 'Intramolecular Force and Potential Energy', '2.5': 'Lewis Diagrams',
     '2.6': 'Resonance and Formal Charge', '2.7': 'VSEPR and Hybridization',
     '3.1': 'Intermolecular and Interparticle Forces', '3.2': 'Properties of Solids', '3.3': 'Solids, Liquids, and Gases',
@@ -2902,7 +2909,7 @@ body.xl-lock{overflow:hidden}
   };
 
   const IB = {
-    'S1.1': 'Introduction to the particulate nature of matter', 'S1.3': 'Electron configurations', 'S1.5': 'Ideal gases',
+    'S1.1': 'Introduction to the particulate nature of matter', 'S1.2': 'The nuclear atom', 'S3.1': 'The periodic table: classification of elements', 'S1.3': 'Electron configurations', 'S1.5': 'Ideal gases',
     'S2.1': 'The ionic model', 'S2.2': 'The covalent model', 'S3.2': 'Functional groups (and spectroscopic identification)',
     'R1.1': 'Measuring enthalpy changes', 'R1.2': 'Energy cycles in reactions', 'R1.3': 'Energy from fuels',
     'R2.1': 'How much? The amount of chemical change', 'R2.2': 'How fast? The rate of chemical change', 'R2.3': 'How far? The extent of chemical change',
@@ -3055,6 +3062,16 @@ body.xl-lock{overflow:hidden}
         explore: { ngss: ['HS-PS1-2', 'HS-PS1-3'], ap: ['3.10', '4.2', '7.11'], ib: ['S2.1'] },
         investigate: { ngss: ['HS-PS1-6', 'HS-PS1-7'], ap: ['3.13', '4.2', '4.5', '7.11', '7.12', '8.11', '9.6'], ib: ['R2.3'] },
         research: { college: 'Analytical chemistry: speciation, activity coefficients, ion pairs and complexes, gravimetric and qualitative analysis' }
+      }
+    },
+    'atomic-structure': {
+      name: 'Atom Builder and atomic structure',
+      uses: 'flame tests and gas-tube spectra without the burners or high voltage; PES and mass spec practice; absent students.',
+      levels: {
+        explore: { ngss: ['HS-PS1-1', 'HS-PS4-1'], ap: ['1.2', '1.5', '1.7'], ib: ['S1.2', 'S1.3', 'S3.1'] },
+        honors: { ngss: ['HS-PS1-1', 'HS-PS1-2', 'HS-PS4-1'], ap: ['1.2', '1.5', '1.6', '1.7', '1.8', '3.11', '3.12'], ib: ['S1.2', 'S1.3', 'S3.1'] },
+        investigate: { ngss: ['HS-PS1-1', 'HS-PS4-1', 'HS-PS4-3'], ap: ['1.2', '1.5', '1.6', '1.7', '1.8', '3.11', '3.12'], ib: ['S1.2', 'S1.3', 'S3.1'] },
+        research: { college: 'General and physical chemistry: Slater shielding, quantum defects, Rydberg fits, spin-orbit splitting, relativistic effects in heavy atoms' }
       }
     },
     'molecular-vibrations': {
@@ -3316,7 +3333,9 @@ body.xl-lock{overflow:hidden}
   };
 
   // ---------------------------------------------------------------- measured properties
-  M.IE = (Z, i) => { const L = RAW.IE[Z]; return L && L[i || 0] ? L[i || 0][0] : null; }; // eV, i = 0 for IE1
+  // NIST lists placeholder estimates of 50 and 65 eV for IE1 of Mt and Ds (no measurement, no reliable calculation); treat them as unknown
+  const BAD_IE = { 109: 1, 110: 1 };
+  M.IE = (Z, i) => { if (!i && BAD_IE[Z]) return null; const L = RAW.IE[Z]; return L && L[i || 0] ? L[i || 0][0] : null; }; // eV, i = 0 for IE1
   M.IEflag = (Z, i) => { const L = RAW.IE[Z]; return L && L[i || 0] ? L[i || 0][1] : null; };
   M.IEall = Z => (RAW.IE[Z] || []).map(x => x[0]);
   M.ionicRadius = (Z, q) => { const v = RAW.IONR[Z + ':' + q]; return v ? { r: v[0], cn: v[1] } : null; };

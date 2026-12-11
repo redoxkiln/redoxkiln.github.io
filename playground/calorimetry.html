@@ -3225,6 +3225,8 @@ body.xl-lock{overflow:hidden}
  *   app, title, levels                 app key, display name, level keys in order
  *   unknowns: [{ id, n, exp, level, intro, gen(r) -> u, brief(u) -> html for the student, key(u) -> text for the key }]
  *        The ORDER of this list is part of the class code. Only ever add to the end.
+ *        Optional same(u) -> text: what the student has to identify (e.g. the metal), so the key can mark students who
+ *        share an identity even when their measured numbers (sample mass, volume...) differ. Without it the key text is compared.
  *   sabotage: [{ id, n, fits(expId) -> bool, gen(r) -> p, what(p) -> teacher text, clue -> what it does to the data }]
  *        Same rule: only add to the end.
  *   experiments() -> [[id, name, level]]  for the unknown picker labels
@@ -3390,7 +3392,7 @@ body.xl-lock{overflow:hidden}
     function showTask() {
       const J = C.joined; if (!J) return; const U = J.unknown;
       modal(`<h2>Your lab</h2><p><b>${esc(J.name)}</b>, sample <span class="code" style="font-size:1rem;padding:2px 8px">${J.tag}</span></p>
-        ${U ? `<h3>${esc(U.def.n)}</h3><p>${U.def.intro || ''}</p><div class="note">${U.def.brief(U.u)}</div><p class="muted">Your sample stays the same for this whole session, even if you reset or reload. It is made from your name, so your classmates almost certainly have different samples and copying their numbers won't work.</p>` : '<p>Your teacher has set up a class lab. Follow their instructions.</p>'}
+        ${U ? `<h3>${esc(U.def.n)}</h3><p>${U.def.intro || ''}</p><div class="note">${U.def.brief(U.u)}</div><p class="muted">Your sample stays the same for this whole session, even if you reset or reload. It is made from your name, so your numbers are your own: copying a classmate's numbers won't work.</p>` : '<p>Your teacher has set up a class lab. Follow their instructions.</p>'}
         ${J.set.predict ? `<p>🔒 <b>Predict first:</b> before ${J.set.predict === 2 ? 'every run' : 'your first run'}, you'll write down what you expect. Your prediction is drawn on top of your results.</p>` : ''}
         ${J.set.check ? '<p>🗣 <b>Check card:</b> after a run you get three questions about your own data. Your teacher may ask you them in person.</p>' : ''}
         ${J.set.sabMode && J.set.announce ? '<div class="warnbox"><b>Something in your lab may be faulty.</b> Real equipment fails: a probe reads wrong, a label is wrong, a seal leaks. Look at your data closely. If it doesn\'t make sense, use <b>Report a fault</b> to say what you think is wrong and what evidence you have. Your lab might also be fine.</div>' : ''}
@@ -3657,10 +3659,15 @@ body.xl-lock{overflow:hidden}
         const rows = names.map(n => assignment(set, n));
         const seen = {}; rows.forEach(r => { seen[norm(r.name)] = (seen[norm(r.name)] || 0) + 1; });
         const code = packCode(set, app), U = set.unk ? spec.unknowns[set.unk - 1] : null;
-        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}</tr>${rows.map(r => `<tr><td>${esc(r.name)}${seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}</td>` : ''}${set.sabMode ? `<td>${r.sab ? `<b>${esc(r.sab.def.n)}</b>: ${esc(r.sab.def.what(r.sab.p))}` : 'none (working lab)'}</td>` : ''}</tr>`).join('')}</table>`;
+        // students who got the same answer (same identity, or the same key when the unknown has no identity) share a group letter
+        const grp = {}; let dupNote = '';
+        if (U) { const by = {}; rows.forEach((r, i) => { const k = U.same ? U.same(r.unknown.u) : U.key(r.unknown.u); (by[k] = by[k] || []).push(i); });
+          let g = 0; Object.values(by).filter(l => l.length > 1).forEach(l => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[g % 26] + (g >= 26 ? Math.floor(g / 26) : ''); g++; l.forEach(i => grp[i] = L); });
+          if (g) dupNote = `<p class="note">${Object.keys(grp).length} students share an answer with someone else (marked <b>same A</b>, <b>same B</b>, …)${U.same ? ', though their measured numbers still differ' : ''}. Seat them apart, or change the passphrase to reshuffle the whole class.</p>`; }
+        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sab ? `<b>${esc(r.sab.def.n)}</b>: ${esc(r.sab.def.what(r.sab.p))}` : 'none (working lab)'}</td>` : ''}</tr>`).join('')}</table>`;
         const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? 'Faults: ' + (set.sabMode === 1 ? esc(sab[set.sab].n) : sab.filter((s, i) => set.sab & (1 << i)).map(s => esc(s.n)).join(', ')) + '. ' : ''}Check the tag on the student's screen matches.</p>`;
-        $('cmKeyOut').innerHTML = head + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each fault does to the data</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}</td></tr>`).join('')}</table></details>` : ''}`;
-        $('cmKeyPrint').onclick = () => printHTML(head + table);
+        $('cmKeyOut').innerHTML = head + dupNote + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each fault does to the data</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}</td></tr>`).join('')}</table></details>` : ''}`;
+        $('cmKeyPrint').onclick = () => printHTML(head + dupNote + table);
         $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sab ? [r.sab.def.n, r.sab.def.what(r.sab.p)] : ['none', '']) : []))).map(l => l.join('\t')).join('\n'), e.target);
       };
       $('cmLoadGo').onclick = () => {
@@ -4859,16 +4866,18 @@ body.xl-lock{overflow:hidden}
   const CLASS_UNKNOWNS = [ // ORDER IS PART OF THE CLASS CODE: only add to the end
     { id: 'metal', n: 'Identify an unknown metal', exp: 'metal', level: 'explore',
       intro: 'Heat your metal in boiling water, drop it in the cup and measure the specific heat. Then identify it.',
-      gen: r => ({ id: UNK_METALS[Math.floor(r() * UNK_METALS.length)] }),
-      brief: () => `Your sample is listed as <b>★ Your unknown metal</b> at the top of the solid list. It is one of: ${UNK_METALS.map(id => M.metal(id).n.toLowerCase()).join(', ')}. Find its specific heat in J/(g·°C) from your own readings, then use the other metals in the library as your reference table.`,
-      key: u => { const m = M.metal(u.id); return `${m.n}, c = ${M.cpMetal(m, 25).toFixed(3)} J/(g·°C) at 25 °C`; },
-      apply: u => { const m = M.metal(u.id); CAL.METALS.unshift(Object.assign({}, m, { id: 'Unknown', n: 'Unknown metal', typed: 0, mine: 1 })); S.setup.metal = 'Unknown'; } },
+      gen: r => ({ id: UNK_METALS[Math.floor(r() * UNK_METALS.length)], g: 40 + Math.floor(r() * 41) }), // per student: the piece of metal weighs 40 to 80 g
+      same: u => u.id,
+      brief: u => `Your sample is listed as <b>★ Your unknown metal</b> at the top of the solid list${u.g ? `; your piece weighs <b>${u.g} g</b> (the mass is already set)` : ''}. It is one of: ${UNK_METALS.map(id => M.metal(id).n.toLowerCase()).join(', ')}. Find its specific heat in J/(g·°C) from your own readings, then use the other metals in the library as your reference table.`,
+      key: u => { const m = M.metal(u.id); return `${m.n}, c = ${M.cpMetal(m, 25).toFixed(3)} J/(g·°C) at 25 °C${u.g ? ` (sample ${u.g} g)` : ''}`; },
+      apply: u => { const m = M.metal(u.id); CAL.METALS.unshift(Object.assign({}, m, { id: 'Unknown', n: 'Unknown metal', typed: 0, mine: 1 })); S.setup.metal = 'Unknown'; if (u.g) S.setup.metalG = u.g; } },
     { id: 'salt', n: 'Identify an unknown salt by its heat of solution', exp: 'packs', level: 'explore',
       intro: 'Dissolve your unknown solid, measure the heat per gram, and work out which salt it is.',
-      gen: r => ({ id: UNK_SALTS[Math.floor(r() * UNK_SALTS.length)] }),
-      brief: () => `Your solid is <b>★ Your unknown solid</b> at the top of the list. It is one of these:<table>${UNK_SALTS.map(id => { const s = M.salt(id); return `<tr><td>${s.n}</td><td>${M.pretty(s.id)}</td><td>${s.M.toFixed(2)} g/mol</td><td>ΔsolH ${fmtNum(M.dHsolInf(s), 1)} kJ/mol</td></tr>`; }).join('')}</table>Measure the heat absorbed or released per gram, then convert each candidate to kJ per gram to find the match.`,
-      key: u => { const s = M.salt(u.id); return `${s.n} (${s.id}): ΔsolH ${fmtNum(M.dHsolInf(s), 1)} kJ/mol = ${fmtNum(M.dHsolInf(s) / s.M * 1000, 0)} J/g`; },
-      apply: u => { const s = M.salt(u.id); CAL.SALTS.unshift(Object.assign({}, s, { id: 'Unknown', n: 'Unknown solid', fam: '★ Your sample', dHsol: M.dHsolInf(s), ions: genericIons(s), mine: 1 })); S.setup.salt = 'Unknown'; S.setup.saltG = 5; } },
+      gen: r => ({ id: UNK_SALTS[Math.floor(r() * UNK_SALTS.length)], g: Math.round(30 + r() * 30) / 10 }), // per student: 3.0 to 6.0 g of solid
+      same: u => u.id,
+      brief: u => `Your solid is <b>★ Your unknown solid</b> at the top of the list${u.g ? `; your sample is <b>${u.g.toFixed(1)} g</b> (the mass is already set)` : ''}. It is one of these:<table>${UNK_SALTS.map(id => { const s = M.salt(id); return `<tr><td>${s.n}</td><td>${M.pretty(s.id)}</td><td>${s.M.toFixed(2)} g/mol</td><td>ΔsolH ${fmtNum(M.dHsolInf(s), 1)} kJ/mol</td></tr>`; }).join('')}</table>Measure the heat absorbed or released per gram, then convert each candidate to kJ per gram to find the match.`,
+      key: u => { const s = M.salt(u.id), g = u.g || 5; return `${s.n} (${s.id}): ΔsolH ${fmtNum(M.dHsolInf(s), 1)} kJ/mol = ${fmtNum(M.dHsolInf(s) / s.M * 1000, 0)} J/g; sample ${g.toFixed(1)} g, so dissolving it ${M.dHsolInf(s) < 0 ? 'gives the water' : 'takes from the water'} about ${fmtNum(Math.abs(M.dHsolInf(s)) / s.M * g, 2)} kJ`; },
+      apply: u => { const s = M.salt(u.id); CAL.SALTS.unshift(Object.assign({}, s, { id: 'Unknown', n: 'Unknown solid', fam: '★ Your sample', dHsol: M.dHsolInf(s), ions: genericIons(s), mine: 1 })); S.setup.salt = 'Unknown'; S.setup.saltG = u.g || 5; } },
     { id: 'acid', n: 'Find the concentration of an unknown HCl solution', exp: 'neut', level: 'honors',
       intro: 'React your hydrochloric acid with excess sodium hydroxide. The heat tells you how many moles of acid you had.',
       gen: r => ({ c: Math.round((0.55 + r() * 1.05) * 1000) / 1000 }),
@@ -5007,7 +5016,7 @@ body.xl-lock{overflow:hidden}
       experiments: () => EXP.map(x => [x.id, x.n, x.level]), currentExp: () => S.expId,
       setLevel: (lv, lock) => { if (lv) { S.mode = lv; S.teacher.lock = !!lock; applyLevel(); fillExperiments(); if (lvl(exp().level) > lvl(S.mode)) loadExperiment(EXP.find(x => x.level === 'explore').id); } else S.teacher.lock = false; },
       apply: classApply, predict: predictSpec, questions: checkQuestions,
-      about: { unknowns: 'Unknown metal: one of Mg, Al, Ti, Fe, Cu, Sn, Pb (specific heats at least 14% apart), picked per student; the mass is the student\'s choice. Unknown salt: one of NH₄NO₃, KNO₃, KCl, NaCl, LiCl, NaOH, CaCl₂; the formula and molar mass are hidden, so students work per gram and compare with the candidate table (particle close-ups label the ions only as M⁺ and X⁻). Unknown acid: HCl between 0.55 and 1.60 mol/L, found from the heat with excess NaOH. With an unknown, data values and worked results are hidden so students do the calculation themselves.',
+      about: { unknowns: 'Unknown metal: one of Mg, Al, Ti, Fe, Cu, Sn, Pb (specific heats at least 14% apart), picked per student, as a piece of 40 to 80 g (set for them; students who share a metal still get different numbers). Unknown salt: one of NH₄NO₃, KNO₃, KCl, NaCl, LiCl, NaOH, CaCl₂, a 3.0 to 6.0 g sample per student; the formula and molar mass are hidden, so students work per gram and compare with the candidate table (particle close-ups label the ions only as M⁺ and X⁻). Unknown acid: HCl between 0.55 and 1.60 mol/L, found from the heat with excess NaOH. With an unknown, data values and worked results are hidden so students do the calculation themselves.',
         sabotage: 'In this app the faults are: a thermometer offset or lag, a leaking lid, a cracked cup, a balance that reads high, a mislabeled solution, a wet metal and a dead stirrer. In sabotage mode the app also hides its "X-ray" views for everyone (true temperatures of each part, the System tab, the energy-budget graphs and heat-flow arrows), because those would show the fault directly; students work from the thermometer, like a real lab.' } });
     requestAnimationFrame(loop);
   }
@@ -5052,7 +5061,7 @@ body.xl-lock{overflow:hidden}
   };
 
   const AP = {
-    '1.2': 'Mass Spectra of Elements', '1.5': 'Atomic Structure and Electron Configuration', '1.6': 'Photoelectron Spectroscopy',
+    '1.2': 'Mass Spectra of Elements', '1.5': 'Atomic Structure and Electron Configuration', '1.6': 'Photoelectron Spectroscopy', '1.7': 'Periodic Trends', '1.8': 'Valence Electrons and Ionic Compounds',
     '2.1': 'Types of Chemical Bonds', '2.2': 'Intramolecular Force and Potential Energy', '2.5': 'Lewis Diagrams',
     '2.6': 'Resonance and Formal Charge', '2.7': 'VSEPR and Hybridization',
     '3.1': 'Intermolecular and Interparticle Forces', '3.2': 'Properties of Solids', '3.3': 'Solids, Liquids, and Gases',
@@ -5076,7 +5085,7 @@ body.xl-lock{overflow:hidden}
   };
 
   const IB = {
-    'S1.1': 'Introduction to the particulate nature of matter', 'S1.3': 'Electron configurations', 'S1.5': 'Ideal gases',
+    'S1.1': 'Introduction to the particulate nature of matter', 'S1.2': 'The nuclear atom', 'S3.1': 'The periodic table: classification of elements', 'S1.3': 'Electron configurations', 'S1.5': 'Ideal gases',
     'S2.1': 'The ionic model', 'S2.2': 'The covalent model', 'S3.2': 'Functional groups (and spectroscopic identification)',
     'R1.1': 'Measuring enthalpy changes', 'R1.2': 'Energy cycles in reactions', 'R1.3': 'Energy from fuels',
     'R2.1': 'How much? The amount of chemical change', 'R2.2': 'How fast? The rate of chemical change', 'R2.3': 'How far? The extent of chemical change',
@@ -5229,6 +5238,16 @@ body.xl-lock{overflow:hidden}
         explore: { ngss: ['HS-PS1-2', 'HS-PS1-3'], ap: ['3.10', '4.2', '7.11'], ib: ['S2.1'] },
         investigate: { ngss: ['HS-PS1-6', 'HS-PS1-7'], ap: ['3.13', '4.2', '4.5', '7.11', '7.12', '8.11', '9.6'], ib: ['R2.3'] },
         research: { college: 'Analytical chemistry: speciation, activity coefficients, ion pairs and complexes, gravimetric and qualitative analysis' }
+      }
+    },
+    'atomic-structure': {
+      name: 'Atom Builder and atomic structure',
+      uses: 'flame tests and gas-tube spectra without the burners or high voltage; PES and mass spec practice; absent students.',
+      levels: {
+        explore: { ngss: ['HS-PS1-1', 'HS-PS4-1'], ap: ['1.2', '1.5', '1.7'], ib: ['S1.2', 'S1.3', 'S3.1'] },
+        honors: { ngss: ['HS-PS1-1', 'HS-PS1-2', 'HS-PS4-1'], ap: ['1.2', '1.5', '1.6', '1.7', '1.8', '3.11', '3.12'], ib: ['S1.2', 'S1.3', 'S3.1'] },
+        investigate: { ngss: ['HS-PS1-1', 'HS-PS4-1', 'HS-PS4-3'], ap: ['1.2', '1.5', '1.6', '1.7', '1.8', '3.11', '3.12'], ib: ['S1.2', 'S1.3', 'S3.1'] },
+        research: { college: 'General and physical chemistry: Slater shielding, quantum defects, Rydberg fits, spin-orbit splitting, relativistic effects in heavy atoms' }
       }
     },
     'molecular-vibrations': {
@@ -5490,7 +5509,9 @@ body.xl-lock{overflow:hidden}
   };
 
   // ---------------------------------------------------------------- measured properties
-  M.IE = (Z, i) => { const L = RAW.IE[Z]; return L && L[i || 0] ? L[i || 0][0] : null; }; // eV, i = 0 for IE1
+  // NIST lists placeholder estimates of 50 and 65 eV for IE1 of Mt and Ds (no measurement, no reliable calculation); treat them as unknown
+  const BAD_IE = { 109: 1, 110: 1 };
+  M.IE = (Z, i) => { if (!i && BAD_IE[Z]) return null; const L = RAW.IE[Z]; return L && L[i || 0] ? L[i || 0][0] : null; }; // eV, i = 0 for IE1
   M.IEflag = (Z, i) => { const L = RAW.IE[Z]; return L && L[i || 0] ? L[i || 0][1] : null; };
   M.IEall = Z => (RAW.IE[Z] || []).map(x => x[0]);
   M.ionicRadius = (Z, q) => { const v = RAW.IONR[Z + ':' + q]; return v ? { r: v[0], cn: v[1] } : null; };

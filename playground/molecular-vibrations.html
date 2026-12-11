@@ -997,6 +997,8 @@ body.xl-lock{overflow:hidden}
  *   app, title, levels                 app key, display name, level keys in order
  *   unknowns: [{ id, n, exp, level, intro, gen(r) -> u, brief(u) -> html for the student, key(u) -> text for the key }]
  *        The ORDER of this list is part of the class code. Only ever add to the end.
+ *        Optional same(u) -> text: what the student has to identify (e.g. the metal), so the key can mark students who
+ *        share an identity even when their measured numbers (sample mass, volume...) differ. Without it the key text is compared.
  *   sabotage: [{ id, n, fits(expId) -> bool, gen(r) -> p, what(p) -> teacher text, clue -> what it does to the data }]
  *        Same rule: only add to the end.
  *   experiments() -> [[id, name, level]]  for the unknown picker labels
@@ -1162,7 +1164,7 @@ body.xl-lock{overflow:hidden}
     function showTask() {
       const J = C.joined; if (!J) return; const U = J.unknown;
       modal(`<h2>Your lab</h2><p><b>${esc(J.name)}</b>, sample <span class="code" style="font-size:1rem;padding:2px 8px">${J.tag}</span></p>
-        ${U ? `<h3>${esc(U.def.n)}</h3><p>${U.def.intro || ''}</p><div class="note">${U.def.brief(U.u)}</div><p class="muted">Your sample stays the same for this whole session, even if you reset or reload. It is made from your name, so your classmates almost certainly have different samples and copying their numbers won't work.</p>` : '<p>Your teacher has set up a class lab. Follow their instructions.</p>'}
+        ${U ? `<h3>${esc(U.def.n)}</h3><p>${U.def.intro || ''}</p><div class="note">${U.def.brief(U.u)}</div><p class="muted">Your sample stays the same for this whole session, even if you reset or reload. It is made from your name, so your numbers are your own: copying a classmate's numbers won't work.</p>` : '<p>Your teacher has set up a class lab. Follow their instructions.</p>'}
         ${J.set.predict ? `<p>🔒 <b>Predict first:</b> before ${J.set.predict === 2 ? 'every run' : 'your first run'}, you'll write down what you expect. Your prediction is drawn on top of your results.</p>` : ''}
         ${J.set.check ? '<p>🗣 <b>Check card:</b> after a run you get three questions about your own data. Your teacher may ask you them in person.</p>' : ''}
         ${J.set.sabMode && J.set.announce ? '<div class="warnbox"><b>Something in your lab may be faulty.</b> Real equipment fails: a probe reads wrong, a label is wrong, a seal leaks. Look at your data closely. If it doesn\'t make sense, use <b>Report a fault</b> to say what you think is wrong and what evidence you have. Your lab might also be fine.</div>' : ''}
@@ -1429,10 +1431,15 @@ body.xl-lock{overflow:hidden}
         const rows = names.map(n => assignment(set, n));
         const seen = {}; rows.forEach(r => { seen[norm(r.name)] = (seen[norm(r.name)] || 0) + 1; });
         const code = packCode(set, app), U = set.unk ? spec.unknowns[set.unk - 1] : null;
-        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}</tr>${rows.map(r => `<tr><td>${esc(r.name)}${seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}</td>` : ''}${set.sabMode ? `<td>${r.sab ? `<b>${esc(r.sab.def.n)}</b>: ${esc(r.sab.def.what(r.sab.p))}` : 'none (working lab)'}</td>` : ''}</tr>`).join('')}</table>`;
+        // students who got the same answer (same identity, or the same key when the unknown has no identity) share a group letter
+        const grp = {}; let dupNote = '';
+        if (U) { const by = {}; rows.forEach((r, i) => { const k = U.same ? U.same(r.unknown.u) : U.key(r.unknown.u); (by[k] = by[k] || []).push(i); });
+          let g = 0; Object.values(by).filter(l => l.length > 1).forEach(l => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[g % 26] + (g >= 26 ? Math.floor(g / 26) : ''); g++; l.forEach(i => grp[i] = L); });
+          if (g) dupNote = `<p class="note">${Object.keys(grp).length} students share an answer with someone else (marked <b>same A</b>, <b>same B</b>, …)${U.same ? ', though their measured numbers still differ' : ''}. Seat them apart, or change the passphrase to reshuffle the whole class.</p>`; }
+        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sab ? `<b>${esc(r.sab.def.n)}</b>: ${esc(r.sab.def.what(r.sab.p))}` : 'none (working lab)'}</td>` : ''}</tr>`).join('')}</table>`;
         const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? 'Faults: ' + (set.sabMode === 1 ? esc(sab[set.sab].n) : sab.filter((s, i) => set.sab & (1 << i)).map(s => esc(s.n)).join(', ')) + '. ' : ''}Check the tag on the student's screen matches.</p>`;
-        $('cmKeyOut').innerHTML = head + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each fault does to the data</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}</td></tr>`).join('')}</table></details>` : ''}`;
-        $('cmKeyPrint').onclick = () => printHTML(head + table);
+        $('cmKeyOut').innerHTML = head + dupNote + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each fault does to the data</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}</td></tr>`).join('')}</table></details>` : ''}`;
+        $('cmKeyPrint').onclick = () => printHTML(head + dupNote + table);
         $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sab ? [r.sab.def.n, r.sab.def.what(r.sab.p)] : ['none', '']) : []))).map(l => l.join('\t')).join('\n'), e.target);
       };
       $('cmLoadGo').onclick = () => {
@@ -2189,20 +2196,20 @@ body.xl-lock{overflow:hidden}
   const unkDef = () => { const u = inClass() && CLX().unknown(); return u && /^vib/.test(u.def.id) ? u : null; };
   function masked() { return !!(unkMol && !unkRevealed && mol && mol.id === 'UNK'); }
   function unkPoolHidden(id) { const u = unkDef(); return !!(u && !unkRevealed && u.def.pool.includes(id)); }
-  const VIB_POOL = ['H2S', 'SO2', 'O3', 'CS2', 'OCS', 'HCN', 'N2O', 'NH3', 'CF4', 'CCl4', 'H2CO', 'C2H2']; // ORDER MATTERS (class codes)
-  const VIB_POOL_EASY = ['H2S', 'CS2', 'NH3', 'CF4', 'C2H2'];                                                  // ORDER MATTERS
+  const VIB_POOL = ['H2S', 'SO2', 'O3', 'CS2', 'OCS', 'HCN', 'N2O', 'NH3', 'CF4', 'CCl4', 'H2CO', 'C2H2', 'H2O', 'CO2', 'CH4', 'CH3Cl']; // ORDER MATTERS (class codes)
+  const VIB_POOL_EASY = ['H2S', 'CS2', 'NH3', 'CF4', 'C2H2', 'HCl', 'OCS', 'CH3Cl'];  // ORDER MATTERS; atom count, shape and number of IR peaks tell every pair apart
   const candLabel = (id) => { const m = V.byId(id); return `${m.f} (${m.name.toLowerCase()})`; };
   const nVib = (m) => 3 * m.atoms.length - (m.linear ? 5 : 6);
   const candTable = (pool) => `<table><tr><th>Formula</th><th>Name</th></tr>${pool.map((id) => { const m = V.byId(id); return `<tr><td>${m.f}</td><td>${esc(m.name)}</td></tr>`; }).join('')}</table>`;
   const CLASS_UNKNOWNS = [ // ORDER IS PART OF THE CLASS CODE: only add to the end
     { id: 'vibcount', n: 'Identify an unknown molecule by counting its vibrations', exp: 'free', level: 'explore', pool: VIB_POOL_EASY,
       intro: 'Your unknown molecule is at the top of the Molecule list. Its atoms are shown as letters, not element symbols.',
-      gen: (r) => ({ id: VIB_POOL_EASY[Math.floor(r() * VIB_POOL_EASY.length)] }),
+      gen: (r) => ({ id: VIB_POOL_EASY[Math.floor(r() * VIB_POOL_EASY.length)] }), same: (u) => u.id,
       brief: () => `Pick <b>★ Your unknown molecule</b> in the Molecule list. Count its atoms, decide if it is linear, and work out 3N − 6 (or 3N − 5). Check your count against the mode cards and count the IR-active peaks. It is one of these:${candTable(VIB_POOL_EASY)}When you are sure, press <b>Lock in my answer</b> above the model.`,
       key: (u) => { const m = V.byId(u.id); const R = V.compute(m, m.atoms.map(() => 0), m.params.map((p) => p.value)); return `${m.f} (${m.name}): ${m.atoms.length} atoms, ${m.linear ? 'linear' : 'not linear'}, ${nVib(m)} vibrations, ${R.groups.filter((g) => g.active).length} IR-active peaks`; } },
     { id: 'vibid', n: 'Identify an unknown molecule from its infrared spectrum', exp: 'free', level: 'investigate', pool: VIB_POOL,
       intro: 'Your unknown molecule is at the top of the Molecule list. Its atoms are shown as letters, and published values are hidden.',
-      gen: (r) => ({ id: VIB_POOL[Math.floor(r() * VIB_POOL.length)] }),
+      gen: (r) => ({ id: VIB_POOL[Math.floor(r() * VIB_POOL.length)] }), same: (u) => u.id,
       brief: () => `Pick <b>★ Your unknown molecule</b> in the Molecule list. Use the evidence the app shows: the number and kind of atoms, the shape, the number of vibrations, which ones are IR active, and where the peaks sit (cm⁻¹). Light atoms and multiple bonds give high wavenumbers; heavy atoms give low ones. It is one of these:${candTable(VIB_POOL)}The candidates are removed from the Molecule list until you lock in your answer. When you are sure, press <b>Lock in my answer</b> above the model.`,
       key: (u) => { const m = V.byId(u.id); const R = V.compute(m, m.atoms.map(() => 0), m.params.map((p) => p.value)); const act = R.groups.filter((g) => g.active).map((g) => Math.round(g.nu)).sort((a, b) => b - a); return `${m.f} (${m.name}): ${nVib(m)} vibrations, IR peaks near ${act.join(', ')} cm⁻¹ (model)`; } }
   ];
@@ -2261,7 +2268,7 @@ body.xl-lock{overflow:hidden}
       experiments: () => EXP.map((x) => [x.id, x.title, x.min || 'explore']), currentExp: () => st.expId,
       setLevel: (lv, lock) => { if (lv) { setMode(lv, true); st.teacher.lockMode = !!lock; } else st.teacher.lockMode = false; },
       apply: classApply, predict: classPredict, questions: classQuestions,
-      about: { unknowns: 'Two tasks. "Counting vibrations" (Explore): the unknown is one of H₂S, CS₂, NH₃, CF₄, C₂H₂, which differ in atom count and shape, so 3N − 6 and the number of IR peaks are enough. "Infrared spectrum" (Investigate): one of 12 molecules (H₂S, SO₂, O₃, CS₂, OCS, HCN, N₂O, NH₃, CF₄, CCl₄, H₂CO, C₂H₂); some share a shape, so students must use peak positions too. While the unknown is on screen, atoms are drawn as letters (X, Q, Z…) with neutral colors, mode labels say only "stretch" or "bend", and the name, formula, symmetry labels, measured values, sources, the isotope and force-field panels and the Why? tab are hidden. The candidate molecules are taken out of the Molecule list until the student locks in an answer, so they cannot match spectra directly. "Lock in my answer" opens the prediction (which molecule, number of vibrations, number of IR peaks); then the name and published values appear and the check card is ready.',
+      about: { unknowns: 'Two tasks. "Counting vibrations" (Explore): the unknown is one of HCl, H₂S, CS₂, OCS, NH₃, C₂H₂, CF₄, CH₃Cl, which differ in atom count, shape or number of IR peaks, so 3N − 6 and the number of IR peaks are enough. "Infrared spectrum" (Investigate): one of 16 molecules (H₂O, H₂S, SO₂, O₃, CO₂, CS₂, OCS, HCN, N₂O, NH₃, CH₄, CF₄, CCl₄, CH₃Cl, H₂CO, C₂H₂); some share a shape, so students must use peak positions too. While the unknown is on screen, atoms are drawn as letters (X, Q, Z…) with neutral colors, mode labels say only "stretch" or "bend", and the name, formula, symmetry labels, measured values, sources, the isotope and force-field panels and the Why? tab are hidden. The candidate molecules are taken out of the Molecule list until the student locks in an answer, so they cannot match spectra directly. "Lock in my answer" opens the prediction (which molecule, number of vibrations, number of IR peaks); then the name and published values appear and the check card is ready.',
         sabotage: 'This is a theory app, so there are no equipment faults to plant.' } });
   }
 
@@ -2316,7 +2323,7 @@ body.xl-lock{overflow:hidden}
   };
 
   const AP = {
-    '1.2': 'Mass Spectra of Elements', '1.5': 'Atomic Structure and Electron Configuration', '1.6': 'Photoelectron Spectroscopy',
+    '1.2': 'Mass Spectra of Elements', '1.5': 'Atomic Structure and Electron Configuration', '1.6': 'Photoelectron Spectroscopy', '1.7': 'Periodic Trends', '1.8': 'Valence Electrons and Ionic Compounds',
     '2.1': 'Types of Chemical Bonds', '2.2': 'Intramolecular Force and Potential Energy', '2.5': 'Lewis Diagrams',
     '2.6': 'Resonance and Formal Charge', '2.7': 'VSEPR and Hybridization',
     '3.1': 'Intermolecular and Interparticle Forces', '3.2': 'Properties of Solids', '3.3': 'Solids, Liquids, and Gases',
@@ -2340,7 +2347,7 @@ body.xl-lock{overflow:hidden}
   };
 
   const IB = {
-    'S1.1': 'Introduction to the particulate nature of matter', 'S1.3': 'Electron configurations', 'S1.5': 'Ideal gases',
+    'S1.1': 'Introduction to the particulate nature of matter', 'S1.2': 'The nuclear atom', 'S3.1': 'The periodic table: classification of elements', 'S1.3': 'Electron configurations', 'S1.5': 'Ideal gases',
     'S2.1': 'The ionic model', 'S2.2': 'The covalent model', 'S3.2': 'Functional groups (and spectroscopic identification)',
     'R1.1': 'Measuring enthalpy changes', 'R1.2': 'Energy cycles in reactions', 'R1.3': 'Energy from fuels',
     'R2.1': 'How much? The amount of chemical change', 'R2.2': 'How fast? The rate of chemical change', 'R2.3': 'How far? The extent of chemical change',
@@ -2493,6 +2500,16 @@ body.xl-lock{overflow:hidden}
         explore: { ngss: ['HS-PS1-2', 'HS-PS1-3'], ap: ['3.10', '4.2', '7.11'], ib: ['S2.1'] },
         investigate: { ngss: ['HS-PS1-6', 'HS-PS1-7'], ap: ['3.13', '4.2', '4.5', '7.11', '7.12', '8.11', '9.6'], ib: ['R2.3'] },
         research: { college: 'Analytical chemistry: speciation, activity coefficients, ion pairs and complexes, gravimetric and qualitative analysis' }
+      }
+    },
+    'atomic-structure': {
+      name: 'Atom Builder and atomic structure',
+      uses: 'flame tests and gas-tube spectra without the burners or high voltage; PES and mass spec practice; absent students.',
+      levels: {
+        explore: { ngss: ['HS-PS1-1', 'HS-PS4-1'], ap: ['1.2', '1.5', '1.7'], ib: ['S1.2', 'S1.3', 'S3.1'] },
+        honors: { ngss: ['HS-PS1-1', 'HS-PS1-2', 'HS-PS4-1'], ap: ['1.2', '1.5', '1.6', '1.7', '1.8', '3.11', '3.12'], ib: ['S1.2', 'S1.3', 'S3.1'] },
+        investigate: { ngss: ['HS-PS1-1', 'HS-PS4-1', 'HS-PS4-3'], ap: ['1.2', '1.5', '1.6', '1.7', '1.8', '3.11', '3.12'], ib: ['S1.2', 'S1.3', 'S3.1'] },
+        research: { college: 'General and physical chemistry: Slater shielding, quantum defects, Rydberg fits, spin-orbit splitting, relativistic effects in heavy atoms' }
       }
     },
     'molecular-vibrations': {
@@ -2754,7 +2771,9 @@ body.xl-lock{overflow:hidden}
   };
 
   // ---------------------------------------------------------------- measured properties
-  M.IE = (Z, i) => { const L = RAW.IE[Z]; return L && L[i || 0] ? L[i || 0][0] : null; }; // eV, i = 0 for IE1
+  // NIST lists placeholder estimates of 50 and 65 eV for IE1 of Mt and Ds (no measurement, no reliable calculation); treat them as unknown
+  const BAD_IE = { 109: 1, 110: 1 };
+  M.IE = (Z, i) => { if (!i && BAD_IE[Z]) return null; const L = RAW.IE[Z]; return L && L[i || 0] ? L[i || 0][0] : null; }; // eV, i = 0 for IE1
   M.IEflag = (Z, i) => { const L = RAW.IE[Z]; return L && L[i || 0] ? L[i || 0][1] : null; };
   M.IEall = Z => (RAW.IE[Z] || []).map(x => x[0]);
   M.ionicRadius = (Z, q) => { const v = RAW.IONR[Z + ':' + q]; return v ? { r: v[0], cn: v[1] } : null; };

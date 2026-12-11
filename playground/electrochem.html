@@ -2111,6 +2111,8 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
  *   app, title, levels                 app key, display name, level keys in order
  *   unknowns: [{ id, n, exp, level, intro, gen(r) -> u, brief(u) -> html for the student, key(u) -> text for the key }]
  *        The ORDER of this list is part of the class code. Only ever add to the end.
+ *        Optional same(u) -> text: what the student has to identify (e.g. the metal), so the key can mark students who
+ *        share an identity even when their measured numbers (sample mass, volume...) differ. Without it the key text is compared.
  *   sabotage: [{ id, n, fits(expId) -> bool, gen(r) -> p, what(p) -> teacher text, clue -> what it does to the data }]
  *        Same rule: only add to the end.
  *   experiments() -> [[id, name, level]]  for the unknown picker labels
@@ -2276,7 +2278,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     function showTask() {
       const J = C.joined; if (!J) return; const U = J.unknown;
       modal(`<h2>Your lab</h2><p><b>${esc(J.name)}</b>, sample <span class="code" style="font-size:1rem;padding:2px 8px">${J.tag}</span></p>
-        ${U ? `<h3>${esc(U.def.n)}</h3><p>${U.def.intro || ''}</p><div class="note">${U.def.brief(U.u)}</div><p class="muted">Your sample stays the same for this whole session, even if you reset or reload. It is made from your name, so your classmates almost certainly have different samples and copying their numbers won't work.</p>` : '<p>Your teacher has set up a class lab. Follow their instructions.</p>'}
+        ${U ? `<h3>${esc(U.def.n)}</h3><p>${U.def.intro || ''}</p><div class="note">${U.def.brief(U.u)}</div><p class="muted">Your sample stays the same for this whole session, even if you reset or reload. It is made from your name, so your numbers are your own: copying a classmate's numbers won't work.</p>` : '<p>Your teacher has set up a class lab. Follow their instructions.</p>'}
         ${J.set.predict ? `<p>🔒 <b>Predict first:</b> before ${J.set.predict === 2 ? 'every run' : 'your first run'}, you'll write down what you expect. Your prediction is drawn on top of your results.</p>` : ''}
         ${J.set.check ? '<p>🗣 <b>Check card:</b> after a run you get three questions about your own data. Your teacher may ask you them in person.</p>' : ''}
         ${J.set.sabMode && J.set.announce ? '<div class="warnbox"><b>Something in your lab may be faulty.</b> Real equipment fails: a probe reads wrong, a label is wrong, a seal leaks. Look at your data closely. If it doesn\'t make sense, use <b>Report a fault</b> to say what you think is wrong and what evidence you have. Your lab might also be fine.</div>' : ''}
@@ -2543,10 +2545,15 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
         const rows = names.map(n => assignment(set, n));
         const seen = {}; rows.forEach(r => { seen[norm(r.name)] = (seen[norm(r.name)] || 0) + 1; });
         const code = packCode(set, app), U = set.unk ? spec.unknowns[set.unk - 1] : null;
-        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}</tr>${rows.map(r => `<tr><td>${esc(r.name)}${seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}</td>` : ''}${set.sabMode ? `<td>${r.sab ? `<b>${esc(r.sab.def.n)}</b>: ${esc(r.sab.def.what(r.sab.p))}` : 'none (working lab)'}</td>` : ''}</tr>`).join('')}</table>`;
+        // students who got the same answer (same identity, or the same key when the unknown has no identity) share a group letter
+        const grp = {}; let dupNote = '';
+        if (U) { const by = {}; rows.forEach((r, i) => { const k = U.same ? U.same(r.unknown.u) : U.key(r.unknown.u); (by[k] = by[k] || []).push(i); });
+          let g = 0; Object.values(by).filter(l => l.length > 1).forEach(l => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[g % 26] + (g >= 26 ? Math.floor(g / 26) : ''); g++; l.forEach(i => grp[i] = L); });
+          if (g) dupNote = `<p class="note">${Object.keys(grp).length} students share an answer with someone else (marked <b>same A</b>, <b>same B</b>, …)${U.same ? ', though their measured numbers still differ' : ''}. Seat them apart, or change the passphrase to reshuffle the whole class.</p>`; }
+        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sab ? `<b>${esc(r.sab.def.n)}</b>: ${esc(r.sab.def.what(r.sab.p))}` : 'none (working lab)'}</td>` : ''}</tr>`).join('')}</table>`;
         const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? 'Faults: ' + (set.sabMode === 1 ? esc(sab[set.sab].n) : sab.filter((s, i) => set.sab & (1 << i)).map(s => esc(s.n)).join(', ')) + '. ' : ''}Check the tag on the student's screen matches.</p>`;
-        $('cmKeyOut').innerHTML = head + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each fault does to the data</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}</td></tr>`).join('')}</table></details>` : ''}`;
-        $('cmKeyPrint').onclick = () => printHTML(head + table);
+        $('cmKeyOut').innerHTML = head + dupNote + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each fault does to the data</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}</td></tr>`).join('')}</table></details>` : ''}`;
+        $('cmKeyPrint').onclick = () => printHTML(head + dupNote + table);
         $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sab ? [r.sab.def.n, r.sab.def.what(r.sab.p)] : ['none', '']) : []))).map(l => l.join('\t')).join('\n'), e.target);
       };
       $('cmLoadGo').onclick = () => {
@@ -3440,7 +3447,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   };
 
   const AP = {
-    '1.2': 'Mass Spectra of Elements', '1.5': 'Atomic Structure and Electron Configuration', '1.6': 'Photoelectron Spectroscopy',
+    '1.2': 'Mass Spectra of Elements', '1.5': 'Atomic Structure and Electron Configuration', '1.6': 'Photoelectron Spectroscopy', '1.7': 'Periodic Trends', '1.8': 'Valence Electrons and Ionic Compounds',
     '2.1': 'Types of Chemical Bonds', '2.2': 'Intramolecular Force and Potential Energy', '2.5': 'Lewis Diagrams',
     '2.6': 'Resonance and Formal Charge', '2.7': 'VSEPR and Hybridization',
     '3.1': 'Intermolecular and Interparticle Forces', '3.2': 'Properties of Solids', '3.3': 'Solids, Liquids, and Gases',
@@ -3464,7 +3471,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   };
 
   const IB = {
-    'S1.1': 'Introduction to the particulate nature of matter', 'S1.3': 'Electron configurations', 'S1.5': 'Ideal gases',
+    'S1.1': 'Introduction to the particulate nature of matter', 'S1.2': 'The nuclear atom', 'S3.1': 'The periodic table: classification of elements', 'S1.3': 'Electron configurations', 'S1.5': 'Ideal gases',
     'S2.1': 'The ionic model', 'S2.2': 'The covalent model', 'S3.2': 'Functional groups (and spectroscopic identification)',
     'R1.1': 'Measuring enthalpy changes', 'R1.2': 'Energy cycles in reactions', 'R1.3': 'Energy from fuels',
     'R2.1': 'How much? The amount of chemical change', 'R2.2': 'How fast? The rate of chemical change', 'R2.3': 'How far? The extent of chemical change',
@@ -3619,6 +3626,16 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
         research: { college: 'Analytical chemistry: speciation, activity coefficients, ion pairs and complexes, gravimetric and qualitative analysis' }
       }
     },
+    'atomic-structure': {
+      name: 'Atom Builder and atomic structure',
+      uses: 'flame tests and gas-tube spectra without the burners or high voltage; PES and mass spec practice; absent students.',
+      levels: {
+        explore: { ngss: ['HS-PS1-1', 'HS-PS4-1'], ap: ['1.2', '1.5', '1.7'], ib: ['S1.2', 'S1.3', 'S3.1'] },
+        honors: { ngss: ['HS-PS1-1', 'HS-PS1-2', 'HS-PS4-1'], ap: ['1.2', '1.5', '1.6', '1.7', '1.8', '3.11', '3.12'], ib: ['S1.2', 'S1.3', 'S3.1'] },
+        investigate: { ngss: ['HS-PS1-1', 'HS-PS4-1', 'HS-PS4-3'], ap: ['1.2', '1.5', '1.6', '1.7', '1.8', '3.11', '3.12'], ib: ['S1.2', 'S1.3', 'S3.1'] },
+        research: { college: 'General and physical chemistry: Slater shielding, quantum defects, Rydberg fits, spin-orbit splitting, relativistic effects in heavy atoms' }
+      }
+    },
     'molecular-vibrations': {
       name: 'Molecular vibrations',
       uses: 'an IR spectroscopy intro; demos; physical chemistry.',
@@ -3730,7 +3747,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   const unk = () => (inClass() ? CLX().unknown() : null);
   const unkHere = id => { const u = unk(); return u && (!id || u.def.id === id) && expKey() === u.def.exp ? u : null; };
   const slip = (t, k) => { if (inClass()) CLX().log(t, k || 'warn'); };
-  const S = { sample: 'unknown', stdC: 0.01, effTrial: 0 };   // class-mode UI state (left beaker choice in the concentration task)
+  const S = { sample: 'unknown', stdC: 0.01, effTrial: 0, conc: [] };   // class-mode UI state (left beaker choice in the concentration task)
   const NEUT = '#9aa3ad', NEUT_AN = '#b6a9c4', NEUT_MET = ['#d6d8dc', '#80858e'], NEUT_TINT = '#cfe3f0';
   const num = s => parseFloat(String(s).replace('−', '-'));
   const f3 = x => (+x).toFixed(3);
@@ -3745,26 +3762,44 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   const sgn = x => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(3);
   function halfCell(couple, c, anion) { const cp = D.COUPLES[couple], an = anion || 'SO4 2-', tot = {}; tot[cp.ion] = c; tot[an] = c * D.SP[cp.ion].z / Math.abs(D.SP[an].z); return { couple, totals: tot, V: 0.1, mass: 1, m0: 1, area: 16, ppt: {} }; }
   const reading = (L, R) => E.galvanic({ t: 25, model: 'davies', bridge: 'kno3', load: 'meter', junction: true, L, R });
+  // concentration task: Cu(NO3)2 in a 0.10 M KNO3 background in every beaker (constant ionic strength), against a 0.100 M reference
+  const CONC = { ref: 0.1, bg: 0.1, stds: [0.0001, 0.001, 0.01, 0.1], tol: 0.15, k: 0.0592 / 2 };
+  const withBg = h => { if (!h._bg) { h.totals['K+'] = (h.totals['K+'] || 0) + CONC.bg; h.totals['NO3-'] = (h.totals['NO3-'] || 0) + CONC.bg; h._bg = true; } return h; };
+  const concE = c => Math.abs(reading(withBg(halfCell('cu', c, 'NO3-')), withBg(halfCell('cu', CONC.ref, 'NO3-'))).Eoc);
+  const nernstC = V => CONC.ref * Math.pow(10, -V / CONC.k);   // c = c_ref × 10^(−2E/0.0592)
+  function calFit(pts) { // pts [[c, E]] -> least-squares line E = m·log c + b, or null with fewer than two different standards
+    const xs = pts.map(p => Math.log10(p[0])), ys = pts.map(p => p[1]), n = xs.length; if (n < 2) return null;
+    const mx = xs.reduce((a, b) => a + b) / n, my = ys.reduce((a, b) => a + b) / n; let sxy = 0, sxx = 0;
+    xs.forEach((x, i) => { sxy += (x - mx) * (ys[i] - my); sxx += (x - mx) * (x - mx); });
+    if (sxx < 1e-9 || !sxy) return null; const m = sxy / sxx; return { m, b: my - m * mx };
+  }
+  const calC = (fit, V) => Math.pow(10, (V - fit.b) / fit.m);
+  const sig3 = x => (+x).toPrecision(3), mV = x => (x * 1000).toFixed(1) + ' mV';
   const CLASS_UNKNOWNS = [
     { id: 'metal', n: 'Identify an unknown metal from its cell potential', exp: 'mystery', level: 'investigate',
-      intro: 'Your left half-cell is metal X in a 1 M solution of its nitrate. Measure the cell voltage against the 1 M copper half-cell, decide which electrode is the anode, and use the reduction potentials to name X.',
-      gen: r => ({ couple: UNK_METALS[Math.floor(r() * UNK_METALS.length) % UNK_METALS.length] }),
-      brief: () => `Metal X is one of these (standard reduction potentials, 25 °C):<table>${UNK_METALS.map(k => `<tr><td>${esc(D.METALS[D.COUPLES[k].metal].name)}</td><td>${esc(D.COUPLES[k].label)}</td><td>E° = ${sgn(E0(k))} V</td></tr>`).join('')}</table>
-        Measure with <b>only the voltmeter</b> connected, then press <b>● Record reading</b>. E°(Cu²⁺/Cu) = +0.342 V. If X is the anode, E°(X) = 0.342 V − E(cell); if X is the cathode, E°(X) = 0.342 V + E(cell). Real 1 M solutions read a few hundredths of a volt below the E° difference, so pick the closest metal.`,
-      key: u => { const g = reading(halfCell(u.couple, 1, 'NO3-'), halfCell('cu', 1)); return `${D.METALS[D.COUPLES[u.couple].metal].name} (E° ${sgn(E0(u.couple))} V). Voltmeter vs 1 M Cu²⁺ reads about ${f3(Math.abs(g.Eoc))} V; X is the ${g.Eoc >= 0 ? 'anode' : 'cathode'}.`; } },
+      intro: 'Your left half-cell is metal X in a solution of its nitrate (about 1 M). Measure the cell voltage against the 1 M copper half-cell, decide which electrode is the anode, and use the reduction potentials to name X.',
+      gen: r => ({ couple: UNK_METALS[Math.floor(r() * UNK_METALS.length) % UNK_METALS.length], c: Math.round(50 + r() * 50) / 100 }), // per student: X nitrate 0.50 to 1.00 mol/L
+      same: u => u.couple,
+      brief: u => `Your X nitrate solution is <b>${(u.c || 1).toFixed(2)} mol/L</b>. Metal X is one of these (standard reduction potentials, 25 °C):<table>${UNK_METALS.map(k => `<tr><td>${esc(D.METALS[D.COUPLES[k].metal].name)}</td><td>${esc(D.COUPLES[k].label)}</td><td>E° = ${sgn(E0(k))} V</td></tr>`).join('')}</table>
+        Measure with <b>only the voltmeter</b> connected, then press <b>● Record reading</b>. E°(Cu²⁺/Cu) = +0.342 V. If X is the anode, E°(X) = 0.342 V − E(cell); if X is the cathode, E°(X) = 0.342 V + E(cell). Real solutions read a few hundredths of a volt away from the E° difference (and a solution below 1 M shifts it by up to about 0.02 V more), so pick the closest metal.`,
+      key: u => { const c = u.c || 1, g = reading(halfCell(u.couple, c, 'NO3-'), halfCell('cu', 1)); return `${D.METALS[D.COUPLES[u.couple].metal].name} (E° ${sgn(E0(u.couple))} V). With ${c.toFixed(2)} M X nitrate the voltmeter vs 1 M Cu²⁺ reads about ${f3(Math.abs(g.Eoc))} V; X is the ${g.Eoc >= 0 ? 'anode' : 'cathode'}.`; } },
     { id: 'conc', n: 'Find an unknown Cu²⁺ concentration with a concentration cell', exp: 'custom-conc', level: 'explore',
-      intro: 'Both electrodes are copper. The left beaker holds copper(II) sulfate of unknown concentration; the right beaker is 1.00 M. The voltage tells you how much more dilute the left side is.',
+      intro: 'Both electrodes are copper. The left beaker holds copper(II) nitrate of unknown concentration; the right beaker is the 0.100 M reference. Every beaker also contains 0.10 M potassium nitrate. The voltage tells you how much more dilute the left side is.',
       gen: r => ({ c: +Math.pow(10, -3.7 + 2 * r()).toPrecision(3) }),
-      brief: () => `Your left beaker is copper(II) sulfate between 0.0002 and 0.02 mol/L. The right beaker is 1.00 mol/L. Measure with <b>only the voltmeter</b> connected and press <b>● Record reading</b>.
-        <br><br><b>Method:</b> switch the left beaker to <b>Standard</b> and record two or three standards of known concentration (for example 0.001, 0.01 and 0.1 mol/L). Graph the voltage against log[Cu²⁺], then switch back to your unknown, record it, and read its concentration off your line.
-        <br><b>Check:</b> the ideal Nernst equation, E = (0.0592 V ÷ 2) × log(1.00 ÷ [Cu²⁺]), gives the slope you should expect. Real ions in these solutions do not follow it exactly, which is why the standards matter.`,
-      key: u => { const g = reading(halfCell('cu', u.c), halfCell('cu', 1)), ideal = 1 / Math.pow(10, Math.abs(g.Eoc) / (0.05916 / 2)); return `[Cu²⁺] = ${u.c} mol/L (log ${Math.log10(u.c).toFixed(2)}). Reading about ${(Math.abs(g.Eoc) * 1000).toFixed(1)} mV; the ideal Nernst equation alone gives about ${ideal.toPrecision(2)} mol/L, a calibration line gives the true value.`; } },
+      brief: () => `Your left beaker is copper(II) nitrate, Cu(NO₃)₂, between 0.0002 and 0.02 mol/L. The right beaker is the reference: 0.100 mol/L Cu(NO₃)₂. Every beaker, including the standards, also has 0.10 mol/L KNO₃ in it, so the conditions match on both sides. Connect <b>only the voltmeter</b> and press <b>● Record reading</b>.
+        <br><br><b>Route 1: Nernst equation</b> (25 °C)<br>E = (0.0592 V ÷ 2) × log(c<sub>ref</sub> ÷ c<sub>unknown</sub>), with c<sub>ref</sub> = 0.100 mol/L and E in volts<br>so c<sub>unknown</sub> = 0.100 mol/L × 10<sup>−2E ÷ 0.0592 V</sup>
+        <br><br><b>Route 2: calibration</b> (more accurate)<br>Use the left-beaker menu to swap in the standards (0.0001, 0.001, 0.01 and 0.1 mol/L) and record each. Graph E (mV) against log c and draw the best straight line. Switch back to your unknown, record it, and read log c off your line.
+        <br><br><b>Why they can differ:</b> ions in a solution are not fully independent. They pull on each other, so each one acts like a slightly lower concentration (its <i>activity</i>), and the Nernst equation really works with activities. The KNO₃ keeps that effect nearly the same in every beaker, so route 1 comes close. The standards feel exactly the same effect as your unknown, so route 2 cancels it.`,
+      key: u => { const Eu = concE(u.c), fit = calFit(CONC.stds.map(c => [c, concE(c)])), cn = nernstC(Eu), cc = calC(fit, Eu), pc = x => (x >= u.c ? '+' : '−') + Math.abs((x / u.c - 1) * 100).toFixed(0) + '%';
+        return `[Cu²⁺] = ${u.c.toPrecision(2)} mol/L (exact ${u.c}). Reads about ${(Eu * 1000).toFixed(1)} mV against 0.100 M Cu(NO₃)₂ (both in 0.10 M KNO₃, 25 °C, voltmeter only). Plain Nernst gives ${cn.toPrecision(2)} mol/L (${pc(cn)}); a line through the four standards gives ${cc.toPrecision(2)} mol/L (${pc(cc)}). Accept either route within ±${CONC.tol * 100}%: ${(u.c * (1 - CONC.tol)).toPrecision(2)} to ${(u.c * (1 + CONC.tol)).toPrecision(2)} mol/L.`; },
+      same: u => u.c.toPrecision(2) + ' mol/L' },
     { id: 'plate', n: 'Identify an unknown metal by electroplating (Faraday\'s law)', exp: 'custom-plating', level: 'investigate',
       intro: 'Plate your unknown metal onto a steel key. From the current, the time and the mass gained, find the mass deposited per mole of electrons and identify the metal.',
-      gen: r => ({ id: PLATE[Math.floor(r() * PLATE.length) % PLATE.length].id }),
-      brief: () => `Your bath is a 0.5 mol/L solution of an unknown metal salt, with a bar of the same metal as the anode. It is one of these:<table><tr><th>Metal</th><th>Ion</th><th>M (g/mol)</th><th>M ÷ n (g per mol e⁻)</th></tr>${PLATE.map(p => { const m = D.METALS[p.m]; return `<tr><td>${esc(m.name)}</td><td>${esc(D.SP[p.ion].label)}</td><td>${m.M.toFixed(2)}</td><td>${(m.M / p.n).toFixed(1)}</td></tr>`; }).join('')}</table>
-        Set a current (0.10 A or less works best), run, stop, and press <b>● Record reading</b> to weigh the deposit. Then: charge Q = I × t (A × s = C); moles of electrons = Q ÷ 96 485 C/mol; mass per mole of electrons = deposit mass ÷ moles of electrons. Bubbles on the key mean some current is making hydrogen instead of metal.`,
-      key: u => { const p = plateOf(u), m = D.METALS[p.m]; return `${m.name} (${D.SP[p.ion].label}): ${(m.M / p.n).toFixed(1)} g per mole of electrons (M = ${m.M.toFixed(2)} g/mol, n = ${p.n}).`; } }
+      gen: r => ({ id: PLATE[Math.floor(r() * PLATE.length) % PLATE.length].id, elc: -0.5 + 0.05 * Math.floor(r() * 8), I: (5 + Math.floor(r() * 6)) / 100 }), // per student: bath 0.32 to 0.71 mol/L, current 0.05 to 0.10 A
+      same: u => u.id,
+      brief: u => `Your bath is a ${u.elc != null ? Math.pow(10, u.elc).toFixed(2) : '0.50'} mol/L solution of an unknown metal salt, with a bar of the same metal as the anode. Your assigned current is <b>${(u.I || 0.1).toFixed(2)} A</b> (already set). It is one of these:<table><tr><th>Metal</th><th>Ion</th><th>M (g/mol)</th><th>M ÷ n (g per mol e⁻)</th></tr>${PLATE.map(p => { const m = D.METALS[p.m]; return `<tr><td>${esc(m.name)}</td><td>${esc(D.SP[p.ion].label)}</td><td>${m.M.toFixed(2)}</td><td>${(m.M / p.n).toFixed(1)}</td></tr>`; }).join('')}</table>
+        Run at your current (0.10 A or less works best), stop, and press <b>● Record reading</b> to weigh the deposit. Then: charge Q = I × t (A × s = C); moles of electrons = Q ÷ 96 485 C/mol; mass per mole of electrons = deposit mass ÷ moles of electrons. Bubbles on the key mean some current is making hydrogen instead of metal.`,
+      key: u => { const p = plateOf(u), m = D.METALS[p.m], I = u.I || 0.1; return `${m.name} (${D.SP[p.ion].label}): ${(m.M / p.n).toFixed(1)} g per mole of electrons (M = ${m.M.toFixed(2)} g/mol, n = ${p.n}). Bath ${u.elc != null ? Math.pow(10, u.elc).toFixed(2) : '0.50'} mol/L; at ${I.toFixed(2)} A for 30 min, about ${(I * 1800 / 96485 * m.M / p.n * 1000).toFixed(0)} mg if all the current plates metal.`; } }
   ];
 
   // ---------------------------------------------------------------- planted faults (ORDER IS PART OF THE CLASS CODE: only add to the end)
@@ -3822,6 +3857,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     // ---- model inputs
     galCell: cell => {
       if (!inClass()) return cell;
+      if (unkHere('conc')) { withBg(cell.L); withBg(cell.R); } // the 0.10 M KNO3 background in both beakers (added once per beaker)
       const b = sab('dryBridge'); if (b && AGAR(st.bridge)) cell.bridgeX = b.p.x;
       const d = sab('dirty'); if (d) cell.L = Object.assign({}, cell.L, { i0x: d.p.x });
       const w = sab('warm'); if (w) cell.t = st.T + w.p.d;
@@ -3836,18 +3872,26 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     // ---- what the student sees
     build: () => {
       if (!inClass()) return;
-      const m = unkHere('metal'); if (m && st.L) { st.L.couple = m.u.couple; st.L.anion = 'NO3-'; st.L.c = 1; }
-      const c = unkHere('conc'); if (c && st.L) { st.L.couple = 'cu'; st.L.anion = null; if (S.sample === 'unknown') st.L.c = c.u.c; }
+      const m = unkHere('metal'); if (m && st.L) { st.L.couple = m.u.couple; st.L.anion = 'NO3-'; st.L.c = m.u.c || 1; }
+      const c = unkHere('conc'); if (c && st.L) { st.L.couple = 'cu'; st.L.anion = 'NO3-'; if (S.sample === 'unknown') st.L.c = c.u.c; }
       const p = unkHere('plate'); if (p) st.el = plateOf(p.u).el;
     },
     built: () => {
       if (!inClass()) return;
       const U = unkHere(); if (U) $('intro').textContent = U.def.intro;
       if (unkHere('conc') && $('cL')) {
-        $('cL').outerHTML = `<select id="cL"><option value="unknown">Your unknown copper(II) sulfate</option><option value="standard">Standard copper(II) sulfate (set below)</option></select>`;
-        $('cL').value = S.sample;
-        $('cL').onchange = e => { if (S.sample === 'standard') S.stdC = st.L.c; S.sample = e.target.value; if (S.sample === 'standard') st.L.c = S.stdC; CLX().log(S.sample === 'standard' ? 'Left beaker: switched to a standard solution' : 'Left beaker: switched back to the unknown'); A.buildAll(); };
-        if (S.sample === 'unknown') { const r = $('rLc'); if (r) r.closest('.ctl').style.display = 'none'; const a = $('aL'); if (a) a.closest('.ctl').style.display = 'none'; }
+        const preset = () => CONC.stds.find(x => Math.abs(Math.log10(st.L.c / x)) < 0.01);
+        $('cL').outerHTML = `<select id="cL"><option value="unknown">Your unknown Cu(NO₃)₂</option>${CONC.stds.map(x => `<option value="std:${x}">Standard ${x} mol/L Cu(NO₃)₂</option>`).join('')}<option value="standard">Standard, other (use the slider)</option></select>`;
+        $('cL').value = S.sample === 'unknown' ? 'unknown' : preset() ? 'std:' + preset() : 'standard';
+        $('cL').onchange = e => {
+          const v = e.target.value; if (S.sample === 'standard') S.stdC = st.L.c;
+          S.sample = v === 'unknown' ? 'unknown' : 'standard'; if (v.startsWith('std:')) S.stdC = +v.slice(4); if (S.sample === 'standard') st.L.c = S.stdC;
+          CLX().log(S.sample === 'standard' ? 'Left beaker: switched to the ' + A.fmtC(st.L.c) + ' standard' : 'Left beaker: switched back to the unknown'); A.buildAll();
+        };
+        const a = $('aL'); if (a) a.closest('.ctl').style.display = 'none';
+        const r = $('rLc');
+        if (r && S.sample === 'unknown') { r.closest('.ctl').style.display = 'none'; r.value = -2; const vv = $('vLc'); if (vv) vv.textContent = ''; }
+        else if (r) r.addEventListener('input', () => { $('cL').value = preset() ? 'std:' + preset() : 'standard'; });
       }
       const p = unkHere('plate');
       if (p) {
@@ -3863,7 +3907,10 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
       if (blind()) { v.meterBig = '- - - V'; v.meterSmall = 'predict first: press Record reading'; return v; }
       const d = vd(); if (d) v.meterBig = A.fmtV((/^0\.000 V$/.test(v.meterBig) ? 0 : num(v.meterBig)) + d);
       if (unkHere('metal')) { v.L.tint = NEUT_TINT; v.L.alpha = 0.28; v.L.ions = v.L.ions.map(i => Object.assign({}, i, { col: i.z > 0 ? NEUT : NEUT_AN })); }
-      if (unkHere('conc') && S.sample === 'unknown') { v.L.desc = 'Cu²⁺ unknown concentration · ' + Math.round(A.sim.L.V * 1000) + ' mL'; v.L.ions = v.L.ions.map(i => Object.assign({}, i, { n: i.z > 0 ? 14 : 14 })); }
+      if (unkHere('conc')) {
+        for (const s of ['L', 'R']) if (v[s] && v[s].desc) v[s].desc = v[s].desc.replace(' · ', ' + 0.1 M KNO₃ · ');
+        if (S.sample === 'unknown') { v.L.desc = 'Cu²⁺ unknown + 0.1 M KNO₃ · ' + Math.round(A.sim.L.V * 1000) + ' mL'; v.L.ions = v.L.ions.map(i => Object.assign({}, i, { n: 14 })); }
+      }
       return v;
     },
     elView: (v, r) => {
@@ -3923,7 +3970,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
       const set = (label, val) => el.querySelectorAll('.cellgrid > div').forEach(d => { const s = d.querySelector('small'); if (s && s.textContent === label) d.querySelector('b').textContent = val; });
       if (A.group() === 'gal' && g) {
         const d = vd(); if (d) { const b = el.querySelector('.bignum'); if (b) b.textContent = A.fmtV((g.open ? 0 : g.Vload) + d); }
-        if (unkHere('conc') && S.sample === 'unknown') { rmCells.add('Q now'); rmBoxes.push('Nernst equation', 'Half-cells'); }
+        if (unkHere('conc') && S.sample === 'unknown') { rmCells.add('Q now'); rmCells.add('Ionic strength L / R'); rmBoxes.push('Nernst equation', 'Half-cells'); }
         if (sabMode()) { ['Open-circuit E', 'ΔG (now)', 'Internal resistance', 'Bridge resistance', 'Junction potential', 'Overpotentials', 'Ionic strength L / R'].forEach(x => rmCells.add(x)); rmBoxes.push('Nernst equation', 'Half-cells', 'Faraday'); }
       }
       if (A.group() === 'el' && g) {
@@ -3956,7 +4003,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
       if (!inClass()) return row;
       if (A.group() === 'gal') {
         const d = vd(); if (d) { row['E (V)'] = +(row['E (V)'] + d).toFixed(4); row['V load (V)'] = +(row['V load (V)'] + d).toFixed(4); row.E += d; }
-        if (unkHere('conc')) { if (S.sample === 'unknown') { row.left = 'Cu²⁺ unknown'; row.logQ = ''; } else row.left = 'Cu²⁺ standard ' + A.fmtC(st.L.c); }
+        if (unkHere('conc')) { row.logQ = ''; row.left = S.sample === 'unknown' ? 'Cu²⁺ unknown' : 'Cu²⁺ standard ' + A.fmtC(st.L.c); }
       } else if (A.group() === 'el') {
         if (tf() !== 1) row.time = A.fmtT(st.t * tf());
         if (af() !== 1) row['I (A)'] = +(row['I (A)'] * af()).toPrecision(4);
@@ -3983,7 +4030,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
       if (st.lifted || st.bridge === 'none') slip('Reading taken with no salt bridge: the circuit is open, so no voltage can be measured.');
       else if (st.load !== 'meter' && (unkHere('metal') || unkHere('conc'))) slip(`Reading taken with the ${loadName().toLowerCase()} connected: current flows, so the meter reads less than the cell's full voltage.`);
       if (unkHere('metal')) { if (st.R.couple !== 'cu') slip('Reference half-cell is not copper: use that half-cell\'s E° in the calculation.', 'info'); else if (Math.abs(Math.log10(st.R.c)) > 0.05) slip(`Copper solution is ${A.fmtC(st.R.c)}, not 1 M, so the reading is not a standard cell potential.`); }
-      if (unkHere('conc') && (st.R.couple !== 'cu' || Math.abs(Math.log10(st.R.c)) > 0.01)) slip('The right beaker is no longer 1.00 M copper(II) sulfate: the equation in your task assumes it is.');
+      if (unkHere('conc') && (st.R.couple !== 'cu' || Math.abs(Math.log10(st.R.c / CONC.ref)) > 0.01)) slip('The right beaker is no longer the 0.100 M copper(II) nitrate reference: the equation in your task assumes it is.');
       if (st.T !== 25) slip(`Temperature is ${st.T} °C: tabulated E° values are for 25 °C.`, 'info');
       if (st.bridge === 'kcl' && [st.L.couple, st.R.couple].includes('ag')) slip('KCl salt bridge with a silver half-cell: silver chloride precipitates in the bridge.');
     }
@@ -4010,8 +4057,10 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     const key = expKey(), U = unkHere();
     if (A.group() === 'gal') {
       const V = row['V load (V)'], anode = g.cathodeRight ? 'left beaker' : 'right beaker';
+      let conc = null;
+      if (U && U.def.id === 'conc') { S.conc.push({ c: S.sample === 'standard' ? st.L.c : null, V }); conc = concSnap(); }
       return { key, kind: 'gal', what: `${halfName('L')} | ${halfName('R')}, ${loadName()}`, result: `${V.toFixed(3)} V`, values: { V, anode },
-        facts: { V, anode, load: st.load, loadName: loadName(), bridge: (D.BRIDGES[st.bridge] || {}).name, open: !!g.open || st.lifted || st.bridge === 'none', T: st.T, task: U ? U.def.id : null, sample: S.sample, Rc: st.R.c, Rcu: st.R.couple === 'cu', I: g.I, n: g.n } };
+        facts: { V, anode, load: st.load, loadName: loadName(), bridge: (D.BRIDGES[st.bridge] || {}).name, open: !!g.open || st.lifted || st.bridge === 'none', T: st.T, task: U ? U.def.id : null, sample: S.sample, stdC: S.sample === 'standard' ? st.L.c : null, conc, Rc: st.R.c, Rcu: st.R.couple === 'cu', I: g.I, n: g.n } };
     }
     if (A.group() === 'el') {
       const mg = row['deposit (g)'] * 1000, e = effNow(), I = row['I (A)'], t = st.t * tf();
@@ -4020,6 +4069,11 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
         facts: { mg, I, t, set: st.ps === 'I' ? st.iapp : null, eff: e, inert: !!(D.METALS[st.anodeMat] && D.METALS[st.anodeMat].inert), task: U ? U.def.id : null } };
     }
     return null;
+  }
+  function concSnap() { // the latest reading for each standard and for the unknown
+    const by = {}; let unk = null;
+    for (const x of S.conc) { if (x.c == null) unk = x.V; else by[x.c.toPrecision(3)] = [x.c, x.V]; }
+    return { stds: Object.values(by).sort((a, b) => a[0] - b[0]), unk };
   }
   function predictSpec() {
     const g = A.group(); if (g === 'cv') return null;
@@ -4037,6 +4091,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   }
   function checkQuestions(run) {
     const f = run.facts || {}, q = [];
+    if (run.kind === 'gal' && f.task === 'conc' && f.conc) return concQuestions(run);
     if (run.kind === 'gal') {
       if (f.task === 'metal') q.push({ q: `Your meter read ${f3(f.V)} V and the anode was the ${f.anode}. Walk me through how you turned that into E° of metal X and which metal you chose.`, look: 'Anode = the half-cell with the lower E°. If X is the anode, E°(X) = 0.342 V − E; if X is the cathode, E°(X) = 0.342 V + E. Picks the closest table value.' });
       else if (f.task === 'conc') q.push({ q: `Your reading was ${(f.V * 1000).toFixed(1)} mV${f.sample === 'standard' ? ' for a standard' : ' for your unknown'}. How do you get from that number to a concentration?`, look: 'E = (0.0592/2)·log(1.00/c) → c = 1.00 × 10^(−2E/0.0592); or read it off a calibration line of E vs log c made from standards (better: corrects for non-ideal behavior).' });
@@ -4057,6 +4112,28 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
       q.push(f.inert ? { q: 'You used an inert anode. What happens at the anode instead, and what happens to the bath over time?', look: 'Water is oxidized (O₂ and H⁺); metal ions are used up, so the bath gets more dilute and acidic.' } : { q: 'Why does the bath concentration stay about the same when the anode is the same metal?', look: 'The anode dissolves at the same rate the metal plates out: one ion in for each ion out.' });
       if (f.set != null && Math.abs(f.I - f.set) > 0.002) q.push({ q: `The dial said ${f.set.toFixed(2)} A but the ammeter showed ${A.fmtI(f.I)}. Which did you use, and why?`, look: 'Either can be wrong; a careful student notices the disagreement, uses the instrument they trust and reports it.' });
     }
+    return q;
+  }
+
+  function concQuestions(run) { // 1: the calculation with their own reading; 2: why Nernst and calibration differ; 3: one more, varied by trial
+    const f = run.facts, C = f.conc, fit = calFit(C.stds), q = [];
+    if (f.sample === 'unknown') {
+      const cal = fit ? `Calibration: their ${C.stds.length} standards give a line with a slope of ${(Math.abs(fit.m) * 1000).toFixed(1)} mV per tenfold change; ${mV(f.V)} on that line is log c = ${((f.V - fit.b) / fit.m).toFixed(2)}, so c = ${sig3(calC(fit, f.V))} mol/L.` : 'Calibration: needs at least two recorded standards first (they have ' + C.stds.length + ').';
+      q.push({ q: `Your unknown read ${mV(f.V)} against the 0.100 mol/L reference. Show me how you get [Cu²⁺] from that, first with the Nernst equation, then with your calibration line.`, look: `Nernst: c = 0.100 mol/L × 10^(−2 × ${f.V.toFixed(4)} V ÷ 0.0592 V) = ${sig3(nernstC(f.V))} mol/L. ${cal} E must be in volts in the equation.` });
+    } else {
+      const c = f.stdC, Ep = CONC.k * Math.log10(CONC.ref / c);
+      q.push({ q: `Your ${esc(A.fmtC(c))} standard read ${mV(f.V)}. What does the Nernst equation predict for it, and what is this reading for?`, look: `E = (0.0592 V ÷ 2) × log(0.100 ÷ ${c}) = ${mV(Ep)} (their ${mV(f.V)}; a difference of a millivolt or so is the activity effect and the junction). It is one point on the graph of E against log c; the unknown is read off the line through the standards.` });
+    }
+    const why = 'Ions are not fully independent: they attract and screen each other, so each acts like a slightly lower concentration (its activity), and the junction at the salt bridge adds a small voltage. The Nernst equation with plain concentrations ignores that. The standards have the same KNO₃ background and the same effects as the unknown, so the calibration line cancels them: it is the more accurate route. The KNO₃ in every beaker is why the two routes are close.';
+    if (fit && C.unk != null) { const cn = nernstC(C.unk), cc = calC(fit, C.unk);
+      q.push({ q: `Your standards change by ${(Math.abs(fit.m) * 1000).toFixed(1)} mV for every tenfold change in [Cu²⁺]; the ideal Nernst equation says 29.6 mV. Your Nernst answer and your calibration answer for the unknown may not agree exactly. Why not, and which do you trust more?`, look: `Their numbers: Nernst ${sig3(cn)} mol/L, calibration ${sig3(cc)} mol/L (${Math.abs((cn / cc - 1) * 100).toFixed(0)}% apart). ${why}` }); }
+    else q.push({ q: 'Suppose the Nernst equation and a calibration line made from standards gave slightly different concentrations for your unknown. Why could that happen, and which would you trust more?', look: why });
+    const more = [
+      { q: 'Why does every beaker, including the standards, contain the same 0.10 mol/L of KNO₃?', look: 'It keeps the ionic strength nearly the same everywhere, so the ions\' activity coefficients nearly cancel between the beakers; the KNO₃ ions do not react with copper.' },
+      { q: 'Which side is the anode in your cell, and what happens to the copper electrode there as the cell runs?', look: 'The more dilute side is the anode: Cu dissolves to Cu²⁺, so it gets more concentrated and the voltage falls toward 0.' },
+      { q: 'What happens to the reading if you lift the salt bridge out, and why?', look: 'Drops to zero: ions can no longer move between the beakers, charge builds up and the circuit is open.' },
+      { q: 'Nobody else has your exact sample. What would you do to be more sure of your answer?', look: 'Repeat readings, use only the voltmeter, record more standards (especially ones close to the unknown), check that the 0.1 M standard reads about 0 V against the 0.1 M reference.' }];
+    q.push(f.load !== 'meter' ? { q: `You measured with the ${esc(f.loadName.toLowerCase())} connected. Why is that reading lower than the cell's full voltage?`, look: 'Current flows: voltage is used up by the internal resistance (mostly the salt bridge) and the electrode overpotentials. Only a voltmeter (almost no current) reads the full voltage.' } : more[(run.trial || 0) % more.length]);
     return q;
   }
 
@@ -4085,13 +4162,14 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     if (U.def.id === 'metal') { st.kind = 'galvanic'; A.loadExperiment('mystery'); return; }
     if (U.def.id === 'conc') {
       st.kind = 'conc'; st.exp = 'custom';
-      const half = c => ({ couple: 'cu', c, c2: 0.1, c3: 0.5, anion: null, V: 100, area: 16 });
-      Object.assign(st, { L: half(U.u.c), R: half(1), bridge: 'kno3', load: 'meter', lifted: false, lift: 0, running: false, speed: 3600 });
+      S.conc = [];
+      const half = c => ({ couple: 'cu', c, c2: 0.1, c3: 0.5, anion: 'NO3-', V: 100, area: 16 });
+      Object.assign(st, { L: half(U.u.c), R: half(CONC.ref), bridge: 'kno3', load: 'meter', lifted: false, lift: 0, running: false, speed: 3600 });
       A.loadExperiment('custom'); return;
     }
     if (U.def.id === 'plate') {
       const P = plateOf(U.u); st.kind = 'plating'; st.exp = 'custom';
-      Object.assign(st, { el: P.el, elc: Math.log10(0.5), anodeMat: P.m, cathodeMat: 'Fe', cathodeObj: 'key', ps: 'I', iapp: 0.1, vapp: 4, indicator: 'none', running: false, speed: 600 });
+      Object.assign(st, { el: P.el, elc: U.u.elc != null ? U.u.elc : Math.log10(0.5), anodeMat: P.m, cathodeMat: 'Fe', cathodeObj: 'key', ps: 'I', iapp: U.u.I || 0.1, vapp: 4, indicator: 'none', running: false, speed: 600 });
       A.loadExperiment('custom');
     }
   }
@@ -4103,7 +4181,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     setLevel: (lv, lock) => { const ctx = A.ctx; if (lv) { ctx.teacher.lockMode = false; ctx.setMode(lv, true); ctx.teacher.lockMode = !!lock; } else ctx.teacher.lockMode = false; },
     apply: classApply, predict: predictSpec, questions: checkQuestions,
     about: {
-      unknowns: 'Unknown metal (Investigate): metal X is one of Mg, Mn, Zn, Fe, Ni, Pb, Ag (E° at least 0.12 V apart), as a 1 M nitrate against 1 M Cu²⁺/Cu; silver makes X the cathode. The name, the solution and particle colors, the X row in the E° table being missing, the Nernst graph and the Why? breakdown are hidden or neutral. Unknown concentration (Explore): left beaker CuSO₄ between 0.0002 and 0.02 mol/L against 1.00 M; the concentration, Q, the half-cell Nernst lines, the concentration graph and the particle count on that side are hidden. Students can switch the left beaker to standards of known concentration to make a calibration line, which matters because the model uses activities: the ideal Nernst equation alone gives a concentration that is off by a factor of up to about 10 at these concentrations (the key gives both). Unknown plating metal (Investigate): Cu, Ni, Cd or Ag from a 0.5 mol/L bath with an anode of the same metal; students find the mass per mole of electrons (29.3, 31.8, 56.2, 107.9 g/mol). Names, colors, ion labels, the Faraday box, the charge passed, coating thickness, electrode potentials and pH are hidden; the charge on the zoomed-in ion particles (2+ or 1+) still shows.',
+      unknowns: 'Unknown metal (Investigate): metal X is one of Mg, Mn, Zn, Fe, Ni, Pb, Ag (E° at least 0.12 V apart), as a 0.50 to 1.00 M nitrate (per student) against 1 M Cu²⁺/Cu; silver makes X the cathode. The name, the solution and particle colors, the X row in the E° table being missing, the Nernst graph and the Why? breakdown are hidden or neutral. Unknown concentration (Explore): left beaker Cu(NO₃)₂ between 0.0002 and 0.02 mol/L against a 0.100 mol/L Cu(NO₃)₂ reference, with 0.10 mol/L KNO₃ in both beakers and in every standard (constant ionic strength, as in a real lab); the concentration, Q, ionic strength, the half-cell Nernst lines, the concentration graph and the particle count on that side are hidden. The left-beaker menu swaps in standards (0.0001, 0.001, 0.01, 0.1 mol/L, or any value from the slider) for a calibration line of E against log c. Both routes work: the model uses activities (Davies), so plain Nernst with concentrations comes out within about 7% and a four-standard calibration within about 3%; the key gives the true value, both routes and the accepted range (±15%). (Without the KNO₃, ion pairing and changing ionic strength would put plain Nernst off by a factor of several.) The check card asks for the calculation from the student\'s own reading and why the two routes differ (activity). Unknown plating metal (Investigate): Cu, Ni, Cd or Ag from a 0.32 to 0.71 mol/L bath with an assigned current of 0.05 to 0.10 A (per student) with an anode of the same metal; students find the mass per mole of electrons (29.3, 31.8, 56.2, 107.9 g/mol). Names, colors, ion labels, the Faraday box, the charge passed, coating thickness, electrode potentials and pH are hidden; the charge on the zoomed-in ion particles (2+ or 1+) still shows.',
       sabotage: 'In this app the faults are: a voltmeter offset, a dried-out agar salt bridge (high resistance, shows under load), an oxidized left electrode (slow electron transfer, shows under load), a power supply that delivers less than its dial, an ammeter that reads high, a cathode weighed wet, a timer that runs fast, and a room a few degrees warmer than the thermometer (a harmless trap: about a millivolt). In sabotage mode the app hides its "X-ray" views for everyone: open-circuit E, internal and bridge resistance, overpotentials, junction potential, charge passed, electrode potentials, the Faraday and Nernst boxes, the Why? voltage breakdown, and the Nernst, polarization, current-voltage and Tafel graphs.' }
   });
 })();
@@ -4280,7 +4358,9 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   };
 
   // ---------------------------------------------------------------- measured properties
-  M.IE = (Z, i) => { const L = RAW.IE[Z]; return L && L[i || 0] ? L[i || 0][0] : null; }; // eV, i = 0 for IE1
+  // NIST lists placeholder estimates of 50 and 65 eV for IE1 of Mt and Ds (no measurement, no reliable calculation); treat them as unknown
+  const BAD_IE = { 109: 1, 110: 1 };
+  M.IE = (Z, i) => { if (!i && BAD_IE[Z]) return null; const L = RAW.IE[Z]; return L && L[i || 0] ? L[i || 0][0] : null; }; // eV, i = 0 for IE1
   M.IEflag = (Z, i) => { const L = RAW.IE[Z]; return L && L[i || 0] ? L[i || 0][1] : null; };
   M.IEall = Z => (RAW.IE[Z] || []).map(x => x[0]);
   M.ionicRadius = (Z, q) => { const v = RAW.IONR[Z + ':' + q]; return v ? { r: v[0], cn: v[1] } : null; };

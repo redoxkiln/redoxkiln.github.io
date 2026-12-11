@@ -1502,8 +1502,8 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
     // samples
     const pool = isGC(st) ? Object.keys(VOL).map(id => [id, VOL[id].name]) : Object.values(MOL).filter(x => lv >= 2 || !x.ionic).map(x => [x.id, x.name]);
     pool.sort((a, b) => a[1].localeCompare(b[1]));
-    h += `<label class="lbl">Sample (injected mixture)</label><div class="chips">${m.comps.map(c => `<span class="chip"><i style="background:${(run && (run.peaks.find(p => p.id === c.id) || {}).color) || '#fff'}"></i>${esc(I.label(st, c.id))}${lv >= 1 && !st.teacher.hideNames ? `<button data-irm="${c.id}">×</button>` : ''}</span>`).join('')}</div>`;
-    if (lv >= 1 && !st.teacher.hideNames) h += `<select id="iAdd"><option value="">+ add compound…</option>${pool.filter(p => !m.comps.some(c => c.id === p[0])).map(p => `<option value="${p[0]}">${esc(p[1])}</option>`).join('')}</select>`;
+    h += `<label class="lbl">Sample (injected mixture)</label><div class="chips">${m.comps.map(c => `<span class="chip"><i style="background:${(run && (run.peaks.find(p => p.id === c.id) || {}).color) || '#fff'}"></i>${esc(I.label(st, c.id))}${lv >= 1 && !st.teacher.hideNames && !st.hideInst ? `<button data-irm="${c.id}">×</button>` : ''}</span>`).join('')}</div>`;
+    if (lv >= 1 && !st.teacher.hideNames && !st.hideInst) h += `<select id="iAdd"><option value="">+ add compound…</option>${pool.filter(p => !m.comps.some(c => c.id === p[0])).map(p => `<option value="${p[0]}">${esc(p[1])}</option>`).join('')}</select>`;
     if (isGC(st) && lv >= 1) h += `<button class="small" id="iLadder">+ alkane ladder (for retention indices)</button>`;
     el.innerHTML = h;
 
@@ -1737,6 +1737,8 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
  *   app, title, levels                 app key, display name, level keys in order
  *   unknowns: [{ id, n, exp, level, intro, gen(r) -> u, brief(u) -> html for the student, key(u) -> text for the key }]
  *        The ORDER of this list is part of the class code. Only ever add to the end.
+ *        Optional same(u) -> text: what the student has to identify (e.g. the metal), so the key can mark students who
+ *        share an identity even when their measured numbers (sample mass, volume...) differ. Without it the key text is compared.
  *   sabotage: [{ id, n, fits(expId) -> bool, gen(r) -> p, what(p) -> teacher text, clue -> what it does to the data }]
  *        Same rule: only add to the end.
  *   experiments() -> [[id, name, level]]  for the unknown picker labels
@@ -1902,7 +1904,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
     function showTask() {
       const J = C.joined; if (!J) return; const U = J.unknown;
       modal(`<h2>Your lab</h2><p><b>${esc(J.name)}</b>, sample <span class="code" style="font-size:1rem;padding:2px 8px">${J.tag}</span></p>
-        ${U ? `<h3>${esc(U.def.n)}</h3><p>${U.def.intro || ''}</p><div class="note">${U.def.brief(U.u)}</div><p class="muted">Your sample stays the same for this whole session, even if you reset or reload. It is made from your name, so your classmates almost certainly have different samples and copying their numbers won't work.</p>` : '<p>Your teacher has set up a class lab. Follow their instructions.</p>'}
+        ${U ? `<h3>${esc(U.def.n)}</h3><p>${U.def.intro || ''}</p><div class="note">${U.def.brief(U.u)}</div><p class="muted">Your sample stays the same for this whole session, even if you reset or reload. It is made from your name, so your numbers are your own: copying a classmate's numbers won't work.</p>` : '<p>Your teacher has set up a class lab. Follow their instructions.</p>'}
         ${J.set.predict ? `<p>🔒 <b>Predict first:</b> before ${J.set.predict === 2 ? 'every run' : 'your first run'}, you'll write down what you expect. Your prediction is drawn on top of your results.</p>` : ''}
         ${J.set.check ? '<p>🗣 <b>Check card:</b> after a run you get three questions about your own data. Your teacher may ask you them in person.</p>' : ''}
         ${J.set.sabMode && J.set.announce ? '<div class="warnbox"><b>Something in your lab may be faulty.</b> Real equipment fails: a probe reads wrong, a label is wrong, a seal leaks. Look at your data closely. If it doesn\'t make sense, use <b>Report a fault</b> to say what you think is wrong and what evidence you have. Your lab might also be fine.</div>' : ''}
@@ -2169,10 +2171,15 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
         const rows = names.map(n => assignment(set, n));
         const seen = {}; rows.forEach(r => { seen[norm(r.name)] = (seen[norm(r.name)] || 0) + 1; });
         const code = packCode(set, app), U = set.unk ? spec.unknowns[set.unk - 1] : null;
-        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}</tr>${rows.map(r => `<tr><td>${esc(r.name)}${seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}</td>` : ''}${set.sabMode ? `<td>${r.sab ? `<b>${esc(r.sab.def.n)}</b>: ${esc(r.sab.def.what(r.sab.p))}` : 'none (working lab)'}</td>` : ''}</tr>`).join('')}</table>`;
+        // students who got the same answer (same identity, or the same key when the unknown has no identity) share a group letter
+        const grp = {}; let dupNote = '';
+        if (U) { const by = {}; rows.forEach((r, i) => { const k = U.same ? U.same(r.unknown.u) : U.key(r.unknown.u); (by[k] = by[k] || []).push(i); });
+          let g = 0; Object.values(by).filter(l => l.length > 1).forEach(l => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[g % 26] + (g >= 26 ? Math.floor(g / 26) : ''); g++; l.forEach(i => grp[i] = L); });
+          if (g) dupNote = `<p class="note">${Object.keys(grp).length} students share an answer with someone else (marked <b>same A</b>, <b>same B</b>, …)${U.same ? ', though their measured numbers still differ' : ''}. Seat them apart, or change the passphrase to reshuffle the whole class.</p>`; }
+        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sab ? `<b>${esc(r.sab.def.n)}</b>: ${esc(r.sab.def.what(r.sab.p))}` : 'none (working lab)'}</td>` : ''}</tr>`).join('')}</table>`;
         const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? 'Faults: ' + (set.sabMode === 1 ? esc(sab[set.sab].n) : sab.filter((s, i) => set.sab & (1 << i)).map(s => esc(s.n)).join(', ')) + '. ' : ''}Check the tag on the student's screen matches.</p>`;
-        $('cmKeyOut').innerHTML = head + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each fault does to the data</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}</td></tr>`).join('')}</table></details>` : ''}`;
-        $('cmKeyPrint').onclick = () => printHTML(head + table);
+        $('cmKeyOut').innerHTML = head + dupNote + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each fault does to the data</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}</td></tr>`).join('')}</table></details>` : ''}`;
+        $('cmKeyPrint').onclick = () => printHTML(head + dupNote + table);
         $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sab ? [r.sab.def.n, r.sab.def.what(r.sab.p)] : ['none', '']) : []))).map(l => l.join('\t')).join('\n'), e.target);
       };
       $('cmLoadGo').onclick = () => {
@@ -3069,43 +3076,52 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
   function clsSabMode() { return inClass() && !!CLX().state().set.sabMode; }
   function clsUnk(id) { const u = inClass() && CLX().unknown(); return u && (!id || u.def.id === id) && st.expId === u.def.exp ? u : null; }
   const CLS = { inject: 'unknown', started: false };
-  const UNK_DYES = ['blue1', 'yellow5', 'yellow6', 'red40', 'red3'], UNK_DRUGS = ['aspirin', 'acetaminophen', 'caffeine', 'ibuprofen'], UNK_AMINO = ['gly', 'ala', 'pro', 'phe', 'leu', 'lys'];
-  const UNK_GC = ['methanol', 'acetone', 'ethanol', 'ipa', 'propanol', 'butanol'];
+  // candidate pools: every pair is at least 0.05 apart in model Rf on its plate (at least 0.09 min apart in tR on the GC method; ethanol/2-propanol is the closest, as in the real test)
+  const UNK_DYES = ['blue1', 'yellow5', 'yellow6', 'red40', 'red3', 'blue2'], UNK_DRUGS = ['aspirin', 'acetaminophen', 'caffeine', 'ibuprofen', 'salicylicacid'], UNK_AMINO = ['gly', 'ala', 'pro', 'phe', 'leu', 'lys', 'his', 'tyr'];
+  const UNK_GC = ['methanol', 'acetone', 'ethanol', 'ipa', 'propanol', 'butanol', 'ether', 'toluene'];
   const gcName = id => C.VOLATILES[id] ? C.VOLATILES[id].name : MOL[id].name;
   function pickSome(r, pool, nMin, nMax) { const n = nMin + Math.floor(r() * (nMax - nMin + 1)); const left = pool.slice(), out = []; while (out.length < n) out.push(left.splice(Math.floor(r() * left.length) % left.length, 1)[0]); return out; }
   const modelRf = (exp, id) => { const e = C.EXPERIMENTS.find(x => x.id === exp); return C.retention(MOL[id], e.phase, C.mobilePhase(e.parts, e.salt || 0)).rf; };
-  const gcTimes = (ids) => { const e = C.EXPERIMENTS.find(x => x.id === 'gc-alcohol'), m = JSON.parse(JSON.stringify(e.inst)); m.comps = ids.map(id => ({ id, amt: 1 })); return C.gcRun(Object.assign({}, m, { tMax: C.gcProgramEnd(m.prog) })).peaks.slice().sort((a, b) => a.tR - b.tR); };
-  const plateKey = (exp, stain) => u => u.ids.map(id => `${MOL[id].name} (Rf ≈ ${fmt(modelRf(exp, id))})`).join(', ') + (stain ? ` · seen with ${stain}` : '');
+  // per student: one to four compounds, each in its own relative amount (spot intensity / peak area), so no two samples are the same
+  const genMix = pool => r => { const ids = pickSome(r, pool, 1, 4), amt = {}; ids.forEach(id => { amt[id] = Math.round((0.35 + 0.65 * r()) * 100) / 100; }); return { ids, amt }; };
+  const uAmt = (u, id) => (u.amt && u.amt[id] != null ? u.amt[id] : 1);
+  const sameMix = u => u.ids.slice().sort().join('+');
+  const gcTimes = (ids, u) => { const e = C.EXPERIMENTS.find(x => x.id === 'gc-alcohol'), m = JSON.parse(JSON.stringify(e.inst)); m.comps = ids.map(id => ({ id, amt: u ? uAmt(u, id) : 1 })); return C.gcRun(Object.assign({}, m, { tMax: C.gcProgramEnd(m.prog) })).peaks.slice().sort((a, b) => a.tR - b.tR); };
+  const plateKey = (exp, stain) => u => u.ids.map(id => `${MOL[id].name} (Rf ≈ ${fmt(modelRf(exp, id))}, amount ${fmt(uAmt(u, id))})`).join(', ') + (stain ? ` · seen with ${stain}` : '') + (u.ids.length > 1 ? ' · relative amounts set the spot intensities' : '');
   const CLASS_UNKNOWNS = [ // ORDER IS PART OF THE CLASS CODE: only add to the end
     { id: 'dyes', n: 'Which dyes are in the unknown candy?', exp: 'dyes', level: 'explore', lane: 'Unknown (your candy)',
       intro: 'A new lane, "Unknown (your candy)", holds the coloring from your own candy. Develop the plate and match each of its spots to a standard dye by color and by Rf.',
-      gen: r => ({ ids: pickSome(r, UNK_DYES, 2, 3) }),
-      brief: () => `Your candy (the lane "Unknown (your candy)") contains two or three of these dyes, which are also on the plate as standards: ${UNK_DYES.map(id => esc(MOL[id].name)).join(', ')}. Develop the plate, measure Rf = (distance the spot moved) ÷ (distance the solvent front moved) for every spot in your lane and in the standard lanes, and match them. Two dyes can look the same color, so use Rf, not only color.`,
+      gen: genMix(UNK_DYES), same: sameMix, pool: UNK_DYES,
+      brief: () => `Your candy (the lane "Unknown (your candy)") contains one to four of these dyes, each in its own amount, which are also on the plate as standards: ${UNK_DYES.map(id => esc(MOL[id].name)).join(', ')}. Develop the plate, measure Rf = (distance the spot moved) ÷ (distance the solvent front moved) for every spot in your lane and in the standard lanes, and match them. Two dyes can look the same color, so use Rf, not only color.`,
       key: plateKey('dyes') },
     { id: 'tablet', n: 'What is in the unknown tablet? (TLC)', exp: 'analgesics', level: 'explore', lane: 'Unknown (your tablet)',
       intro: 'The lane "Unknown (your tablet)" holds an extract of your own tablet. The four standards are colorless: look at the plate under UV 254 nm and match the dark spots by Rf.',
-      gen: r => ({ ids: pickSome(r, UNK_DRUGS, 2, 3) }),
-      brief: () => `Your tablet contains two or three of: ${UNK_DRUGS.map(id => esc(MOL[id].name)).join(', ')}. Each one is also spotted on its own as a standard. Develop the plate, view it under UV 254 nm, measure Rf for each spot, and match the spots in your lane to the standards.`,
+      gen: genMix(UNK_DRUGS), same: sameMix, pool: UNK_DRUGS,
+      brief: () => `Your tablet contains one to four of these (an old aspirin tablet can also hold salicylic acid, which aspirin breaks down to): ${UNK_DRUGS.map(id => esc(MOL[id].name)).join(', ')}. Each one is also spotted on its own as a standard. Develop the plate, view it under UV 254 nm, measure Rf for each spot, and match the spots in your lane to the standards.`,
       key: plateKey('analgesics', 'UV 254') },
     { id: 'amino', n: 'Which amino acids are in the unknown mix? (paper)', exp: 'aminoacids', level: 'explore', lane: 'Unknown (your mix)',
       intro: 'The lane "Unknown (your mix)" holds your own amino acid mixture. Develop the paper, reveal the spots with ninhydrin and match them to the standards by Rf.',
-      gen: r => ({ ids: pickSome(r, UNK_AMINO, 2, 3) }),
-      brief: () => `Your mixture contains two or three of: ${UNK_AMINO.map(id => esc(MOL[id].name)).join(', ')}, all spotted as standards. Use the ninhydrin stain, measure every Rf and match the spots in your lane to the standards.`,
+      gen: genMix(UNK_AMINO), same: sameMix, pool: UNK_AMINO,
+      brief: () => `Your mixture contains one to four of: ${UNK_AMINO.map(id => esc(MOL[id].name)).join(', ')}, all spotted as standards. Use the ninhydrin stain, measure every Rf and match the spots in your lane to the standards.`,
       key: plateKey('aminoacids', 'ninhydrin') },
     { id: 'gc', n: 'Identify the compounds in an unknown sample by GC', exp: 'gc-alcohol', level: 'explore',
       intro: 'Your unknown sample is loaded in the GC. Use "Inject" to run your unknown and each standard on the same column and method, then match retention times.',
-      gen: r => ({ ids: pickSome(r, UNK_GC, 2, 3) }),
-      brief: () => `Your sample contains two or three of: ${UNK_GC.map(id => esc(gcName(id))).join(', ')}. Under <b>Inject</b>, run your unknown, then each standard on its own, without changing the column or the oven. A compound is identified when one of your peaks has the same retention time (to about 0.02 min) as a standard.`,
-      key: u => gcTimes(u.ids).map(p => `${gcName(p.id)} (${fmt(p.tR, 2)} min)`).join(', ') + ' on the PEG column at 50 °C' }
+      gen: genMix(UNK_GC), same: sameMix, pool: UNK_GC,
+      brief: () => `Your sample contains one to four of: ${UNK_GC.map(id => esc(gcName(id))).join(', ')}, each in its own amount. Under <b>Inject</b>, run your unknown, then each standard on its own, without changing the column or the oven. A compound is identified when one of your peaks has the same retention time (to about 0.02 min) as a standard. Report the peak area of each one too.`,
+      key: u => { const pk = gcTimes(u.ids, u), tot = pk.reduce((a, p) => a + (p.area || 0), 0) || 1; return pk.map(p => `${gcName(p.id)} (${fmt(p.tR, 2)} min, amount ${fmt(uAmt(u, p.id))}, ${fmt(100 * (p.area || 0) / tot, 1)}% of the peak area)`).join(', ') + ' on the PEG column at 50 °C'; } }
   ];
   function clsLaneIdx() { const U = clsUnk(); if (!U || !U.def.lane) return -1; return st.lanes.findIndex(l => l.clsUnknown); }
   function clsHiddenLane(li) { const i = clsLaneIdx(); return i >= 0 && li === i; }
   // put the student's sample into the experiment (called by loadExperiment)
   function clsLoad() {
     st.hideInst = false; const U = clsUnk(); if (!U) return;
-    if (U.def.id === 'gc') { if (CLS.inject === 'unknown') { st.inst.comps = U.u.ids.map(id => ({ id, amt: 1 })); st.hideInst = true; } else st.inst.comps = [{ id: CLS.inject, amt: 1 }]; st.lanes = [{ label: 'Sample', comps: st.inst.comps.map(c => c.id), amount: 1 }]; return; }
-    const lane = { label: U.def.lane, comps: U.u.ids.slice(), amount: 1, hidden: true, clsUnknown: true };
+    if (U.def.id === 'gc') { if (CLS.inject === 'unknown') { st.inst.comps = U.u.ids.map(id => ({ id, amt: uAmt(U.u, id) })); st.hideInst = true; } else st.inst.comps = [{ id: CLS.inject, amt: 1 }]; st.lanes = [{ label: 'Sample', comps: st.inst.comps.map(c => c.id), amount: 1 }]; return; }
+    const mix = {}; U.u.ids.forEach(id => { mix[id] = uAmt(U.u, id); });
+    const lane = { label: U.def.lane, comps: U.u.ids.slice(), amount: 1, hidden: true, clsUnknown: true, mix };
     const old = st.lanes.findIndex(l => l.hidden); if (old >= 0) st.lanes[old] = lane; else st.lanes.push(lane);
+    // every candidate is on the plate as a standard: add a lane for any the experiment does not already have
+    const missing = (U.def.pool || []).filter(id => !st.lanes.some(l => !l.hidden && l.comps.length === 1 && l.comps[0] === id));
+    if (missing.length) { let at = st.lanes.findIndex(l => l.hidden || l.comps.length > 1); if (at < 0) at = st.lanes.length; st.lanes.splice(at, 0, ...missing.map(id => ({ label: MOL[id].name.replace(/^FD&C /, '').replace(/ \(.*\)$/, ''), comps: [id], amount: 1 }))); }
   }
   function clsInject() { // GC unknown: choose what goes into the injector (your sample or one standard)
     const U = clsUnk('gc'); if (!U) return;
@@ -3273,7 +3289,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
     experiments: () => C.EXPERIMENTS.map(e => [e.id, e.name, e.levels === 'all' ? 'explore' : e.levels]), currentExp: () => st.expId,
     setLevel: (lv, lock) => { if (lv) { st.teacher.lockMode = false; setMode(lv, true); st.teacher.lockMode = !!lock; } else st.teacher.lockMode = false; },
     apply: clsApply, predict: clsPredict, questions: clsQuestions,
-    about: { unknowns: 'Candy dyes (paper, Explore): two or three of Blue 1, Yellow 5, Yellow 6, Red 40, Red 3 in a new lane "Unknown (your candy)". Tablet (silica TLC, UV 254): two or three of aspirin, acetaminophen, caffeine, ibuprofen, replacing the "Mystery tablet" lane. Amino acids (paper, ninhydrin): two or three of glycine, alanine, proline, phenylalanine, leucine, lysine, replacing the "Unknown mix" lane. GC (blood-alcohol method, PEG column, 50 °C): two or three of methanol, acetone, ethanol, 2-propanol, 1-propanol, 1-butanol; an "Inject" menu runs the unknown or any one standard. Every candidate is also on the plate (or in the Inject menu) as a standard, so students identify by matching Rf or retention time. The unknown lane shows "?" for its compounds, clicking its spots does not name them, the share code leaves it out, and with the GC unknown injected the peaks are labelled Compound A, B, ... and the Molecule and Why? cards are hidden.',
+    about: { unknowns: 'Every unknown is one to four compounds, each in its own relative amount (0.35 to 1.00, which sets the spot intensity or the peak area), so students who share the same compounds still have different samples. Candy dyes (paper, Explore): from Blue 1, Blue 2, Yellow 5, Yellow 6, Red 40, Red 3 in a new lane "Unknown (your candy)" (56 possible mixes). Tablet (silica TLC, UV 254): from aspirin, acetaminophen, caffeine, ibuprofen and salicylic acid (aspirin\'s breakdown product), replacing the "Mystery tablet" lane (30 mixes). Amino acids (paper, ninhydrin): from glycine, alanine, proline, phenylalanine, leucine, lysine, histidine, tyrosine, replacing the "Unknown mix" lane (162 mixes). In each pool the model Rf values are at least 0.05 apart; standards missing from the experiment are added as lanes. GC (blood-alcohol method, PEG column, 50 °C): from methanol, acetone, ethanol, 2-propanol, 1-propanol, 1-butanol, diethyl ether, toluene (162 mixes; ethanol and 2-propanol are the closest pair, 0.09 min apart); an "Inject" menu runs the unknown or any one standard. Every candidate is also on the plate (or in the Inject menu) as a standard, so students identify by matching Rf or retention time. The unknown lane shows "?" for its compounds, clicking its spots does not name them, the share code leaves it out, and with the GC unknown injected the peaks are labelled Compound A, B, ... and the Molecule and Why? cards are hidden.',
       sabotage: 'In this app the faults are: a chamber lid that does not seal (Rf a little high), a solvent mixed wrong (the most polar part 50 to 110% too much; salt water far too salty), a contaminated standard (a faint extra spot in one standard lane), a ruler whose scale is off (a harmless trap: Rf is a ratio), solvent poured above the start line (faint spots), a GC oven that runs hot, a column flow lower than set, and a syringe that injects extra sample (a harmless trap). The Why? tab and the Data model column keep showing the model at the labelled conditions, so comparing data with the model is one way to find a plate fault, as in a real lab. In sabotage mode the GC/HPLC Molecule and Why? cards are hidden, because they show the true elution temperature.' } });
   requestAnimationFrame(tick);
 })();
@@ -3315,7 +3331,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
   };
 
   const AP = {
-    '1.2': 'Mass Spectra of Elements', '1.5': 'Atomic Structure and Electron Configuration', '1.6': 'Photoelectron Spectroscopy',
+    '1.2': 'Mass Spectra of Elements', '1.5': 'Atomic Structure and Electron Configuration', '1.6': 'Photoelectron Spectroscopy', '1.7': 'Periodic Trends', '1.8': 'Valence Electrons and Ionic Compounds',
     '2.1': 'Types of Chemical Bonds', '2.2': 'Intramolecular Force and Potential Energy', '2.5': 'Lewis Diagrams',
     '2.6': 'Resonance and Formal Charge', '2.7': 'VSEPR and Hybridization',
     '3.1': 'Intermolecular and Interparticle Forces', '3.2': 'Properties of Solids', '3.3': 'Solids, Liquids, and Gases',
@@ -3339,7 +3355,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
   };
 
   const IB = {
-    'S1.1': 'Introduction to the particulate nature of matter', 'S1.3': 'Electron configurations', 'S1.5': 'Ideal gases',
+    'S1.1': 'Introduction to the particulate nature of matter', 'S1.2': 'The nuclear atom', 'S3.1': 'The periodic table: classification of elements', 'S1.3': 'Electron configurations', 'S1.5': 'Ideal gases',
     'S2.1': 'The ionic model', 'S2.2': 'The covalent model', 'S3.2': 'Functional groups (and spectroscopic identification)',
     'R1.1': 'Measuring enthalpy changes', 'R1.2': 'Energy cycles in reactions', 'R1.3': 'Energy from fuels',
     'R2.1': 'How much? The amount of chemical change', 'R2.2': 'How fast? The rate of chemical change', 'R2.3': 'How far? The extent of chemical change',
@@ -3492,6 +3508,16 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
         explore: { ngss: ['HS-PS1-2', 'HS-PS1-3'], ap: ['3.10', '4.2', '7.11'], ib: ['S2.1'] },
         investigate: { ngss: ['HS-PS1-6', 'HS-PS1-7'], ap: ['3.13', '4.2', '4.5', '7.11', '7.12', '8.11', '9.6'], ib: ['R2.3'] },
         research: { college: 'Analytical chemistry: speciation, activity coefficients, ion pairs and complexes, gravimetric and qualitative analysis' }
+      }
+    },
+    'atomic-structure': {
+      name: 'Atom Builder and atomic structure',
+      uses: 'flame tests and gas-tube spectra without the burners or high voltage; PES and mass spec practice; absent students.',
+      levels: {
+        explore: { ngss: ['HS-PS1-1', 'HS-PS4-1'], ap: ['1.2', '1.5', '1.7'], ib: ['S1.2', 'S1.3', 'S3.1'] },
+        honors: { ngss: ['HS-PS1-1', 'HS-PS1-2', 'HS-PS4-1'], ap: ['1.2', '1.5', '1.6', '1.7', '1.8', '3.11', '3.12'], ib: ['S1.2', 'S1.3', 'S3.1'] },
+        investigate: { ngss: ['HS-PS1-1', 'HS-PS4-1', 'HS-PS4-3'], ap: ['1.2', '1.5', '1.6', '1.7', '1.8', '3.11', '3.12'], ib: ['S1.2', 'S1.3', 'S3.1'] },
+        research: { college: 'General and physical chemistry: Slater shielding, quantum defects, Rydberg fits, spin-orbit splitting, relativistic effects in heavy atoms' }
       }
     },
     'molecular-vibrations': {
@@ -3753,7 +3779,9 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION={"values":[{"phase":"silica","s
   };
 
   // ---------------------------------------------------------------- measured properties
-  M.IE = (Z, i) => { const L = RAW.IE[Z]; return L && L[i || 0] ? L[i || 0][0] : null; }; // eV, i = 0 for IE1
+  // NIST lists placeholder estimates of 50 and 65 eV for IE1 of Mt and Ds (no measurement, no reliable calculation); treat them as unknown
+  const BAD_IE = { 109: 1, 110: 1 };
+  M.IE = (Z, i) => { if (!i && BAD_IE[Z]) return null; const L = RAW.IE[Z]; return L && L[i || 0] ? L[i || 0][0] : null; }; // eV, i = 0 for IE1
   M.IEflag = (Z, i) => { const L = RAW.IE[Z]; return L && L[i || 0] ? L[i || 0][1] : null; };
   M.IEall = Z => (RAW.IE[Z] || []).map(x => x[0]);
   M.ionicRadius = (Z, q) => { const v = RAW.IONR[Z + ':' + q]; return v ? { r: v[0], cn: v[1] } : null; };
