@@ -233,6 +233,8 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
   .layout>.stage .mbench,.klayout>.stage .mbench{min-height:0!important;height:78vh;height:78dvh;flex:0 0 auto}
   .layout>.panel.right,.klayout>.panel.right{grid-column:1/-1!important}
 }
+/* pop-ups (Teacher, About, level guide) must sit above the pinned bench (z-index 30) */
+.modal{z-index:1200}
 
 </style>
 <style>
@@ -1897,7 +1899,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford: no I, L, O, U
   function toB32(bytes) { let bits = 0, val = 0, out = ''; for (const b of bytes) { val = (val << 8) | b; bits += 8; while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; } val &= (1 << bits) - 1; } if (bits) out += B32[(val << (5 - bits)) & 31]; return out; }
   function fromB32(s, n) { s = s.toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0').replace(/U/g, 'V'); let bits = 0, val = 0; const out = []; for (const ch of s) { const v = B32.indexOf(ch); if (v < 0) return null; val = (val << 5) | v; bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; val &= (1 << bits) - 1; } } return out.length >= n ? out.slice(0, n) : null; }
-  const norm = name => String(name || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+  const norm = name => String(name || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9\p{L}\p{N}]/gu, '').replace(/[^a-z0-9\P{Script=Latin}]/gu, ''); // letters and digits of any script count (Latin names normalize exactly as before)
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const CONTROL = [0, 0.25, 1 / 3, 0.5];
 
@@ -1949,7 +1951,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     const css = document.createElement('style');
     css.textContent = `
 .clp-cbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff7e6;border-bottom:1px solid #f0d9a8;padding:6px 18px;font-size:.88rem;color:#3b2f17}
-.clp-cbar b{font-weight:650}.clp-cbar .tag{font-family:ui-monospace,Consolas,monospace;background:#fff;border:1px solid #e8cf98;border-radius:6px;padding:1px 6px}
+.clp-cbar b{font-weight:650}.clp-cbar .tag{font-family:ui-monospace,Consolas,monospace;background:#fff;border:1px solid #e8cf98;border-radius:6px;padding:1px 6px;color:#3b2f17;display:inline-block;width:auto;height:auto;line-height:1.35;font-size:.8rem;font-weight:600;margin:0;text-align:center}
 .clp-cbar .sp{flex:1}.clp-cbar button{background:#fff;border:1px solid #e3c88f;border-radius:7px;padding:3px 10px;font-size:.84rem;cursor:pointer}
 .clp-cbar button.hot{background:#c2571a;color:#fff;border-color:#c2571a}
 .clp-cm h2{margin-top:0}.clp-cm h3{margin:14px 0 6px}.clp-cm .grid{display:grid;grid-template-columns:150px 1fr;gap:6px 10px;align-items:center;margin:6px 0}
@@ -1982,6 +1984,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
         m.style.zIndex = 1500; document.body.appendChild(m);
         m.addEventListener('click', e => { if (e.target === m) m.classList.add('hidden'); });
         document.getElementById('clpModalX').onclick = () => m.classList.add('hidden');
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && !m.classList.contains('hidden')) m.classList.add('hidden'); });
       }
       m.querySelector('.box').style.maxWidth = wide ? '980px' : '';
       document.getElementById('clpModalBody').innerHTML = html; m.classList.remove('hidden');
@@ -2017,6 +2020,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     let barEl = null;
     function bar() {
       const J = C.joined;
+      const hb = $('btnClass'); if (hb) hb.textContent = J ? 'My class lab' : 'Join class';
       if (!J) { if (barEl) { barEl.remove(); barEl = null; } return; }
       if (!barEl) { barEl = document.createElement('div'); barEl.className = 'clp-cbar'; const top = document.querySelector('header.top'); top.parentNode.insertBefore(barEl, top.nextSibling); }
       const slips = C.log.filter(e => e.kind === 'err' || e.kind === 'warn').length;
@@ -2072,7 +2076,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
         <p id="clpJMsg" class="bad"></p><div class="btns"><button class="primary" id="clpJGo">Start my lab</button></div>`);
       const go = () => { const err = join($('clpJCode').value, $('clpJName').value); if (err) $('clpJMsg').textContent = err; };
       $('clpJGo').onclick = go; $('clpJName').onkeydown = e => { if (e.key === 'Enter') go(); };
-      setTimeout(() => (prefill ? $('clpJName') : $('clpJCode')).focus(), 30);
+      setTimeout(() => { const f = prefill ? $('clpJName') : $('clpJCode'); if (f) f.focus(); }, 30);
     }
     CLASS.join = join;
 
@@ -2128,7 +2132,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
         const v = {}; let filled = 0;
         for (const f of P.fields) { const el = $('clpPf_' + f.id); const x = f.choices ? el.value : (el.value === '' ? null : +el.value); v[f.id] = x === '' ? null : x; if (v[f.id] != null) filled++; }
         if (!filled && !(sk && sk.pts.length > 3)) { $('clpPmsg').textContent = 'Fill in at least one prediction (or sketch the graph) first.'; return; }
-        const pr = { key, v, why: $('clpPwhy').value.trim(), sketch: sk ? sk.pts : null, sk: P.sketch, t: clock(), trial: C.trial + 1, fields: P.fields };
+        const pr = { key, v, why: $('clpPwhy').value.trim(), sketch: sk && sk.pts.length > 3 ? sk.pts : null, sk: P.sketch, t: clock(), trial: C.trial + 1, fields: P.fields };
         C.preds[key] = pr; C.logEvent(`Prediction locked for trial ${pr.trial}: ` + P.fields.filter(f => v[f.id] != null).map(f => `${f.label} ${v[f.id]}${f.unit ? ' ' + f.unit : ''}`).join('; ') + (pr.sketch ? (filled ? '; ' : '') + 'graph sketched' : ''), 'pred');
         close(); if (proceed) proceed();
       };
@@ -2223,7 +2227,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
 
     // ---------------------------------------------------------------- teacher setup and answer key
     const T = { cls: '', pass: '', level: 0, lock: true, unk: 0, predict: 0, check: true, sabMode: 0, sab: 0, mask: 0, control: 1, announce: true };
-    function settingsFromT() { return { predict: +T.predict, check: T.check, announce: T.announce, lock: T.lock, level: +T.level, sabMode: +T.sabMode, control: +T.control, unk: +T.unk, sab: +T.sabMode === 1 ? +T.sab : +T.sabMode === 2 ? T.mask : 0, K: classKey(T.cls, T.pass) }; }
+    function settingsFromT() { return { predict: +T.predict, check: T.check, announce: T.announce, lock: T.lock, level: +T.level, sabMode: +T.sabMode, control: +T.sabMode === 2 ? +T.control : 0, unk: +T.unk, sab: +T.sabMode === 1 ? +T.sab : +T.sabMode === 2 ? T.mask : 0, K: classKey(T.cls, T.pass) }; }
     function linkFor(code) { return location.href.split('#')[0] + '#class=' + code; }
     function aboutHTML() {
       const a = spec.about || {};
@@ -2283,7 +2287,11 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
         if ($('cmAnn')) T.announce = $('cmAnn').checked;
       };
       $('cmSab').onchange = () => { T.sabMode = +$('cmSab').value; sabBox(); };
-      const problems = () => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a passphrase of at least 4 characters.'; if (T.sabMode === 2 && !T.mask) return 'Tick at least one fault for the random list.'; if (!T.unk && !T.predict && !T.check && !T.sabMode) return 'Turn on at least one feature.'; return null; };
+      const problems = () => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a passphrase of at least 4 characters.'; if (T.sabMode === 2 && !T.mask) return 'Tick at least one fault for the random list.'; if (!T.unk && !T.predict && !T.check && !T.sabMode) return 'Turn on at least one feature.';
+        const U = T.unk ? spec.unknowns[T.unk - 1] : null; // a fault that cannot show up in the unknown's experiment would silently do nothing
+        if (U && U.exp && T.sabMode === 1 && sab[T.sab] && sab[T.sab].fits && !sab[T.sab].fits(U.exp)) return `The fault “${esc(sab[T.sab].n)}” does not show up in this unknown's experiment (${esc(expName(U.exp))}). Pick another fault, or set the unknown to None.`;
+        if (U && U.exp && T.sabMode === 2 && !sab.some((f, i) => (T.mask & (1 << i)) && (!f.fits || f.fits(U.exp)))) return `None of the ticked faults shows up in this unknown's experiment (${esc(expName(U.exp))}), so every student would get a working lab. Tick at least one that fits.`;
+        return null; };
       $('cmMake').onclick = () => {
         read(); const p = problems(); if (p) { $('cmOut').innerHTML = `<p class="bad">${p}</p>`; return; }
         const code = packCode(settingsFromT(), app), link = linkFor(code);
@@ -2308,7 +2316,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
         if (U) { const by = {}; rows.forEach((r, i) => { const k = U.same ? U.same(r.unknown.u) : U.key(r.unknown.u); (by[k] = by[k] || []).push(i); });
           let g = 0; Object.values(by).filter(l => l.length > 1).forEach(l => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[g % 26] + (g >= 26 ? Math.floor(g / 26) : ''); g++; l.forEach(i => grp[i] = L); });
           if (g) dupNote = `<p class="note">${Object.keys(grp).length} students share an answer with someone else (marked <b>same A</b>, <b>same B</b>, …)${U.same ? ', though their measured numbers still differ' : ''}. Seat them apart, or change the passphrase to reshuffle the whole class.</p>`; }
-        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sab ? `<b>${esc(r.sab.def.n)}</b>: ${esc(r.sab.def.what(r.sab.p))}` : 'none (working lab)'}</td>` : ''}</tr>`).join('')}</table>`;
+        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(too short to join: needs 2 letters or digits)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sab ? `<b>${esc(r.sab.def.n)}</b>: ${esc(r.sab.def.what(r.sab.p))}` : 'none (working lab)'}</td>` : ''}</tr>`).join('')}</table>`;
         const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? 'Faults: ' + (set.sabMode === 1 ? esc(sab[set.sab].n) : sab.filter((s, i) => set.sab & (1 << i)).map(s => esc(s.n)).join(', ')) + '. ' : ''}Check the tag on the student's screen matches.</p>`;
         $('cmKeyOut').innerHTML = head + dupNote + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each fault does to the data</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}</td></tr>`).join('')}</table></details>` : ''}`;
         $('cmKeyPrint').onclick = () => printHTML(head + dupNote + table);
@@ -2328,7 +2336,15 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     if (tb) { const b = document.createElement('button'); b.id = 'btnClass'; b.textContent = 'Join class'; b.title = 'Students: join your class lab with the code your teacher gave you'; b.onclick = () => C.joined ? showTask() : joinDialog(''); tb.insertBefore(b, tb.firstChild); }
     // the app's own Teacher panel can call teacherSection() to add the class-mode entry
     CLASS.teacherSection = () => `<h3>Class mode</h3><p class="hint">Per-student unknowns, predict first, face-to-face check cards and planted lab faults. Offline; nothing is stored or sent.</p><button class="primary" id="btnClassSetup">Set up class mode…</button>`;
-    CLASS.wireTeacherSection = () => { const b = document.getElementById('btnClassSetup'); if (b) b.onclick = () => openSetup(); };
+    CLASS.wireTeacherSection = () => { const b = document.getElementById('btnClassSetup'); if (b) b.onclick = () => { const m = b.closest('.modal'); if (m && m.id !== 'clpModal') m.classList.add('hidden'); openSetup(); }; }; // close the app's own Teacher pop-up, or it is still open underneath afterwards
+    // While a student is in a class lab, the app's own Teacher controls (hide true values, lock the level, answer menus)
+    // stay locked until the class name and passphrase are typed. Otherwise one click would undo what the class code hides.
+    document.addEventListener('click', e => {
+      const t = e.target && e.target.closest && e.target.closest('#btnTeacher'); if (!t || !C.joined || C.teacherOK) return;
+      e.stopImmediatePropagation(); e.preventDefault();
+      modal(`<h2>Teacher controls</h2><p class="muted">This lab is in class mode, so the teacher controls are locked. Type the class name and passphrase used to make the class code. Students: use <b>My task</b> in the bar under the header.</p>${unlockForm('clpT', 'Unlock')}`);
+      $('clpTGo').onclick = () => { if (checkUnlock('clpT')) { close(); t.click(); } };
+    }, true);
     CLASS.active = () => !!C.joined;
     CLASS.state = () => C.joined;
     CLASS.sab = id => (C.joined && C.joined.sab && (!id || C.joined.sab.def.id === id)) ? C.joined.sab : null;
@@ -3202,6 +3218,25 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
         explore: { ngss: ['HS-PS1-1', 'HS-PS1-4'], ap: ['1.5', '2.1', '2.2'], ib: ['S1.3', 'S2.2'] },
         investigate: { ap: ['1.6', '2.2', '2.7'], ib: ['S2.2'] },
         research: { college: 'Inorganic and physical chemistry: MO diagrams, s-p mixing, Walsh diagrams, extended Hückel and Hartree-Fock' }
+      }
+    },
+    lewis: {
+      name: 'Lewis structures and resonance',
+      uses: 'Lewis-structure practice with instant feedback; formal charge and resonance; absent students; seeded practice sets.',
+      levels: {
+        explore: { ngss: ['HS-PS1-1', 'HS-PS1-2'], ap: ['2.5'], ib: ['S2.2'] },
+        honors: { ngss: ['HS-PS1-1', 'HS-PS1-2'], ap: ['2.5', '2.6'], ib: ['S2.2'] },
+        investigate: { ngss: ['HS-PS1-2'], ap: ['2.5', '2.6', '2.7'], ib: ['S2.2'] },
+        research: { college: 'Organic and physical chemistry: resonance weights (NRT-style), Hückel π theory, bond order from bond length' }
+      }
+    },
+    polarity: {
+      name: 'Polarity and dipoles',
+      uses: 'polar vs. nonpolar sorting with the vector sum in view; the bending-stream demo myth; predicted vs. measured dipoles.',
+      levels: {
+        explore: { ngss: ['HS-PS1-1', 'HS-PS1-3'], ap: ['2.1', '2.7'], ib: ['S2.2'] },
+        investigate: { ngss: ['HS-PS1-3'], ap: ['2.1', '2.7', '3.1'], ib: ['S2.2'] },
+        research: { college: 'Physical chemistry: bond-moment fits, charge equilibration (QEq) and Gasteiger charges, Langevin orientation in a field' }
       }
     },
     vsepr: {
