@@ -913,9 +913,13 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     let iMin = -1, best = 0; const W = 60;
     for (let i = 0; i < n - 1; i++) { let m = -Infinity; for (let j = i + 1; j < Math.min(n, i + W); j++) if (Ts[j] > m) m = Ts[j]; const r = m - Ts[i]; if (r > best + 1e-9) { best = r; iMin = i; } }
 
-    if (iMin < 0 || best < 0.15) { // no clear supercooling (seeded or very slow): the freezing point is where the curve goes flat
-      let bi = -1, bs = Infinity; for (let i = 0; i + 30 < n; i++) { if (Ts[0] - Ts[i] < 1) continue; const sl = Math.abs(Ts[i + 30] - Ts[i]); if (sl < bs) { bs = sl; bi = i; } }
-      if (bi < 0 || bs > 0.5) return null; iMin = bi;
+    let res = Infinity; for (let i = 1; i < n; i++) { const d = Math.abs(Ts[i] - Ts[i - 1]); if (d > 1e-6 && d < res) res = d; } // thermometer resolution
+    if (iMin < 0 || best < Math.max(0.15, 3 * (isFinite(res) ? res : 0))) { // no clear supercooling (seeded or slow): freezing starts at the kink where the cooling curve suddenly flattens
+      const w = Math.min(40, Math.floor(n / 6)); if (w < 8) return null;
+      const sl = (a, b) => { let sx = 0, sy = 0, sxx = 0, sxy = 0, k = 0; for (let i = a; i < b; i++) { sx += ts[i]; sy += Ts[i]; sxx += ts[i] * ts[i]; sxy += ts[i] * Ts[i]; k++; } return (k * sxy - sx * sy) / (k * sxx - sx * sx || 1); };
+      const sInit = sl(0, w); let bi = -1, bk = 0; for (let i = w; i + w <= n; i++) { if (Ts[0] - Ts[i] < 1) continue; const s0 = sl(i - w, i), s1 = sl(i, i + w); if (s0 >= 0 || s0 > 0.2 * sInit) continue; // skip the slow tail near the bath temperature
+      const k = (s1 - s0) / -s0; if (k > bk) { bk = k; bi = i; } }
+      if (bi < 0 || bk < 0.3) return null; iMin = bi;
     }
     let iMax = iMin; for (let i = iMin; i < Math.min(n, iMin + 400); i++) if (Ts[i] > Ts[iMax]) iMax = i;
     const Tmax = Ts[iMax];
@@ -1029,7 +1033,7 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
       setup: { tubes: [tube('lauric', null, 8, 0), tube('lauric', 'benzoic', 8, 1.0)], bath: 25, T0: 62, stir: 'stir', jacket: false, therm: 'probe', kfChoice: 'lit' } },
     { id: 'fp-unknown', ws: 'fp', grp: 'Freezing point', t: 'Identify an unknown solid by cryoscopy in cyclohexane', lv: 'investigate', tags: ['classic'], zoom: 'freeze',
       intro: 'Cyclohexane has a huge freezing-point constant (about 20 °C·kg/mol), so even a little solute gives a big drop. Dissolve the unknown, find its molar mass, and match it to the candidates.',
-      setup: { tubes: [tube('cyclohexane', null, 12, 0), tube('cyclohexane', 'unknown', 12, 0.4)], bath: -5, T0: 20, stir: 'stir', jacket: true, therm: 'probe', unknown: 'naphthalene' } },
+      setup: { tubes: [tube('cyclohexane', null, 12, 0), tube('cyclohexane', 'unknown', 12, 0.4)], bath: -5, T0: 20, stir: 'stir', jacket: true, therm: 'probe' } },
     { id: 'fp-tbutanol', ws: 'fp', grp: 'Freezing point', t: 'tert-Butanol: a safer solvent with a big Kf', lv: 'investigate', tags: ['classic'], zoom: 'freeze',
       intro: 'tert-Butanol melts at about 25 °C, so a cold-water bath freezes it. Its Kf is four times that of water, which makes the depression easy to measure.',
       setup: { tubes: [tube('tbutanol', null, 10, 0), tube('tbutanol', 'naphthalene', 10, 0.5)], bath: 12, T0: 32, stir: 'stir', jacket: true, therm: 'probe' } },
@@ -3866,31 +3870,6 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     const S = origBoil(o); const off = sab('thOffset');
     if (off) { const r0 = S.readT; S.readT = () => Math.round((r0() + off.p.d) * 100) / 100; }
     return S;
-  };
-
-  // Before the upstream fix (core/col-model.js now looks for the biggest warm-up, and for the flat part when there is none), the
-  // finder started at the first 0.002 °C rise, which probe noise tripped long before freezing. In class mode the finder is still
-  // given the readings with noise blips flattened up to the first real rise (0.03 °C or more within 4 s); when there is no such
-  // rise and no bend, the readings go to the app's own finder unchanged, so class mode never finds less than solo mode does.
-  const origAn = M.analyzeCooling;
-  M.analyzeCooling = function (ts, Ts, method) {
-    if (!inClass()) return origAn(ts, Ts, method);
-    let k = -1; for (let i = 1; i < Ts.length - 4; i++) if (Ts[i + 4] - Ts[i] > 0.03 && Ts[i + 1] > Ts[i]) { k = i; break; }
-    if (k < 0) { // no visible dip (a slow thermometer can hide it): take the bend where the cooling suddenly slows down
-      const W = 20, sl = i => (Ts[i + W] - Ts[i]) / W;
-      for (let i = 2 * W; i < Ts.length - W - 1; i++) { const before = sl(i - 2 * W); if (before < -0.004 && sl(i) > 0.25 * before) { k = i; break; } }
-      if (k < 0) return origAn(ts, Ts, method); // seeded or very sluggish runs: let the app's flat-part search handle it
-    }
-    const T2 = Ts.slice(); for (let i = 1; i <= k; i++) T2[i] = Math.min(T2[i - 1], Ts[i]);
-    // The app's finder now starts at the biggest warm-up (0.15 °C or more within a minute). With no warm-up that big (a solution that
-    // starts to freeze with little or no supercooling, which the class set-up's colder bath gives often), it looks for the flattest
-    // stretch, and a solution's freezing curve keeps sloping down, so it lands near the end of the run, kelvins too low. In that case
-    // only, start the finder at k: the one reading at k is pushed far down in the copy it gets, so the biggest warm-up starts there.
-    // Students' readings, the plot and the 'highest point' value are untouched (they use Ts and the real readings after k).
-    let best = 0; const n = T2.length;
-    for (let i = 0; i < n - 1; i++) { let m = -Infinity; for (let j = i + 1; j < Math.min(n, i + 60); j++) if (T2[j] > m) m = T2[j]; if (m - T2[i] > best) best = m - T2[i]; }
-    if (best >= 0.15) return origAn(ts, T2, method);
-    const T3 = T2.slice(); T3[k] -= 100; return origAn(ts, T3, method);
   };
 
   // ---------------------------------------------------------------- small wrapping helper and the plot hook

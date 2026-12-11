@@ -2606,7 +2606,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
     const sim = S.sim; if (!sim) return;
     const ml = sim.totalDistilledML(), tot0 = S.liquids.reduce((s, l) => s + l[1], 0);
     const vml = sim.Dm > 0 ? sim.Dm * 60 * sim.mix.ids.reduce((s, k, i) => s + (sim.xD ? sim.xD[i] : 0) * D.molarVolume(k, 298.15), 0) * (S.wrong.water ? 0.2 : 1) : 0;
-    const Rnat = sim.Dm > 0 ? sim.L / sim.Dm : null;
+    const Rnat = sim.spec.refluxRatio != null ? Math.min(sim.spec.refluxRatio, 1e3) : (sim.Dm > 0 ? sim.L / sim.Dm : null); // the head setting when one is set; L also carries liquid running down the column wall
     const cards = [
       ['Pot', fmt(toC(sim.pot.T), 1), '°C', sim.phase === 'boiling' ? 'boiling' : sim.phase === 'heating' ? 'heating up' : sim.phase],
       ['Head', fmt(toC(shownHeadT()), 1), '°C', sim.Vtop > 0 ? 'vapor at the bulb' : 'no vapor yet'],
@@ -3017,6 +3017,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
     if (b.split) html += `<div class="note warn">The liquids form two layers. Each layer acts almost like the pure liquid, so the vapor pressures simply add: ${ids.map((k, i) => `${esc(shortName(k))} ${fmt(ps[i] / 1000, 1)} kPa`).join(' + ')}. The mixture boils as soon as the sum reaches ${fmt(S.P / 1000, 1)} kPa, below the boiling point of either liquid. This is how steam distillation works.</div>`;
     else if (gmax > 1.3) html += `<div class="note">γ greater than 1 means a molecule is less comfortable among its neighbours than in its own pure liquid, so it escapes more easily than Raoult's law predicts (positive deviation). ${ids.length === 2 ? 'Strong positive deviation is what makes a minimum-boiling azeotrope.' : ''}</div>`;
     else if (gmin < 0.85) html += `<div class="note">γ less than 1 means the two kinds of molecule attract each other more than they attract their own kind, so fewer escape (negative deviation). Strong negative deviation makes a maximum-boiling azeotrope.</div>`;
+    else if (gmax > 1.05 || gmin < 0.95) html += `<div class="note">γ between about 0.85 and 1.3 (here ${fmt(gmin, 2)} to ${fmt(gmax, 2)}): a mild ${gmax > 1.05 ? 'positive' : 'negative'} deviation from Raoult's law. The mixture is not quite ideal; whether that is enough for an azeotrope depends on how close the two boiling points are.</div>`;
     else html += '<div class="note">γ close to 1: the molecules attract each other about equally, so the mixture follows Raoult\'s law (an ideal solution).</div>';
     if (ids.length === 2 && !b.split) { const a = (b.y[0] / xs[0]) / (b.y[1] / xs[1]); html += `<div class="kv"><span>Relative volatility α = (y₁/x₁)/(y₂/x₂)</span><b>${fmt(a, 2)}</b></div><p class="hint">α is how much one distillation step enriches the vapor. Above about 2, simple distillation works; close to 1, you need many plates; α = 1 is an azeotrope.</p>`; }
     if (S.mode === 'research') {

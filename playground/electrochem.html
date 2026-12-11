@@ -507,7 +507,7 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     const hash = location.hash.match(/s=([^&]+)/);
     const saved = store.get('mode');
     if (hash && opt.setSetup) {
-      try { const o = UI.decode(decodeURIComponent(hash[1])); Object.assign(ctx.teacher, o.T || {}); ctx.mode = o.m || 'explore'; setTimeout(() => { opt.setSetup(o.s); setMode(ctx.mode, true); }, 0); }
+      try { const o = UI.decode(decodeURIComponent(hash[1])); Object.assign(ctx.teacher, o.T || {}); ctx.mode = o.m || 'explore'; setTimeout(() => { setMode(ctx.mode, true, true); opt.setSetup(o.s); setMode(ctx.mode, true); }, 0); }
       catch (e) { setMode(saved || 'explore', true, true); }
     } else setMode(saved || 'explore', true, true);
     return ctx;
@@ -535,10 +535,10 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     UI.$('tLock').onchange = (e) => { T.lockMode = e.target.checked; };
     const h = UI.$('tHide'); if (h) h.onchange = (e) => { T.hideNames = e.target.checked; opt.onTeacher && opt.onTeacher(); };
     UI.$('tNoise').oninput = (e) => { T.noise = +e.target.value; UI.$('tNoiseV').textContent = T.noise ? T.noise + '×' : 'off'; opt.onTeacher && opt.onTeacher(); };
-    UI.$('tSid').onchange = (e) => { ctx.dataSet = +e.target.value || 1; opt.onTeacher && opt.onTeacher(); };
+    UI.$('tSid').onchange = (e) => { ctx.dataSet = +e.target.value || 1; ctx.dataSetChosen = true; opt.onTeacher && opt.onTeacher(); };
     opt.teacherWire && opt.teacherWire();
     UI.$('tCopy').onclick = () => { const ta = UI.$('tCode'); ta.value = code(); ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (e) { document.execCommand('copy'); } UI.$('tMsg').textContent = 'Copied.'; };
-    UI.$('tLoad').onclick = () => { try { const o = UI.decode(UI.$('tCode').value.trim()); Object.assign(T, o.T || {}); opt.setSetup && opt.setSetup(o.s); ctx.setMode(o.m || ctx.mode, true); UI.$('tMsg').textContent = 'Loaded.'; } catch (e) { UI.$('tMsg').textContent = 'That code did not load.'; } };
+    UI.$('tLoad').onclick = () => { try { const o = UI.decode(UI.$('tCode').value.trim()); Object.assign(T, o.T || {}); ctx.setMode(o.m || ctx.mode, true, true); opt.setSetup && opt.setSetup(o.s); ctx.setMode(o.m || ctx.mode, true); /* mode first, so a higher-level setup is not refused by the old mode */ UI.$('tMsg').textContent = 'Loaded.'; } catch (e) { UI.$('tMsg').textContent = 'That code did not load.'; } };
   };
 
   UI.accuracy = function (app, intro) {
@@ -576,6 +576,9 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     let xmin = o.xmin != null ? o.xmin : Math.min(...all.map(p => p[0]), 0), xmax = o.xmax != null ? o.xmax : Math.max(...all.map(p => p[0]), 1);
     let ymin = o.ymin != null ? o.ymin : Math.min(...all.map(p => p[1])), ymax = o.ymax != null ? o.ymax : Math.max(...all.map(p => p[1]));
     if (!all.length) { ymin = 0; ymax = 1; }
+    const tiny = (lo, hi) => !(hi - lo > 1e-9 * Math.max(Math.abs(lo), Math.abs(hi), 1e-6)); // flat data (e.g. 0 V with rounding noise) would give a tick step below float precision
+    if (o.ymin == null && o.ymax == null && tiny(ymin, ymax)) { const m = (ymin + ymax) / 2, h = Math.abs(m) * 0.1 || 0.5; ymin = m - h; ymax = m + h; }
+    if (o.xmin == null && o.xmax == null && tiny(xmin, xmax)) { const m = (xmin + xmax) / 2, h = Math.abs(m) * 0.1 || 0.5; xmin = m - h; xmax = m + h; }
     if (o.ymin == null && o.ymax == null) { const sp = (ymax - ymin) || Math.abs(ymax) || 1; ymin -= sp * 0.05; ymax += sp * 0.08; }
     else if (o.ymax == null) { const sp = (ymax - ymin) || Math.abs(ymax) || 1; ymax += sp * 0.08; }
     if (xmax === xmin) xmax = xmin + 1; if (ymax === ymin) ymax = ymin + 1;
@@ -583,9 +586,9 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     c.strokeStyle = '#e5e1d8'; c.fillStyle = '#666'; c.font = '11px Segoe UI, sans-serif'; c.lineWidth = 1;
     const xs = niceStep(xmax - xmin, 6), ys = niceStep(ymax - ymin, 5);
     c.textAlign = 'center';
-    for (let x = Math.ceil(xmin / xs) * xs; x <= xmax + 1e-9; x += xs) { c.beginPath(); c.moveTo(X(x), pad.t); c.lineTo(X(x), H - pad.b); c.stroke(); c.fillText(+x.toPrecision(6) + '', X(x), H - pad.b + 14); }
+    for (let x = Math.ceil(xmin / xs) * xs, k = 0; x <= xmax + 1e-9 && k < 60; x += xs, k++) { c.beginPath(); c.moveTo(X(x), pad.t); c.lineTo(X(x), H - pad.b); c.stroke(); c.fillText(+x.toPrecision(6) + '', X(x), H - pad.b + 14); }
     c.textAlign = 'right';
-    for (let y = Math.ceil(ymin / ys) * ys; y <= ymax + 1e-9; y += ys) { c.beginPath(); c.moveTo(pad.l, Y(y)); c.lineTo(W - pad.r, Y(y)); c.stroke(); c.fillText(UI.sig(+y.toPrecision(6), 4), pad.l - 5, Y(y) + 4); }
+    for (let y = Math.ceil(ymin / ys) * ys, k = 0; y <= ymax + 1e-9 && k < 60; y += ys, k++) { c.beginPath(); c.moveTo(pad.l, Y(y)); c.lineTo(W - pad.r, Y(y)); c.stroke(); c.fillText(UI.sig(+y.toPrecision(6), 4), pad.l - 5, Y(y) + 4); }
     c.strokeStyle = '#999'; c.strokeRect(pad.l, pad.t, W - pad.l - pad.r, H - pad.t - pad.b);
     c.fillStyle = '#333'; c.textAlign = 'center'; c.font = '12px Segoe UI, sans-serif';
     if (o.xlabel) c.fillText(o.xlabel, (pad.l + W - pad.r) / 2, H - 6);
@@ -2574,7 +2577,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   const MYST = ['ni', 'fe', 'sn', 'pb', 'cd', 'co', 'zn', 'mg', 'mn'];
   // With no teacher data set, the mystery metal is drawn once per page load and kept (before, every student always got nickel).
   const MYST_SESSION = Math.floor(Math.random() * MYST.length);
-  const mystCouple = () => MYST[ctx.dataSet ? (ctx.dataSet * 7) % MYST.length : MYST_SESSION];
+  const mystCouple = () => MYST[ctx.dataSetChosen ? (ctx.dataSet * 7) % MYST.length : MYST_SESSION]; // a teacher-chosen data set decides; otherwise one random metal per page load
   function coupleLabel(couple, side) { if (mystery() && side === 'L') return 'Metal X / Xⁿ⁺'; return D.COUPLES[couple].label; }
 
   // ---------------- simulation setup ----------------
@@ -3290,7 +3293,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   wire();
   ctx = UI.init({
     app: 'electrochem',
-    teacherExtra: () => '<h3>Mystery metal</h3><p class="hint">In "Identify the mystery metal" metal X is <b>' + esc(D.METALS[metalOf(mystCouple())].name) + '</b>' + (ctx.dataSet ? ' for this data set. Each data set number picks a different metal.' : ' on this computer. With no data set chosen, each page load draws its own metal and keeps it; set a data set number to give everyone the same one.') + '</p>',
+    teacherExtra: () => '<h3>Mystery metal</h3><p class="hint">In "Identify the mystery metal" metal X is <b>' + esc(D.METALS[metalOf(mystCouple())].name) + '</b>' + (ctx.dataSetChosen ? ' for this data set. Each data set number picks a different metal.' : ' on this computer. With no data set chosen, each page load draws its own metal and keeps it; set a data set number to give everyone the same one.') + '</p>',
     accuracyIntro: 'Every check below compares a number the model calculates with a published measurement or handbook value. Misses are shown, not hidden.',
     howItWorks: HOW(),
     onMode: () => { buildAll(); },

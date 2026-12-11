@@ -506,7 +506,7 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     const hash = location.hash.match(/s=([^&]+)/);
     const saved = store.get('mode');
     if (hash && opt.setSetup) {
-      try { const o = UI.decode(decodeURIComponent(hash[1])); Object.assign(ctx.teacher, o.T || {}); ctx.mode = o.m || 'explore'; setTimeout(() => { opt.setSetup(o.s); setMode(ctx.mode, true); }, 0); }
+      try { const o = UI.decode(decodeURIComponent(hash[1])); Object.assign(ctx.teacher, o.T || {}); ctx.mode = o.m || 'explore'; setTimeout(() => { setMode(ctx.mode, true, true); opt.setSetup(o.s); setMode(ctx.mode, true); }, 0); }
       catch (e) { setMode(saved || 'explore', true, true); }
     } else setMode(saved || 'explore', true, true);
     return ctx;
@@ -534,10 +534,10 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     UI.$('tLock').onchange = (e) => { T.lockMode = e.target.checked; };
     const h = UI.$('tHide'); if (h) h.onchange = (e) => { T.hideNames = e.target.checked; opt.onTeacher && opt.onTeacher(); };
     UI.$('tNoise').oninput = (e) => { T.noise = +e.target.value; UI.$('tNoiseV').textContent = T.noise ? T.noise + '×' : 'off'; opt.onTeacher && opt.onTeacher(); };
-    UI.$('tSid').onchange = (e) => { ctx.dataSet = +e.target.value || 1; opt.onTeacher && opt.onTeacher(); };
+    UI.$('tSid').onchange = (e) => { ctx.dataSet = +e.target.value || 1; ctx.dataSetChosen = true; opt.onTeacher && opt.onTeacher(); };
     opt.teacherWire && opt.teacherWire();
     UI.$('tCopy').onclick = () => { const ta = UI.$('tCode'); ta.value = code(); ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (e) { document.execCommand('copy'); } UI.$('tMsg').textContent = 'Copied.'; };
-    UI.$('tLoad').onclick = () => { try { const o = UI.decode(UI.$('tCode').value.trim()); Object.assign(T, o.T || {}); opt.setSetup && opt.setSetup(o.s); ctx.setMode(o.m || ctx.mode, true); UI.$('tMsg').textContent = 'Loaded.'; } catch (e) { UI.$('tMsg').textContent = 'That code did not load.'; } };
+    UI.$('tLoad').onclick = () => { try { const o = UI.decode(UI.$('tCode').value.trim()); Object.assign(T, o.T || {}); ctx.setMode(o.m || ctx.mode, true, true); opt.setSetup && opt.setSetup(o.s); ctx.setMode(o.m || ctx.mode, true); /* mode first, so a higher-level setup is not refused by the old mode */ UI.$('tMsg').textContent = 'Loaded.'; } catch (e) { UI.$('tMsg').textContent = 'That code did not load.'; } };
   };
 
   UI.accuracy = function (app, intro) {
@@ -575,6 +575,9 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     let xmin = o.xmin != null ? o.xmin : Math.min(...all.map(p => p[0]), 0), xmax = o.xmax != null ? o.xmax : Math.max(...all.map(p => p[0]), 1);
     let ymin = o.ymin != null ? o.ymin : Math.min(...all.map(p => p[1])), ymax = o.ymax != null ? o.ymax : Math.max(...all.map(p => p[1]));
     if (!all.length) { ymin = 0; ymax = 1; }
+    const tiny = (lo, hi) => !(hi - lo > 1e-9 * Math.max(Math.abs(lo), Math.abs(hi), 1e-6)); // flat data (e.g. 0 V with rounding noise) would give a tick step below float precision
+    if (o.ymin == null && o.ymax == null && tiny(ymin, ymax)) { const m = (ymin + ymax) / 2, h = Math.abs(m) * 0.1 || 0.5; ymin = m - h; ymax = m + h; }
+    if (o.xmin == null && o.xmax == null && tiny(xmin, xmax)) { const m = (xmin + xmax) / 2, h = Math.abs(m) * 0.1 || 0.5; xmin = m - h; xmax = m + h; }
     if (o.ymin == null && o.ymax == null) { const sp = (ymax - ymin) || Math.abs(ymax) || 1; ymin -= sp * 0.05; ymax += sp * 0.08; }
     else if (o.ymax == null) { const sp = (ymax - ymin) || Math.abs(ymax) || 1; ymax += sp * 0.08; }
     if (xmax === xmin) xmax = xmin + 1; if (ymax === ymin) ymax = ymin + 1;
@@ -582,9 +585,9 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     c.strokeStyle = '#e5e1d8'; c.fillStyle = '#666'; c.font = '11px Segoe UI, sans-serif'; c.lineWidth = 1;
     const xs = niceStep(xmax - xmin, 6), ys = niceStep(ymax - ymin, 5);
     c.textAlign = 'center';
-    for (let x = Math.ceil(xmin / xs) * xs; x <= xmax + 1e-9; x += xs) { c.beginPath(); c.moveTo(X(x), pad.t); c.lineTo(X(x), H - pad.b); c.stroke(); c.fillText(+x.toPrecision(6) + '', X(x), H - pad.b + 14); }
+    for (let x = Math.ceil(xmin / xs) * xs, k = 0; x <= xmax + 1e-9 && k < 60; x += xs, k++) { c.beginPath(); c.moveTo(X(x), pad.t); c.lineTo(X(x), H - pad.b); c.stroke(); c.fillText(+x.toPrecision(6) + '', X(x), H - pad.b + 14); }
     c.textAlign = 'right';
-    for (let y = Math.ceil(ymin / ys) * ys; y <= ymax + 1e-9; y += ys) { c.beginPath(); c.moveTo(pad.l, Y(y)); c.lineTo(W - pad.r, Y(y)); c.stroke(); c.fillText(UI.sig(+y.toPrecision(6), 4), pad.l - 5, Y(y) + 4); }
+    for (let y = Math.ceil(ymin / ys) * ys, k = 0; y <= ymax + 1e-9 && k < 60; y += ys, k++) { c.beginPath(); c.moveTo(pad.l, Y(y)); c.lineTo(W - pad.r, Y(y)); c.stroke(); c.fillText(UI.sig(+y.toPrecision(6), 4), pad.l - 5, Y(y) + 4); }
     c.strokeStyle = '#999'; c.strokeRect(pad.l, pad.t, W - pad.l - pad.r, H - pad.t - pad.b);
     c.fillStyle = '#333'; c.textAlign = 'center'; c.font = '12px Segoe UI, sans-serif';
     if (o.xlabel) c.fillText(o.xlabel, (pad.l + W - pad.r) / 2, H - 6);
@@ -2524,7 +2527,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     h += `<p class="hint">Initial rate in ${r.torr ? 'torr' : (r.bac ? 'g/dL' : 'M')} per second: 20 readings over the first 10% of each run, slope at t = 0 from a quadratic fit.</p>`;
     const pairs = g.filter(x => x.ir && x.ir.rate > 0 && xval(x) > 0).map(x => [xval(x), x.ir.rate]);
     const pw = F.power(pairs);
-    h += `<div class="card"><h4>log(initial rate) vs log(${esc(ctl.label.replace(/ \(.*\)/, ''))})</h4><canvas id="rp1"></canvas><div class="cap">${pw && !secret() ? `Slope = order = <b>${pw.m.toFixed(2)}</b>${lvl() >= 2 ? ' ± ' + pw.sm.toFixed(2) + ` (R² ${pw.r2.toFixed(4)})` : ''}. ${orderWords(pw.m)}` : ''}</div></div>`;
+    h += `<div class="card"><h4>log(initial rate) vs log(${esc(ctl.label.replace(/ \(.*\)/, ''))})</h4><canvas id="rp1"></canvas><div class="cap">${pw && !secret() ? `Slope = ${ctl.param ? '' : 'order = '}<b>${pw.m.toFixed(2)}</b>${lvl() >= 2 ? ' ± ' + pw.sm.toFixed(2) + ` (R² ${pw.r2.toFixed(4)})` : ''}. ${ctl.param ? `${esc(ctl.label.replace(/ \(.*\)/, ''))} is not a reactant, so this slope is not a reaction order: it shows how strongly the rate depends on it.` : orderWords(pw.m, pw.sm)}` : ''}</div></div>`;
     if (r.excess && r.excess.includes(key)) {
       const kp = g.filter(x => x.kobs).map(x => [xval(x), x.kobs.k]); const lf = F.linear(kp); const pk = F.power(kp);
       h += `<div class="card"><h4>k<sub>obs</sub> vs [${r.species[key].label}]</h4><canvas id="rp2"></canvas><div class="cap">${lf && !secret() ? `Straight line through ~0, so k<sub>obs</sub> = k[${r.species[key].label}]. Slope = <b>k = ${sig(lf.m, 3)} M⁻¹ s⁻¹</b>${lvl() >= 2 ? ' ± ' + sig(lf.sm, 2) + `; intercept ${sig(lf.b, 2)} s⁻¹; log-log order ${pk.m.toFixed(3)}` : ''}.` : ''}</div></div>`;
@@ -2541,7 +2544,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     if (S._kp && $('rp2')) { const { kp, lf } = S._kp; const xm = Math.max(...kp.map(p => p[0])); P.draw($('rp2'), { height: 150, series: [{ points: kp, color: '#c2571a', kind: 'dots', r: 3.5 }, { points: [[0, lf.b], [xm, lf.m * xm + lf.b]], color: '#333', dash: [5, 4], width: 1.3 }], xTitle: `[${r.species[key].label}] (M)`, yTitle: 'k_obs (s⁻¹)', xZero: true, yZero: true }); }
     if (S._salt && $('rp3')) { const { sp, sf } = S._salt; const pts = sp.map(p => [Math.sqrt(p[0]) / (1 + Math.sqrt(p[0])), Math.log10(p[1])]); const xm = Math.max(...pts.map(p => p[0])); P.draw($('rp3'), { height: 150, series: [{ points: pts, color: '#6d4fc2', kind: 'dots', r: 3.5 }, { points: [[0, sf.fit.b], [xm, sf.fit.m * xm + sf.fit.b]], color: '#333', dash: [5, 4], width: 1.3 }], xTitle: '√I/(1+√I)', yTitle: 'log k', xZero: true, noFactor: true }); }
   }
-  function orderWords(m) { const r = Math.round(m * 2) / 2; const w = { '-1': 'Negative first order: more of it slows the reaction (an inhibitor).', '-0.5': 'Order −½: it blocks sites or traps an intermediate.', '0': 'Zero order: changing it does nothing to the rate.', '0.5': 'Half order: a sign of dissociation (or a radical chain).', '1': 'First order: double it and the rate doubles.', '1.5': 'Order 3/2: typical of a radical chain mechanism.', '2': 'Second order: double it and the rate goes up 4×.', '3': 'Third order.' }; return w[String(r)] || ''; }
+  function orderWords(m, sm) { const r = Math.round(m * 2) / 2; if (Math.abs(m - r) > Math.max(0.12, 2 * (sm || 0))) return 'Not a whole or half number: the rate does not follow a simple power of this concentration here (it may change the ionic strength, or the mechanism may be shifting).'; const w = { '-1': 'Negative first order: more of it slows the reaction (an inhibitor).', '-0.5': 'Order −½: it blocks sites or traps an intermediate.', '0': 'Zero order: changing it does nothing to the rate.', '0.5': 'Half order: a sign of dissociation (or a radical chain).', '1': 'First order: double it and the rate doubles.', '1.5': 'Order 3/2: typical of a radical chain mechanism.', '2': 'Second order: double it and the rate goes up 4×.', '3': 'Third order.' }; return w[String(r)] || ''; }
   function wireSeries() {
     const sv = $('svar'); if (sv) sv.onchange = (e) => { S.seriesVar = e.target.value; renderRate(); };
     const go = $('sgo'); if (go) go.onclick = classGate(() => runSeries(S.seriesVar, +$('sfrom').value, +$('sto').value, Math.max(2, Math.min(8, +$('sn').value || 4))));

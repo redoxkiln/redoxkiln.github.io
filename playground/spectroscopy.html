@@ -418,7 +418,7 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     const hash = location.hash.match(/s=([^&]+)/);
     const saved = store.get('mode');
     if (hash && opt.setSetup) {
-      try { const o = UI.decode(decodeURIComponent(hash[1])); Object.assign(ctx.teacher, o.T || {}); ctx.mode = o.m || 'explore'; setTimeout(() => { opt.setSetup(o.s); setMode(ctx.mode, true); }, 0); }
+      try { const o = UI.decode(decodeURIComponent(hash[1])); Object.assign(ctx.teacher, o.T || {}); ctx.mode = o.m || 'explore'; setTimeout(() => { setMode(ctx.mode, true, true); opt.setSetup(o.s); setMode(ctx.mode, true); }, 0); }
       catch (e) { setMode(saved || 'explore', true, true); }
     } else setMode(saved || 'explore', true, true);
     return ctx;
@@ -446,10 +446,10 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     UI.$('tLock').onchange = (e) => { T.lockMode = e.target.checked; };
     const h = UI.$('tHide'); if (h) h.onchange = (e) => { T.hideNames = e.target.checked; opt.onTeacher && opt.onTeacher(); };
     UI.$('tNoise').oninput = (e) => { T.noise = +e.target.value; UI.$('tNoiseV').textContent = T.noise ? T.noise + '×' : 'off'; opt.onTeacher && opt.onTeacher(); };
-    UI.$('tSid').onchange = (e) => { ctx.dataSet = +e.target.value || 1; opt.onTeacher && opt.onTeacher(); };
+    UI.$('tSid').onchange = (e) => { ctx.dataSet = +e.target.value || 1; ctx.dataSetChosen = true; opt.onTeacher && opt.onTeacher(); };
     opt.teacherWire && opt.teacherWire();
     UI.$('tCopy').onclick = () => { const ta = UI.$('tCode'); ta.value = code(); ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (e) { document.execCommand('copy'); } UI.$('tMsg').textContent = 'Copied.'; };
-    UI.$('tLoad').onclick = () => { try { const o = UI.decode(UI.$('tCode').value.trim()); Object.assign(T, o.T || {}); opt.setSetup && opt.setSetup(o.s); ctx.setMode(o.m || ctx.mode, true); UI.$('tMsg').textContent = 'Loaded.'; } catch (e) { UI.$('tMsg').textContent = 'That code did not load.'; } };
+    UI.$('tLoad').onclick = () => { try { const o = UI.decode(UI.$('tCode').value.trim()); Object.assign(T, o.T || {}); ctx.setMode(o.m || ctx.mode, true, true); opt.setSetup && opt.setSetup(o.s); ctx.setMode(o.m || ctx.mode, true); /* mode first, so a higher-level setup is not refused by the old mode */ UI.$('tMsg').textContent = 'Loaded.'; } catch (e) { UI.$('tMsg').textContent = 'That code did not load.'; } };
   };
 
   UI.accuracy = function (app, intro) {
@@ -487,6 +487,9 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     let xmin = o.xmin != null ? o.xmin : Math.min(...all.map(p => p[0]), 0), xmax = o.xmax != null ? o.xmax : Math.max(...all.map(p => p[0]), 1);
     let ymin = o.ymin != null ? o.ymin : Math.min(...all.map(p => p[1])), ymax = o.ymax != null ? o.ymax : Math.max(...all.map(p => p[1]));
     if (!all.length) { ymin = 0; ymax = 1; }
+    const tiny = (lo, hi) => !(hi - lo > 1e-9 * Math.max(Math.abs(lo), Math.abs(hi), 1e-6)); // flat data (e.g. 0 V with rounding noise) would give a tick step below float precision
+    if (o.ymin == null && o.ymax == null && tiny(ymin, ymax)) { const m = (ymin + ymax) / 2, h = Math.abs(m) * 0.1 || 0.5; ymin = m - h; ymax = m + h; }
+    if (o.xmin == null && o.xmax == null && tiny(xmin, xmax)) { const m = (xmin + xmax) / 2, h = Math.abs(m) * 0.1 || 0.5; xmin = m - h; xmax = m + h; }
     if (o.ymin == null && o.ymax == null) { const sp = (ymax - ymin) || Math.abs(ymax) || 1; ymin -= sp * 0.05; ymax += sp * 0.08; }
     else if (o.ymax == null) { const sp = (ymax - ymin) || Math.abs(ymax) || 1; ymax += sp * 0.08; }
     if (xmax === xmin) xmax = xmin + 1; if (ymax === ymin) ymax = ymin + 1;
@@ -494,9 +497,9 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     c.strokeStyle = '#e5e1d8'; c.fillStyle = '#666'; c.font = '11px Segoe UI, sans-serif'; c.lineWidth = 1;
     const xs = niceStep(xmax - xmin, 6), ys = niceStep(ymax - ymin, 5);
     c.textAlign = 'center';
-    for (let x = Math.ceil(xmin / xs) * xs; x <= xmax + 1e-9; x += xs) { c.beginPath(); c.moveTo(X(x), pad.t); c.lineTo(X(x), H - pad.b); c.stroke(); c.fillText(+x.toPrecision(6) + '', X(x), H - pad.b + 14); }
+    for (let x = Math.ceil(xmin / xs) * xs, k = 0; x <= xmax + 1e-9 && k < 60; x += xs, k++) { c.beginPath(); c.moveTo(X(x), pad.t); c.lineTo(X(x), H - pad.b); c.stroke(); c.fillText(+x.toPrecision(6) + '', X(x), H - pad.b + 14); }
     c.textAlign = 'right';
-    for (let y = Math.ceil(ymin / ys) * ys; y <= ymax + 1e-9; y += ys) { c.beginPath(); c.moveTo(pad.l, Y(y)); c.lineTo(W - pad.r, Y(y)); c.stroke(); c.fillText(UI.sig(+y.toPrecision(6), 4), pad.l - 5, Y(y) + 4); }
+    for (let y = Math.ceil(ymin / ys) * ys, k = 0; y <= ymax + 1e-9 && k < 60; y += ys, k++) { c.beginPath(); c.moveTo(pad.l, Y(y)); c.lineTo(W - pad.r, Y(y)); c.stroke(); c.fillText(UI.sig(+y.toPrecision(6), 4), pad.l - 5, Y(y) + 4); }
     c.strokeStyle = '#999'; c.strokeRect(pad.l, pad.t, W - pad.l - pad.r, H - pad.t - pad.b);
     c.fillStyle = '#333'; c.textAlign = 'center'; c.font = '12px Segoe UI, sans-serif';
     if (o.xlabel) c.fillText(o.xlabel, (pad.l + W - pad.r) / 2, H - 6);
@@ -3327,7 +3330,7 @@ window.SP_EXPERIMENTS = [
           if (cs && cs.id !== 'mb') { const sp = S.SPECIES[cs.id]; h += `<p class="hint">ε from the slope: ${sig(fit.m / (u.path * sp.scale), 4)} M⁻¹cm⁻¹ (model ε at ${u.lam} nm: ${sig(S.epsAt(sp, u.lam, u.slit), 4)}).</p>`; }
           if (u.unkA && dyeSecret()) h += `<div class="result">Your unknown: A = <b>${fmt(u.unkA.A, 3)}</b> at ${u.unkA.lam} nm (${fmt(u.unkA.path, 1)} cm). Use your line to work out its concentration.</div>`;
           else if (u.unkA) { const x0 = (u.unkA.A - fit.b) / fit.m; const sx = fit.n > 2 ? fit.sy / Math.abs(fit.m) * Math.sqrt(1 + 1 / fit.n + Math.pow(u.unkA.A - fit.ybar, 2) / (fit.m * fit.m * fit.sxx)) : NaN; h += `<div class="result">Unknown: A = ${fmt(u.unkA.A, 3)} → c = <b>${sig(x0, 4)}${isFinite(sx) ? ' ± ' + sig(sx, 2) : ''} ${cs ? cs.unit : ''}</b>${ctx.teacher.hideNames || inClass() ? '' : ` <span class="hint">(true value ${u.unknown.c} ${cs ? cs.unit : ''})</span>`}</div>`; }
-          if (fit.n >= 4) { const res = pts.map(p => p.A - (fit.m * p.x + fit.b)); const curved = res[0] < 0 && res[res.length - 1] < 0 && Math.max(...res) > 0; if (curved || fit.r2 < 0.995) h += `<div class="note">The points curve away from the line. Look for stray light, a wide slit, or a chemical change (like dimers) at high concentration.</div>`; }
+          if (fit.n >= 4) { const res = pts.map(p => p.A - (fit.m * p.x + fit.b)); const curved = res[0] < 0 && res[res.length - 1] < 0 && Math.max(...res) > 0; const big = Math.max(...res.map(Math.abs)) > 0.002 * Math.max(...pts.map(p => Math.abs(p.A)), 1e-9); if ((curved && big) || fit.r2 < 0.995) h += `<div class="note">The points curve away from the line. Look for stray light, a wide slit, or a chemical change (like dimers) at high concentration.</div>`; }
         }
         if (u.unknown) h += `<p class="hint">Unknown sample: ${esc(S.SPECIES[u.unknown.id].name)} at an unknown concentration.</p>`;
         return h + clsFinishBtn(pts);
@@ -3377,8 +3380,8 @@ window.SP_EXPERIMENTS = [
     if (st.tech === 'atomic') {
       if (!S.ATOMS_H[st.atomic.src]) return '<p class="hint">Switch to hydrogen or deuterium to fit the Rydberg constant.</p>';
       const L = R.lines.filter(l => l.n1 === 2).sort((a, b) => a.n2 - b.n2);
-      const pts = L.map(l => [1 / (l.n2 * l.n2), 1e7 / l.vac]); const fit = UI.linfit(pts);
-      return `<h3>Balmer series: 1/λ vs 1/n²</h3><canvas id="calChart"></canvas><div class="kv"><span>Slope</span><b>${fmt(-fit.m, 2)} cm⁻¹ (= −R)</b><span>Intercept</span><b>${fmt(fit.b, 2)} cm⁻¹ (= R/4)</b><span>R from fit</span><b>${fmt(-fit.m, 2)} cm⁻¹</b><span>R∞</span><b>109737.32 cm⁻¹</b></div><p class="hint">R<sub>H</sub> = 109677.6 and R<sub>D</sub> = 109707.4 cm⁻¹: the heavier nucleus moves less, so the reduced mass is closer to mₑ.</p><table class="terms"><tr><th>n₂</th><th class="num">λ air (nm)</th><th class="num">λ vacuum (nm)</th></tr>${L.map(l => `<tr><td>${l.n2}</td><td class="num">${fmt(l.nm, 3)}</td><td class="num">${fmt(l.vac, 3)}</td></tr>`).join('')}</table>`;
+      const pts = L.map(l => [1 / (l.n2 * l.n2), 1e7 / l.vac]); if (pts.length < 2) return '<h3>Balmer series: 1/λ vs 1/n²</h3><p class="hint">Only one Balmer line (n = 3 → 2) is visible. Raise the highest level n to at least 4 to get a slope.</p>'; const fit = UI.linfit(pts);
+      return `<h3>Balmer series: 1/λ vs 1/n²</h3><canvas id="calChart"></canvas><div class="kv"><span>Slope</span><b>${fmt(fit.m, 2)} cm⁻¹ (= −R)</b><span>Intercept</span><b>${fmt(fit.b, 2)} cm⁻¹ (= R/4)</b><span>R from fit</span><b>${fmt(-fit.m, 2)} cm⁻¹</b><span>R∞</span><b>109737.32 cm⁻¹</b></div><p class="hint">R<sub>H</sub> = 109677.6 and R<sub>D</sub> = 109707.4 cm⁻¹: the heavier nucleus moves less, so the reduced mass is closer to mₑ.</p><table class="terms"><tr><th>n₂</th><th class="num">λ air (nm)</th><th class="num">λ vacuum (nm)</th></tr>${L.map(l => `<tr><td>${l.n2}</td><td class="num">${fmt(l.nm, 3)}</td><td class="num">${fmt(l.vac, 3)}</td></tr>`).join('')}</table>`;
     }
     if (st.tech === 'ir') {
       if (st.ir.gas && R.fit) { const f = R.fit; return `<h3>Fit of the ${esc(S.IR.DIATOMIC[st.ir.gas].lab)} lines</h3><p class="hint">ν(m) = ν₀ + (B₁ + B₀)m + (B₁ − B₀)m² − 4Dm³, with m = J+1 (R branch) and m = −J (P branch). Line positions are picked off the spectrum, which is sampled every ${fmt(st.ir.res / 2, 2)} cm⁻¹, so better resolution gives a better fit.</p><canvas id="calChart"></canvas><div class="kv"><span>Band origin ν₀</span><b>${fmt(f.nu0, 2)} cm⁻¹</b><span>B₀</span><b>${fmt(f.B0, 4)} cm⁻¹</b><span>B₁</span><b>${fmt(f.B1, 4)} cm⁻¹</b><span>αₑ</span><b>${fmt(f.ae, 4)} cm⁻¹</b><span>Bₑ</span><b>${fmt(f.Be, 4)} cm⁻¹</b><span>Bond length rₑ</span><b>${fmt(f.re, 4)} Å</b><span>Centrifugal D</span><b>${(f.De * 1e4).toFixed(2)}×10⁻⁴ cm⁻¹</b><span>Force constant k</span><b>${fmt(f.k, 0)} N/m</b><span>RMS residual</span><b>${fmt(f.rms, 3)} cm⁻¹</b></div><p class="hint">Huber &amp; Herzberg Bₑ gives rₑ = ${fmt(Math.sqrt(6.62607015e-34 / (8 * Math.PI * Math.PI * 2.99792458e10 * S.IR.constants(st.ir.gas).mu * 1.66054e-27 * S.IR.constants(st.ir.gas).Be)) * 1e10, 4)} Å. If you drop the m³ term, as many lab reports do, the fit gives rₑ = ${R.fitQ ? fmt(R.fitQ.re, 4) : '–'} Å with an RMS residual of ${R.fitQ ? fmt(R.fitQ.rms, 2) : '–'} cm⁻¹: centrifugal stretching matters at high J.</p>`; }
@@ -3756,7 +3759,7 @@ window.SP_EXPERIMENTS = [
     onMode: () => { fillExperiments(); renderControls(); update(); },
     onTeacher: () => { renderControls(); update(); },
     getSetup: () => JSON.parse(JSON.stringify({ exp: st.exp, tech: st.tech, uv: Object.assign({}, st.uv, { points: [] }), atomic: st.atomic, ir: st.ir, nmr: st.nmr, ms: st.ms })),
-    setSetup: (s) => { if (!s) return; st.exp = s.exp; st.tech = s.tech; Object.assign(st.uv, s.uv); Object.assign(st.atomic, s.atomic); Object.assign(st.ir, s.ir); Object.assign(st.nmr, s.nmr); Object.assign(st.ms, s.ms); fillExperiments(); renderControls(); update(); },
+    setSetup: (s) => { if (!s) return; st.exp = s.exp; st.tech = s.tech; Object.assign(st.uv, s.uv); Object.assign(st.atomic, s.atomic); Object.assign(st.ir, s.ir); Object.assign(st.nmr, s.nmr); Object.assign(st.ms, s.ms); fillExperiments(); { const e = EXP.find(x => x.id === st.exp); if (e) $('intro').textContent = e.intro; } renderControls(); update(); },
     onTab: (t) => { st.tab = t; renderSide(); },
     teacherExtra: () => (CLX() ? CLX().teacherSection() : ''),
     teacherWire: () => { if (CLX()) CLX().wireTeacherSection(); }

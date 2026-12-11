@@ -1343,7 +1343,7 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
   const SYM = G.CLP.SYM;
   SYM.EXPERIMENTS = [
     { id: 'free', name: 'Free exploration', intro: 'Pick any molecule. Click a symmetry element under the model to watch its operation, then follow the flowchart to the point group.', series: [] },
-    { id: 'what', name: '1. What is a symmetry operation?', tab: 'elements', intro: 'An operation is a move that leaves the molecule looking exactly the same. Watch the numbered atoms in water: the C₂ rotation swaps H1 and H2, and so does one mirror; the other mirror leaves every atom where it was. Then press a dashed (fake) operation to see what failure looks like.', series: ['H2O', 'NH3', 'BF3', 'CH4'] },
+    { id: 'what', name: '1. What is a symmetry operation?', tab: 'elements', intro: 'An operation is a move that leaves the molecule looking exactly the same. Watch the numbered atoms in water: the C₂ rotation swaps H2 and H3, and so does one mirror; the other mirror leaves every atom where it was. Then press a dashed (fake) operation to see what failure looks like.', series: ['H2O', 'NH3', 'BF3', 'CH4'] },
     { id: 'axes', name: '2. Rotation axes from C₂ to C₆', tab: 'elements', intro: 'Cₙ means a turn of 360°/n. Count how many turns bring each molecule back to its start. The axis with the highest n is the principal axis, drawn thicker.', series: ['H2O', 'NH3', 'XeF4', 'FeCp2e', 'C6H6', 'CpNiNO'] },
     { id: 'planes', name: '3. Mirror planes: σh, σv and σd', tab: 'elements', intro: 'σh is perpendicular to the principal axis; σv and σd contain it. σd planes cut between the C₂ axes (or between atoms). Turn on "All mirror planes" and compare BF₃, XeF₄ and allene.', series: ['BF3', 'XeF4', 'allene', 'C6H6', 'SF4'], opts: { planes: true } },
     { id: 'inv', name: '4. Inversion and improper rotations', tab: 'elements', intro: 'Inversion (i) sends every atom straight through the center to the other side. An improper rotation Sₙ turns by 360°/n and then reflects through the plane perpendicular to the axis. Tetramethylcyclooctatetraene has an S₄ axis but no mirror and no C₄.', series: ['SF6', 'C2H6', 'C2H6ecl', 'allene', 'TMCOT', 'FeCp2s'], opts: { sn: true } },
@@ -2355,10 +2355,12 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
       const F = A.frame; const B = [F.x, F.y, F.z]; const toF = (M) => B.map((r) => B.map((c) => dot(r, mv(M, c))));
       const asg = V.ok ? V.asg : null;
       A.ops.forEach((op, k) => { const Mf = toF(op.M); const col = asg ? asg.cols.findIndex((l) => l.includes(k)) : -1; const pm = A.perm(op.M);
-        h += `<div style="display:flex;gap:10px;align-items:center;margin:4px 0;font-size:.8rem"><span style="min-width:70px"><b>${col >= 0 ? esc(CT.colLabel(V.tb.cols[col].l)) : (op.kind || '')}</b></span><span class="mat">${Mf.flat().map((v) => `<span>${fmt(Math.abs(v) < 5e-4 ? 0 : v, 3)}</span>`).join('')}</span><span style="color:#6b7280">${pm.map((j, i) => i === j ? '' : `${i + 1}→${j + 1}`).filter(Boolean).slice(0, 8).join(' ') || 'no atom moves'}</span></div>`; });
+        h += `<div style="display:flex;gap:10px;align-items:center;margin:4px 0;font-size:.8rem"><span style="min-width:70px"><b>${col >= 0 ? esc(CT.colLabel(V.tb.cols[col].l)) : (op.kind || '')}</b></span><span class="mat">${Mf.flat().map((v) => `<span>${fmt(Math.abs(v) < 5e-4 ? 0 : v, 3)}</span>`).join('')}</span><span style="color:#6b7280">${!pm ? 'atoms do not land on atoms within the tolerance' : pm.map((j, i) => i === j ? '' : `${i + 1}→${j + 1}`).filter(Boolean).slice(0, 8).join(' ') || 'no atom moves'}</span></div>`; });
     }
     h += '</div>'; return h;
   }
+  // Quadratic functions in a character table map onto d orbitals: xy, xz, yz, x²−y² and z² (also written 2z²−x²−y²). Bare x², y² and x²+y² are mixtures with s, so they name d(x²−y²) / d(z²) only through their combinations.
+  function dName(q) { const t = q.replace(/[()]/g, '').replace(/\s/g, '').replace(/-/g, '−'); if (/^(xy|xz|yz)$/.test(t)) return `d(${t})`; if (t === 'x²−y²') return 'd(x²−y²)'; if (t === 'z²' || t === '2z²−x²−y²') return 'd(z²)'; if (t === 'x²+y²') return 'd(z²)'; if (t === 'x²' || t === 'y²') return 'd(x²−y²)'; return null; }
   function orbits() { // equivalence classes of atoms under the group
     const n = A.pts.length; const seen = new Array(n).fill(false); const out = [];
     const mats = A.linear ? [U.I3(), INV, refl(A.frame.z)] : A.ops.map((o) => o.M);
@@ -2451,13 +2453,13 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     h += `<div class="chips">${orb.map((o, k) => `<button data-set="${k}" class="${k === st.salc.set ? 'on' : ''}">${o.length} × ${A.els[o[0]]}</button>`).join('')}</div>`;
     h += `<div class="seg" style="margin-top:6px"><button data-basis="sigma" class="${st.salc.basis === 'sigma' ? 'on' : ''}">σ (one per atom)</button><button data-basis="pi" class="${st.salc.basis === 'pi' ? 'on' : ''}">π (two per atom)</button></div>`;
     let chi, n;
-    if (st.salc.basis === 'sigma') { chi = V.asg.cols.map((l) => { const pm = A.perm(A.ops[l[0]].M); return set.filter((i) => pm[i] === i).length; }); n = CT.reduce(tb, chi); }
+    if (st.salc.basis === 'sigma') { chi = V.asg.cols.map((l) => { const pm = A.perm(A.ops[l[0]].M); return pm ? set.filter((i) => pm[i] === i).length : 0; }); n = CT.reduce(tb, chi); }
     else { const r = CT.piRep(A, tb, V.asg, set); chi = r.chi; n = r.n; }
     h += charTableHTML(tb, [['Γ' + (st.salc.basis === 'sigma' ? 'σ' : 'π'), chi]], -1);
     const parts = []; tb.irr.forEach((ir, k) => { const c = Math.round(n[k]); if (c > 0) parts.push({ ir, c }); });
     h += `<p><b>Γ = ${parts.map((p) => (p.c > 1 ? p.c : '') + irr(p.ir.n)).join(' + ') || '0'}</b></p>`;
     h += '<h3>Central-atom orbitals with matching symmetry</h3>';
-    parts.forEach((p) => { const ir = p.ir; const orbs = []; if (/x²\+y²\+z²|^x²\+y², z²|x², y², z²|x²\+y²/.test(ir.quad) && /^(A|A1|A1g|Ag|A'|A1')$/.test(ir.n)) orbs.push('s'); const L = ir.lin.replace(/R[xyz]/g, '').match(/\b[xyz]\b/g); if (L) orbs.push(...L.map((c) => 'p' + c)); if (ir.quad) ir.quad.split(', ').filter((q) => q !== 'x²+y²+z²' && q !== 'all').forEach((q) => orbs.push('d(' + q + ')')); h += `<div class="stat"><span>${irr(ir.n)}${p.c > 1 ? ' ×' + p.c : ''}</span><b>${orbs.length ? orbs.join(', ') : 'none: non-bonding'}</b></div>`; });
+    parts.forEach((p) => { const ir = p.ir; const orbs = []; if (/x²\+y²\+z²|^x²\+y², z²|x², y², z²|x²\+y²/.test(ir.quad) && /^(A|A1|A1g|Ag|A'|A1')$/.test(ir.n)) orbs.push('s'); const L = ir.lin.replace(/R[xyz]/g, '').match(/\b[xyz]\b/g); if (L) orbs.push(...L.map((c) => 'p' + c)); if (ir.quad) ir.quad.split(', ').filter((q) => q !== 'x²+y²+z²' && q !== 'all').forEach((q) => { const dq = dName(q); if (dq && !orbs.includes(dq)) orbs.push(dq); }); h += `<div class="stat"><span>${irr(ir.n)}${p.c > 1 ? ' ×' + p.c : ''}</span><b>${orbs.length ? orbs.join(', ') : 'none: non-bonding'}</b></div>`; });
     h += `<div class="note">Symmetry says which overlaps are allowed, not how strong they are. For main-group molecules such as SF₆ and PF₅ the d orbitals have the right symmetry but lie too high in energy; calculations since the late 1980s show they contribute very little. The modern picture uses s and p orbitals with three-center four-electron bonding and a lot of ionic character. For transition metals the d orbitals are valence orbitals and the same table gives the ligand-field splitting (e.g. e_g and t₂g in Oₕ).</div>`;
     if (st.salc.basis === 'sigma') {
       const S = CT.salcs(A, tb, V.asg, set);

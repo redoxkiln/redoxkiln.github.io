@@ -1076,7 +1076,9 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     const vals = sol.angles.filter((x) => {
       const m1 = x.a === spec.a && x.b === spec.b && (!spec.ra || x.ra === spec.ra) && (!spec.rb || x.rb === spec.rb);
       const m2 = x.a === spec.b && x.b === spec.a && (!spec.ra || x.rb === spec.ra) && (!spec.rb || x.ra === spec.rb);
-      return (m1 || m2) && (!spec.cis || x.deg < 135) && (!spec.trans || x.deg >= 135);
+      const wide = spec.trans || (!spec.cis && spec.v != null && spec.v >= 135); // a measured 90° F–S–F means the cis pairs, not an average with the 180° trans pairs
+      const narrow = spec.cis || (!spec.trans && spec.v != null && spec.v < 135);
+      return (m1 || m2) && (!narrow || x.deg < 135) && (!wide || x.deg >= 135);
     }).map((x) => x.deg);
     if (!vals.length) return null;
     return vals.reduce((s, v) => s + v, 0) / vals.length;
