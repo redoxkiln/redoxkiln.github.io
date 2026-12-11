@@ -175,6 +175,13 @@ body[data-mode="explore"] [data-min="investigate"],body[data-mode="explore"] [da
 body:not([data-mode="explore"]) [data-only="explore"]{display:none!important}
 .challenge{margin:10px 12px 0;padding:8px 12px;border-radius:10px;background:#fff7e6;border:1px solid #f5d9a8;font-size:.9rem}
 
+details.lablog summary { cursor: pointer; font-weight: 600; font-size: .85rem; }
+.labloglist { font-family: ui-monospace, Consolas, monospace; font-size: .72rem; max-height: 170px; overflow: auto; background: #fbfaf6; border: 1px solid #eee7da; border-radius: 6px; padding: 4px 6px; margin-top: 4px; user-select: text; }
+.labloglist div { padding: 2px 0; border-bottom: 1px dotted #eee; }
+.labloglist .warn { color: #b45309; }
+.labloglist .err { color: #b42318; }
+#aid button:disabled { opacity: .45; cursor: not-allowed; }
+
 </style>
 <style>
 /* Phone and tablet layer shared by every playground. Loaded after each app's own style sheet.
@@ -490,7 +497,10 @@ body.xl-lock{overflow:hidden}
         <p id="colNote" class="hint"></p>
       </div>
       <div id="pBlock" data-min="investigate">
-        <div class="ctl"><label for="pressure">Pressure</label><input type="range" id="pressure" min="0" max="100" step="1" value="100"><output id="pressureV"></output></div>
+        <div class="ctl"><label for="pressure" id="pressureL">Pressure</label><input type="range" id="pressure" min="0" max="100" step="1" value="100"><output id="pressureV"></output></div>
+        <div class="ctl2"><label>Vacuum source</label><div class="seg" id="pump"><button data-pump="regulated" class="on" title="Diaphragm pump with a vacuum controller">Regulated pump</button><button data-pump="aspirator" title="Water jet on a tap">Water aspirator</button></div></div>
+        <div class="ctl2"><label>Vacuum valve</label><div class="seg" id="valve"><button data-valve="slow" class="on" title="Lower the pressure gradually (about 2% per second)">Open slowly</button><button data-valve="fast" title="Pressure jumps to the setpoint in a few seconds">Open all at once</button></div></div>
+        <p id="pNote" class="hint"></p>
       </div>
       <label class="chk" id="steamRow"><input type="checkbox" id="liveSteam"> Live steam from a steam generator</label>
     </div>
@@ -498,6 +508,9 @@ body.xl-lock{overflow:hidden}
     <div class="sec">
       <h3>Running it</h3>
       <div class="ctl"><label for="heater">Heating</label><input type="range" id="heater" min="10" max="400" step="5" value="150"><output id="heaterV"></output></div>
+      <div class="ctl2" data-min="investigate"><label>Boiling aid</label>
+        <div class="seg" id="aid"><button data-aid="chips" class="on" title="Boiling chips">Chips</button><button data-aid="stir">Stir bar</button><button data-aid="bleed" title="Vacuum only">Air bleed</button><button data-aid="none">None</button></div></div>
+      <p class="hint" data-min="investigate"><span id="aidNote"></span> <button id="freshChips" class="small">Drop in fresh chips</button></p>
       <div class="ctl"><label for="fracSize">Fraction size</label><input type="range" id="fracSize" min="2" max="50" step="1" value="10"><output id="fracSizeV"></output></div>
       <div data-min="research">
         <label class="chk"><input type="checkbox" id="useReflux"> Reflux head (set the reflux ratio)</label>
@@ -513,9 +526,16 @@ body.xl-lock{overflow:hidden}
     <div class="sec" data-min="investigate">
       <h3>What can go wrong</h3>
       <label class="chk"><input type="checkbox" id="wBulb"> Thermometer bulb above the side arm</label>
-      <label class="chk"><input type="checkbox" id="wChips"> No boiling chips (bumping)</label>
       <label class="chk"><input type="checkbox" id="wWater"> Condenser water off</label>
       <label class="chk"><input type="checkbox" id="wDry"> Let it boil dry</label>
+      <p class="hint">Bumping: set Boiling aid to None, or use the vacuum set-up.</p>
+    </div>
+
+    <div class="sec">
+      <details class="lablog" open><summary>Lab log<span id="labLogCount"></span></summary>
+        <div id="labLog" class="labloglist"></div>
+        <button id="logCopy" class="small" style="margin-top:6px">Copy log</button>
+      </details>
     </div>
   </aside>
 
@@ -967,27 +987,50 @@ body.xl-lock{overflow:hidden}
       // steam injection brings its own heat: live steam condenses -> adds hvap
       const Qsteam = spec.liveSteam && S.phase !== 'heating' ? spec.liveSteam * D.hvap('water', 373.15) : 0;
       let Qnet = (tot0 > 1e-4 ? spec.heaterW : 0) - lossPot + Qsteam;
+      let heatedNow = false;
       if (tot0 < 0.002 * (spec.mol0 || 1)) { S.phase = 'dry'; S.warnings.dry = true; }
       bubPot = mix.bubble(xB, P, bubPot ? bubPot.T : undefined);
       S.pot.x = xB; S.pot.bub = bubPot;
       if (S.phase === 'heating' || S.phase === 'dry') {
         S.pot.T += Qnet * dt / Cpot;
         if (S.phase === 'dry') { S.V = 0; }
-        if (S.phase === 'heating' && S.pot.T >= bubPot.T) { S.pot.T = bubPot.T; S.phase = 'boiling'; TbPrev = bubPot.T; S.tBoil = S.t; fillHoldup(); }
-        if (S.phase === 'heating') { S.V = 0; coolColumn(dt); headUpdate(dt, null); S.t += dt; return; }
+        if (S.phase === 'heating' && S.pot.T >= bubPot.T) { if (!spec.nuc) S.pot.T = bubPot.T; S.phase = 'boiling'; TbPrev = bubPot.T; S.tBoil = S.t; fillHoldup(); heatedNow = true; }
+        if (S.phase === 'heating') { S.V = 0; S.sh = S.pot.T - bubPot.T; coolColumn(dt); headUpdate(dt, null); S.t += dt; return; }
         if (S.phase === 'dry') { coolColumn(dt); headUpdate(dt, null); S.t += dt; return; }
       }
       // boiling: pot temperature follows bubble point; sensible heat for the rise comes out of the boil-up
       const tot = potTot();
       const Tb = bubPot.T;
-      const dTb = Math.max(0, Tb - TbPrev);
-      TbPrev = Tb; S.pot.T = Tb;
       const hv = spec.ids.reduce((s, k, i) => s + bubPot.y[i] * D.hvap(k, Tb), 0);
-      const Vraw = Math.max(0, (Qnet - Cpot * dTb / dt) / hv);
-      // boil-up responds over a few seconds (heat stored in the glass and mantle)
-      const tauV = spec.boilTau || 8;
-      S.Vs = S.Vs == null ? Vraw : S.Vs + (Vraw - S.Vs) * (1 - Math.exp(-dt / tauV));
-      let V = S.Vs;
+      let V;
+      S.flash = 0;
+      if (spec.nuc) {
+        // Nucleation model (optional; the app sets spec.nuc = {G, shMax}). The pot may run hotter than its boiling point
+        // (superheat sh). Vapor bubbles carry heat away at G*sh watts, G set by the nucleation sites (boiling chips, a stir
+        // bar, an air bleed, or almost none in clean glass). If the superheat passes shMax, an embryo bubble finally grows
+        // and the liquid's stored superheat flashes to vapor at once: a bump. A sudden pressure drop lowers Tb under a hot
+        // pot, which raises sh the same way.
+        const Tpred = heatedNow ? S.pot.T : S.pot.T + Qnet * dt / Cpot;
+        const shPred = Tpred - Tb;
+        let sh = shPred, E = 0;
+        if (shPred > 0) { sh = shPred / (1 + spec.nuc.G * dt / Cpot); E = Cpot * (shPred - sh); }
+        if (sh > spec.nuc.shMax) {
+          const keep = Math.min(sh, spec.nuc.keep != null ? spec.nuc.keep : 0.2);
+          const flash = Math.min(tot * 0.5, Cliq * (sh - keep) / hv); // the superheated liquid flashes; glass and mantle stay hot
+          sh -= flash * hv / Cpot; S.flash = flash; S.flashSh = shPred; S.bumps = (S.bumps || 0) + 1;
+        }
+        TbPrev = Tb; S.pot.T = Tb + sh; S.sh = sh;
+        const Vb = Math.max(0, E / dt / hv);
+        S.Vs = Vb; V = Vb + S.flash / dt;
+      } else {
+        const dTb = Math.max(0, Tb - TbPrev);
+        TbPrev = Tb; S.pot.T = Tb; S.sh = 0;
+        const Vraw = Math.max(0, (Qnet - Cpot * dTb / dt) / hv);
+        // boil-up responds over a few seconds (heat stored in the glass and mantle)
+        const tauV = spec.boilTau || 8;
+        S.Vs = S.Vs == null ? Vraw : S.Vs + (Vraw - S.Vs) * (1 - Math.exp(-dt / tauV));
+        V = S.Vs;
+      }
       S.hv = hv;
       // column heat loss condenses part of the vapor (natural reflux); flooding raises HETP (handled by the app)
       const Tcol = N ? S.plates.reduce((s, p) => s + p.T, 0) / N : Tb;
@@ -1167,7 +1210,7 @@ body.xl-lock{overflow:hidden}
 
 </script>
 <script>
-globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name":"Water","ref":100,"model":100,"pass":true},{"id":"methanol","name":"Methanol","ref":64.7,"model":64.5,"pass":true},{"id":"ethanol","name":"Ethanol","ref":78.3,"model":78.3,"pass":true},{"id":"propanol","name":"1-Propanol","ref":97.2,"model":97.2,"pass":true},{"id":"ipa","name":"2-Propanol (isopropanol)","ref":82.3,"model":81.6,"pass":true},{"id":"butanol","name":"1-Butanol","ref":117.7,"model":117.6,"pass":true},{"id":"tbutanol","name":"tert-Butanol","ref":82.4,"model":82.5,"pass":true},{"id":"octanol","name":"1-Octanol","ref":195.2,"model":193.9,"pass":true},{"id":"acetone","name":"Acetone","ref":56.1,"model":56.1,"pass":true},{"id":"mek","name":"2-Butanone (MEK)","ref":79.6,"model":79.3,"pass":true},{"id":"etoac","name":"Ethyl acetate","ref":77.1,"model":77.2,"pass":true},{"id":"meoac","name":"Methyl acetate","ref":56.9,"model":57.1,"pass":true},{"id":"isoamylacetate","name":"Isoamyl acetate (banana oil)","ref":142.5,"model":141.8,"pass":true},{"id":"ether","name":"Diethyl ether","ref":34.5,"model":34.4,"pass":true},{"id":"thf","name":"Tetrahydrofuran (THF)","ref":65,"model":66,"pass":true},{"id":"acetonitrile","name":"Acetonitrile","ref":81.6,"model":81.5,"pass":true},{"id":"pentane","name":"Pentane","ref":36.1,"model":36,"pass":true},{"id":"hexane","name":"Hexane","ref":68.7,"model":68.7,"pass":true},{"id":"heptane","name":"Heptane","ref":98.4,"model":98.4,"pass":true},{"id":"octane","name":"Octane","ref":125.6,"model":125.7,"pass":true},{"id":"cyclohexane","name":"Cyclohexane","ref":80.7,"model":80.8,"pass":true},{"id":"benzene","name":"Benzene","ref":80.1,"model":80.1,"pass":true},{"id":"toluene","name":"Toluene","ref":110.6,"model":110.7,"pass":true},{"id":"pxylene","name":"p-Xylene","ref":138.3,"model":138.4,"pass":true},{"id":"dcm","name":"Dichloromethane","ref":40,"model":39.7,"pass":true},{"id":"chloroform","name":"Chloroform","ref":61.2,"model":61.1,"pass":true},{"id":"ccl4","name":"Carbon tetrachloride","ref":76.8,"model":76.7,"pass":true},{"id":"limonene","name":"Limonene (orange oil)","ref":176,"model":175.7,"pass":true},{"id":"eugenol","name":"Eugenol (clove oil)","ref":254,"model":253.2,"pass":true},{"id":"nitrobenzene","name":"Nitrobenzene","ref":210.8,"model":210.7,"pass":true},{"id":"aniline","name":"Aniline","ref":184.1,"model":184,"pass":true}],"azeotropes":[{"label":"Ethanol + Water","a":"ethanol","b":"water","refT":78.2,"refW":95.6,"T":78.2,"w":95.8,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"2-Propanol (isopropanol) + Water","a":"ipa","b":"water","refT":80.4,"refW":87.4,"T":80,"w":88.3,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"1-Propanol + Water","a":"propanol","b":"water","refT":87.7,"refW":71.7,"T":87.8,"w":70.9,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"tert-Butanol + Water","a":"tbutanol","b":"water","refT":79.9,"refW":88.2,"T":79.8,"w":87,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Acetonitrile + Water","a":"acetonitrile","b":"water","refT":76.5,"refW":83.7,"T":76.8,"w":83.1,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Tetrahydrofuran (THF) + Water","a":"thf","b":"water","refT":63.8,"refW":95,"T":61.6,"w":93.9,"hetero":false,"modelHetero":true,"type":"min","pass":false,"note":"model predicts two liquid layers; the real azeotrope is one phase"},{"label":"Ethyl acetate + Ethanol","a":"etoac","b":"ethanol","refT":71.8,"refW":69.2,"T":72.8,"w":69.4,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Methyl acetate + Methanol","a":"meoac","b":"methanol","refT":53.8,"refW":81.3,"T":53.9,"w":82.9,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Methanol + Acetone","a":"methanol","b":"acetone","refT":55.5,"refW":12,"T":55.3,"w":13.1,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Methanol + Hexane","a":"methanol","b":"hexane","refT":50.6,"refW":28.1,"T":49.7,"w":26.7,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Ethanol + Benzene","a":"ethanol","b":"benzene","refT":67.9,"refW":32.4,"T":68,"w":33.9,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Ethanol + Toluene","a":"ethanol","b":"toluene","refT":76.7,"refW":68,"T":76.8,"w":68.8,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Ethanol + Hexane","a":"ethanol","b":"hexane","refT":58.7,"refW":21,"T":58.3,"w":22,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Ethanol + Cyclohexane","a":"ethanol","b":"cyclohexane","refT":64.9,"refW":30.5,"T":65.3,"w":31.5,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Benzene + Cyclohexane","a":"benzene","b":"cyclohexane","refT":77.6,"refW":55,"T":77.6,"w":52.6,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Acetone + Hexane","a":"acetone","b":"hexane","refT":49.8,"refW":59,"T":50,"w":53.7,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Dichloromethane + Methanol","a":"dcm","b":"methanol","refT":37.8,"refW":92.7,"T":37.5,"w":94.5,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Chloroform + Methanol","a":"chloroform","b":"methanol","refT":53.5,"refW":87.4,"T":53.7,"w":87.4,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Carbon tetrachloride + Methanol","a":"ccl4","b":"methanol","refT":55.7,"refW":79.4,"T":55.7,"w":79.4,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Acetone + Chloroform","a":"acetone","b":"chloroform","refT":64.4,"refW":21.5,"T":64.2,"w":21.4,"hetero":false,"modelHetero":false,"type":"max","pass":true,"note":""},{"label":"Ethyl acetate + Water","a":"etoac","b":"water","refT":70.4,"refW":91.9,"T":71.5,"w":91,"hetero":true,"modelHetero":true,"type":"min","pass":true,"note":""},{"label":"Toluene + Water","a":"toluene","b":"water","refT":84.1,"refW":80,"T":84.6,"w":79.9,"hetero":true,"modelHetero":true,"type":"min","pass":true,"note":""},{"label":"Benzene + Water","a":"benzene","b":"water","refT":69.3,"refW":91.1,"T":69.6,"w":90.9,"hetero":true,"modelHetero":true,"type":"min","pass":true,"note":""},{"label":"Hexane + Water","a":"hexane","b":"water","refT":61.6,"refW":94.4,"T":61.9,"w":94.6,"hetero":true,"modelHetero":true,"type":"min","pass":true,"note":""},{"label":"Cyclohexane + Water","a":"cyclohexane","b":"water","refT":69.8,"refW":91.5,"T":69.4,"w":91.6,"hetero":true,"modelHetero":true,"type":"min","pass":true,"note":""},{"label":"1-Butanol + Water","a":"butanol","b":"water","refT":92.7,"refW":57.5,"T":92.7,"w":57.8,"hetero":true,"modelHetero":true,"type":"min","pass":true,"note":""},{"label":"Nitrobenzene + Water","a":"nitrobenzene","b":"water","refT":99,"refW":12,"T":99.3,"w":15.6,"hetero":true,"modelHetero":true,"type":"min","pass":true,"note":""},{"label":"Aniline + Water","a":"aniline","b":"water","refT":98.6,"refW":19,"T":99.1,"w":19.2,"hetero":true,"modelHetero":true,"type":"min","pass":true,"note":""},{"label":"Limonene (orange oil) + Water","a":"limonene","b":"water","refT":97.5,"refW":null,"T":97.5,"w":41.7,"hetero":true,"modelHetero":true,"type":"min","pass":true,"note":""},{"label":"Eugenol (clove oil) + Water","a":"eugenol","b":"water","refT":99.9,"refW":null,"T":100,"w":1.9,"hetero":true,"modelHetero":true,"type":"min","pass":true,"note":""}],"vle":[{"sys":"Ethanol / Water","x":0.0721,"refY":0.3891,"y":0.392,"refT":89,"T":88.16,"pass":true},{"sys":"Ethanol / Water","x":0.1238,"refY":0.4704,"y":0.473,"refT":85.3,"T":85.26,"pass":true},{"sys":"Ethanol / Water","x":0.2337,"refY":0.5445,"y":0.552,"refT":82.7,"T":82.52,"pass":true},{"sys":"Ethanol / Water","x":0.3273,"refY":0.5826,"y":0.591,"refT":81.5,"T":81.32,"pass":true},{"sys":"Ethanol / Water","x":0.5079,"refY":0.6564,"y":0.661,"refT":79.8,"T":79.76,"pass":true},{"sys":"Ethanol / Water","x":0.5732,"refY":0.6841,"y":0.69,"refT":79.3,"T":79.32,"pass":true},{"sys":"Ethanol / Water","x":0.6763,"refY":0.7385,"y":0.742,"refT":78.74,"T":78.74,"pass":true},{"sys":"Ethanol / Water","x":0.7472,"refY":0.7815,"y":0.784,"refT":78.41,"T":78.44,"pass":true},{"sys":"Ethanol / Water","x":0.8943,"refY":0.8943,"y":0.895,"refT":78.15,"T":78.15,"pass":true},{"sys":"Methanol / Water","x":0.1,"refY":0.418,"y":0.426,"refT":87.7,"T":87.57,"pass":true},{"sys":"Methanol / Water","x":0.2,"refY":0.579,"y":0.583,"refT":81.7,"T":81.66,"pass":true},{"sys":"Methanol / Water","x":0.3,"refY":0.665,"y":0.672,"refT":78,"T":77.98,"pass":true},{"sys":"Methanol / Water","x":0.5,"refY":0.779,"y":0.787,"refT":73.1,"T":73.05,"pass":true},{"sys":"Methanol / Water","x":0.7,"refY":0.87,"y":0.876,"refT":69.3,"T":69.33,"pass":true},{"sys":"Methanol / Water","x":0.9,"refY":0.958,"y":0.959,"refT":66,"T":66.07,"pass":true}],"trends":[{"label":"Ethanol-water azeotrope moves toward pure ethanol under vacuum (101 to 20 kPa)","pass":true,"detail":"x = 0.898 at 101 kPa, 0.932 at 20 kPa"},{"label":"Ethanol-water azeotrope disappears at low pressure (published: below about 9 kPa)","pass":false,"detail":"still at x = 0.977 at 6 kPa"},{"label":"Raoult's law (no activity coefficients) cannot predict the ethanol-water azeotrope","pass":true,"detail":"ideal model: 0 azeotropes"},{"label":"Benzene + toluene is nearly ideal (gamma within 5% of 1)","pass":true,"detail":"gamma = 0.998, 0.998"},{"label":"Acetone + chloroform shows negative deviation (gamma < 1, H-bond between them)","pass":true,"detail":"gamma = 0.853, 0.828"},{"label":"Steam distillation: every immiscible organic + water boils below 100 C and below its own boiling point","pass":true,"detail":"Limonene 97.5 C, Nitrobenzene 99.3 C, Aniline 99.1 C, Eugenol 100.0 C, Toluene 84.6 C"},{"label":"Toluene-water distillate separates into two layers when it cools","pass":true,"detail":"layers with 0.0 and 99.33 mol % toluene"},{"label":"A fractionating column gives a purer first 10 mL than simple distillation (hexane/toluene 50:50)","pass":true,"detail":"hexane 74.4 mol % simple, 98.7 mol % with 10 plates"},{"label":"Higher reflux ratio gives a purer distillate (6 plates)","pass":true,"detail":"hexane 98.9 mol % at R = 1, 99.8 mol % at R = 5"},{"label":"No number of plates can distill ethanol past the azeotrope (30 plates, R = 10)","pass":true,"detail":"first cut 89.2 mol % ethanol; azeotrope 89.8 mol %"},{"label":"Numerics: simulated simple distillation matches the Rayleigh equation (ideal benzene/toluene)","pass":true,"detail":"ln(W0/W) simulated 0.693, Rayleigh 0.693"},{"label":"Numerics: material balance closes (pot + column hold-up + receivers)","pass":true,"detail":"0.000 % error"}],"labels":{"tb":"Normal boiling points (CRC)","az":"Azeotrope temperature and composition","zeo":"Mixtures with no azeotrope","vle":"Vapor-liquid equilibrium points","water":"Boiling point under vacuum (steam tables)","trends":"Trends and numerical checks"},"zeotropes":[{"label":"Methanol + Water","pass":true},{"label":"Acetone + Water","pass":true},{"label":"Benzene + Toluene","pass":true},{"label":"Hexane + Toluene","pass":true},{"label":"Hexane + Heptane","pass":true},{"label":"Methanol + Ethanol","pass":true},{"label":"Ethanol + 1-Propanol","pass":true}],"water":[{"kPa":19.946,"ref":60,"model":60.01,"pass":true},{"kPa":7.384,"ref":40,"model":39.99,"pass":true},{"kPa":47.414,"ref":80,"model":80.02,"pass":true},{"kPa":3.17,"ref":25,"model":25,"pass":true}],"summary":{"counts":{"tb":"31 / 31","az":"29 / 30","zeo":"7 / 7","vle":"15 / 15","water":"4 / 4","trends":"11 / 12"},"tbMAE":0.23,"azMAE_T":0.36,"azMAE_W":1.02},"generated":"2026-12-11"};
+globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name":"Water","ref":100,"model":100,"pass":true},{"id":"methanol","name":"Methanol","ref":64.7,"model":64.5,"pass":true},{"id":"ethanol","name":"Ethanol","ref":78.3,"model":78.3,"pass":true},{"id":"propanol","name":"1-Propanol","ref":97.2,"model":97.2,"pass":true},{"id":"ipa","name":"2-Propanol (isopropanol)","ref":82.3,"model":81.6,"pass":true},{"id":"butanol","name":"1-Butanol","ref":117.7,"model":117.6,"pass":true},{"id":"tbutanol","name":"tert-Butanol","ref":82.4,"model":82.5,"pass":true},{"id":"octanol","name":"1-Octanol","ref":195.2,"model":193.9,"pass":true},{"id":"acetone","name":"Acetone","ref":56.1,"model":56.1,"pass":true},{"id":"mek","name":"2-Butanone (MEK)","ref":79.6,"model":79.3,"pass":true},{"id":"etoac","name":"Ethyl acetate","ref":77.1,"model":77.2,"pass":true},{"id":"meoac","name":"Methyl acetate","ref":56.9,"model":57.1,"pass":true},{"id":"isoamylacetate","name":"Isoamyl acetate (banana oil)","ref":142.5,"model":141.8,"pass":true},{"id":"ether","name":"Diethyl ether","ref":34.5,"model":34.4,"pass":true},{"id":"thf","name":"Tetrahydrofuran (THF)","ref":65,"model":66,"pass":true},{"id":"acetonitrile","name":"Acetonitrile","ref":81.6,"model":81.5,"pass":true},{"id":"pentane","name":"Pentane","ref":36.1,"model":36,"pass":true},{"id":"hexane","name":"Hexane","ref":68.7,"model":68.7,"pass":true},{"id":"heptane","name":"Heptane","ref":98.4,"model":98.4,"pass":true},{"id":"octane","name":"Octane","ref":125.6,"model":125.7,"pass":true},{"id":"cyclohexane","name":"Cyclohexane","ref":80.7,"model":80.8,"pass":true},{"id":"benzene","name":"Benzene","ref":80.1,"model":80.1,"pass":true},{"id":"toluene","name":"Toluene","ref":110.6,"model":110.7,"pass":true},{"id":"pxylene","name":"p-Xylene","ref":138.3,"model":138.4,"pass":true},{"id":"dcm","name":"Dichloromethane","ref":40,"model":39.7,"pass":true},{"id":"chloroform","name":"Chloroform","ref":61.2,"model":61.1,"pass":true},{"id":"ccl4","name":"Carbon tetrachloride","ref":76.8,"model":76.7,"pass":true},{"id":"limonene","name":"Limonene (orange oil)","ref":176,"model":175.7,"pass":true},{"id":"eugenol","name":"Eugenol (clove oil)","ref":254,"model":253.2,"pass":true},{"id":"nitrobenzene","name":"Nitrobenzene","ref":210.8,"model":210.7,"pass":true},{"id":"aniline","name":"Aniline","ref":184.1,"model":184,"pass":true}],"azeotropes":[{"label":"Ethanol + Water","a":"ethanol","b":"water","refT":78.2,"refW":95.6,"T":78.2,"w":95.8,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"2-Propanol (isopropanol) + Water","a":"ipa","b":"water","refT":80.4,"refW":87.4,"T":80,"w":88.3,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"1-Propanol + Water","a":"propanol","b":"water","refT":87.7,"refW":71.7,"T":87.8,"w":70.9,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"tert-Butanol + Water","a":"tbutanol","b":"water","refT":79.9,"refW":88.2,"T":79.8,"w":87,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Acetonitrile + Water","a":"acetonitrile","b":"water","refT":76.5,"refW":83.7,"T":76.8,"w":83.1,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Tetrahydrofuran (THF) + Water","a":"thf","b":"water","refT":63.8,"refW":95,"T":61.6,"w":93.9,"hetero":false,"modelHetero":true,"type":"min","pass":false,"note":"model predicts two liquid layers; the real azeotrope is one phase"},{"label":"Ethyl acetate + Ethanol","a":"etoac","b":"ethanol","refT":71.8,"refW":69.2,"T":72.8,"w":69.4,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Methyl acetate + Methanol","a":"meoac","b":"methanol","refT":53.8,"refW":81.3,"T":53.9,"w":82.9,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Methanol + Acetone","a":"methanol","b":"acetone","refT":55.5,"refW":12,"T":55.3,"w":13.1,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Methanol + Hexane","a":"methanol","b":"hexane","refT":50.6,"refW":28.1,"T":49.7,"w":26.7,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Ethanol + Benzene","a":"ethanol","b":"benzene","refT":67.9,"refW":32.4,"T":68,"w":33.9,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Ethanol + Toluene","a":"ethanol","b":"toluene","refT":76.7,"refW":68,"T":76.8,"w":68.8,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Ethanol + Hexane","a":"ethanol","b":"hexane","refT":58.7,"refW":21,"T":58.3,"w":22,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Ethanol + Cyclohexane","a":"ethanol","b":"cyclohexane","refT":64.9,"refW":30.5,"T":65.3,"w":31.5,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Benzene + Cyclohexane","a":"benzene","b":"cyclohexane","refT":77.6,"refW":55,"T":77.6,"w":52.6,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Acetone + Hexane","a":"acetone","b":"hexane","refT":49.8,"refW":59,"T":50,"w":53.7,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Dichloromethane + Methanol","a":"dcm","b":"methanol","refT":37.8,"refW":92.7,"T":37.5,"w":94.5,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Chloroform + Methanol","a":"chloroform","b":"methanol","refT":53.5,"refW":87.4,"T":53.7,"w":87.4,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Carbon tetrachloride + Methanol","a":"ccl4","b":"methanol","refT":55.7,"refW":79.4,"T":55.7,"w":79.4,"hetero":false,"modelHetero":false,"type":"min","pass":true,"note":""},{"label":"Acetone + Chloroform","a":"acetone","b":"chloroform","refT":64.4,"refW":21.5,"T":64.2,"w":21.4,"hetero":false,"modelHetero":false,"type":"max","pass":true,"note":""},{"label":"Ethyl acetate + Water","a":"etoac","b":"water","refT":70.4,"refW":91.9,"T":71.5,"w":91,"hetero":true,"modelHetero":true,"type":"min","pass":true,"note":""},{"label":"Toluene + Water","a":"toluene","b":"water","refT":84.1,"refW":80,"T":84.6,"w":79.9,"hetero":true,"modelHetero":true,"type":"min","pass":true,"note":""},{"label":"Benzene + Water","a":"benzene","b":"water","refT":69.3,"refW":91.1,"T":69.6,"w":90.9,"hetero":true,"modelHetero":true,"type":"min","pass":true,"note":""},{"label":"Hexane + Water","a":"hexane","b":"water","refT":61.6,"refW":94.4,"T":61.9,"w":94.6,"hetero":true,"modelHetero":true,"type":"min","pass":true,"note":""},{"label":"Cyclohexane + Water","a":"cyclohexane","b":"water","refT":69.8,"refW":91.5,"T":69.4,"w":91.6,"hetero":true,"modelHetero":true,"type":"min","pass":true,"note":""},{"label":"1-Butanol + Water","a":"butanol","b":"water","refT":92.7,"refW":57.5,"T":92.7,"w":57.8,"hetero":true,"modelHetero":true,"type":"min","pass":true,"note":""},{"label":"Nitrobenzene + Water","a":"nitrobenzene","b":"water","refT":99,"refW":12,"T":99.3,"w":15.6,"hetero":true,"modelHetero":true,"type":"min","pass":true,"note":""},{"label":"Aniline + Water","a":"aniline","b":"water","refT":98.6,"refW":19,"T":99.1,"w":19.2,"hetero":true,"modelHetero":true,"type":"min","pass":true,"note":""},{"label":"Limonene (orange oil) + Water","a":"limonene","b":"water","refT":97.5,"refW":null,"T":97.5,"w":41.7,"hetero":true,"modelHetero":true,"type":"min","pass":true,"note":""},{"label":"Eugenol (clove oil) + Water","a":"eugenol","b":"water","refT":99.9,"refW":null,"T":100,"w":1.9,"hetero":true,"modelHetero":true,"type":"min","pass":true,"note":""}],"vle":[{"sys":"Ethanol / Water","x":0.0721,"refY":0.3891,"y":0.392,"refT":89,"T":88.16,"pass":true},{"sys":"Ethanol / Water","x":0.1238,"refY":0.4704,"y":0.473,"refT":85.3,"T":85.26,"pass":true},{"sys":"Ethanol / Water","x":0.2337,"refY":0.5445,"y":0.552,"refT":82.7,"T":82.52,"pass":true},{"sys":"Ethanol / Water","x":0.3273,"refY":0.5826,"y":0.591,"refT":81.5,"T":81.32,"pass":true},{"sys":"Ethanol / Water","x":0.5079,"refY":0.6564,"y":0.661,"refT":79.8,"T":79.76,"pass":true},{"sys":"Ethanol / Water","x":0.5732,"refY":0.6841,"y":0.69,"refT":79.3,"T":79.32,"pass":true},{"sys":"Ethanol / Water","x":0.6763,"refY":0.7385,"y":0.742,"refT":78.74,"T":78.74,"pass":true},{"sys":"Ethanol / Water","x":0.7472,"refY":0.7815,"y":0.784,"refT":78.41,"T":78.44,"pass":true},{"sys":"Ethanol / Water","x":0.8943,"refY":0.8943,"y":0.895,"refT":78.15,"T":78.15,"pass":true},{"sys":"Methanol / Water","x":0.1,"refY":0.418,"y":0.426,"refT":87.7,"T":87.57,"pass":true},{"sys":"Methanol / Water","x":0.2,"refY":0.579,"y":0.583,"refT":81.7,"T":81.66,"pass":true},{"sys":"Methanol / Water","x":0.3,"refY":0.665,"y":0.672,"refT":78,"T":77.98,"pass":true},{"sys":"Methanol / Water","x":0.5,"refY":0.779,"y":0.787,"refT":73.1,"T":73.05,"pass":true},{"sys":"Methanol / Water","x":0.7,"refY":0.87,"y":0.876,"refT":69.3,"T":69.33,"pass":true},{"sys":"Methanol / Water","x":0.9,"refY":0.958,"y":0.959,"refT":66,"T":66.07,"pass":true}],"trends":[{"label":"Ethanol-water azeotrope moves toward pure ethanol under vacuum (101 to 20 kPa)","pass":true,"detail":"x = 0.898 at 101 kPa, 0.932 at 20 kPa"},{"label":"Ethanol-water azeotrope disappears at low pressure (published: below about 9 kPa)","pass":false,"detail":"still at x = 0.977 at 6 kPa"},{"label":"Raoult's law (no activity coefficients) cannot predict the ethanol-water azeotrope","pass":true,"detail":"ideal model: 0 azeotropes"},{"label":"Benzene + toluene is nearly ideal (gamma within 5% of 1)","pass":true,"detail":"gamma = 0.998, 0.998"},{"label":"Acetone + chloroform shows negative deviation (gamma < 1, H-bond between them)","pass":true,"detail":"gamma = 0.853, 0.828"},{"label":"Steam distillation: every immiscible organic + water boils below 100 C and below its own boiling point","pass":true,"detail":"Limonene 97.5 C, Nitrobenzene 99.3 C, Aniline 99.1 C, Eugenol 100.0 C, Toluene 84.6 C"},{"label":"Toluene-water distillate separates into two layers when it cools","pass":true,"detail":"layers with 0.0 and 99.33 mol % toluene"},{"label":"A fractionating column gives a purer first 10 mL than simple distillation (hexane/toluene 50:50)","pass":true,"detail":"hexane 74.4 mol % simple, 98.7 mol % with 10 plates"},{"label":"Higher reflux ratio gives a purer distillate (6 plates)","pass":true,"detail":"hexane 98.9 mol % at R = 1, 99.8 mol % at R = 5"},{"label":"No number of plates can distill ethanol past the azeotrope (30 plates, R = 10)","pass":true,"detail":"first cut 89.2 mol % ethanol; azeotrope 89.8 mol %"},{"label":"Numerics: simulated simple distillation matches the Rayleigh equation (ideal benzene/toluene)","pass":true,"detail":"ln(W0/W) simulated 0.693, Rayleigh 0.693"},{"label":"Numerics: material balance closes (pot + column hold-up + receivers)","pass":true,"detail":"0.000 % error"}],"labels":{"tb":"Normal boiling points (CRC)","az":"Azeotrope temperature and composition","zeo":"Mixtures with no azeotrope","vle":"Vapor-liquid equilibrium points","water":"Boiling point under vacuum (steam tables)","trends":"Trends and numerical checks"},"zeotropes":[{"label":"Methanol + Water","pass":true},{"label":"Acetone + Water","pass":true},{"label":"Benzene + Toluene","pass":true},{"label":"Hexane + Toluene","pass":true},{"label":"Hexane + Heptane","pass":true},{"label":"Methanol + Ethanol","pass":true},{"label":"Ethanol + 1-Propanol","pass":true}],"water":[{"kPa":19.946,"ref":60,"model":60.01,"pass":true},{"kPa":7.384,"ref":40,"model":39.99,"pass":true},{"kPa":47.414,"ref":80,"model":80.02,"pass":true},{"kPa":3.17,"ref":25,"model":25,"pass":true}],"summary":{"counts":{"tb":"31 / 31","az":"29 / 30","zeo":"7 / 7","vle":"15 / 15","water":"4 / 4","trends":"11 / 12"},"tbMAE":0.23,"azMAE_T":0.36,"azMAE_W":1.02},"generated":"2026-12-09"};
 
 </script>
 <script>
@@ -1292,11 +1335,16 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
     { id: 'vacuum', title: 'Vacuum distillation of high boilers', min: 'investigate',
       intro: 'Isoamyl acetate (bp 142 °C) and 1-octanol (bp 195 °C) at 2.7 kPa (20 mmHg). Lowering the pressure lowers every boiling point, so heat-sensitive compounds survive.',
       think: ['What are the plateau temperatures now? Compare with 142 °C and 195 °C.', 'Use the "Pure liquids vs P" diagram to predict the plateau before you run it.', 'Does lowering the pressure change the relative volatility?'],
-      set: { liquids: [['isoamylacetate', 30], ['octanol', 30]], app: 'vacuum', column: 'vigreux', len: 20, heater: 30, frac: 5, P: 2.7 } },
+      set: { liquids: [['isoamylacetate', 30], ['octanol', 30]], app: 'vacuum', column: 'vigreux', len: 20, heater: 30, frac: 5, P: 2.7, aid: 'stir' } },
+    { id: 'bumping', title: 'Bumping under vacuum (apple brandy)', min: 'investigate',
+      intro: 'Apple brandy (40% ethanol) on a water aspirator, with nothing in the flask to start bubbles. Watch the pot thermometer climb past the boiling point, then flash. Then fix it: stir bar, air bleed, gentler heating, or opening the vacuum slowly.',
+      think: ['The pot reads several degrees above the boiling point before each bump. Where does that stored heat go when the bump comes?', 'Why are bumps far more violent at 5 kPa than at 1 atm, for the same superheat? (Compare the vapor volumes in the lab log.)', 'Start a run with a stir bar, then drag the pressure down quickly with "Open all at once". What happens to a hot pot when its boiling point suddenly drops?', 'Boiling chips work at 1 atm. Why do they stop working under vacuum?'],
+      predict: { q: 'Just before a bump, the pot thermometer reads...', opts: ['Below the boiling point', 'Exactly the boiling point', 'Above the boiling point'], check: s => { const m = s.maxSuperheat(); return m == null ? null : m > 1 ? 2 : 1; } },
+      set: { liquids: [['ethanol', 40], ['water', 60]], app: 'vacuum', column: 'none', heater: 120, frac: 10, P: 5, aid: 'none', pump: 'aspirator' } },
     { id: 'pressure', title: 'Moving the ethanol azeotrope with pressure', min: 'research',
       intro: 'Change the pressure and watch the azeotrope move on the T-x-y and x-y diagrams. Pressure-swing distillation uses this to cross azeotropes.',
       think: ['Plot the azeotrope composition at 101, 50, 20 and 10 kPa.', 'Real data show the ethanol-water azeotrope disappearing below about 9 kPa. Where does the model put it? (See Model accuracy.)'],
-      set: { liquids: [['ethanol', 60], ['water', 40]], app: 'vacuum', column: 'band', len: 60, heater: 60, frac: 5, P: 20, reflux: 8, mode: 'research' } },
+      set: { liquids: [['ethanol', 60], ['water', 40]], app: 'vacuum', column: 'band', len: 60, heater: 60, frac: 5, P: 20, reflux: 8, mode: 'research', aid: 'stir' } },
     { id: 'btx', title: 'Benzene, toluene, xylene', min: 'investigate',
       intro: 'A three-component aromatic mixture like a refinery BTX cut. A packed column gives three temperature plateaus.',
       think: ['Label each plateau. Which compound is in the flask at the end?', 'How sharp is each step? Which pair is harder to separate?'],
@@ -1442,6 +1490,8 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
     const bench = ctx.createLinearGradient(0, benchY, 0, H); bench.addColorStop(0, '#3a4750'); bench.addColorStop(0.08, '#2c363d'); bench.addColorStop(1, '#232b31');
     ctx.fillStyle = bench; ctx.fillRect(0, benchY, W, H - benchY);
     ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(0, benchY, W, 2);
+    // a bump makes the whole set-up jump on its clamps
+    if (v.bumpAmp > 0) { const a = 7 * v.bumpAmp; ctx.translate((Math.random() - 0.5) * a, -Math.random() * a); }
     // support stand rod
     const fx = 300, R = Math.round(Math.min(92, 70 * Math.cbrt(v.flaskML / 250))), fy = benchY - 72 - R;
     const rodX = fx - R - 42; ctx.fillStyle = '#9aa3ab'; ctx.fillRect(rodX, 60, 7, benchY - 60); ctx.fillStyle = '#5b646c'; rr(ctx, rodX - 30, benchY - 8, 80, 10, 3); ctx.fill();
@@ -1471,7 +1521,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
     }
     // flask with liquid
     const neckW = 28, neckH = 34;
-    glassFlask(ctx, fx, fy, R, neckW, neckH, v.potFill, v.potLayers, v.boilRate, v.t, v.bump);
+    glassFlask(ctx, fx, fy, R, neckW, neckH, v.potFill, v.potLayers, v.boilRate, v.t, v.bump, v);
     clamp(ctx, rodX + 7, fx - neckW / 2 - 2, fy - R - neckH * 0.5);
     // column
     const colTop = fy - R - neckH;
@@ -1508,6 +1558,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
     ctx.fillStyle = '#10232a'; rr(ctx, pbx, pby, 112, 42, 8); ctx.fill();
     label(ctx, 'POT', pbx + 10, pby + 12, { size: 10, color: '#f3c58b', halo: false, bold: true });
     label(ctx, v.potT.toFixed(1) + ' °C', pbx + 102, pby + 28, { size: 17, color: '#ffd7a3', halo: false, bold: true, align: 'right' });
+    if (v.sh > 0.8) label(ctx, 'superheated +' + v.sh.toFixed(1) + ' °C', pbx, pby + 54, { size: 11, color: '#b42318', bold: true });
     ctx.strokeStyle = 'rgba(52,64,84,.45)'; ctx.beginPath(); ctx.moveTo(pbx + 112, pby + 21); ctx.lineTo(fx - R * 0.55, fy + R * 0.2); ctx.stroke();
     // receiver adapter + receiver
     const ax = cx1 + 8, ay = cy1 + 4;
@@ -1520,7 +1571,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
       ctx.fillStyle = '#e9edf1'; ctx.strokeStyle = '#5b646c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(recX + 110, 76, 22, 0, TAU); ctx.fill(); ctx.stroke();
       const pf = 1 - v.P / 101325; ctx.strokeStyle = '#c0392b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(recX + 110, 76); ctx.lineTo(recX + 110 + 16 * Math.cos(Math.PI * (0.8 + 1.4 * pf)), 76 + 16 * Math.sin(Math.PI * (0.8 + 1.4 * pf))); ctx.stroke();
       label(ctx, (v.P / 1000).toFixed(1) + ' kPa', recX + 140, 70, { size: 12, bold: true, color: '#1d2939' });
-      label(ctx, (v.P / 133.322).toFixed(0) + ' mmHg, to pump', recX + 140, 86, { size: 11, color: '#667085' });
+      label(ctx, (v.P / 133.322).toFixed(0) + ' mmHg, to ' + (v.pump === 'aspirator' ? 'aspirator' : 'pump'), recX + 140, 86, { size: 11, color: '#667085' });
     }
     drawReceiver(ctx, recX, benchY, v.recML, v.recLayers, v.recCap);
     // drops falling into receiver
@@ -1553,7 +1604,8 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
     ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = 'rgba(100,125,145,.75)'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + h); ctx.moveTo(x + w, y); ctx.lineTo(x + w, y + h); ctx.stroke();
   }
-  function glassFlask(ctx, x, y, R, neckW, neckH, fill, layers, boil, t, bump) {
+  function glassFlask(ctx, x, y, R, neckW, neckH, fill, layers, boil, t, bump, v) {
+    v = v || {};
     // liquid
     ctx.save();
     ctx.beginPath(); ctx.arc(x, y, R - 1.5, 0, TAU); ctx.clip();
@@ -1583,11 +1635,24 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
           ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(bx, by, br, 0, TAU); ctx.stroke();
         }
       }
-      // boiling chips
-      ctx.fillStyle = '#7d858c'; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.ellipse(x - 14 + i * 9, y + R - 4, 3.2, 2, i, 0, TAU); ctx.fill(); }
-      if (bump) { ctx.fillStyle = 'rgba(255,255,255,.6)'; for (let i = 0; i < 10; i++) { ctx.beginPath(); ctx.arc(x - 20 + Math.random() * 40, yTop - Math.random() * 30, 2 + Math.random() * 3, 0, TAU); ctx.fill(); } }
+      // boiling aid: chips (grey, paler when spent), a stir bar, or a capillary air bleed
+      const aid = v.aid || 'chips';
+      if (aid === 'chips') { ctx.fillStyle = (v.chipLife == null || v.chipLife > 0.3) ? '#7d858c' : '#b9bec2'; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.ellipse(x - 14 + i * 9, y + R - 4, 3.2, 2, i, 0, TAU); ctx.fill(); } }
+      else if (aid === 'stir') { const a = v.running ? t * 14 : 0, hw = 13 * Math.abs(Math.cos(a)) + 4; ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#98a2b3'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x, y + R - 6, hw, 3.2, 0, 0, TAU); ctx.fill(); ctx.stroke(); }
+      else if (aid === 'bleed') { ctx.fillStyle = 'rgba(255,255,255,.9)'; for (let i = 0; i < 8; i++) { const ph = (t * 1.3 + i / 8) % 1; ctx.beginPath(); ctx.arc(x - 6 + Math.sin(t * 5 + i) * 1.5, y + R - 8 - ph * (y + R - yTop - 6), 1.1 + ph * 0.8, 0, TAU); ctx.fill(); } }
+      // foam riding on the surface when the boil-up is too fast for the neck
+      if (v.foam > 0.6) { const fh = Math.min(R * 0.9, 10 + 40 * (v.foam - 0.6)); ctx.fillStyle = 'rgba(250,252,255,.82)'; for (let i = 0; i < 40; i++) { const fxp = x - R + 2 * R * ((i * 0.618) % 1), fyp = yTop - fh * ((i * 0.37 + t * 0.7) % 1); ctx.beginPath(); ctx.arc(fxp, fyp, 3 + (i % 4), 0, TAU); ctx.fill(); } }
+      // a bump: one huge vapor bubble bursting from the bottom, spray thrown up the neck
+      if (bump) {
+        const amp = Math.max(0.2, v.bumpAmp || 0.3), bR = R * (0.25 + 0.45 * amp);
+        ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(x + (Math.random() - 0.5) * 8, y + R * 0.35 - amp * R * 0.3, bR, bR * 0.8, 0, 0, TAU); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,.75)'; for (let i = 0; i < 10 + 30 * amp; i++) { ctx.beginPath(); ctx.arc(x - 24 + Math.random() * 48, yTop - Math.random() * 40 * (0.5 + amp), 1.5 + Math.random() * 3, 0, TAU); ctx.fill(); }
+      }
     }
     ctx.restore();
+    if (bump && (v.bumpAmp || 0) > 0.3) { ctx.fillStyle = 'rgba(200,225,245,.85)'; for (let i = 0; i < 14 * v.bumpAmp; i++) { ctx.beginPath(); ctx.arc(x - neckW / 3 + Math.random() * neckW * 0.66, y - R - Math.random() * (neckH + 20 * v.bumpAmp), 1.5 + Math.random() * 2, 0, TAU); ctx.fill(); } }
+    if (v.aid === 'bleed' && fill > 0.001) { ctx.strokeStyle = 'rgba(120,145,165,.85)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 6, y - R - neckH - 14); ctx.lineTo(x - 6, y + R - 8); ctx.stroke(); }
     // glass body
     const g = ctx.createRadialGradient(x - R * 0.35, y - R * 0.4, R * 0.1, x, y, R);
     g.addColorStop(0, 'rgba(255,255,255,.28)'); g.addColorStop(0.7, 'rgba(210,228,240,.18)'); g.addColorStop(1, 'rgba(130,160,185,.35)');
@@ -2410,8 +2475,11 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
     heater: 160, frac: 10, useReflux: false, reflux: 5, platesOverride: false, plates: 10, holdup: 0, model: 'unifac',
     wrong: { bulb: false, chips: false, water: false, dry: false }, speed: 60, running: false, paused: false, dirty: false,
     sim: null, hist: [], fracUnits: 'mass', saved: [], chart: 'temp', tab: 'zoom', ph: 'txy', zPlate: 1, labels: true,
-    teacher: { hide: false, lock: false, noise: 0, seed: 7 }, predictSel: null, finished: false, msg: ''
+    teacher: { hide: false, lock: false, noise: 0, seed: 7 }, predictSel: null, finished: false, msg: '',
+    aid: 'chips', pump: 'regulated', valve: 'slow', labLog: [], trial: 0
   };
+  const AIDS = { chips: 'boiling chips', stir: 'a stir bar', bleed: 'a capillary air bleed', none: 'no boiling chips or stirring' };
+  const RGAS = 8.314;
   const surf = DR.Surface(), pack = DR.Packing();
   const CX = () => (window.DISTCLASS && window.DISTCLASS.on() ? window.DISTCLASS : null); // class mode hooks (classmode.js); null when off
   const hid = k => !!(CX() && CX().hide(k));
@@ -2432,7 +2500,14 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
     $('experiment').onchange = e => loadExperiment(e.target.value);
     document.querySelectorAll('#apparatus button').forEach(b => b.onclick = () => setApparatus(b.dataset.app));
     colSel.onchange = e => { S.column = e.target.value; changed(); };
-    bindRange('colLen', v => S.len = v, true); bindRange('pressure', v => S.P = pFromSlider(v), true);
+    bindRange('colLen', v => S.len = v, true);
+    // pressure: before heating it sets the starting vacuum; while heating it moves the setpoint and the pump follows live
+    $('pressure').oninput = () => { S.P = pFromSlider(+$('pressure').value); if (S.running && S.app === 'vacuum') syncControls(); else changed(); };
+    document.querySelectorAll('#aid button').forEach(b => b.onclick = () => setAid(b.dataset.aid));
+    document.querySelectorAll('#pump button').forEach(b => b.onclick = () => { S.pump = b.dataset.pump; if (S.running) logEv(`Switched to the ${S.pump === 'aspirator' ? 'water aspirator' : 'regulated pump'}.`); else changed(); syncControls(); });
+    document.querySelectorAll('#valve button').forEach(b => b.onclick = () => { S.valve = b.dataset.valve; syncControls(); });
+    $('freshChips').onclick = freshChips;
+    $('logCopy').onclick = e => copyText('Distillation lab log\n' + S.labLog.map(x => `${x.t}\ttrial ${x.trial}\t${x.kind === 'info' ? '' : 'SLIP: '}${x.text}`).join('\n'), e.target);
     bindRange('heater', v => { S.heater = v; if (S.sim) S.sim.spec.heaterW = v; }, false);
     bindRange('fracSize', v => S.frac = v, false);
     bindRange('reflux', v => { S.reflux = v; if (S.sim) S.sim.spec.refluxRatio = S.useReflux ? v : null; }, false);
@@ -2442,7 +2517,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
     $('useReflux').onchange = e => { S.useReflux = e.target.checked; if (S.sim) S.sim.spec.refluxRatio = S.useReflux ? S.reflux : null; syncControls(); };
     $('platesOverride').onchange = e => { S.platesOverride = e.target.checked; changed(); };
     document.querySelectorAll('#model button').forEach(b => b.onclick = () => { S.model = b.dataset.model; changed(); });
-    for (const k of ['bulb', 'chips', 'water', 'dry']) $('w' + k[0].toUpperCase() + k.slice(1)).onchange = e => { S.wrong[k] = e.target.checked; if (S.sim) S.sim.spec.bulbHigh = S.wrong.bulb; };
+    for (const k of ['bulb', 'water', 'dry']) $('w' + k[0].toUpperCase() + k.slice(1)).onchange = e => { S.wrong[k] = e.target.checked; if (S.sim) S.sim.spec.bulbHigh = S.wrong.bulb; };
     $('addLiquid').onclick = () => { if (S.liquids.length >= maxLiquids()) return; const used = S.liquids.map(l => l[0]); const k = ['water', 'ethanol', 'toluene', 'acetone', 'hexane'].find(x => !used.includes(x)); S.liquids.push([k, 20]); changed(); };
     $('run').onclick = run; $('pause').onclick = () => { S.paused = !S.paused; $('pause').textContent = S.paused ? '▶ Resume' : '❚❚ Pause'; };
     $('reset').onclick = () => reset(); $('newRec').onclick = () => { if (S.sim) newFraction(); };
@@ -2474,7 +2549,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
     renderExperimentList();
     if (m === 'explore' && rankOf(expById(S.expId).min) > 0) loadExperiment('wine');
     if (m !== 'research') { S.useReflux = false; S.platesOverride = false; S.holdup = 0; if (S.liquids.length > 3) S.liquids.length = 3; }
-    if (m === 'explore') { S.model = 'unifac'; S.wrong = { bulb: false, chips: false, water: false, dry: false }; if (S.app === 'vacuum') S.app = 'simple'; S.P = 101325; }
+    if (m === 'explore') { S.model = 'unifac'; S.wrong = { bulb: false, chips: false, water: false, dry: false }; S.aid = 'chips'; if (S.app === 'vacuum') S.app = 'simple'; S.P = 101325; }
     if (!document.querySelector('#tabs button.on') || document.querySelector('#tabs button.on').offsetParent === null) setTab('zoom');
     if (document.querySelector('#phaseSel button.on').offsetParent === null) { S.ph = 'txy'; document.querySelectorAll('#phaseSel button').forEach(x => x.classList.toggle('on', x.dataset.ph === 'txy')); }
     changed();
@@ -2497,6 +2572,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
     S.liquids = s.liquids.map(l => l.slice()); S.app = s.app; S.column = s.column || 'none'; S.len = s.len || 30; S.heater = s.heater || 160; S.frac = s.frac || 10;
     S.P = s.P ? s.P * 1000 : 101325; S.steam = !!s.steam; S.insulate = false; S.useReflux = s.reflux != null && S.mode === 'research'; S.reflux = s.reflux || 5;
     S.platesOverride = false; S.holdup = 0; S.model = 'unifac'; S.predictSel = null;
+    S.aid = s.aid || 'chips'; S.wrong.chips = S.aid === 'none'; S.pump = s.pump || 'regulated'; S.valve = s.valve || 'slow';
     $('experiment').value = e.id;
     $('intro').textContent = e.intro;
     $('think').innerHTML = '<b>Think about</b><ul>' + e.think.map(t => `<li>${esc(t)}</li>`).join('') + '</ul>';
@@ -2523,7 +2599,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
     if (a === 'fractional' && S.column === 'none') S.column = 'vigreux';
     if (a === 'steam') { S.column = 'none'; S.steam = true; if (!S.liquids.some(l => l[0] === 'water')) S.liquids.push(['water', 120]); }
     if (a === 'vacuum') { if (S.P >= 101325) S.P = 5000; if (S.column === 'none') S.column = 'vigreux'; }
-    if (a !== 'vacuum') S.P = 101325;
+    if (a !== 'vacuum') { S.P = 101325; if (S.aid === 'bleed') S.aid = 'chips'; S.wrong.chips = S.aid === 'none'; }
     changed();
   }
   function colLoss() { return S.column === 'none' ? 0 : 0.006 * S.len * (S.insulate ? 0.25 : 1); }
@@ -2567,6 +2643,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
     $('colNote').textContent = S.column === 'none' ? '' : `${ci.plates} theoretical plates (HETP ${fmt(ci.hetp, 1)} cm), ${fmt(ci.holdupML, 1)} mL hold-up. Plus the flask itself counts as one stage.`;
     $('pressure').value = sliderFromP(S.P);
     $('pressureV').innerHTML = S.P >= 101000 ? '1 atm' : `${fmt(S.P / 1000, S.P < 10000 ? 2 : 1)} <small>kPa</small>`;
+    $('pressureL').textContent = S.running && S.app === 'vacuum' ? 'Setpoint' : 'Pressure';
     $('pBlock').classList.toggle('hidden', S.app !== 'vacuum');
     $('liveSteam').checked = S.steam; $('steamRow').classList.toggle('hidden', S.app !== 'steam');
     $('heater').value = S.heater; $('heaterV').innerHTML = `${S.heater} <small>W</small>`;
@@ -2577,7 +2654,15 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
     $('plates').value = S.plates; $('platesV').innerHTML = `${S.plates}`;
     $('holdup').value = S.holdup; $('holdupV').innerHTML = S.holdup > 0 ? `${S.holdup} <small>mL</small>` : 'auto';
     document.querySelectorAll('#model button').forEach(b => b.classList.toggle('on', b.dataset.model === S.model));
-    for (const k of ['bulb', 'chips', 'water', 'dry']) $('w' + k[0].toUpperCase() + k.slice(1)).checked = S.wrong[k];
+    for (const k of ['bulb', 'water', 'dry']) $('w' + k[0].toUpperCase() + k.slice(1)).checked = S.wrong[k];
+    document.querySelectorAll('#aid button').forEach(b => { b.classList.toggle('on', b.dataset.aid === S.aid); b.disabled = b.dataset.aid === 'bleed' && S.app !== 'vacuum'; });
+    $('freshChips').classList.toggle('hidden', S.aid !== 'chips');
+    $('aidNote').textContent = aidNote();
+    document.querySelectorAll('#pump button').forEach(b => b.classList.toggle('on', b.dataset.pump === S.pump));
+    document.querySelectorAll('#valve button').forEach(b => b.classList.toggle('on', b.dataset.valve === S.valve));
+    const Pnow = S.sim ? S.sim.spec.P : S.P;
+    $('pNote').textContent = (S.pump === 'aspirator' ? `A water aspirator cannot pull below the vapor pressure of the tap water (about ${fmt(pFloor() / 1000, 1)} kPa at 20 °C), and its vacuum wanders with the water flow. ` : 'The controller holds the setpoint. ')
+      + (S.running ? `Now ${fmt(Pnow / 1000, Pnow < 10000 ? 2 : 1)} kPa: the setpoint moves live while heating.` : 'The flask is pumped down cold, before heating.');
     $('run').textContent = S.running && !S.finished ? '■ Stop heating' : '▶ Heat';
     $('speed').value = String(S.speed);
     $('zPlate').max = Math.max(1, ci.plates); if (S.zPlate > ci.plates) S.zPlate = Math.max(1, ci.plates);
@@ -2590,6 +2675,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
   // ---------- simulation ----------
   function reset() {
     S.running = false; S.paused = false; S.finished = false; S.dirty = false; S.hist = []; S.lastRec = null; S.flood = 0; S.bumpT = 0; S.msg = '';
+    S.bx = { chip: 1, rEff: newREff(), fluct: 0, dip: 0, pHist: [], bumps: 0, minBumps: 0, minT: 0, lastBigT: -1e9, lastFoamT: -1e9, foam: 0, amp: 0, splashML: 0, boiled: false, chipDead: false, chipSpent: false, flooded: false, dried: false, maxSh: 0 };
     $('pause').textContent = '❚❚ Pause';
     const liq = S.liquids.filter(l => l[1] > 0); if (!liq.length) { S.liquids = [['water', 100]]; return reset(); }
     const ids = liq.map(l => l[0]);
@@ -2601,6 +2687,8 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
       heaterW: S.heater, colLossWK: colLoss(), headLossWK: 0.05, potLossWK: 0.1 + 0.0004 * flaskML(), thermoTau: 5, Tamb: TAMB, mol0: moles.reduce((a, b) => a + b, 0),
       plateGlassJK: ci.c.glass ? ci.c.glass * (ci.hetp || 3) : 10, flaskGlassG: 40 + 0.35 * flaskML(), mantleJK: 120 + 0.6 * flaskML(), liveSteam: 0, bulbHigh: S.wrong.bulb
     };
+    spec.P = S.app === 'vacuum' ? Math.max(S.P, pFloor()) : S.P; // pumped down cold, before heating
+    spec.nuc = { G: 500, shMax: 20, keep: 0.2 };
     if (CX()) CX().spec(spec, ci);
     S.sim = D.Still(spec); S.sim.step(0.001);
     S.colInfo = ci; S.cache = {};
@@ -2612,6 +2700,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
     if (S.running && !S.finished) { S.sim.spec.heaterW = 0; S.finished = true; S.running = false; syncControls(); setStatus(); checkPredict(); return; }
     if (S.finished || S.dirty || (S.sim && S.sim.t > 1)) reset();
     S.running = true; S.paused = false; S.sim.spec.heaterW = S.heater; syncControls(); setStatus();
+    startLog();
   }
   function newFraction() { const r = S.sim.receivers[S.sim.receivers.length - 1]; if (S.sim.receiverML(r) < 0.05) return; S.sim.newReceiver(); renderFractions(); }
   let lastT = 0, acc = 0, slowT = 0;
@@ -2626,10 +2715,12 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
       while (simDt > 1e-6 && performance.now() - t0 < 14) {
         const d = Math.min(chunk, simDt); simDt -= d;
         const rec = sim.receivers[sim.receivers.length - 1]; const before = rec.mol.slice();
+        beforeStep(d);
         sim.step(d);
         afterStep(d, rec, before);
       }
       if (sim.spec.heaterW === hw * hk) sim.spec.heaterW = hw;
+      if (sim.phase === 'dry' && !S.bx.dried) { S.bx.dried = true; logEv('The flask boiled dry.', 'err'); }
       if (sim.phase === 'dry' && !S.finished) { S.finished = true; S.running = false; syncControls(); checkPredict(); }
     }
     // smooth visual time
@@ -2652,10 +2743,8 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
       S.flood = vml / (ci.c.flood * (sim.N > 0 ? 1 : 1));
       if (S.flood > 1 && sim.Dm > 0) { const e = Math.min(0.6, 0.35 * (S.flood - 1)); const x = sim.potX(); const m = sim.Dm * dt * e; for (let i = 0; i < n; i++) { const take = Math.min(sim.pot.mol[i], m * x[i]); sim.pot.mol[i] -= take; rec.mol[i] += take * (S.wrong.water ? 0.2 : 1); } }
     }
-    // bumping without boiling chips
-    if (S.wrong.chips && sim.phase === 'boiling' && Math.random() < dt * 0.04) {
-      S.bumpT = 0.6; const x = sim.potX(); const m = 0.012 * spec.mol0; for (let i = 0; i < n; i++) { const take = Math.min(sim.pot.mol[i], m * x[i]); sim.pot.mol[i] -= take; rec.mol[i] += take; }
-    }
+    boilingRegime(dt, rec);
+    if (S.flood > 1 && !S.bx.flooded) { S.bx.flooded = true; logEv('The column is flooding: heating too hard pushes liquid up the column.', 'warn'); }
     // stop before dryness
     if (!S.wrong.dry && sim.phase === 'boiling' && sim.potVolumeML() < Math.max(1.5, 0.03 * S.liquids.reduce((s, l) => s + l[1], 0))) { spec.heaterW = 0; S.finished = true; S.running = false; showMsg('Heating stopped with a little liquid left in the flask: never distill to dryness.'); syncControls(); checkPredict(); }
     // automatic fraction change
@@ -2664,6 +2753,150 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
     const ml = sim.totalDistilledML();
     const last = S.hist[S.hist.length - 1];
     if (!last || sim.t - last.t > 4 || Math.abs(ml - last.ml) > 0.15) S.hist.push({ t: sim.t, ml, head: toC(shownHeadT()), pot: toC(sim.pot.T), xD: sim.Dm > 0 && sim.xD ? sim.xD.slice() : null, xB: sim.potX(), frac: sim.receivers.length - 1 });
+  }
+  // ---------- boiling regimes: smooth boiling, superheating, bumping, boil-over, live vacuum ----------
+  // Lab log: every step and slip, with the clock time and trial number, as it happens (mirrored into a class lab log).
+  const clockStr = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  function logEv(text, kind) {
+    const ev = { t: clockStr(), trial: S.trial || 1, text: String(text), kind: kind || 'info' };
+    S.labLog.push(ev); if (S.labLog.length > 400) S.labLog.shift();
+    try { if (CLP.CLASS && CLP.CLASS.active && CLP.CLASS.active()) CLP.CLASS.log(text, ev.kind); } catch (err) { /* class mode not loaded */ }
+    renderLog();
+  }
+  function renderLog() {
+    const box = $('labLog'); if (!box) return;
+    box.innerHTML = S.labLog.length ? S.labLog.slice().reverse().map(e => `<div class="${e.kind}">${e.t} · trial ${e.trial} · ${esc(e.text)}</div>`).join('') : '<div class="hint">Nothing yet. Every run and every slip shows up here the moment it happens.</div>';
+    const n = S.labLog.filter(e => e.kind !== 'info').length; $('labLogCount').textContent = n ? ` (${n} slip${n > 1 ? 's' : ''})` : '';
+  }
+  function copyText(txt, btn) {
+    const done = () => { if (btn) { const o = btn.textContent; btn.textContent = 'Copied ✓'; setTimeout(() => btn.textContent = o, 1400); } };
+    try { navigator.clipboard.writeText(txt).then(done, fallback); } catch (err) { fallback(); }
+    function fallback() { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) { } ta.remove(); done(); }
+  }
+  const kPa = P => fmt(P / 1000, P < 10000 ? 2 : 1) + ' kPa';
+  function startLog() {
+    S.trial++;
+    const P = S.sim.spec.P;
+    logEv(`Heating started at ${S.heater} W, ${P >= 101000 ? '1 atm' : kPa(P) + (S.app === 'vacuum' ? (S.pump === 'aspirator' ? ' (water aspirator)' : ' (regulated pump)') : '')}, with ${AIDS[S.aid]}.`);
+    if (S.aid === 'none') logEv('Started heating with no boiling chips or stirring: the liquid can superheat and bump.', 'warn');
+    if (S.aid === 'chips' && P < 50000) logEv('Boiling chips under vacuum: the pump pulls the air out of their pores within minutes, and then they stop working. A stir bar or a capillary air bleed is the usual choice.', 'warn');
+    if (S.wrong.water) logEv('Started heating with the condenser water off: the vapor will not condense.', 'warn');
+    if (S.wrong.bulb) logEv('Thermometer bulb set above the side arm: it will read low.', 'warn');
+    if (S.wrong.dry) logEv('Set up to let the flask boil dry.', 'warn');
+  }
+  const newREff = () => (8 + Math.random() * 22) * 1e-6; // m: radius of the largest gas-filled pit in clean glass (or a dust speck)
+  // lowest pressure the pump can reach: an aspirator stops at the tap water's vapor pressure (20 °C) plus some leakage
+  const pFloor = () => S.app !== 'vacuum' ? 0 : S.pump === 'aspirator' ? Math.round(D.psat('water', 293.15) * 1.3) : 500;
+  function surfaceTension(sim) { // N/m, a rough mole-fraction blend: water ~0.059 near its bp, organic liquids ~0.02
+    const iw = sim.mix.ids.indexOf('water'); const xw = iw >= 0 ? sim.potX()[iw] : 0;
+    return 0.059 * xw + 0.021 * (1 - xw);
+  }
+  function aidG() { // W/K of heat carried off by bubbles per kelvin of superheat
+    const sim = S.sim;
+    if (S.aid === 'stir') return 350;
+    if (S.aid === 'bleed') return sim.spec.P < 100000 ? 700 : 2;
+    if (S.aid === 'chips') return 2 + 500 * S.bx.chip;
+    return 2; // quiet surface evaporation only
+  }
+  function aidNote() {
+    const vac = S.app === 'vacuum';
+    if (S.aid === 'none') return 'Nothing to start bubbles: the liquid superheats, then boils all at once (bumping). Much worse under vacuum.';
+    if (S.aid === 'chips') return vac ? 'Porous chips release trapped air that seeds bubbles. Under vacuum the air is pumped out within minutes, and then they stop working.' : 'Porous chips release trapped air that seeds bubbles. They stop working once the liquid cools and soaks into them.';
+    if (S.aid === 'stir') return 'A spinning stir bar breaks up superheated layers and seeds bubbles, at any pressure.';
+    return 'A fine capillary lets a thread of air bubbles into the bottom of the flask: the classic fix for bumping under vacuum.';
+  }
+  function setAid(a) {
+    if (a === 'bleed' && S.app !== 'vacuum') return;
+    const was = S.aid; S.aid = a; S.wrong.chips = a === 'none';
+    if (S.running && was !== a) {
+      if (a === 'chips') { freshChips(); return; }
+      logEv(a === 'none' ? 'Turned off the boiling aid while heating.' : `Switched to ${AIDS[a]} while heating.`, a === 'none' ? 'warn' : 'info');
+    }
+    syncControls();
+  }
+  function freshChips() {
+    const sim = S.sim; S.aid = 'chips'; S.wrong.chips = false;
+    if (sim && S.running && sim.phase === 'boiling' && (sim.sh || 0) > 1) {
+      S.bx.forceFlash = true; S.bx.chip = 1; S.bx.chipDead = false; S.bx.chipSpent = false;
+      logEv(`Dropped fresh boiling chips into liquid ${fmt(sim.sh, 1)} °C above its boiling point: it erupted at once. Cool the flask before adding chips.`, 'warn');
+    } else { S.bx.chip = 1; S.bx.chipDead = false; S.bx.chipSpent = false; if (S.running) logEv('Added fresh boiling chips.'); }
+    syncControls();
+  }
+  function beforeStep(d) {
+    const sim = S.sim, bx = S.bx, spec = sim.spec;
+    // pressure in the apparatus follows the pump (vacuum set-up only)
+    if (S.app === 'vacuum') {
+      const target = Math.max(S.P, pFloor());
+      const base = bx.Pbase || spec.P;
+      const lnT = Math.log(target), lnB = Math.log(base);
+      const step = S.valve === 'fast' ? (lnT - lnB) * (1 - Math.exp(-d / 2)) : Math.sign(lnT - lnB) * Math.min(Math.abs(lnT - lnB), 0.02 * d); // slow: about 2%/s
+      bx.Pbase = Math.exp(lnB + step);
+      let f = 1;
+      if (S.pump === 'aspirator') { // the vacuum wanders with the water flow, and the tap pressure sometimes dips
+        bx.fluct += -bx.fluct * d / 8 + 0.03 * Math.sqrt(d) * gauss(); bx.fluct = Math.max(-0.12, Math.min(0.12, bx.fluct));
+        if (bx.dip <= 0.01 && Math.random() < d / 400) { bx.dip = 0.6 + Math.random() * 0.6; logEv(`The tap-water pressure dipped: the aspirator vacuum weakened to about ${kPa(bx.Pbase * (1 + bx.dip))}.`); }
+        bx.dip *= Math.exp(-d / 6); // and comes back within seconds, dropping the pressure again under a hot pot
+        f = Math.max(0.85, 1 + bx.fluct + bx.dip);
+      }
+      spec.P = Math.min(101325, Math.max(pFloor() * 0.85, bx.Pbase * f));
+    }
+    bx.pHist.push([sim.t, spec.P]); while (bx.pHist.length > 2 && sim.t - bx.pHist[0][0] > 20) bx.pHist.shift();
+    // boiling chips: the pump empties their pores; once the liquid cools into them they are dead
+    if (S.aid === 'chips' && sim.phase === 'boiling') {
+      if (spec.P < 50000) bx.chip *= Math.exp(-d / (240 * Math.max(1, spec.P / 10000)));
+      if (bx.chip < 0.3 && !bx.chipSpent) { bx.chipSpent = true; logEv('The boiling chips have stopped working: the vacuum pulled the air out of their pores. The liquid now superheats between bumps.', 'warn'); }
+      if (bx.boiled && sim.pot.bub && sim.pot.T < sim.pot.bub.T - 3 && !bx.chipDead) { bx.chipDead = true; bx.chip = 0.02; logEv('The liquid dropped below its boiling point and soaked into the boiling chips: they are dead. Cool the flask, then add fresh chips.', 'warn'); }
+    }
+    if (sim.phase === 'boiling') bx.boiled = true;
+    // how much superheat the liquid can hold before a bubble embryo can grow: Laplace pressure 2σ/r of the largest pit,
+    // turned into a temperature with the Clausius-Clapeyron slope dP/dT = P·ΔHvap/(R·Tb²)
+    const Tb = sim.pot.bub ? sim.pot.bub.T : 373, hv = sim.hv || 40000;
+    const dPdT = spec.P * hv / (RGAS * Tb * Tb);
+    bx.shMax = Math.min(20, 2 * surfaceTension(sim) / bx.rEff / dPdT);
+    spec.nuc.G = aidG(); spec.nuc.shMax = bx.forceFlash ? 0.5 : bx.shMax;
+    if (bx.forceFlash) { bx.forceFlash = false; bx.forcedNow = true; }
+  }
+  function gauss() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function pDropNote() { // did the pressure just fall?
+    const h = S.bx.pHist; if (h.length < 2) return '';
+    const Pmax = Math.max(...h.map(p => p[1])), Pn = S.sim.spec.P;
+    return Pmax > Pn * 1.15 ? ` right after the pressure fell from ${kPa(Pmax)} to ${kPa(Pn)}` : '';
+  }
+  function splash(frac, rec) { // pot liquid thrown into the take-off; a column catches most of it
+    const sim = S.sim, n = sim.mix.n, x = sim.potX(), tot = sim.pot.mol.reduce((a, b) => a + b, 0);
+    const m = tot * frac, reach = S.colInfo.plates ? 0.3 : 1; let ml = 0;
+    for (let i = 0; i < n; i++) { const take = Math.min(sim.pot.mol[i], m * x[i]); sim.pot.mol[i] -= take; rec.mol[i] += take * reach * (S.wrong.water ? 0.2 : 1); ml += take * reach * D.molarVolume(sim.mix.ids[i], 298.15); }
+    S.bx.splashML += ml; return ml;
+  }
+  function boilingRegime(dt, rec) {
+    const sim = S.sim, bx = S.bx, P = sim.spec.P, Tk = sim.pot.T, flaskL = flaskML() / 1000;
+    if ((sim.sh || 0) > bx.maxSh) bx.maxSh = sim.sh;
+    // a bump: superheat flashed to vapor in one go
+    if (sim.flash > 0) {
+      const vapL = sim.flash * RGAS * Tk / P * 1000, violence = vapL / flaskL;
+      const ml = splash(Math.min(0.05, 0.0006 * violence), rec);
+      S.bumpT = 0.6; bx.amp = Math.min(1, 0.15 + violence / 60); bx.bumps++; bx.minBumps++;
+      const forced = bx.forcedNow; bx.forcedNow = false; bx.rEff = newREff();
+      const desc = `${fmt(sim.flashSh, 1)} °C of superheat flashed ${vapL < 10 ? fmt(vapL, 1) : fmt(vapL, 0)} L of vapor in a ${flaskML()} mL flask`;
+      bx.lastMsg = violence > 25 ? `Violent bump! ${desc}: the flask jumped on its clamp and threw liquid up the neck.` : `Bump! ${desc}.`;
+      if (forced) logEv(`The flask erupted: ${desc}, ${fmt(ml, 1)} mL of pot liquid splashed over.`, 'warn');
+      else if (bx.bumps === 1 || (violence > 25 && sim.t - bx.lastBigT > 30)) {
+        if (violence > 25) bx.lastBigT = sim.t;
+        logEv(`${violence > 25 ? 'Violent bump' : 'Bump'}${pDropNote()}: ${desc}, about ${fmt(ml, 1)} mL of pot liquid splashed toward the receiver.${bx.bumps === 1 ? (S.aid === 'none' ? ' Cause: nothing in the flask to start bubbles.' : S.aid === 'chips' && bx.chip < 0.3 ? ' Cause: the boiling chips stopped working.' : '') : ''}`, 'warn');
+        bx.minBumps = 0;
+      }
+    }
+    // a steady count of bumps, once a minute of lab time
+    if (sim.t - bx.minT >= 60) { if (bx.minBumps > 1) logEv(`${bx.minBumps} more bumps in the last minute of heating (${fmt(bx.splashML, 1)} mL of pot liquid splashed over so far).`, 'warn'); bx.minBumps = 0; bx.minT = sim.t; }
+    // boil-over: vapor volume per second against what the neck can pass without dragging foam and spray along
+    const vapLs = (sim.Vs || 0) * RGAS * Tk / P * 1000, lim = 6 * Math.pow(flaskL / 0.25, 2 / 3);
+    bx.foam = vapLs / lim;
+    if (bx.foam > 1 && sim.phase === 'boiling') {
+      const foamy = bx.foam > 1.15;
+      splash(Math.min(0.05, 0.004 * (bx.foam - 1)) * dt, rec);
+      if (foamy && sim.t - bx.lastFoamT > 30) logEv(`Boiling over${pDropNote()}: ${fmt(vapLs, 1)} L of vapor per second foamed the liquid up the neck (${fmt(bx.splashML, 1)} mL of pot liquid carried over so far).`, 'warn');
+      if (foamy) bx.lastFoamT = sim.t;
+    }
   }
   function shownHeadT() {
     const sim = S.sim; let T = sim.headT;
@@ -2702,6 +2935,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
     return {
       fractionStats: i => { const r = sim.receivers[i]; if (!r) return null; const tot = r.mol.reduce((a, b) => a + b, 0); if (!tot) return null; const x = r.mol.map(v => v / tot); return { x, volPct: D.molToVol(sim.mix.ids, x, 293.15).map(v => v * 100), ml: sim.receiverML(r) }; },
       plateauCount: () => { const h = S.hist.filter(p => p.xD); let c = 0, run = 0; for (let i = 1; i < h.length; i++) { const dT = Math.abs(h[i].head - h[i - 1].head) / Math.max(0.05, h[i].ml - h[i - 1].ml); if (dT < 0.6) run += h[i].ml - h[i - 1].ml; else { if (run > 3) c++; run = 0; } } if (run > 3) c++; return c; },
+      maxSuperheat: () => S.bx && S.bx.bumps ? S.bx.maxSh : null,
       firstHeadT: () => { const h = S.hist.find(p => p.xD && p.ml > 0.5); return h ? h.head : null; }
     };
   }
@@ -2713,9 +2947,9 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
     const vml = sim.Dm > 0 ? sim.Dm * 60 * sim.mix.ids.reduce((s, k, i) => s + (sim.xD ? sim.xD[i] : 0) * D.molarVolume(k, 298.15), 0) * (S.wrong.water ? 0.2 : 1) : 0;
     const Rnat = sim.spec.refluxRatio != null ? Math.min(sim.spec.refluxRatio, 1e3) : (sim.Dm > 0 ? sim.L / sim.Dm : null); // the head setting when one is set; L also carries liquid running down the column wall
     const cards = [
-      ['Pot', fmt(toC(sim.pot.T), 1), '°C', sim.phase === 'boiling' ? 'boiling' : sim.phase === 'heating' ? 'heating up' : sim.phase],
+      ['Pot', fmt(toC(sim.pot.T), 1), '°C', (sim.sh || 0) > 0.8 && sim.pot.bub ? `${fmt(sim.sh, 1)} °C above its bp: superheated` : sim.phase === 'boiling' ? 'boiling' : sim.phase === 'heating' ? 'heating up' : sim.phase],
       ['Head', fmt(toC(shownHeadT()), 1), '°C', sim.Vtop > 0 ? 'vapor at the bulb' : 'no vapor yet'],
-      ['Pressure', S.P >= 101000 ? '101.3' : fmt(S.P / 1000, S.P < 10000 ? 2 : 1), 'kPa', fmt(S.P / 133.322, 0) + ' mmHg'],
+      ['Pressure', sim.spec.P >= 101000 ? '101.3' : fmt(sim.spec.P / 1000, sim.spec.P < 10000 ? 2 : 1), 'kPa', fmt(sim.spec.P / 133.322, 0) + ' mmHg' + (S.app === 'vacuum' && Math.abs(sim.spec.P - Math.max(S.P, pFloor())) > 0.03 * S.P ? ' (set ' + fmt(S.P / 1000, S.P < 10000 ? 1 : 0) + ' kPa)' : '')],
       ['Distilled', fmt(ml, 1), 'mL', fmt(100 * ml / Math.max(1, tot0), 0) + '% of the charge'],
       ['Rate', fmt(vml, 2), 'mL/min', fmt(vml * 20, 0) + ' drops/min'],
       ['Column', S.colInfo.plates ? String(S.colInfo.plates) : '–', S.colInfo.plates ? 'plates' : '', S.colInfo.plates ? (Rnat != null ? 'reflux ratio ' + (Rnat > 99 ? '>99' : fmt(Rnat, 1)) : 'reflux ratio –') : 'simple distillation']
@@ -2741,7 +2975,8 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
     if (S.wrong.water && sim && sim.Dm > 0) w.push('Condenser water is off: most of the vapor escapes into the room (a fire hazard with flammable solvents).');
     if (S.wrong.bulb && sim && sim.Vtop > 0) w.push('The thermometer bulb is above the side arm, so it reads low.');
     if (sim && S.running && sim.phase === 'boiling' && sim.tBoil != null && sim.t - Math.max(sim.tBoil, sim.lastVaporT || 0) > 240 && sim.N) w.push('The vapor is not reaching the thermometer: the column loses heat as fast as the vapor brings it. Turn up the heating or wrap the column in foil.');
-    if (S.bumpT > 0) w.push('Bump! Without boiling chips the liquid superheats and splashes up the neck.');
+    if (S.bumpT > 0) w.push(S.bx.lastMsg || 'Bump! The superheated liquid flashed to vapor all at once.');
+    else if (S.bx && S.bx.foam > 1 && S.running) w.push(`Boiling over: vapor is leaving the liquid faster than the neck can pass it (${fmt(S.bx.foam * 100, 0)}% of the limit). Foam and spray carry pot liquid into the receiver. Turn the heat down or raise the pressure.`);
     const el = $('warnbar'); el.innerHTML = w.map(esc).join('<br>'); el.classList.toggle('on', w.length > 0);
   }
 
@@ -2765,10 +3000,10 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
     const ci = S.colInfo;
     DR.rig($('rig'), {
       steam: S.steam, flaskML: flaskCap, potFill: potML / flaskCap, potLayers: S.cache.potLayers || [], potML, boilRate: sim.phase === 'boiling' && S.running ? Math.min(1, sim.V / 0.004) : 0,
-      bump: S.bumpT > 0.3, heaterOn: S.running && sim.spec.heaterW > 0, heatFrac: S.heater / 400, heater: S.running ? sim.spec.heaterW : S.heater, running: S.running,
+      bump: S.bumpT > 0.3, bumpAmp: S.bumpT > 0 ? S.bx.amp * S.bumpT / 0.6 : 0, foam: S.running ? Math.min(1.5, S.bx.foam) : 0, aid: S.aid, chipLife: S.bx.chip, sh: sim.sh || 0, pump: S.pump, heaterOn: S.running && sim.spec.heaterW > 0, heatFrac: S.heater / 400, heater: S.running ? sim.spec.heaterW : S.heater, running: S.running,
       colType: ci.plates ? S.column : 'none', colLen: S.len, insulated: S.insulate, plates: (CX() ? CX().plateCols(S.cache.plateCols || [], ci) : S.cache.plateCols) || [], front: ci.plates ? Math.min(1, sim.front / (sim.N + 1)) : 1,
       boiling: sim.phase === 'boiling', L: sim.L, colName: ci.c.name, colSub: `${ci.plates} theoretical plates`,
-      headT: toC(sim.headT), headTshown: toC(shownHeadT()), potT: toC(sim.pot.T), bulbHigh: S.wrong.bulb, water: !S.wrong.water, P: S.P,
+      headT: toC(sim.headT), headTshown: toC(shownHeadT()), potT: toC(sim.pot.T), bulbHigh: S.wrong.bulb, water: !S.wrong.water, P: sim.spec.P,
       recML: sim.receiverML(sim.receivers[sim.receivers.length - 1]), recLayers: S.cache.recLayers || [], recCap: S.frac * 1.3, recName: 'F' + sim.receivers.length,
       fractions: S.cache.fracs || [], drip: vml > 0 && S.running ? Math.min(4, vml) : 0, labels: S.labels, t
     });
@@ -3105,7 +3340,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
   function renderWhy() {
     const sim = S.sim; if (!sim) return; const ids = sim.mix.ids;
     const x = sim.potX(); const b = sim.pot.bub || sim.mix.bubble(x, S.P);
-    const T = sim.phase === 'heating' ? b.T : sim.pot.T;
+    const T = b.T; // the bubble point (a superheated pot sits above it)
     const xs = b.split ? b.split.x1 : x;
     const g = sim.mix.gamma(xs, T); const ps = ids.map(k => D.psat(k, T));
     const pp = ids.map((k, i) => xs[i] * g[i] * ps[i]); const ppR = ids.map((k, i) => x[i] * ps[i]);
@@ -3129,6 +3364,13 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
       const U = CLP.DIST_UNIFAC;
       html += '<details><summary>UNIFAC groups and model details</summary><table><tr><th>Molecule</th><th>Groups</th><th>bp equation</th></tr>' + ids.map(k => `<tr><td>${esc(shortName(k))}</td><td style="text-align:left">${Object.entries(C[k].groups).map(([gi, n]) => `${n}×${U.sub[gi][3]}`).join(', ')}</td><td style="text-align:left;font-size:.74rem">${esc(C[k].vp.src)}</td></tr>`).join('') + '</table><p class="hint">γ from modified UNIFAC (Dortmund): combinatorial (size and shape) plus residual (group-group attractions) parts, with published interaction parameters. Vapor treated as an ideal gas. Column: equilibrium stages, constant molar overflow, total condenser.</p></details>';
     }
+    if (S.mode !== 'explore' && S.bx) {
+      const Pn = sim.spec.P, Tb = toC(b.T), shMax = S.bx.shMax, G = aidG();
+      html += `<details ${S.aid === 'none' || Pn < 50000 ? 'open' : ''}><summary>Smooth boiling, superheating and bumping</summary>
+        <div class="kv"><span>Boiling aid</span><b>${esc(AIDS[S.aid])}</b><span>Superheat now</span><b>${fmt(Math.max(0, sim.sh || 0), 1)} °C</b><span>Superheat the liquid can hold</span><b>${shMax == null ? '–' : fmt(shMax, 1) + ' °C'}</b><span>Bumps this run</span><b>${S.bx.bumps}</b><span>Pot liquid splashed or foamed over</span><b>${fmt(S.bx.splashML, 1)} mL</b></div>
+        <p class="hint">A bubble can only grow if the vapor pressure inside it beats the outside pressure plus the surface-tension squeeze 2σ/r of a tiny bubble. With nothing to start bubbles (a pit in the glass is only about 10 to 30 µm across) the liquid must get hotter than its boiling point first. How much hotter: ΔT ≈ (2σ/r) ÷ (dP/dT), and dP/dT = P·ΔHvap/(R·T²) shrinks with the pressure. At ${fmt(Pn / 1000, 1)} kPa a 1 °C rise only adds ${fmt(Pn * (sim.hv || 40000) / (RGAS * b.T * b.T) / 1000, 2)} kPa of vapor pressure, so the liquid superheats more, and the vapor from a bump fills ${fmt(101325 / Pn, 0)} times the volume it would at 1 atm. That is why vacuum distillations bump so violently.</p>
+        <p class="hint">Chips release trapped air, a stir bar or an air bleed keeps making small bubbles, so the extra heat leaves steadily (with the aid you chose: about ${fmt(G, 0)} W per °C of superheat; clean glass alone manages about 2). A sudden pressure drop lowers the boiling point (now ${fmt(Tb, 1)} °C) under a pot that is still hot: the whole difference boils off at once, even with stirring.</p></details>`;
+    }
     $('why').innerHTML = html;
   }
 
@@ -3149,7 +3391,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
       <details><summary>Normal boiling points</summary><table><tr><th>Compound</th><th>CRC °C</th><th>Model °C</th><th></th></tr>${R.tb.map(t => `<tr><td>${esc(t.name)}</td><td>${t.ref}</td><td>${t.model}</td><td class="${t.pass ? 'pass' : 'fail'}">${t.pass ? '✓' : '✗'}</td></tr>`).join('')}</table></details>
       <details><summary>Mixtures with no azeotrope, and water under vacuum</summary><table>${R.zeotropes.map(z => `<tr><td>${esc(z.label)}</td><td class="${z.pass ? 'pass' : 'fail'}">${z.pass ? 'no azeotrope ✓' : 'azeotrope found ✗'}</td></tr>`).join('')}${R.water.map(z => `<tr><td>Water boils at ${z.kPa} kPa</td><td>published ${z.ref} °C, model ${z.model} °C <span class="${z.pass ? 'pass' : 'fail'}">${z.pass ? '✓' : '✗'}</span></td></tr>`).join('')}</table></details>
       <details open><summary>Trends and numerical checks</summary><ul>${R.trends.map(t => `<li><span class="${t.pass ? 'pass' : 'fail'}">${t.pass ? '✓' : '✗'}</span> ${esc(t.label)} <span class="hint">(${esc(t.detail)})</span></li>`).join('')}</ul></details>
-      <div class="note warn"><b>Known misses.</b> THF + water: the model predicts a two-layer azeotrope; the real one is a single liquid (UNIFAC overestimates the THF-water miscibility gap near the boiling point). Ethanol + water below 9 kPa: the model keeps a near-pure azeotrope where the published data show none. Column packings use typical HETP, hold-up and flooding values, not data for a particular column.</div>
+      <div class="note warn"><b>Known misses.</b> THF + water: the model predicts a two-layer azeotrope; the real one is a single liquid (UNIFAC overestimates the THF-water miscibility gap near the boiling point). Ethanol + water below 9 kPa: the model keeps a near-pure azeotrope where the published data show none. Column packings use typical HETP, hold-up and flooding values, not data for a particular column. Bumping and boil-over are a teaching model: the superheat limit uses a typical pit size (10 to 30 µm) and a rough surface tension, capped at 20 °C, and the splash and foam limits are rule-of-thumb values. The trends (worse under vacuum, worse with faster heating or a sudden pressure drop, fixed by stirring or an air bleed) are right; the exact sizes of the bumps are not.</div>
       <p class="hint">Report generated ${esc(R.generated)}. <button class="small" id="rerun">Re-run the checks in this browser</button></p>`;
       const rr = $('rerun'); if (rr) rr.onclick = () => { rr.textContent = 'Running...'; setTimeout(() => render(D.runValidation(CLP.DIST_ANCHORS)), 30); };
     };
@@ -3181,17 +3423,18 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
     if (window.DISTCLASS) window.DISTCLASS.teacher();
     $('teachModal').classList.remove('hidden');
   }
-  function shareCode() { const o = { m: S.mode, e: S.expId, l: S.liquids, a: S.app, c: S.column, n: S.len, i: S.insulate, p: S.P, s: S.steam, h: S.heater, f: S.frac, r: S.useReflux ? S.reflux : null, md: S.model, hd: S.teacher.hide ? 1 : 0, nz: S.teacher.noise }; return btoa(unescape(encodeURIComponent(JSON.stringify(o)))); }
+  function shareCode() { const o = { m: S.mode, e: S.expId, l: S.liquids, a: S.app, c: S.column, n: S.len, i: S.insulate, p: S.P, s: S.steam, h: S.heater, f: S.frac, r: S.useReflux ? S.reflux : null, md: S.model, hd: S.teacher.hide ? 1 : 0, nz: S.teacher.noise, ai: S.aid, pu: S.pump, va: S.valve }; return btoa(unescape(encodeURIComponent(JSON.stringify(o)))); }
   function readShare(code) { if (!code) return null; try { return JSON.parse(decodeURIComponent(escape(atob(code)))); } catch (e) { return null; } }
   function applyShare(o) {
     S.mode = MODES.includes(o.m) ? o.m : 'explore'; document.body.dataset.mode = S.mode; document.querySelectorAll('[data-setmode]').forEach(b => b.classList.toggle('on', b.dataset.setmode === S.mode)); renderExperimentList();
     loadExperiment(o.e || 'free');
     S.liquids = (o.l || []).filter(l => C[l[0]]).slice(0, 4); S.app = o.a || 'simple'; S.column = COLS[o.c] ? o.c : 'none'; S.len = o.n || 30; S.insulate = !!o.i; S.P = o.p || 101325; S.steam = !!o.s; S.heater = o.h || 160; S.frac = o.f || 10;
     S.useReflux = o.r != null; S.reflux = o.r || 5; S.model = o.md === 'ideal' ? 'ideal' : 'unifac'; S.teacher.hide = !!o.hd; S.teacher.noise = o.nz || 0;
+    if (AIDS[o.ai]) S.aid = o.ai; S.wrong.chips = S.aid === 'none'; if (o.pu === 'aspirator') S.pump = 'aspirator'; if (o.va === 'fast') S.valve = 'fast';
     reset();
   }
 
-  window.DistApp = { S, run, reset, loadExperiment, setMode, setTab, setApparatus, changed, syncControls, drawCurve, renderFractions, columnInfo, api };
+  window.DistApp = { S, logEv, run, reset, loadExperiment, setMode, setTab, setApparatus, changed, syncControls, drawCurve, renderFractions, columnInfo, api };
   init();
 })();
 
@@ -3660,7 +3903,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
     q.push({ q: `You heated at ${f.heater} W. What happens to the separation if you heat much harder? Why?`, look: 'Faster boil-up leaves less time for liquid and vapor to reach equilibrium on each plate; the column can flood, so plateaus smear together.' });
     q.push({ q: `You collected ${f.nFrac} fraction${f.nFrac === 1 ? '' : 's'}. Which one is your purest sample, and how could you check its purity in a real lab?`, look: 'A fraction collected on a flat plateau, over a narrow temperature range. Check by boiling point range, density or refractive index, or gas chromatography.' });
     if (f.dry) q.push({ q: 'Your flask boiled dry. Why should you always stop with a little liquid left?', look: 'The residue overheats and can decompose or crack the glass; peroxides can concentrate in ethers.' });
-    if (f.bumps) q.push({ q: `Your flask bumped ${f.bumps} time${f.bumps === 1 ? '' : 's'}. What causes bumping, and how does it spoil the distillate?`, look: 'Without boiling chips the liquid superheats and boils violently; splashed pot liquid is carried into the receiver.' });
+    if (f.bumps) q.push({ q: `Your flask bumped ${f.bumps} time${f.bumps === 1 ? '' : 's'}. What causes bumping, and how does it spoil the distillate?`, look: 'With nothing to start bubbles (no chips, or chips spent under vacuum) the liquid superheats and then flashes to vapor at once; splashed pot liquid is carried into the receiver. A sudden pressure drop under a hot pot does the same.' });
     if (f.flood) q.push({ q: 'Your column flooded during the run. What did that do to the separation, and what should you change?', look: 'Liquid is pushed up the column, so pot liquid reaches the head: poor separation. Turn the heating down.' });
     if (f.unknown) q.push({ q: 'Nobody else has your exact sample. What one measurement would you repeat to be more sure of your answer, and why that one?', look: 'Points to the biggest uncertainty in their own data (a short or sloped plateau, the jump volume, the thermometer).' });
     return q;
@@ -3692,10 +3935,10 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
       const lk = sab('leak'); if (lk) for (let i = 0; i < added.length; i++) rec.mol[i] = Math.max(0, rec.mol[i] - added[i] * lk.p.f / 100);
       if (!run) newRun();
       const sim = S.sim;
-      if (S.bumpT >= 0.59 && !run.bumpNow) { run.bumps++; slip('Bump! The liquid boiled over violently (no boiling chips) and splashed toward the receiver.'); }
+      if (S.bumpT >= 0.59 && !run.bumpNow) run.bumps++; // the app logs each bump itself (DistApp.logEv mirrors into the class log)
       run.bumpNow = S.bumpT >= 0.59;
-      if (S.flood > 1 && !run.flood) { run.flood = true; slip('The column is flooding: heating too hard pushes liquid up the column.'); }
-      if (sim.phase === 'dry' && !run.dry) { run.dry = true; slip('The flask boiled dry.', 'err'); }
+      if (S.flood > 1 && !run.flood) run.flood = true;
+      if (sim.phase === 'dry' && !run.dry) run.dry = true;
       if (sim.Dm > 0 && S.colInfo.plates && !run.fast) {
         const rate = sim.Dm * 60 * sim.mix.ids.reduce((s, k, i) => s + (sim.xD ? sim.xD[i] : 0) * D.molarVolume(k, 298.15), 0);
         if (rate > 6) { run.fast = true; slip(`Distilling fast (about ${rate.toFixed(1)} mL/min) through a column: it has too little time to separate.`, 'info'); }
@@ -3734,10 +3977,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.DIST_VALIDATION={"tb":[{"id":"water","name
   };
   function started() {
     newRun();
-    if (S.wrong.chips) slip('Started heating with no boiling chips: the liquid can superheat and bump.');
-    if (S.wrong.water) slip('Started heating with the condenser water off: the vapor will not condense.');
-    if (S.wrong.bulb) slip('Thermometer bulb set above the side arm: it will read low.');
-    if (S.wrong.dry) slip('Set up to let the flask boil dry.');
+    // set-up slips (no boiling aid, condenser off, bulb high, boil dry) are logged by the app when heating starts
   }
 
   // ---------------------------------------------------------------- what the screen hides

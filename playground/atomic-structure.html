@@ -2420,7 +2420,8 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     const ctr = (k, nm, col, max) => `<div class="counter"><i style="background:${col}"></i><span>${nm}</span><button data-dec="${k}" aria-label="Remove one ${nm}">−</button><b id="cnt_${k}">${a[k]}</b><button data-inc="${k}" aria-label="Add one ${nm}">+</button></div>`;
     return X.section('Particles', ctr('p', 'Protons', D.C.proton) + ctr('n', 'Neutrons', D.C.neutron) + ctr('e', 'Electrons', D.C.electron) + '<p class="hint">Or drag them on the bench. Drag a particle off the atom to remove it.</p>')
       + X.section('Jump to an element', X.sel('Element', 'bJump', [[0, '— choose —']].concat(X.elementOptions(118)), 0) + X.chk('bNeutral', true, 'Neutral atom of its most common isotope'))
-      + X.section('Picture', X.segBtns('bView', [['shells', 'Shells', null, 'Bohr model: a simplified picture'], ['boxes', 'Orbital boxes', 'honors'], ['clouds', 'Orbital clouds', 'honors', '3D probability clouds from the wavefunctions']], S.view)
+      + X.section('Picture', X.segBtns('bView', [['shells', 'Shells', null, 'Shell (Bohr) model: each ring is a shell (energy level), not an orbital'], ['boxes', 'Orbital boxes', 'honors'], ['clouds', 'Orbital clouds', 'honors', '3D probability clouds from the wavefunctions']], S.view)
+        + (S.view === 'shells' ? `<div class="hint" id="bShellNote" style="margin:6px 0">${shellNote(S)}</div><button class="small" id="bToBoxes">See the orbitals (orbital boxes${X.lvOK('honors') ? '' : ', Honors level'})</button>` + X.chk('bPairs', s.pairs !== false, 'Draw electrons in pairs (one pair per orbital)') : '')
         + X.chk('bTrue', !!s.trueScale, 'True scale (nucleus at its real size)') + X.chk('bLabels', s.labels !== false, 'Labels on the atom') + X.chk('bManual', !!s.manual, 'Place electrons by hand (Pauli and Hund)', 'honors'))
       + (s.goal === 'challenge' ? X.section('Challenge', `<div class="box" id="chCard"></div>`) : '');
   };
@@ -2428,7 +2429,12 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     const X = P();
     document.querySelectorAll('[data-inc],[data-dec]').forEach(b => b.onclick = () => { const k = b.dataset.inc || b.dataset.dec, d = b.dataset.inc ? 1 : -1; const a = S.atom; if (S.setup.manual && k === 'e') { manualAddRemove(S, d); } else setAtom(S, a.p + (k === 'p' ? d : 0), a.n + (k === 'n' ? d : 0), a.e + (k === 'e' ? d : 0)); X.refreshAll(); syncSide(S); });
     X.bindSel('bJump', v => { const z = +v; if (!z) return; const nA = M.mostAbundant(z) || z * 2; const neutral = document.getElementById('bNeutral').checked; setAtom(S, z, nA - z, neutral ? z : S.atom.e); syncSide(S); });
-    X.bindSeg('bView', v => { S.view = v; });
+    X.bindSeg('bView', v => { S.view = v; P().buildSidebar(); });
+    X.bindChk('bPairs', v => { S.setup.pairs = v; });
+    const tb = document.getElementById('bToBoxes'); if (tb) tb.onclick = () => {
+      if (!X.lvOK('honors')) { if (X.S.teacher && X.S.teacher.lock) return; const hb = document.querySelector('[data-setmode=honors]'); if (hb) hb.click(); }
+      S.view = 'boxes'; P().buildSidebar(); X.refreshAll();
+    };
     X.bindChk('bTrue', v => { S.setup.trueScale = v; if (v) P().logEvent('True scale on: the nucleus is drawn at its real size'); });
     X.bindChk('bLabels', v => { S.setup.labels = v; });
     X.bindChk('bManual', v => { S.setup.manual = v; if (v) { S.man = boxesFromConfig(M.config(Math.max(1, S.atom.p), S.atom.e)); S.view = 'boxes'; P().buildSidebar(); } else S.man = null; });
@@ -2502,15 +2508,51 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
       const over = S.drag && S.drag.over; const ok = over && ((d.k === 'e' && (over.drop === 'atom' || over.drop === 'box')) || (d.k !== 'e' && (over.drop === 'nucleus'))); if (d.from !== 'rail' && !over) D.text(c, 'let go to remove', d.x + 14, d.y - 12, { size: 11.5, bold: true, color: '#fca5a5' }); else if (ok) D.text(c, d.k === 'e' ? 'add electron' : `add ${d.k === 'p' ? 'proton' : 'neutron'}`, d.x + 14, d.y - 12, { size: 11.5, bold: true, color: '#5eead4' }); }
     return hits;
   };
+  // Groups of electrons in one shell: one group per occupied orbital (2 = a spin pair, 1 = unpaired, Hund's rule)
+  function orbitalGroups(C, n) {
+    const out = [];
+    [...M.LL].forEach((l, li) => { const m = C[n + l] || 0; if (!m) return; const o = 2 * li + 1; const pairs = Math.max(0, m - o), singles = m - 2 * pairs; for (let i = 0; i < pairs; i++) out.push(2); for (let i = 0; i < singles; i++) out.push(1); });
+    return out;
+  }
+  const SUP = d => String(d).split('').map(ch => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+ch]).join('');
+  function shellNote(S) {
+    const C = config(S), ns = [...new Set(Object.keys(C).filter(k => C[k] > 0).map(k => +k[0]))].sort((a, b) => a - b);
+    const gen = 'Each ring is a <b>shell</b> (energy level n), not an orbital. Shell n holds up to <b>2n²</b> electrons (2, 8, 18, 32) because it has n² orbitals, and each orbital holds at most 2 electrons with opposite spins (Pauli).';
+    if (!ns.length) return gen;
+    const n = ns[ns.length - 1], parts = [...M.LL].filter(l => C[n + l]).map(l => `${n}${l}${SUP(C[n + l])}`), tot = [...M.LL].reduce((s, l) => s + (C[n + l] || 0), 0), used = orbitalGroups(C, n).length;
+    return gen + ` Here the outer shell (n = ${n}) has ${tot} electron${tot === 1 ? '' : 's'}: ${parts.join(' ')}, spread over ${used} of its ${n * n} orbitals.`;
+  }
   function drawShells(S, c, g, dr, C, hits, L) {
-    const shells = {}; Object.keys(C).forEach(k => { shells[+k[0]] = (shells[+k[0]] || 0) + C[k]; }); const ns = Object.keys(shells).map(Number).sort((x, y) => x - y); const nmax = ns[ns.length - 1] || 1;
-    const R = dr.R; const lab = S.setup.labels !== false;
+    const shells = {}; Object.keys(C).forEach(k => { shells[+k[0]] = (shells[+k[0]] || 0) + C[k]; }); const ns = Object.keys(shells).map(Number).filter(n => shells[n] > 0).sort((x, y) => x - y); const nmax = ns[ns.length - 1] || 1;
+    const R = dr.R; const lab = S.setup.labels !== false, paired = S.setup.pairs !== false;
+    const note = document.getElementById('bShellNote'); if (note) { const h = shellNote(S); if (note.dataset.h !== h) { note.innerHTML = h; note.dataset.h = h; } }
     ns.forEach(n => { const rr = R * (0.32 + 0.68 * (nmax === 1 ? 1 : (n - 1) / (nmax - 1))) * (nmax === 1 ? 0.75 : 1); c.save(); c.strokeStyle = 'rgba(94,234,212,.30)'; c.lineWidth = 1.2; c.setLineDash([2, 4]); c.beginPath(); c.arc(g.cx, g.cy, rr, 0, Math.PI * 2); c.stroke(); c.restore();
-      const k = shells[n]; for (let i = 0; i < k; i++) { const ang = S.t * 0.5 / Math.sqrt(n) + i * 2 * Math.PI / k + n * 0.7; const x = g.cx + rr * Math.cos(ang), y = g.cy + rr * Math.sin(ang); D.sphere(c, x, y, 6.2, D.C.electron, { glow: 0.6 }); if (i === 0 && n === nmax) hits.push({ kind: 'electron', x, y, r: 12, cursor: 'grab', tip: 'Drag an electron off to remove it' }); }
-      if (lab && P().lvOK('honors')) { const x = g.cx + rr * Math.cos(-2.2), y = g.cy + rr * Math.sin(-2.2); D.text(c, `n = ${n}: ${k}`, x - 4, y - 6, { size: 10.5, color: '#99f6e4', align: 'right', halo: 3, haloColor: 'rgba(9,17,29,.85)' }); } });
+      const k = shells[n]; const spin = S.t * 0.5 / Math.sqrt(n) + n * 0.7; let first = true;
+      const place = (x, y) => { D.sphere(c, x, y, 6.2, D.C.electron, { glow: 0.6 }); if (first && n === nmax) hits.push({ kind: 'electron', x, y, r: 12, cursor: 'grab', tip: 'Drag an electron off to remove it' }); first = false; };
+      if (paired) { // one spot per orbital: a pair (opposite spins) sits side by side; unpaired electrons sit alone
+        const grp = orbitalGroups(C, n), m = grp.length, gap = Math.min(0.5, 14 / rr);
+        grp.forEach((cnt, j) => { const a0 = spin + j * 2 * Math.PI / m; if (cnt === 2) { [-0.5, 0.5].forEach((o, q) => { const a = a0 + o * gap; const x = g.cx + rr * Math.cos(a), y = g.cy + rr * Math.sin(a); place(x, y); D.text(c, q ? '↓' : '↑', x, y + 3.5, { size: 8.5, bold: true, color: '#0b1220', align: 'center' }); }); c.save(); c.strokeStyle = 'rgba(153,246,228,.45)'; c.lineWidth = 1; c.beginPath(); c.arc(g.cx, g.cy, rr + 10, a0 - gap * 0.9, a0 + gap * 0.9); c.stroke(); c.restore(); }
+          else { const x = g.cx + rr * Math.cos(a0), y = g.cy + rr * Math.sin(a0); place(x, y); D.text(c, '↑', x, y + 3.5, { size: 8.5, bold: true, color: '#0b1220', align: 'center' }); } });
+      } else for (let i = 0; i < k; i++) { const ang = spin + i * 2 * Math.PI / k; place(g.cx + rr * Math.cos(ang), g.cy + rr * Math.sin(ang)); }
+      if (lab) { const x = g.cx - rr * 0.7071, y = g.cy - rr * 0.7071; D.text(c, `n=${n}`, x - 3, y - 3, { size: 10, bold: true, color: '#99f6e4', align: 'right', halo: 3, haloColor: 'rgba(9,17,29,.9)' }); } });
     // electrons on every ring are draggable
     hits.push({ kind: 'electron', x: g.cx, y: g.cy, r: R + 8, ring: true, cursor: 'grab', tip: 'Drag from the electrons to remove one' });
-    if (lab && P().lvl() === 0) { const tg = L.tag(g.cx - R * 0.72, g.cy + R * 0.72, ['Shell (Bohr) model', 'a simplified picture'], { side: 'left', size: 10.5, dark: true }); }
+    if (lab) { // key in the corner, kept clear of the atom: what a ring means, and how full each shell is
+      const x0 = 12, y0 = 12, lh = 14;
+      c.save(); c.font = '10.5px "Segoe UI",system-ui,sans-serif';
+      const wrap = (txt, col, w) => { const out = []; let cur = ''; txt.split(' ').forEach(wd => { const t = cur ? cur + ' ' + wd : wd; if (c.measureText(t).width > w - 16 && cur) { out.push([cur, col]); cur = wd; } else cur = t; }); if (cur) out.push([cur, col]); return out; };
+      const build = w => [['Shell (Bohr) model', '#f8fafc', true]].concat(wrap('Each ring is a shell (energy level n), not an orbital. Shell n holds up to 2n² electrons.', '#cbd5e1', w))
+        .concat(ns.map(n => [`n = ${n}: ${shells[n]} of ${2 * n * n} e⁻`, '#99f6e4']))
+        .concat(paired ? wrap('↑↓ side by side = 2 electrons sharing one orbital', '#cbd5e1', w) : []);
+      const clear = (w, h) => { const nx = Math.max(x0, Math.min(g.cx, x0 + w)), ny = Math.max(y0, Math.min(g.cy, y0 + h)); return Math.hypot(g.cx - nx, g.cy - ny) > R + 16 && y0 + h < g.areaH - 30; };
+      let pick = null; for (let w = 250; w >= 112; w -= 6) { const lines = build(w), h = lines.length * lh + 10; if (clear(w, h)) { pick = { w, h, lines }; break; } }
+      c.restore();
+      if (pick) {
+        c.save(); c.fillStyle = 'rgba(9,17,29,.78)'; c.strokeStyle = 'rgba(153,246,228,.35)'; c.lineWidth = 1; c.beginPath(); if (c.roundRect) c.roundRect(x0, y0, pick.w, pick.h, 7); else c.rect(x0, y0, pick.w, pick.h); c.fill(); c.stroke(); c.restore();
+        pick.lines.forEach((ln, i) => D.text(c, ln[0], x0 + 8, y0 + 15 + i * lh, { size: ln[2] ? 11 : 10.5, bold: !!ln[2], color: ln[1] }));
+        L.reserve(x0, y0, pick.w, pick.h);
+      }
+    }
   }
   function drawClouds(S, c, g, dr, C, hits) {
     const Z = Math.max(1, S.atom.p); const orbs = CL.orbitalsOf(Z, C); if (!orbs.length) return;
