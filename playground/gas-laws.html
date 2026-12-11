@@ -148,6 +148,13 @@ select[size] option{font-size:.88rem;color:var(--ink);padding:2px 4px}
 .card{flex:1 1 110px}
 .selrow{display:flex;align-items:center;gap:8px;font-size:.88rem;margin:6px 0}.selrow select{flex:1}
 #main { touch-action: none; }
+/* lab log (gas collected over water) */
+details.lablog { margin-top: 10px; }
+details.lablog summary { cursor: pointer; font-weight: 600; font-size: .85rem; }
+.labloglist { font-family: ui-monospace, Consolas, monospace; font-size: .74rem; max-height: 180px; overflow: auto; background: #fbfaf6; border: 1px solid #eee7da; border-radius: 6px; padding: 4px 6px; margin-top: 4px; user-select: text; }
+.labloglist div { padding: 2px 0; border-bottom: 1px dotted #eee; }
+.labloglist .warn { color: #b45309; }
+table.calc { user-select: text; }
 
 </style>
 <style>
@@ -899,18 +906,20 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
   };
   const levelBar = (hmm, T) => M.rhoWater(T) * g * hmm / 1000 / 1e5;   // water column (mm) -> bar
 
-  // solve gas in a closed tube over water, with dissolution into the water inside the tube
-  function overWater(comp, n, T, Pbar, hmm, capL, eq) {
+  // solve gas in a closed tube over water, with dissolution into the water inside the tube.
+  // nAir: moles of air that got into the tube (for example when its mouth was lifted out of the water).
+  function overWater(comp, n, T, Pbar, hmm, capL, eq, nAir) {
+    nAir = nAir || 0;
     const pw = M.pH2O(T), Pdry = Pbar - pw - levelBar(hmm, T);
-    const Z = comp.reduce((s, [k, x]) => s + x * M.natureZ(D[k], T, Pdry), 0);
+    const Z = comp.reduce((s, [k, x]) => s + x * M.natureZ(D[k], T, Pdry), 0), Za = nAir > 0 ? M.natureZ(D.air, T, Pdry) : 1;
     const H = eq * comp.reduce((s, [k, x]) => s + x * (M.henry(D[k], T) || 0), 0);
-    // n = ng + H*Pdry*(cap - V),  V = ng Z R T / Pdry   (linear in ng)
-    let ng = H > 0 ? (n - H * Pdry * capL) / (1 - H * Z * R * T) : n;
+    // n = ng + H*Pdry*(cap - V),  V = (ng Z + nAir Za) R T / Pdry   (linear in ng)
+    let ng = H > 0 ? (n - H * Pdry * capL + H * nAir * Za * R * T) / (1 - H * Z * R * T) : n;
     if (H > 0 && (ng < 0 || 1 - H * Z * R * T <= 0)) ng = 0;
-    if (H > 0 && ng * Z * R * T / Pdry > capL) ng = n - H * 0;   // tube full of gas: no water left inside to dissolve into
+    if (H > 0 && (ng * Z + nAir * Za) * R * T / Pdry > capL) ng = n;   // tube full of gas: no water left inside to dissolve into
     ng = Math.min(n, Math.max(0, ng));
-    const V = ng * Z * R * T / Pdry, ndis = n - ng;
-    return { V, Z, Pdry, pw, ndis, ng };
+    const V = (ng * Z + nAir * Za) * R * T / Pdry, ndis = n - ng;
+    return { V, Z, Pdry, pw, ndis, ng, nAir };
   }
 
   function molarVolume(o) {
@@ -920,7 +929,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     const nGasTrue = Math.min(nMetal * rx.ratio, nAcid / rx.acidPer * rx.ratio);
     const limiting = nMetal * rx.ratio <= nAcid / rx.acidPer * rx.ratio ? 'metal' : 'acid';
     const cap = o.capmL / 1000;
-    const w = overWater([[rx.gas, 1]], nGasTrue * (o.done == null ? 1 : o.done), o.T, o.Pbar, o.h, cap, o.eq || 0);
+    const w = overWater([[rx.gas, 1]], o.nGas != null ? o.nGas : nGasTrue * (o.done == null ? 1 : o.done), o.T, o.Pbar, o.h, cap, o.eq || 0, o.nAir);
     const overflow = w.V > cap;
     const Vread = Math.round(Math.min(w.V, cap) * 1e4) / 10;   // mL, read to 0.1 mL
     // student calculation
@@ -935,6 +944,8 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     const Rexp = Pused * (Vread / 1000) / (nAssumed * o.T);
     const notes = [];
     if (overflow) notes.push('The gas overflowed the tube, so the volume reading is too small. Use less solid or a bigger tube.');
+    if (o.nAir > 1e-7) notes.push(`Air got into the tube (${(o.nAir / (o.nAir + w.ng) * 100).toFixed(0)}% of the gas in it is air), so the volume includes gas that did not come from the reaction.`);
+    if (o.nGas != null && o.nGas < nGasTrue * (o.done == null ? 1 : o.done) * 0.995) notes.push('Some of the gas the reaction made never reached the tube or escaped from it.');
     if (limiting === 'acid') notes.push('The acid ran out before the solid did, so less gas formed than the mass predicts.');
     if (o.oxide > 0) notes.push(`${o.oxide}% of the solid's mass was oxide coating, which makes no gas but still counted in the mass.`);
     if (!c.water) notes.push(`Water vapor (${(pw * 750.06).toFixed(1)} mmHg at this temperature) was not subtracted, so the hydrogen pressure is overestimated.`);
@@ -946,23 +957,25 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
 
   function lighter(o) {
     const L = LIGHTERS[o.kind], Mmix = L.comp.reduce((s, [k, x]) => s + x * D[k].M, 0);
-    const nTrue = o.mass * (1 - (o.lost || 0) / 100) / Mmix;
+    const nTrue = o.nGas != null ? o.nGas : o.mass * (1 - (o.lost || 0) / 100) / Mmix;
     const cap = o.capmL / 1000;
-    const w = overWater(L.comp, nTrue, o.T, o.Pbar, o.h, cap, o.eq || 0);
+    const w = overWater(L.comp, nTrue, o.T, o.Pbar, o.h, cap, o.eq || 0, o.nAir);
     const overflow = w.V > cap;
     const Vread = Math.round(Math.min(w.V, cap) * 1e3 * 2) / 2;   // mL, read to 0.5 mL
     const c = o.corr || {}, pw = M.pH2O(o.T), lev = levelBar(o.h, o.T);
     const Pused = o.Pbar - (c.water ? pw : 0) - (c.level ? lev : 0);
-    const mMeas = o.mass + (o.wet || 0);
+    const mMeas = o.mass - (o.wet || 0);   // water left on the lighter makes the 'after' mass too high, so the mass lost looks too small
     let Zused = 1; if (c.Z) Zused = L.comp.reduce((s, [k, x]) => s + x * M.natureZ(D[k], o.T, Pused), 0);
     const Mexp = mMeas * R * o.T * Zused / (Pused * (Vread / 1000));
     const notes = [];
     if (overflow) notes.push('Gas overflowed the cylinder, so the volume is too small and the molar mass comes out too high.');
-    if (o.wet > 0) notes.push(`The lighter was not dried: ${o.wet.toFixed(3)} g of water counted as lost gas.`);
+    if (o.wet > 0) notes.push(`The lighter was weighed wet: ${o.wet.toFixed(3)} g of water made the 'after' mass too high, so the mass of gas is too small and the molar mass comes out low.`);
+    if (o.nAir > 1e-7) notes.push(`Air got into the cylinder (${(o.nAir / (o.nAir + w.ng) * 100).toFixed(0)}% of the gas in it is air), so the volume is too big and the molar mass comes out low.`);
+    if (o.nGas != null && o.nGas < o.mass / Mmix * 0.995) notes.push(`Only ${(o.nGas / (o.mass / Mmix) * 100).toFixed(0)}% of the gas that left the lighter is in the cylinder. The rest still counted as mass lost, so the molar mass comes out high.`);
     if (o.lost > 0) notes.push(`${o.lost}% of the gas escaped as bubbles outside the cylinder but still counted as mass lost.`);
     if (!c.water) notes.push('Water vapor was not subtracted, so the gas pressure is overestimated and the molar mass comes out low.');
     if (!c.Z) notes.push(`Butane is not quite ideal at room temperature: Z = ${w.Z.toFixed(4)}. Assuming Z = 1 makes the molar mass ${((1 / w.Z - 1) * 100).toFixed(1)}% too high.`);
-    return { L, Mmix, nTrue, Vtrue: w.V, Vread, Zroom: w.Z, Pdry: w.Pdry, pw, lev, Pused, mMeas, Mexp, err: (Mexp / Mmix - 1) * 100, overflow, notes, ndis: w.ndis };
+    return { L, Mmix, nTrue, Vtrue: w.V, Vread, Zroom: w.Z, Zused, Pdry: w.Pdry, pw, lev, Pused, mMeas, Mexp, err: (Mexp / Mmix - 1) * 100, overflow, notes, ndis: w.ndis };
   }
 
   function dumas(o) {
@@ -992,7 +1005,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
 </script>
 <script>
 /* Generated by validation/gaslaws.js */
-(function(){var G=globalThis.CLP=globalThis.CLP||{};G.GAS=G.GAS||{};G.GAS.REPORT={"date":"2026-12-11","nGases":53,"nPts":6920,"Z":[{"model":"Ideal gas","n":6920,"all":"19.14%","low":"2.55%","mid":"23.91%","high":"31.92%","worst":"Hydrogen chloride 325 K 100 bar: 1.000 vs 0.201"},{"model":"van der Waals","n":6920,"all":"4.54%","low":"0.64%","mid":"3.67%","high":"11.57%","worst":"Fluoromethane (R-41) 325 K 400 bar: 1.155 vs 0.728"},{"model":"Redlich–Kwong","n":6920,"all":"1.64%","low":"0.31%","mid":"1.54%","high":"3.66%","worst":"Xenon 200 K 5 bar: 0.015 vs 0.908"},{"model":"Soave–Redlich–Kwong","n":6920,"all":"1.97%","low":"0.22%","mid":"1.80%","high":"4.69%","worst":"Water (steam) 375 K 1 bar: 0.001 vs 0.985"},{"model":"Peng–Robinson","n":6920,"all":"1.67%","low":"0.24%","mid":"1.64%","high":"3.66%","worst":"Methanol 600 K 300 bar: 0.641 vs 0.491"},{"model":"Virial (2nd coefficient, Tsonopoulos)","n":3661,"all":"0.44%","low":"0.20%","mid":"0.77%","high":"1.09%","worst":"Chloromethane 375 K 30 bar: 0.790 vs 0.711"}],"props":[{"label":"Vapor pressure, Peng–Robinson (T/Tc = 0.7, 0.9)","n":104,"mae":"0.8 %","worst":"Dry air -8.5 %"},{"label":"Vapor pressure, Soave–Redlich–Kwong","n":104,"mae":"1.0 %","worst":"Dry air -8.9 %"},{"label":"Vapor pressure, van der Waals","n":104,"mae":"120.7 %","worst":"Ethanol +788.9 %"},{"label":"Saturated liquid density, Peng–Robinson (T/Tc = 0.7)","n":51,"mae":"8.0 %","worst":"Helium +25.2 %"},{"label":"Saturated liquid density, SRK","n":51,"mae":"8.6 %","worst":"Water (steam) -27.1 %"},{"label":"Second virial B, Tsonopoulos (T ≥ Tc)","n":223,"mae":"3.1 cm³/mol","worst":"Toluene 700 K +23.7 cm³/mol"},{"label":"Second virial B, Peng–Robinson","n":223,"mae":"10.9 cm³/mol","worst":"Diethyl ether 500 K -44.7 cm³/mol"},{"label":"Second virial B, van der Waals","n":223,"mae":"9.1 cm³/mol","worst":"Fluoromethane (R-41) 323.15 K +39.6 cm³/mol"},{"label":"Boyle temperature, van der Waals (27/8 Tc; quantum gases He, H₂, D₂, Ne left out)","n":10,"mae":"33.5 %","worst":"Tetrafluoromethane +57.1 %"},{"label":"Boyle temperature, Peng–Robinson","n":7,"mae":"11.3 %","worst":"Argon +12.9 %"},{"label":"Boyle temperature, Tsonopoulos","n":10,"mae":"2.5 %","worst":"Tetrafluoromethane +12.8 %"},{"label":"Molar volume at 0 °C and 1 atm, ideal gas","n":37,"mae":"1.22 %","worst":"Butane +4.26 %"},{"label":"Molar volume at 0 °C and 1 atm, Peng–Robinson","n":37,"mae":"0.14 %","worst":"Chloromethane +0.63 %"},{"label":"Gas viscosity at 300 K, Chapman–Enskog","n":26,"mae":"2.0 %","worst":"Chlorodifluoromethane (R-22) -12.3 %"},{"label":"Water vapor pressure, Wagner–Pruss vs IAPWS-95","n":11,"mae":"0.003 %","worst":"283.15 K -0.007 %"},{"label":"Particle box: pressure from wall hits vs measured (Ar, N₂, CH₄)","n":7,"mae":"3.4 %","worst":"N2 150 K 30 bar +5.7 %"}],"checks":[{"name":"Ideal molar volume: 22.414 L at 0 °C and 1 atm, 22.711 L at 1 bar","pass":true,"detail":"22.414 L, 22.711 L"},{"name":"Critical compressibility: van der Waals 0.375, Peng–Robinson 0.307 (real gases 0.23–0.30)","pass":true,"detail":"each model's isotherm at Tc passes through Pc at Vc = Zc·RTc/Pc; measured N₂ Zc = 0.289"},{"name":"van der Waals Boyle temperature = 27/8 Tc","pass":true,"detail":"N₂: 426 K = 3.375 Tc (measured 326 K)"},{"name":"Helium at 25 °C and 1 atm is ideal within 0.1% (measured)","pass":true,"detail":"Z = 1.00051"},{"name":"Hydrogen has Z > 1 at 25 °C and 50 bar, both measured and Peng–Robinson","pass":true,"detail":"measured 1.0297, PR 1.0157"},{"name":"CO₂ has Z < 1 at 50 °C and 50 bar (attraction wins), measured and van der Waals","pass":true,"detail":"measured 0.780, vdW 0.792"},{"name":"Peng–Robinson condenses CO₂ at 25 °C within 3% of the measured vapor pressure","pass":true,"detail":"PR 64.5 bar, measured 64.4 bar"},{"name":"Peng–Robinson vapor pressures average within 5% (van der Waals much worse)","pass":true,"detail":"PR 0.8%, vdW 120.7%"},{"name":"Corresponding states: Ar, N₂ and CH₄ agree within 0.02 in Z at T/Tc = 1.2, P/Pc = 1 (measured)","pass":true,"detail":"Ar 0.7864, N2 0.7909, CH4 0.7872"},{"name":"Maxwell–Boltzmann speeds of N₂ at 25 °C: most probable 421 m/s, rms 515 m/s","pass":true,"detail":"421 and 515 m/s"},{"name":"Graham's law: He escapes 3.16× faster than Ar through a small hole","pass":true,"detail":"rate ratio 3.1592"},{"name":"UF₆ isotope separation factor per effusion stage = 1.0043","pass":true,"detail":"α = 1.00430"},{"name":"Big hole (Kn ≪ 1): flow is hydrodynamic and the He/SF₆ ratio departs from Graham's law","pass":true,"detail":"ratio 6.996 vs Graham 6.041 (γ = 1.666 vs 1.094)"},{"name":"Water vapor pressure at 25 °C = 23.76 mmHg","pass":true,"detail":"23.776 mmHg"},{"name":"Diffusion of CO₂ in air at 25 °C (Chapman–Enskog) within 10% of the measured 0.16 cm²/s","pass":true,"detail":"CO₂ 0.154 cm²/s (water, a polar molecule, comes out 0.214 vs measured 0.25, -15%: listed under limits)"},{"name":"Molar volume lab, all corrections: 22.41 L/mol within 0.5%","pass":true,"detail":"22.406 L/mol (-0.04%)"},{"name":"Skipping the water-vapor correction at 22 °C makes the molar volume about 2.6% high","pass":true,"detail":"+2.63%"},{"name":"Butane lab: ideal-gas assumption reads 2.5–4% high (Z of butane ≈ 0.97)","pass":true,"detail":"+3.24%; Z used 0.9705"},{"name":"Dumas (acetone): uncorrected result is 10–20% low; both corrections recover 58.08 within 0.5%","pass":true,"detail":"uncorrected -13.7%, corrected 58.08 g/mol"},{"name":"NH₃/HCl tube (100 cm): ring on the HCl side, but closer to the middle than Graham's √M ratio (diffusion through air, not effusion), within 3–20 minutes","pass":true,"detail":"ring at 55.4 cm from NH₃ (Graham 59.4 cm; diffusion-in-air estimate 55.1 cm), after 10.9 min"},{"name":"NH₃/HCl tube, \"Graham's law only\" option: ring lands on Graham's line within 2 cm","pass":true,"detail":"ring at 61.3 cm vs Graham 59.4 cm"},{"name":"Particle box at 1 bar: wall-hit pressure matches the gauge within 3%","pass":true,"detail":"0.999 bar"},{"name":"Particle box: wall-hit and virial pressures agree within 3% (two independent routes)","pass":true,"detail":"-0.1%, 0.4%, 0.4%, 0.1%, 0.5%, 0.2%, 0.0%"},{"name":"Particle box: kinetic temperature within 3% of the wall temperature","pass":true,"detail":"1.000, 1.006, 0.996, 0.995, 1.004, 1.000, 1.004"},{"name":"Particle box: speed distribution matches Maxwell–Boltzmann (largest CDF gap < 0.03)","pass":true,"detail":"KS distance 0.0285 over 24000 speeds"},{"name":"Kinetic-energy distribution: integrates to 1, average 3/2 RT, and matches the speed distribution of He and Kr after changing variables","pass":true,"detail":"area 1.00001, average 3.7184 kJ/mol vs 3.7184, largest mismatch 2.5e-10"},{"name":"Particle box He + Kr mixture (Kr started 4× too hot): both gases settle at 3/2 kT within 5%, and He is √(M_Kr/M_He) = 4.58× faster (rms) within 5%","pass":true,"detail":"average KE / (3/2 kT): He 1.010, Kr 0.991; rms speed ratio 4.62"},{"name":"Particle box effusion: He/Ar escape ratio within 15% of Graham's 3.16","pass":true,"detail":"1888 He vs 647 Ar escaped: ratio 2.92"}]};})();
+(function(){var G=globalThis.CLP=globalThis.CLP||{};G.GAS=G.GAS||{};G.GAS.REPORT={"date":"2026-12-11","nGases":53,"nPts":6920,"Z":[{"model":"Ideal gas","n":6920,"all":"19.14%","low":"2.55%","mid":"23.91%","high":"31.92%","worst":"Hydrogen chloride 325 K 100 bar: 1.000 vs 0.201"},{"model":"van der Waals","n":6920,"all":"4.54%","low":"0.64%","mid":"3.67%","high":"11.57%","worst":"Fluoromethane (R-41) 325 K 400 bar: 1.155 vs 0.728"},{"model":"Redlich–Kwong","n":6920,"all":"1.64%","low":"0.31%","mid":"1.54%","high":"3.66%","worst":"Xenon 200 K 5 bar: 0.015 vs 0.908"},{"model":"Soave–Redlich–Kwong","n":6920,"all":"1.97%","low":"0.22%","mid":"1.80%","high":"4.69%","worst":"Water (steam) 375 K 1 bar: 0.001 vs 0.985"},{"model":"Peng–Robinson","n":6920,"all":"1.67%","low":"0.24%","mid":"1.64%","high":"3.66%","worst":"Methanol 600 K 300 bar: 0.641 vs 0.491"},{"model":"Virial (2nd coefficient, Tsonopoulos)","n":3661,"all":"0.44%","low":"0.20%","mid":"0.77%","high":"1.09%","worst":"Chloromethane 375 K 30 bar: 0.790 vs 0.711"}],"props":[{"label":"Vapor pressure, Peng–Robinson (T/Tc = 0.7, 0.9)","n":104,"mae":"0.8 %","worst":"Dry air -8.5 %"},{"label":"Vapor pressure, Soave–Redlich–Kwong","n":104,"mae":"1.0 %","worst":"Dry air -8.9 %"},{"label":"Vapor pressure, van der Waals","n":104,"mae":"120.7 %","worst":"Ethanol +788.9 %"},{"label":"Saturated liquid density, Peng–Robinson (T/Tc = 0.7)","n":51,"mae":"8.0 %","worst":"Helium +25.2 %"},{"label":"Saturated liquid density, SRK","n":51,"mae":"8.6 %","worst":"Water (steam) -27.1 %"},{"label":"Second virial B, Tsonopoulos (T ≥ Tc)","n":223,"mae":"3.1 cm³/mol","worst":"Toluene 700 K +23.7 cm³/mol"},{"label":"Second virial B, Peng–Robinson","n":223,"mae":"10.9 cm³/mol","worst":"Diethyl ether 500 K -44.7 cm³/mol"},{"label":"Second virial B, van der Waals","n":223,"mae":"9.1 cm³/mol","worst":"Fluoromethane (R-41) 323.15 K +39.6 cm³/mol"},{"label":"Boyle temperature, van der Waals (27/8 Tc; quantum gases He, H₂, D₂, Ne left out)","n":10,"mae":"33.5 %","worst":"Tetrafluoromethane +57.1 %"},{"label":"Boyle temperature, Peng–Robinson","n":7,"mae":"11.3 %","worst":"Argon +12.9 %"},{"label":"Boyle temperature, Tsonopoulos","n":10,"mae":"2.5 %","worst":"Tetrafluoromethane +12.8 %"},{"label":"Molar volume at 0 °C and 1 atm, ideal gas","n":37,"mae":"1.22 %","worst":"Butane +4.26 %"},{"label":"Molar volume at 0 °C and 1 atm, Peng–Robinson","n":37,"mae":"0.14 %","worst":"Chloromethane +0.63 %"},{"label":"Gas viscosity at 300 K, Chapman–Enskog","n":26,"mae":"2.0 %","worst":"Chlorodifluoromethane (R-22) -12.3 %"},{"label":"Water vapor pressure, Wagner–Pruss vs IAPWS-95","n":11,"mae":"0.003 %","worst":"283.15 K -0.007 %"},{"label":"Particle box: pressure from wall hits vs measured (Ar, N₂, CH₄)","n":7,"mae":"2.9 %","worst":"CH4 300 K 100 bar +5.6 %"}],"checks":[{"name":"Ideal molar volume: 22.414 L at 0 °C and 1 atm, 22.711 L at 1 bar","pass":true,"detail":"22.414 L, 22.711 L"},{"name":"Critical compressibility: van der Waals 0.375, Peng–Robinson 0.307 (real gases 0.23–0.30)","pass":true,"detail":"each model's isotherm at Tc passes through Pc at Vc = Zc·RTc/Pc; measured N₂ Zc = 0.289"},{"name":"van der Waals Boyle temperature = 27/8 Tc","pass":true,"detail":"N₂: 426 K = 3.375 Tc (measured 326 K)"},{"name":"Helium at 25 °C and 1 atm is ideal within 0.1% (measured)","pass":true,"detail":"Z = 1.00051"},{"name":"Hydrogen has Z > 1 at 25 °C and 50 bar, both measured and Peng–Robinson","pass":true,"detail":"measured 1.0297, PR 1.0157"},{"name":"CO₂ has Z < 1 at 50 °C and 50 bar (attraction wins), measured and van der Waals","pass":true,"detail":"measured 0.780, vdW 0.792"},{"name":"Peng–Robinson condenses CO₂ at 25 °C within 3% of the measured vapor pressure","pass":true,"detail":"PR 64.5 bar, measured 64.4 bar"},{"name":"Peng–Robinson vapor pressures average within 5% (van der Waals much worse)","pass":true,"detail":"PR 0.8%, vdW 120.7%"},{"name":"Corresponding states: Ar, N₂ and CH₄ agree within 0.02 in Z at T/Tc = 1.2, P/Pc = 1 (measured)","pass":true,"detail":"Ar 0.7864, N2 0.7909, CH4 0.7872"},{"name":"Maxwell–Boltzmann speeds of N₂ at 25 °C: most probable 421 m/s, rms 515 m/s","pass":true,"detail":"421 and 515 m/s"},{"name":"Graham's law: He escapes 3.16× faster than Ar through a small hole","pass":true,"detail":"rate ratio 3.1592"},{"name":"UF₆ isotope separation factor per effusion stage = 1.0043","pass":true,"detail":"α = 1.00430"},{"name":"Big hole (Kn ≪ 1): flow is hydrodynamic and the He/SF₆ ratio departs from Graham's law","pass":true,"detail":"ratio 6.996 vs Graham 6.041 (γ = 1.666 vs 1.094)"},{"name":"Water vapor pressure at 25 °C = 23.76 mmHg","pass":true,"detail":"23.776 mmHg"},{"name":"Diffusion of CO₂ in air at 25 °C (Chapman–Enskog) within 10% of the measured 0.16 cm²/s","pass":true,"detail":"CO₂ 0.154 cm²/s (water, a polar molecule, comes out 0.214 vs measured 0.25, -15%: listed under limits)"},{"name":"Molar volume lab, all corrections: 22.41 L/mol within 0.5%","pass":true,"detail":"22.406 L/mol (-0.04%)"},{"name":"Skipping the water-vapor correction at 22 °C makes the molar volume about 2.6% high","pass":true,"detail":"+2.63%"},{"name":"Butane lab: ideal-gas assumption reads 2.5–4% high (Z of butane ≈ 0.97)","pass":true,"detail":"+3.24%; Z used 0.9705"},{"name":"Butane lab slips push the result the right way: air in the cylinder low (≈ −17%), wet lighter low (≈ −13%), missed bubbles high (≈ +25%)","pass":true,"detail":"air -17.17%, wet -13.16%, missed +25.50%"},{"name":"Dumas (acetone): uncorrected result is 10–20% low; both corrections recover 58.08 within 0.5%","pass":true,"detail":"uncorrected -13.7%, corrected 58.08 g/mol"},{"name":"NH₃/HCl tube (100 cm): ring on the HCl side, but closer to the middle than Graham's √M ratio (diffusion through air, not effusion), within 3–20 minutes","pass":true,"detail":"ring at 55.4 cm from NH₃ (Graham 59.4 cm; diffusion-in-air estimate 55.1 cm), after 10.9 min"},{"name":"NH₃/HCl tube, \"Graham's law only\" option: ring lands on Graham's line within 2 cm","pass":true,"detail":"ring at 61.3 cm vs Graham 59.4 cm"},{"name":"Particle box at 1 bar: wall-hit pressure matches the gauge within 3%","pass":true,"detail":"0.998 bar"},{"name":"Particle box: wall-hit and virial pressures agree within 3% (two independent routes)","pass":true,"detail":"-0.2%, -0.7%, 0.3%, -0.4%, -1.1%, 0.3%, 0.9%"},{"name":"Particle box: kinetic temperature within 3% of the wall temperature","pass":true,"detail":"1.000, 0.994, 1.002, 1.010, 0.997, 1.002, 0.997"},{"name":"Particle box: speed distribution matches Maxwell–Boltzmann (largest CDF gap < 0.03)","pass":true,"detail":"KS distance 0.0161 over 24000 speeds"},{"name":"Kinetic-energy distribution: integrates to 1, average 3/2 RT, and matches the speed distribution of He and Kr after changing variables","pass":true,"detail":"area 1.00001, average 3.7184 kJ/mol vs 3.7184, largest mismatch 2.5e-10"},{"name":"Particle box He + Kr mixture (Kr started 4× too hot): both gases settle at 3/2 kT within 5%, and He is √(M_Kr/M_He) = 4.58× faster (rms) within 5%","pass":true,"detail":"average KE / (3/2 kT): He 0.969, Kr 1.019; rms speed ratio 4.46"},{"name":"Particle box effusion: He/Ar escape ratio within 15% of Graham's 3.16","pass":true,"detail":"1779 He vs 603 Ar escaped: ratio 2.95"}]};})();
 
 </script>
 <script>
@@ -1373,6 +1386,8 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     panel(c, 660, 210, 230, st.rows, 'Partial pressures');
   }
 
+  // dot colours for a tube that holds some air: the share of grey dots follows the air fraction
+  function mixCols(col, airFrac) { const n = 10, k = Math.round(Math.max(0, Math.min(1, airFrac || 0)) * (n - 1)); const a = []; for (let i = 0; i < n - 1; i++) a.push(i < k ? '#94a3b8' : col); a.push('#3b82f6'); return a; }
   /* ---------- 3. eudiometer over water (molar volume) ---------- */
   function eudiometer(c, st) {
     c.fillStyle = '#d8cfbf'; c.fillRect(0, 492, VW, 28);
@@ -1381,11 +1396,11 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     water(c, bx + 3, g.outLevel, bw - 6, bh - (g.outLevel - by) - 3);
     const tx = 300, tw = 56, ttop = g.top0 + st.shift, tbot = ttop + g.len, gradTop = ttop + g.gradOff;
     const pxPermL = g.gradLen / st.capmL;
-    const gasBottom = gradTop + Math.min(st.VmL, st.capmL * 1.08) * pxPermL;
+    const gasBottom = st.out ? tbot : gradTop + Math.min(st.VmL, st.capmL * 1.08) * pxPermL;
     glass(c, tx, ttop, tw, tbot - ttop, 10);
     water(c, tx + 3, gasBottom, tw - 6, tbot - gasBottom - 3);
     c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(tx + 3, ttop + 3, tw - 6, gasBottom - ttop - 3);
-    if (gasBottom - ttop > 14) dots(c, tx + 5, ttop + 6, tw - 10, gasBottom - ttop - 10, Math.round(Math.min(40, 6 + 34 * st.VmL / st.capmL)), st.t, [st.col, st.col, st.col, '#3b82f6'], 12, 5, 2.6);
+    if (gasBottom - ttop > 14) dots(c, tx + 5, ttop + 6, tw - 10, gasBottom - ttop - 10, Math.round(Math.min(40, 6 + 34 * st.VmL / st.capmL)), st.t, mixCols(st.col, st.airFrac), 12, 5, 2.6);
     c.strokeStyle = '#334155'; c.lineWidth = 1; c.fillStyle = '#334155'; c.font = '10px Segoe UI, system-ui, sans-serif'; c.textAlign = 'left';
     const step = st.capmL <= 50 ? 1 : 2;
     for (let v = 0; v <= st.capmL + 1e-9; v += step) { const yy = gradTop + v * pxPermL; const big = v % 10 === 0; c.beginPath(); c.moveTo(tx + tw - 3, yy); c.lineTo(tx + tw - (big ? 16 : 8), yy); c.stroke(); if (big) c.fillText(String(v), tx + 6, yy + 3); }
@@ -1393,11 +1408,12 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     const cageY = tbot - 46;
     c.strokeStyle = '#b45309'; c.lineWidth = 1.5; for (let i = 0; i < 4; i++) { c.beginPath(); c.ellipse(tx + tw / 2, cageY + i * 6, 12, 4, 0, 0, 7); c.stroke(); }
     if (st.solidLeft > 0) { c.fillStyle = st.solidCol; c.fillRect(tx + tw / 2 - 8 * st.solidLeft, cageY + 2, 16 * st.solidLeft, 14); }
-    if (st.reacting) for (let i = 0; i < 14; i++) { const ph = (st.t * 0.9 + i / 14) % 1; const yy = cageY - ph * (cageY - gasBottom); c.beginPath(); c.arc(tx + tw / 2 + Math.sin(i * 7 + st.t * 3) * 14, yy, 2 + (i % 3), 0, 7); c.strokeStyle = 'rgba(255,255,255,0.95)'; c.lineWidth = 1.2; c.stroke(); }
+    if (st.out) label(c, 'Mouth out of the water: air is getting in', tx + tw / 2, g.outLevel + 60, 'center', '#b91c1c', 14);
+    if (st.reacting && !st.out) for (let i = 0; i < 14; i++) { const ph = (st.t * 0.9 + i / 14) % 1; const yy = cageY - ph * (cageY - gasBottom); c.beginPath(); c.arc(tx + tw / 2 + Math.sin(i * 7 + st.t * 3) * 14, yy, 2 + (i % 3), 0, 7); c.strokeStyle = 'rgba(255,255,255,0.95)'; c.lineWidth = 1.2; c.stroke(); }
     glass(c, bx, by, bw, bh, 8);
     // clamp and stand
     c.fillStyle = '#57534e'; c.fillRect(tx + tw, ttop + 60, 190, 9); c.fillRect(tx + tw + 182, 40, 12, 452);
-    levelBracket(c, tx, gasBottom, g.outLevel, st.h);
+    if (!st.out) levelBracket(c, tx, gasBottom, g.outLevel, st.h);
     thermometer(c, bx + 22, by - 150, 210, st.T, 250, 330);
     panel(c, 600, 30, 290, st.rows, st.title || 'Readings');
   }
@@ -1417,29 +1433,38 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     rr(c, bx, by, bw, bh, 8); c.fillStyle = 'rgba(235,240,242,0.5)'; c.fill(); water(c, bx + 3, g.outLevel, bw - 6, bh - 23);
     const tx = 280, tw = 76, ttop = g.top0 + st.shift, tbot = ttop + g.len, gradTop = ttop + g.gradOff;
     const pxPermL = g.gradLen / st.capmL;
-    const gasBottom = gradTop + Math.min(st.VmL, st.capmL * 1.06) * pxPermL;
+    const gasBottom = st.out ? tbot : gradTop + Math.min(st.VmL, st.capmL * 1.06) * pxPermL;
     glass(c, tx, ttop, tw, tbot - ttop, 6);
     water(c, tx + 3, gasBottom, tw - 6, tbot - gasBottom - 3);
     c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(tx + 3, ttop + 3, tw - 6, gasBottom - ttop - 3);
-    if (gasBottom - ttop > 14) dots(c, tx + 5, ttop + 6, tw - 10, gasBottom - ttop - 10, Math.round(8 + 30 * st.VmL / st.capmL), st.t, [st.col, st.col, st.col, '#3b82f6'], 10, 7, 3);
+    if (gasBottom - ttop > 14) dots(c, tx + 5, ttop + 6, tw - 10, gasBottom - ttop - 10, Math.round(8 + 30 * st.VmL / st.capmL), st.t, mixCols(st.col, st.airFrac), 10, 7, 3);
     c.strokeStyle = '#334155'; c.fillStyle = '#334155'; c.lineWidth = 1; c.font = '10px Segoe UI, system-ui, sans-serif'; c.textAlign = 'left';
     const step = st.capmL > 100 ? 5 : 1, big = st.capmL > 100 ? 50 : 10;
     for (let v = 0; v <= st.capmL + 1e-9; v += step) { const yy = gradTop + v * pxPermL; c.beginPath(); c.moveTo(tx + tw - 3, yy); c.lineTo(tx + tw - (v % big === 0 ? 16 : 8), yy); c.stroke(); if (v % big === 0) c.fillText(String(v), tx + 6, yy + 3); }
     // lighter lying under the water, nozzle under the mouth of the cylinder
-    const ly = Math.min(470, tbot + 22);
-    c.save(); c.translate(tx - 30, ly); c.rotate(-0.25);
+    // the student holds the lighter on the trough floor; the nozzle sits st.aim mm from the middle of the mouth
+    const ly = g.top0 + g.len + 22, ax = (st.aim || 0) / g.pxmm, onBal = st.onBalance && !st.releasing;
+    if (!onBal) { c.save(); c.translate(tx - 30 + ax, ly); c.rotate(-0.25);
     rr(c, -40, -11, 62, 22, 6); c.fillStyle = '#dc2626'; c.fill(); c.strokeStyle = '#7f1d1d'; c.lineWidth = 1; c.stroke();
     c.fillStyle = '#9ca3af'; c.fillRect(22, -8, 16, 16); c.fillStyle = '#6b7280'; c.fillRect(38, -3, 22, 6);
-    c.restore();
-    const nzx = tx + 32, nzy = ly - 16;
-    if (st.releasing) for (let i = 0; i < 10; i++) { const ph = (st.t * 1.2 + i / 10) % 1; c.beginPath(); c.arc(tx + tw / 2 + Math.sin(i * 5 + st.t * 4) * 10 * ph, nzy - ph * (nzy - gasBottom), 2.5 + (i % 3), 0, 7); c.strokeStyle = 'rgba(255,255,255,0.95)'; c.lineWidth = 1.2; c.stroke(); }
+    c.restore(); }
+    const nzy = ly - 16, mouthIn = !st.out;
+    if (st.releasing) for (let i = 0; i < 12; i++) {
+      const ph = (st.t * 1.2 + i / 12) % 1, caught = mouthIn && (i / 12) < (st.capture == null ? 1 : st.capture);
+      const x0 = tx + tw / 2 + ax, top = caught ? gasBottom : g.outLevel, xx = caught ? x0 + (tx + tw / 2 - x0) * Math.min(1, ph * 3) : x0 + (ax >= 0 ? 1 : -1) * (tw / 2 + 8) * Math.min(1, ph * 2) * (mouthIn ? 1 : 0);
+      if (!caught && ph > 0.97) continue;
+      c.beginPath(); c.arc(xx + Math.sin(i * 5 + st.t * 4) * 6 * ph, nzy - ph * (nzy - top), 2.5 + (i % 3), 0, 7); c.strokeStyle = caught ? 'rgba(255,255,255,0.95)' : 'rgba(255,240,240,0.95)'; c.lineWidth = 1.2; c.stroke();
+    }
+    if (st.out) label(c, 'Mouth out of the water: air is getting in', tx + tw / 2, g.outLevel + 60, 'center', '#b91c1c', 14);
+    if (st.wet && !st.releasing) label(c, 'lighter is wet', 725, 396, 'center', '#2563eb', 12);
     glass(c, bx, by, bw, bh, 8);
     c.fillStyle = '#57534e'; c.fillRect(tx + tw, ttop + 50, 160, 9); c.fillRect(tx + tw + 152, 30, 12, 462);
-    levelBracket(c, tx, gasBottom, g.outLevel, st.h);
+    if (!st.out) levelBracket(c, tx, gasBottom, g.outLevel, st.h);
     thermometer(c, bx + 22, by - 150, 210, st.T, 250, 330);
     rr(c, 640, 410, 170, 60, 8); c.fillStyle = '#e5e7eb'; c.fill(); c.strokeStyle = '#9ca3af'; c.stroke();
     rr(c, 660, 422, 130, 30, 4); c.fillStyle = '#0f2a1e'; c.fill(); c.font = '600 18px Consolas, monospace'; c.fillStyle = '#7CFC9A'; c.textAlign = 'center'; c.fillText(st.balance, 725, 443);
     c.fillStyle = '#cbd5e1'; c.fillRect(665, 400, 120, 10); label(c, 'balance', 725, 486, 'center', '#6b7280', 12);
+    if (onBal) { rr(c, 695, 378, 62, 22, 6); c.fillStyle = '#dc2626'; c.fill(); c.fillStyle = '#9ca3af'; c.fillRect(757, 381, 14, 16); }
     panel(c, 600, 30, 290, st.rows, 'Readings');
   }
 
@@ -1534,7 +1559,8 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     ({ cylinder, mixture, eudiometer, lighter, dumas, effusion, tube })[kind](c, st);
     return { s, ox: (W - VW * s) / 2, oy: (H - VH * s) / 2 };
   }
-  const GEOM = { eudiometer: { outLevel: 270, top0: 30, len: 380, gradOff: 14, gradLen: 316, pxmm: 1, lo: -125, hi: 75 }, lighter: { outLevel: 290, top0: 20, len: 420, gradOff: 30, gradLen: 330, pxmm: 0.8, lo: -135, hi: 40 } };
+  // lo/hi: how far the clamp can move the tube (px; negative = up). hi stops at the trough floor, lo lets the mouth clear the water by 40 px.
+  const GEOM = { eudiometer: { outLevel: 270, top0: 30, len: 380, gradOff: 14, gradLen: 316, pxmm: 1, lo: -180, hi: 80, full: 1.08 }, lighter: { outLevel: 290, top0: 20, len: 420, gradOff: 30, gradLen: 330, pxmm: 0.8, lo: -190, hi: 50, full: 1.06 } };
   G.GAS.BENCH = { draw, niceMax, VW, VH, GEOM };
 })();
 
@@ -2321,8 +2347,8 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
   /* ---------- labs ---------- */
   function defaultLab(e) {
     const Troom = 295.15, Pbar = 762 / 750.0617;
-    if (e.kind === 'eudiometer') return { metal: 'Mg', mass: 0.040, oxide: 0, acidM: 6, acidmL: 10, capmL: 50, T: Troom, Pbar, h: 0, corr: { water: false, level: false, Z: false }, eq: 0, progress: 0, running: false, stp: 'atm', equalized: false, shift: 0 };
-    if (e.kind === 'lighter') return { kind: 'butane', mass: 0.150, wet: 0, lost: 0, capmL: 100, T: Troom, Pbar, h: 0, shift: 0, corr: { water: false, level: false, Z: false }, progress: 0, running: false, m0: 14.8275 };
+    if (e.kind === 'eudiometer') return { metal: 'Mg', mass: 0.040, oxide: 0, acidM: 6, acidmL: 10, capmL: 50, T: Troom, Pbar, h: 0, corr: { water: false, level: false, Z: false }, eq: 0, progress: 0, running: false, stp: 'atm', shift: 0, nIn: 0, nAir: 0, out: false, flags: {} };
+    if (e.kind === 'lighter') return { kind: 'butane', mass: 0.150, capmL: 100, T: Troom, Pbar, h: 0, shift: 0, aim: 0, corr: { water: false, level: false, Z: false }, progress: 0, running: false, m0: 14.8275, nIn: 0, nAir: 0, out: false, flags: {}, wetG: newWet(), dried: false, weighed: null, wetAtWeigh: 0 };
     if (e.kind === 'dumas') return { liquid: e.liquid || 'acet', VmL: 268.4, Troom, Pbar, Tbath: null, residual: 0, corr: { air: false, Z: false }, stage: 0, t: 0, mFlask: 112.4163 };
     if (e.kind === 'effusion') return { P0: e.bigHole ? 2000 : 10, hole: e.bigHole ? 500 : 50, Vch: 1, t: 0, running: true, target: 3.5 };
     if (e.kind === 'tube') return { L: 100, pA: 0.50, pB: 0.18, partner: 'HCl', graham: false, running: true, speed: 30, obj: null, Kthr: 1e-7 };
@@ -2331,28 +2357,92 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
   function labResult() {
     const e = exp(), L = S.lab;
     if (e.kind === 'eudiometer' || e.kind === 'lighter') {
-      // the tube is clamped: the water level inside follows the gas volume, so h comes from the geometry
+      // the student holds the tube at L.shift; the water level inside follows the gas volume, so h comes from the geometry
       const gm = G.BENCH.GEOM[e.kind];
       const run = (h) => e.kind === 'eudiometer'
-        ? LABS.molarVolume({ metal: L.metal, mass: L.mass, oxide: L.oxide, acidM: L.acidM, acidmL: L.acidmL, T: L.T, Pbar: L.Pbar, h, capmL: L.capmL, corr: L.corr, stp: L.stp, eq: L.eq, done: L.progress })
-        : LABS.lighter({ kind: L.kind, mass: L.mass * L.progress, wet: L.progress >= 1 ? L.wet : 0, lost: L.lost, T: L.T, Pbar: L.Pbar, h, capmL: L.capmL, corr: L.corr });
-      const gasBottom = (shift, r) => gm.top0 + shift + gm.gradOff + Math.min(r.Vtrue * 1000, L.capmL * 1.08) * gm.gradLen / L.capmL;
-      let h = L.h || 0, r;
-      if (L.equalized) { // move the tube so the levels match, within the depth of the trough
-        r = run(0); let shift = gm.outLevel - gasBottom(0, r) + 0;
-        for (let i = 0; i < 4; i++) { shift = Math.max(gm.lo, Math.min(gm.hi, shift)); h = (gm.outLevel - gasBottom(shift, r)) * gm.pxmm; r = run(h); shift = shift + h / gm.pxmm; }
-        L.shift = Math.max(gm.lo, Math.min(gm.hi, shift));
+        ? LABS.molarVolume({ metal: L.metal, mass: L.mass, oxide: L.oxide, acidM: L.acidM, acidmL: L.acidmL, T: L.T, Pbar: L.Pbar, h, capmL: L.capmL, corr: L.corr, stp: L.stp, eq: L.eq, done: L.progress, nGas: L.nIn, nAir: L.nAir })
+        : LABS.lighter({ kind: L.kind, mass: L.mass * L.progress, wet: L.weighed != null ? L.wetAtWeigh : 0, T: L.T, Pbar: L.Pbar, h, capmL: L.capmL, corr: L.corr, nGas: L.nIn, nAir: L.nAir });
+      const shift = L.shift || 0;
+      if (L.out) { // mouth above the water: the tube has drained and holds room air at the barometer pressure
+        const r = run(0); r.Vtrue = L.capmL * gm.full / 1000; r.overflow = true; r.Vread = NaN; L.h = 0; L.shiftNow = shift; return r;
       }
-      const shift = L.equalized ? L.shift : 0;
-      for (let i = 0; i < 6; i++) { r = run(h); h = (gm.outLevel - gasBottom(shift, r)) * gm.pxmm; }
+      let h = 0, r;
+      for (let i = 0; i < 6; i++) { r = run(h); h = (gm.outLevel - tubeGasBottom(gm, shift, r.Vtrue * 1000)) * gm.pxmm; }
       L.h = h; L.shiftNow = shift; r = run(h); return r;
     }
     if (e.kind === 'dumas') { const g = D[L.liquid]; const Tbath = L.Tbath || M.TbWater(L.Pbar); const Zm = L.corr.Z ? M.state({ d: g, model: S.model === 'ideal' ? 'pr' : S.model, T: Tbath, n: 1, P: L.Pbar }).Z : null; return LABS.dumas({ d: g, VmL: L.VmL, Tbath, Troom: L.Troom, Pbar: L.Pbar, residual: L.residual, corr: { air: L.corr.air, Z: L.corr.Z, Zmodel: Zm } }); }
     return null;
   }
+
+  /* ---------- gas collected over water: the student holds the tube ----------
+     Nothing is capped except by the apparatus itself (the trough floor and the clamp stand).
+     Lift the mouth out of the water and the water drains, air gets in and the gas escapes;
+     aim the lighter off the mouth and bubbles miss; overfill and gas bubbles out of the mouth.
+     Every slip is logged the moment it happens, with the clock time and trial number. */
+  const newWet = () => Math.round((0.015 + Math.random() * 0.03) * 1000) / 1000;   // g of water clinging to the lighter after the trough
+  const tubeGasBottom = (gm, shift, VmL) => gm.top0 + shift + gm.gradOff + Math.min(VmL, S.lab.capmL * gm.full) * gm.gradLen / S.lab.capmL;
+  const mouthY = (gm, shift) => gm.top0 + shift + gm.len;
+  const MOUTH_R = { 25: 6, 50: 8, 100: 12, 150: 14, 200: 15, 250: 16, 300: 17, 350: 18, 400: 19, 450: 20, 500: 21 };   // inner radius of the tube mouth, mm (typical glassware)
+  function capture(L) { // share of the lighter's bubbles that rise into the cylinder for the current nozzle position
+    const rIn = MOUTH_R[L.capmL] || 12, off = Math.abs(L.aim || 0), plume = 6;   // bubbles leave the nozzle in a ~6 mm wide stream
+    return Math.max(0, Math.min(1, (rIn + plume - off) / (2 * plume)));
+  }
+  const clock = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  function logEv(text, kind) {
+    S.labLog = S.labLog || []; const ev = { t: clock(), trial: S.labTrial || 1, lab: exp().title || exp().id, text, kind: kind || 'info' };
+    S.labLog.push(ev);
+    try { if (CLP.CLASS && CLP.CLASS.log) CLP.CLASS.log(text, kind); } catch (err) { /* class mode not loaded */ }
+    renderLog();
+  }
+  const logText = rows => rows.map(e => `${e.t}\ttrial ${e.trial}\t${e.kind === 'info' ? '' : 'SLIP: '}${e.text}`).join('\n');
+  function renderLog() {
+    const box = $('labLog'); if (!box) return; const rows = (S.labLog || []).slice().reverse();
+    box.innerHTML = rows.length ? rows.map(e => `<div class="${e.kind}">${e.t} · trial ${e.trial} · ${e.text}</div>`).join('') : '<div class="hint">Nothing yet. Every step and every slip shows up here as it happens.</div>';
+    const n = (S.labLog || []).filter(e => e.kind === 'warn').length, c = $('labLogCount'); if (c) c.textContent = n ? ` (${n} slip${n > 1 ? 's' : ''})` : '';
+  }
+  function copyText(txt, btn) {
+    const done = () => { if (btn) { const o = btn.textContent; btn.textContent = 'Copied ✓'; setTimeout(() => btn.textContent = o, 1400); } };
+    try { navigator.clipboard.writeText(txt).then(done, () => fallback()); } catch (err) { fallback(); }
+    function fallback() { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) { } ta.remove(); done(); }
+  }
+  function tubeStep(e, L, dt) {
+    if (!dt) return;
+    const gm = G.BENCH.GEOM[e.kind], inWater = mouthY(gm, L.shift) > gm.outLevel + 1, f = L.flags;
+    let Mgas, rate = 0, made = 0;   // mol/s released into the trough
+    if (e.kind === 'lighter') { const C = LABS.LIGHTERS[L.kind].comp; Mgas = C.reduce((s2, [k, x]) => s2 + x * D[k].M, 0); }
+    if (L.running) {
+      const dur = e.kind === 'lighter' ? 6 : 9, dp = Math.min(dt / dur, 1 - L.progress);
+      if (e.kind === 'lighter') made = L.mass * dp / Mgas;
+      else { const full = LABS.molarVolume({ metal: L.metal, mass: L.mass, oxide: L.oxide, acidM: L.acidM, acidmL: L.acidmL, T: L.T, Pbar: L.Pbar, h: 0, capmL: L.capmL, corr: L.corr, stp: L.stp, eq: 0, done: 1 }); made = full.nGasTrue * dp; }
+      L.progress += dp; rate = made / dt;
+      let cap = inWater ? 1 : 0;
+      if (e.kind === 'lighter' && inWater) { cap = capture(L); if (cap < 0.999 && !f.miss) { f.miss = true; logEv(`Bubbles missed the cylinder: the nozzle was ${Math.abs(L.aim).toFixed(0)} mm off the middle of the mouth (${Math.round((1 - cap) * 100)}% escaping).`, 'warn'); } }
+      if (!inWater && !f.relOut) { f.relOut = true; logEv(e.kind === 'lighter' ? 'Gas released while the cylinder mouth was out of the water: it went into the room.' : 'The reaction ran while the tube mouth was out of the water: the gas escaped into the room.', 'warn'); }
+      L.nIn += made * cap;
+      if (L.progress >= 1 - 1e-9) { L.progress = 1; L.running = false; logEv(e.kind === 'lighter' ? `Valve released: ${L.mass.toFixed(3)} g of gas left the lighter.` : 'Reaction finished: no solid left.'); buildLab(); }
+    }
+    if (!inWater) {
+      if (!L.out) { L.out = true; logEv(`The ${e.kind === 'lighter' ? 'cylinder' : 'tube'} mouth came out of the water: the water drained out, air got in and the collected gas started to escape.`, 'warn'); }
+      const k = 1 - Math.exp(-dt / 0.5), Vfull = L.capmL * gm.full / 1000, nFull = L.Pbar * Vfull / (M.R * L.T);
+      L.nIn *= 1 - k; L.nAir += (Math.max(0, nFull - L.nIn) - L.nAir) * k;
+    } else if (L.out) {
+      L.out = false; logEv(`Mouth back under the water. The ${e.kind === 'lighter' ? 'cylinder' : 'tube'} now holds ${L.nIn + L.nAir > 0 ? Math.round(L.nAir / (L.nIn + L.nAir) * 100) : 0}% air.`, 'warn');
+    }
+    // overfill: whatever does not fit bubbles out of the mouth
+    if (inWater && L.nIn + L.nAir > 0) {
+      const r = labResult(), Vmax = L.capmL * gm.full / 1000;
+      if (r.Vtrue > Vmax * 1.0005) { const sc = Vmax / r.Vtrue; L.nIn *= sc; L.nAir *= sc; if (!f.over) { f.over = true; logEv(`Too much gas: the ${e.kind === 'lighter' ? 'cylinder' : 'tube'} filled past its mouth and gas bubbled out into the trough.`, 'warn'); } }
+      else if (r.Vtrue * 1000 > L.capmL && !f.past) { f.past = true; logEv('The gas is below the last graduation: the volume can no longer be read.', 'warn'); }
+    }
+  }
+  function equalizeShift(e) { // the shift that puts the inside level on the outside level, limited only by the trough floor and the stand
+    const L = S.lab, gm = G.BENCH.GEOM[e.kind]; let shift = L.shift;
+    for (let i = 0; i < 8; i++) { L.shift = shift; const r = labResult(); shift = shift + (gm.outLevel - tubeGasBottom(gm, shift, r.Vtrue * 1000)); shift = Math.max(gm.lo, Math.min(gm.hi, shift)); }
+    L.shift = shift;
+  }
   function labStep(dt) {
     const e = exp(), L = S.lab;
-    if ((e.kind === 'eudiometer' || e.kind === 'lighter') && L.running) { L.progress = Math.min(1, L.progress + dt / (e.kind === 'lighter' ? 6 : 9)); if (L.progress >= 1) { L.running = false; buildLab(); refresh(); } }
+    if (e.kind === 'eudiometer' || e.kind === 'lighter') tubeStep(e, L, dt);
     if (e.kind === 'dumas' && L.stage === 1) { L.t += dt; if (L.t > 7) { L.stage = 2; buildLab(); } }
     if (e.kind === 'effusion' && L.running && !S.paused) { const gs = effGases(); const th = Math.max(...gs.map(g => M.effusion(g, S.T, L.P0 / 1e5, L.Vch, L.hole * 1e-6).tHalf)); L.t += dt * th / L.target; }
     if (e.kind === 'tube' && L.running && L.obj && !S.paused) { L.obj.step(dt * L.speed); if (L.obj.ringT != null && L.obj.t > L.obj.ringT * 2.5) L.running = false; }
@@ -2361,6 +2451,12 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     const L = S.lab; L.obj = M.tube({ L: L.L, T: S.T, P: ATM, A: D.NH3, B: D[L.partner], pA: L.pA, pB: L.pB, Kthr: L.Kthr, visible: 2e-4, graham: L.graham }); L.running = true;
   }
 
+  const aimTxt = v => +v === 0 ? 'centered' : `${Math.abs(v)} mm ${v < 0 ? 'left' : 'right'}`;
+  const heightTxt = (v, kind) => { const gm = G.BENCH.GEOM[kind || exp().kind], mm = Math.round(-v * gm.pxmm); return mm === 0 ? 'as clamped' : `${Math.abs(mm)} mm ${mm > 0 ? 'higher' : 'lower'}`; };
+  function tubeControls(what) {
+    const e = exp(), gm = G.BENCH.GEOM[e.kind], L = S.lab;
+    return labRow(what === 'cylinder' ? 'Cylinder height' : 'Tube height', 'lbShift', -gm.hi, -gm.lo, 1, -L.shift, v => heightTxt(-v), `Raise or lower the ${what} in its clamp, or drag it on the bench. Lift the mouth out of the water and air gets in.`);
+  }
   function labRow(label, id, min, max, step, val, fmt, hint) { return `<div class="row"><span>${label}</span><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}"><b id="${id}V">${fmt(val)}</b></div>${hint ? `<p class="hint">${hint}</p>` : ''}`; }
   const chk = (id, on, txt, min) => `<label class="chk"${min ? ` data-min="${min}"` : ''}><input type="checkbox" id="${id}"${on ? ' checked' : ''}> ${txt}</label>`;
   function buildLab() {
@@ -2378,7 +2474,8 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
       h += labRow('Room temp', 'lbT', 283.15, 303.15, 0.1, L.T, degC);
       h += labRow('Barometer', 'lbP', 700 / 750.0617, 790 / 750.0617, 0.5 / 750.0617, L.Pbar, mmHg);
       if (L.metal === 'CaCO3') h += labRow('CO₂ dissolving', 'lbEq', 0, 0.5, 0.01, L.eq, v => `${Math.round(v * 100)}% of the way`, 'CO₂ is quite soluble. 0% = read immediately; higher = it sat longer and more CO₂ dissolved into the water in the tube (rate is an estimate).');
-      h += `<div class="steps"><button id="lbGo" class="${L.progress >= 1 ? 'done' : ''}">${L.running ? 'Reacting…' : L.progress >= 1 ? '✓ Reaction done' : '▶ Drop in the solid'}</button><button id="lbEqual" class="${L.equalized ? 'done' : ''}">${L.equalized ? '✓ Levels equal' : 'Raise tube to equalize levels'}</button><button id="lbReset">Reset</button></div>`;
+      h += tubeControls('tube');
+      h += `<div class="steps"><button id="lbGo" class="${L.progress >= 1 ? 'done' : ''}">${L.running ? 'Reacting…' : L.progress >= 1 ? '✓ Reaction done' : '▶ Drop in the solid'}</button><button id="lbEqual">Move tube until levels match</button><button id="lbReset">New trial</button></div>`;
       h += `<label class="lbl">Your calculation includes</label>${chk('lcW', L.corr.water, 'Subtract water vapor pressure')}${chk('lcL', L.corr.level, 'Correct for the water-level difference')}${chk('lcZ', L.corr.Z, 'Real-gas correction (Z)', 'investigate')}`;
       h += `<div class="selrow"><span>STP means</span><select id="lbStp"><option value="atm"${L.stp === 'atm' ? ' selected' : ''}>0 °C, 1 atm (22.41 L/mol)</option><option value="bar"${L.stp === 'bar' ? ' selected' : ''}>0 °C, 1 bar (22.71 L/mol)</option></select></div>`;
     } else if (e.kind === 'lighter') {
@@ -2388,8 +2485,10 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
       h += labRow('Cylinder', 'lbCap', 100, 500, 50, L.capmL, v => `${v} mL`);
       h += labRow('Room temp', 'lbT', 283.15, 303.15, 0.1, L.T, degC);
       h += labRow('Barometer', 'lbP', 700 / 750.0617, 790 / 750.0617, 0.5 / 750.0617, L.Pbar, mmHg);
-      h += `<div data-min="investigate">${labRow('Water left on lighter', 'lbWet', 0, 0.05, 0.001, L.wet, v => `${(+v).toFixed(3)} g`)}${labRow('Bubbles escaped', 'lbLost', 0, 20, 1, L.lost, v => `${v}%`)}</div>`;
-      h += `<div class="steps"><button id="lbGo" class="${L.progress >= 1 ? 'done' : ''}">${L.running ? 'Releasing…' : L.progress >= 1 ? '✓ Gas collected' : '▶ Press the lighter valve'}</button><button id="lbEqual" class="${L.equalized ? 'done' : ''}">${L.equalized ? '✓ Levels equal' : 'Equalize water levels'}</button><button id="lbReset">Reset</button></div>`;
+      h += tubeControls('cylinder');
+      h += labRow('Lighter nozzle', 'lbAim', -30, 30, 1, L.aim, aimTxt, 'Where the nozzle sits under the mouth. Off to one side, some bubbles miss.');
+      h += `<div class="steps"><button id="lbGo" class="${L.progress >= 1 ? 'done' : ''}">${L.running ? 'Releasing…' : L.progress >= 1 ? '✓ Gas released' : '▶ Press the lighter valve'}</button><button id="lbEqual">Move cylinder until levels match</button></div>`;
+      h += `<div class="steps"><button id="lbDry" class="${L.dried ? 'done' : ''}" ${L.progress < 1 ? 'disabled' : ''}>${L.dried ? '✓ Lighter dried' : 'Dry the lighter'}</button><button id="lbWeigh" ${L.progress < 1 ? 'disabled' : ''}>${L.weighed != null ? 'Weigh again' : 'Weigh the lighter'}</button><button id="lbReset">New trial</button></div>`;
       h += `<label class="lbl">Your calculation includes</label>${chk('lcW', L.corr.water, 'Subtract water vapor pressure')}${chk('lcL', L.corr.level, 'Correct for the water-level difference')}${chk('lcZ', L.corr.Z, 'Real-gas correction (Z)', 'investigate')}`;
     } else if (e.kind === 'dumas') {
       $('labTitle').textContent = 'Lab: Dumas vapor density';
@@ -2419,41 +2518,55 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
       h += labRow('Clock speed', 'lbSpd', 1, 120, 1, L.speed, v => `${v}× real time`);
       h += `<div class="steps"><button id="lbGo">${L.running ? '❚❚ Pause' : '▶ Run'}</button><button id="lbReset">Restart</button></div>`;
     }
+    if (e.kind === 'eudiometer' || e.kind === 'lighter') h += `<details class="lablog" open><summary>Lab log<span id="labLogCount"></span></summary><div id="labLog" class="labloglist"></div><div class="steps"><button id="lbLogCopy">Copy log</button></div></details>`;
     box.innerHTML = h;
+    if ((e.kind === 'eudiometer' || e.kind === 'lighter') && L.progress > 0) ['lbMass', 'lbCap', 'lbKind', 'lbMetal', 'lbOx', 'lbAcid'].forEach(id => { const el = $(id); if (el) { el.disabled = true; el.title = 'Already used in this trial. Press New trial to change it.'; } });
     const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
     const rng = (id, fn) => on(id, 'input', ev => { fn(+ev.target.value); const lbl = $(id + 'V'); if (lbl) lbl.textContent = ''; buildLabLabels(); refresh(); });
     on('lbMetal', 'change', ev => { L.metal = ev.target.value; L.mass = { Mg: 0.040, Zn: 0.100, Al: 0.025, CaCO3: 0.15 }[L.metal]; L.eq = 0; resetLab(false); buildLab(); refresh(); });
     on('lbKind', 'change', ev => { L.kind = ev.target.value; refresh(); });
     on('lbStp', 'change', ev => { L.stp = ev.target.value; refresh(); });
     rng('lbMass', v => L.mass = v); rng('lbOx', v => L.oxide = v); rng('lbAcid', v => L.acidM = v); rng('lbCap', v => L.capmL = v); rng('lbT', v => { L.T = v; L.Troom = v; }); rng('lbP', v => L.Pbar = v);
-    rng('lbEq', v => L.eq = v); rng('lbWet', v => L.wet = v); rng('lbLost', v => L.lost = v); rng('lbVol', v => L.VmL = v); rng('lbTb', v => L.Tbath = v); rng('lbRes', v => L.residual = v);
+    rng('lbEq', v => L.eq = v); rng('lbShift', v => { L.shift = -v; }); rng('lbAim', v => { L.aim = v; if (!L.running) L.flags.miss = false; }); rng('lbVol', v => L.VmL = v); rng('lbTb', v => L.Tbath = v); rng('lbRes', v => L.residual = v);
     rng('lbP0', v => L.P0 = Math.pow(10, v)); rng('lbHole', v => L.hole = Math.pow(10, v)); rng('lbTT', v => { S.T = v; if (e.kind === 'tube') tubeReset(); });
     rng('lbLen', v => { L.L = v; tubeReset(); }); document.querySelectorAll('#tubeMode button').forEach(b => b.onclick = () => { L.graham = b.dataset.g === '1'; tubeReset(); buildLab(); refresh(); }); rng('lbPA', v => { L.pA = v; tubeReset(); }); rng('lbPB', v => { L.pB = v; tubeReset(); }); rng('lbSpd', v => L.speed = v);
     const cb = (id, key) => on(id, 'change', ev => { L.corr[key] = ev.target.checked; refresh(); });
     cb('lcW', 'water'); cb('lcL', 'level'); cb('lcZ', 'Z'); cb('lcA', 'air');
     on('lbGo', 'click', () => {
-      if (e.kind === 'eudiometer' || e.kind === 'lighter') { if (L.progress < 1) L.running = true; }
+      if (e.kind === 'eudiometer' || e.kind === 'lighter') { if (L.progress < 1 && !L.running) { L.running = true; logEv(e.kind === 'lighter' ? `Valve pressed (${L.kind === 'mix' ? 'propane/butane' : LABS.LIGHTERS[L.kind].label}, ${L.capmL} mL cylinder, nozzle ${aimTxt(L.aim)}).` : `${LABS.REACTIONS[L.metal].label}: ${L.mass.toFixed(3)} g dropped in.`); } }
       else if (e.kind === 'dumas') { if (L.stage === 0) { L.stage = 1; L.t = 0; } }
       else { L.running = !L.running; }
       buildLab(); refresh();
     });
-    on('lbEqual', 'click', () => { L.equalized = true; buildLab(); refresh(); });
+    on('lbEqual', 'click', () => { equalizeShift(e); const r = labResult(); logEv(`${e.kind === 'lighter' ? 'Cylinder' : 'Tube'} moved until the water levels matched (h = ${Math.abs(L.h).toFixed(0)} mm).`); buildLab(); refresh(); });
+    on('lbDry', 'click', () => { if (L.progress < 1) return; if (!L.dried) { L.dried = true; logEv('Lighter dried with a paper towel.'); } buildLab(); refresh(); });
+    on('lbWeigh', 'click', () => {
+      if (L.progress < 1) return; L.wetAtWeigh = L.dried ? 0 : L.wetG; L.weighed = L.m0 - L.mass + L.wetAtWeigh;
+      logEv(`Lighter weighed after: ${L.weighed.toFixed(4)} g.`); if (!L.dried) logEv(`Weighed the lighter while it was still wet from the trough (${L.wetG.toFixed(3)} g of water on it).`, 'warn');
+      buildLab(); refresh();
+    });
+    on('lbLogCopy', 'click', ev => copyText(`${exp().title} — lab log\n` + logText(S.labLog || []), ev.target));
     on('lbCool', 'click', () => { L.stage = 3; buildLab(); refresh(); });
     on('lbReset', 'click', () => { resetLab(true); buildLab(); refresh(); });
-    buildLabLabels(); applyLevel();
+    buildLabLabels(); applyLevel(); renderLog();
   }
   function buildLabLabels() {
     const L = S.lab, set = (id, txt) => { const el = $(id + 'V'); if (el) el.textContent = txt; };
     const mmHg = b => `${(b * 750.0617).toFixed(1)} mmHg`, degC = T => `${(T - 273.15).toFixed(1)} °C`;
     set('lbMass', `${(+L.mass).toFixed(3)} g`); set('lbOx', `${(+L.oxide).toFixed(1)}% of mass`); set('lbAcid', `${(+L.acidM).toFixed(1)} M, ${L.acidmL} mL`); set('lbCap', `${L.capmL} mL`);
-    set('lbT', degC(L.T || L.Troom)); set('lbP', mmHg(L.Pbar)); set('lbEq', `${Math.round((L.eq || 0) * 100)}% of the way`); set('lbWet', `${(+L.wet || 0).toFixed(3)} g`); set('lbLost', `${L.lost}%`);
+    set('lbT', degC(L.T || L.Troom)); set('lbP', mmHg(L.Pbar)); set('lbEq', `${Math.round((L.eq || 0) * 100)}% of the way`); set('lbShift', heightTxt(L.shift)); set('lbAim', aimTxt(L.aim || 0));
     set('lbVol', `${(+L.VmL).toFixed(1)} mL`); set('lbTb', degC(L.Tbath || M.TbWater(L.Pbar || ATM))); set('lbRes', `${((L.residual || 0) * 1000).toFixed(0)} mg`);
     set('lbP0', `${sig(L.P0, 3)} Pa`); set('lbHole', L.hole >= 1000 ? `${(L.hole / 1000).toPrecision(3)} mm` : `${(+L.hole).toPrecision(3)} µm`); set('lbTT', degC(S.T)); set('lbLen', `${L.L} cm`);
     set('lbPA', `${(+L.pA).toFixed(2)} atm`); set('lbPB', `${(+L.pB).toFixed(2)} atm`); set('lbSpd', `${L.speed}× real time`);
   }
   function resetLab(full) {
     const e = exp(), L = S.lab;
-    if (e.kind === 'eudiometer' || e.kind === 'lighter') { L.progress = 0; L.running = false; L.equalized = false; }
+    if (e.kind === 'eudiometer' || e.kind === 'lighter') {
+      const used = L.progress > 0 || L.nIn > 0 || L.nAir > 0, released = (L.mass || 0) * L.progress;
+      L.progress = 0; L.running = false; L.nIn = 0; L.nAir = 0; L.out = false; L.flags = {}; L.shift = 0;
+      if (e.kind === 'lighter') { if (full) L.m0 = Math.round((L.m0 - released) * 1e4) / 1e4; /* the same lighter, lighter by the gas it gave off */ L.wetG = newWet(); L.dried = false; L.weighed = null; L.wetAtWeigh = 0; }
+      if (full && used) { S.labTrial = (S.labTrial || 1) + 1; logEv(`Trial ${S.labTrial} set up: fresh water in the ${e.kind === 'lighter' ? 'cylinder' : 'tube'}, clamped with its mouth under the water.`); }
+    }
     if (e.kind === 'dumas') { L.stage = 0; L.t = 0; }
     if (e.kind === 'effusion') { L.t = 0; L.running = true; PART.PV.sim && PART.PV.sim.setHole(Math.min(0.22 * PART.PV.sim.L, 9)); }
     if (e.kind === 'tube') tubeReset();
@@ -2480,14 +2593,15 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     } else if (e.kind === 'eudiometer' || e.kind === 'lighter' || e.kind === 'dumas') {
       const r = labResult(); S._lab = r;
       if (e.kind === 'eudiometer') {
-        h += card('Gas volume read', `${r.Vread.toFixed(1)} mL`, r.overflow ? 'overflowed!' : `${r.gas.f} + water vapor`);
+        h += card('Gas volume read', S.lab.out ? 'tube out of water' : isFinite(r.Vread) && !r.overflow ? `${r.Vread.toFixed(1)} mL` : 'below the last mark', S.lab.out ? 'lower it back into the water' : r.overflow ? 'overflowed!' : `${r.gas.f}${S.lab.nAir > 1e-7 ? ' + air' : ''} + water vapor`);
         h += card('Water vapor', `${(r.pw * 750.06).toFixed(1)} mmHg`, `at ${fmtT(S.lab.T)}`);
         h += card('Level difference h', `${S.lab.h.toFixed(0)} mm`, `${(r.lev * 750.06).toFixed(1)} mmHg of water`);
-        if (S.lab.progress >= 1 && !S.teacher.hideCalc) h += card('Your molar volume at STP', `${r.VmExp.toFixed(2)} L/mol`, `accepted ${r.VmIdeal.toFixed(2)} (ideal), ${r.VmReal.toFixed(2)} (real ${r.gas.f})`, errTag(r.VmExp, r.VmIdeal));
+        if (S.lab.progress >= 1 && !S.lab.out && !r.overflow && !S.teacher.hideCalc) h += card('Your molar volume at STP', `${r.VmExp.toFixed(2)} L/mol`, `accepted ${r.VmIdeal.toFixed(2)} (ideal), ${r.VmReal.toFixed(2)} (real ${r.gas.f})`, errTag(r.VmExp, r.VmIdeal));
       } else if (e.kind === 'lighter') {
-        h += card('Mass lost by lighter', `${r.mMeas.toFixed(3)} g`); h += card('Gas volume read', `${r.Vread.toFixed(1)} mL`, r.overflow ? 'overflowed!' : '');
+        h += card('Mass lost by lighter', S.lab.weighed != null ? `${(S.lab.m0 - S.lab.weighed).toFixed(4)} g` : '—', S.lab.weighed != null ? 'before − after' : 'weigh the lighter after the run');
+        h += card('Gas volume read', S.lab.out ? 'cylinder out of water' : isFinite(r.Vread) && !r.overflow ? `${r.Vread.toFixed(1)} mL` : 'below the last mark', S.lab.out ? 'lower it back into the water' : r.overflow ? 'overflowed!' : S.lab.nAir > 1e-7 ? 'includes air' : '');
         h += card('Water vapor', `${(r.pw * 750.06).toFixed(1)} mmHg`); h += card('Real-gas Z', r.Zroom.toFixed(4), 'at room conditions');
-        if (S.lab.progress >= 1 && !S.teacher.hideCalc) h += card('Your molar mass', `${r.Mexp.toFixed(1)} g/mol`, `true ${r.Mmix.toFixed(2)} g/mol`, errTag(r.Mexp, r.Mmix));
+        if (S.lab.progress >= 1 && S.lab.weighed != null && !S.lab.out && !r.overflow && !S.teacher.hideCalc) h += card('Your molar mass', `${r.Mexp.toFixed(1)} g/mol`, `true ${r.Mmix.toFixed(2)} g/mol`, errTag(r.Mexp, r.Mmix));
       } else {
         h += card('Bath temperature', fmtT2(S.lab.Tbath || M.TbWater(S.lab.Pbar))); h += card('Flask volume', `${S.lab.VmL.toFixed(1)} mL`);
         h += card('Vapor Z at bath T', r.Z.toFixed(4), `${r.d.name}`);
@@ -2524,14 +2638,16 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     }
     if (e.kind === 'eudiometer') {
       const r = S._lab || labResult(), L = S.lab, rx = r.rx;
-      const rows = [['Barometer', `${(L.Pbar * 750.06).toFixed(1)} mmHg`], ['Room temperature', fmtT(L.T)], ['Gas volume (read)', `${r.Vread.toFixed(1)} mL`], ['Water level difference h', `${L.h.toFixed(0)} mm`], ['Water vapor pressure', `${(r.pw * 750.06).toFixed(1)} mmHg`], ['Solid used', `${L.mass.toFixed(3)} g`]];
-      return { t: S.t, T: L.T, capmL: L.capmL, VmL: r.Vtrue * 1000, h: L.h, shift: L.shiftNow || 0, geom: G.BENCH.GEOM.eudiometer, col: D[rx.gas].col, reacting: L.running, solidLeft: 1 - L.progress, solidCol: { Mg: '#9ca3af', Zn: '#a8a29e', Al: '#d1d5db', CaCO3: '#f5f5f4' }[L.metal], rows, title: 'Lab notebook' };
+      const rows = [['Barometer', `${(L.Pbar * 750.06).toFixed(1)} mmHg`], ['Room temperature', fmtT(L.T)], ['Gas volume (read)', L.out ? '— (out of water)' : isFinite(r.Vread) && !r.overflow ? `${r.Vread.toFixed(1)} mL` : '— (past the last mark)'], ['Water level difference h', `${L.h.toFixed(0)} mm`], ['Water vapor pressure', `${(r.pw * 750.06).toFixed(1)} mmHg`], ['Solid used', `${L.mass.toFixed(3)} g`]];
+      return { t: S.t, T: L.T, capmL: L.capmL, VmL: r.Vtrue * 1000, h: L.h, shift: L.shiftNow || 0, geom: G.BENCH.GEOM.eudiometer, col: D[rx.gas].col, reacting: L.running, out: L.out, airFrac: L.nIn + L.nAir > 0 ? L.nAir / (L.nIn + L.nAir) : 0, solidLeft: 1 - L.progress, solidCol: { Mg: '#9ca3af', Zn: '#a8a29e', Al: '#d1d5db', CaCO3: '#f5f5f4' }[L.metal], rows, title: 'Lab notebook' };
     }
     if (e.kind === 'lighter') {
       const r = S._lab || labResult(), L = S.lab;
-      const bal = L.m0 - L.mass * L.progress + (L.progress >= 1 ? L.wet : 0);
+      const bal = L.weighed != null ? L.weighed : L.progress > 0 ? 0 : L.m0;
+      const vtxt = L.out ? '— (out of water)' : isFinite(r.Vread) && !r.overflow ? `${r.Vread.toFixed(1)} mL` : '— (past the last mark)';
       return { t: S.t, T: L.T, capmL: L.capmL, VmL: r.Vtrue * 1000, h: L.h, shift: L.shiftNow || 0, geom: G.BENCH.GEOM.lighter, col: D[LABS.LIGHTERS[L.kind].comp[0][0]].col, releasing: L.running, balance: `${bal.toFixed(4)} g`,
-        rows: [['Lighter before', `${L.m0.toFixed(4)} g`], ['Lighter after', L.progress >= 1 ? `${bal.toFixed(4)} g` : '—'], ['Gas volume (read)', `${r.Vread.toFixed(1)} mL`], ['Water level difference h', `${L.h.toFixed(0)} mm`], ['Barometer', `${(L.Pbar * 750.06).toFixed(1)} mmHg`], ['Room temperature', fmtT(L.T)]] };
+        aim: L.aim || 0, capture: capture(L), out: L.out, airFrac: L.nIn + L.nAir > 0 ? L.nAir / (L.nIn + L.nAir) : 0, onBalance: L.progress === 0 || L.weighed != null, wet: L.progress >= 1 && !L.dried,
+        rows: [['Lighter before', `${L.m0.toFixed(4)} g`], ['Lighter after', L.weighed != null ? `${L.weighed.toFixed(4)} g` : '—'], ['Gas volume (read)', vtxt], ['Water level difference h', `${L.h.toFixed(0)} mm`], ['Barometer', `${(L.Pbar * 750.06).toFixed(1)} mmHg`], ['Room temperature', fmtT(L.T)]] };
     }
     if (e.kind === 'dumas') {
       const r = S._lab || labResult(), L = S.lab, g2 = D[L.liquid];
@@ -2612,6 +2728,23 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     effusionPlot, tubePlot, labPlot, simSpecies, simDensity, particleRows };
 
   /* ---------- equation tab ---------- */
+  // "What affected your result": the slips logged in this trial come first, then the model's own notes
+  function slipNotes(notes) {
+    const slips = (S.labLog || []).filter(e => e.kind === 'warn' && e.trial === (S.labTrial || 1));
+    let h = '';
+    if (slips.length) h += `<h3>Logged in this trial</h3>` + slips.map(x => `<p class="note">${x.t}: ${x.text}</p>`).join('');
+    if (notes.length) h += `<h3>What affected your result</h3>` + notes.map(x => `<p class="note">${x}</p>`).join('');
+    return h;
+  }
+  document.addEventListener('click', ev => {
+    if (ev.target && ev.target.id === 'btnCopyCalc') {
+      const t = $('calcTbl'); if (!t) return;
+      const rows = [...t.querySelectorAll('tr')].map(tr => [...tr.children].map(td => td.textContent.trim()).join(': ')).join('\n');
+      const slips = (S.labLog || []).filter(e => e.trial === (S.labTrial || 1));
+      copyText(`${exp().title} — trial ${S.labTrial || 1}\n${rows}\n\nLab log, this trial:\n${logText(slips)}`, ev.target);
+    }
+  });
+  document.addEventListener('change', ev => { if (ev.target && ev.target.id === 'lbRu') { S.lab.Ru = ev.target.value; eqTab(); } });
   function eqTab() {
     const e = exp(), g = d(), m = S.model; let h = '';
     const Rv = R; const Pb = st.P;
@@ -2645,8 +2778,10 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     } else if (e.kind === 'eudiometer') {
       const r = S._lab || labResult(), L = S.lab;
       if (S.teacher.hideCalc) h += '<p class="note">Your teacher has hidden the worked calculation. Use the lab notebook values to do it yourself.</p>';
+      else if (L.out) h += '<p class="note">The tube mouth is out of the water, so there is no volume to read. Lower it back into the trough.</p>';
+      else if (r.overflow) h += '<p class="note">The gas reaches past the last mark on the tube, so there is no volume to read. Start a new trial with less solid or a bigger tube.</p>';
       else {
-        h += `<h3>Worked calculation</h3><table class="calc">`;
+        h += `<h3>Worked calculation</h3><table class="calc" id="calcTbl">`;
         h += `<tr><td>Moles of ${r.gas.f} expected</td><td class="n">${L.mass.toFixed(3)} g ÷ ${r.rx.M} g/mol × ${r.rx.ratio} = ${sig(r.nAssumed * 1000, 4)} mmol</td></tr>`;
         h += `<tr><td>Barometer</td><td class="n">${(L.Pbar * 750.06).toFixed(1)} mmHg</td></tr>`;
         h += `<tr><td>− water vapor ${L.corr.water ? '' : '(skipped)'}</td><td class="n">${L.corr.water ? (r.pw * 750.06).toFixed(1) : '0'} mmHg</td></tr>`;
@@ -2656,19 +2791,28 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
         if (L.corr.Z) h += `<tr><td>Real-gas correction Z(STP)/Z(room)</td><td class="n">× ${(M.natureZ(r.gas, 273.15, L.stp === 'bar' ? 1 : ATM) / r.Zroom).toFixed(5)}</td></tr>`;
         h += `<tr class="res"><td>Molar volume = V(STP) / n</td><td class="n">${r.VmExp.toFixed(3)} L/mol</td></tr>`;
         h += `<tr><td>Accepted (ideal gas)</td><td class="n">${r.VmIdeal.toFixed(3)} L/mol</td></tr><tr><td>Percent error</td><td class="n">${r.err >= 0 ? '+' : ''}${r.err.toFixed(2)}%</td></tr>`;
-        h += `<tr><td>Gas constant from your data, R = PV/nT</td><td class="n">${(r.Rexp * 100).toFixed(4)} J/(mol·K)</td></tr></table>`;
+        h += `<tr><td>Gas constant from your data, R = PV/nT</td><td class="n">${(r.Rexp * 100).toFixed(4)} J/(mol·K)</td></tr><tr><td>Accepted R</td><td class="n">8.3145 J/(mol·K) = 0.082057 L·atm/(mol·K) = 62.364 L·mmHg/(mol·K)</td></tr></table>`;
+        h += `<div class="steps"><button id="btnCopyCalc">Copy calculations</button></div>`;
       }
-      if (r.notes.length) h += `<h3>What affected your result</h3>` + r.notes.map(x => `<p class="note">${x}</p>`).join('');
+      h += slipNotes(r.notes);
     } else if (e.kind === 'lighter') {
       const r = S._lab || labResult(), L = S.lab;
+      const Ru = { atm: [0.082057, 'L·atm/(mol·K)', 1 / 1.01325, 'atm', 4], kPa: [8.3145, 'L·kPa/(mol·K)', 100, 'kPa', 2], mmHg: [62.364, 'L·mmHg/(mol·K)', 750.0617, 'mmHg', 1] }[S.lab.Ru || 'mmHg'];
       if (S.teacher.hideCalc) h += '<p class="note">Your teacher has hidden the worked calculation.</p>';
+      else if (L.progress < 1) h += '<p class="note">Release the gas first.</p>';
+      else if (L.out) h += '<p class="note">The cylinder mouth is out of the water, so there is no volume to read. Lower it back into the trough.</p>';
+      else if (L.weighed == null) h += '<p class="note">Weigh the lighter to get the mass of gas. (Dry it first?)</p>';
+      else if (r.overflow) h += '<p class="note">The gas reaches past the last mark on the cylinder, so there is no volume to read. Start a new trial with less gas or a bigger cylinder.</p>';
       else {
-        h += `<h3>Worked calculation</h3><table class="calc"><tr><td>Mass of gas (lighter before − after)</td><td class="n">${r.mMeas.toFixed(4)} g</td></tr>`;
+        h += `<h3>Worked calculation</h3><div class="selrow"><span>Use R in</span><select id="lbRu">${['mmHg', 'atm', 'kPa'].map(u => `<option value="${u}"${u === (S.lab.Ru || 'mmHg') ? ' selected' : ''}>${u}</option>`).join('')}</select></div>`;
+        h += `<table class="calc" id="calcTbl"><tr><td>Mass of gas (lighter before − after)</td><td class="n">${L.m0.toFixed(4)} − ${L.weighed.toFixed(4)} = ${r.mMeas.toFixed(4)} g</td></tr>`;
         h += `<tr><td>Barometer − water vapor − water column</td><td class="n">${(L.Pbar * 750.06).toFixed(1)} − ${L.corr.water ? (r.pw * 750.06).toFixed(1) : '0'} − ${L.corr.level ? (r.lev * 750.06).toFixed(1) : '0'} mmHg</td></tr>`;
         h += `<tr class="res"><td>Pressure of the dry gas</td><td class="n">${(r.Pused * 750.06).toFixed(1)} mmHg</td></tr><tr><td>Volume, temperature</td><td class="n">${r.Vread.toFixed(1)} mL, ${L.T.toFixed(2)} K</td></tr>`;
-        h += `<tr class="res"><td>M = ${L.corr.Z ? 'Z' : ''}mRT / PV</td><td class="n">${r.Mexp.toFixed(2)} g/mol</td></tr><tr><td>True molar mass</td><td class="n">${r.Mmix.toFixed(2)} g/mol</td></tr><tr><td>Percent error</td><td class="n">${r.err >= 0 ? '+' : ''}${r.err.toFixed(2)}%</td></tr></table>`;
+        h += `<tr><td>Pressure in ${Ru[3]}</td><td class="n">${(r.Pused * Ru[2]).toFixed(Ru[4] + 1)} ${Ru[3]}</td></tr><tr><td>Gas constant</td><td class="n">R = ${Ru[0]} ${Ru[1]}</td></tr>`;
+        h += `<tr class="res"><td>M = ${L.corr.Z ? 'Z' : ''}mRT / PV</td><td class="n">${L.corr.Z ? `(${r.Zused.toFixed(4)})` : ''}(${r.mMeas.toFixed(4)} g)(${Ru[0]} ${Ru[1]})(${L.T.toFixed(2)} K) ÷ [(${(r.Pused * Ru[2]).toFixed(Ru[4] + 1)} ${Ru[3]})(${(r.Vread / 1000).toFixed(4)} L)] = ${r.Mexp.toFixed(2)} g/mol</td></tr><tr><td>True molar mass</td><td class="n">${r.Mmix.toFixed(2)} g/mol</td></tr><tr><td>Percent error</td><td class="n">${r.err >= 0 ? '+' : ''}${r.err.toFixed(2)}%</td></tr></table>`;
+        h += `<div class="steps"><button id="btnCopyCalc">Copy calculations</button></div>`;
       }
-      if (r.notes.length) h += `<h3>What affected your result</h3>` + r.notes.map(x => `<p class="note">${x}</p>`).join('');
+      h += slipNotes(r.notes);
     } else if (e.kind === 'dumas') {
       const r = S._lab || labResult(), L = S.lab, Tb = L.Tbath || M.TbWater(L.Pbar);
       if (L.stage < 3) h += '<p class="note">Heat the flask, then cool and weigh it to get the data.</p>';
@@ -2716,7 +2860,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     zfactor: `<h3>Reading Z</h3><p>Z = PV/nRT compares a real gas to an ideal one. At moderate pressure, attraction dominates: molecules near the wall are pulled back by their neighbors, the gas is easier to compress, and Z drops below 1. At high pressure the molecules' own volume dominates and Z climbs above 1. Hydrogen and helium have such weak attraction that Z is above 1 at almost all pressures at room temperature.</p><p>The dots are measured data (reference equations of state fitted to experiments).</p>`,
     vdwterms: `<h3>The two van der Waals corrections</h3><p><b>b</b> is the volume one mole of molecules takes up. The molecules can only move in V − nb, which raises the pressure. <b>a</b> measures attraction: a molecule about to hit the wall is tugged back by its neighbors, so it hits more gently, and the number of such tugs grows with the square of the concentration, n²/V². Together: (P + an²/V²)(V − nb) = nRT.</p><p>Use the What if? controls (Research level) to switch either term off.</p>`,
     condense: `<h3>Why does the pressure stop rising?</h3><p>Below the critical temperature, squeezing a gas eventually forces the molecules close enough that attraction holds them together as a liquid. While liquid and vapor coexist, pushing the piston in just turns more vapor into liquid, and the pressure stays at the vapor pressure. When the gas is all liquid, the pressure shoots up because liquids barely compress.</p>`,
-    butane: `<h3>Why butane is a good test</h3><p>Butane boils at −0.5 °C, so at room temperature it is a vapor only about 22 degrees above its boiling point, and its attraction is noticeable: Z ≈ 0.97. Ignoring that makes the molar mass about 3% too high. Common student errors are bigger: water left on the lighter counts as lost gas, and bubbles that miss the cylinder take mass with them.</p><p>Many refill cans are mostly isobutane, which has the same molar mass (58.12 g/mol).</p>`,
+    butane: `<h3>Why butane is a good test</h3><p>Butane boils at −0.5 °C, so at room temperature it is a vapor only about 22 degrees above its boiling point, and its attraction is noticeable: Z ≈ 0.97. Ignoring that makes the molar mass about 3% too high. Common student errors are bigger: water left on the lighter makes it weigh too much afterward, bubbles that miss the cylinder take mass with them, and lifting the cylinder mouth out of the water lets air in. The lab log records each of these the moment it happens.</p><p>Many refill cans are mostly isobutane, which has the same molar mass (58.12 g/mol).</p>`,
     dumas: `<h3>Why the Dumas result is usually too high or too low</h3><p>At the bath temperature the flask is full of the liquid's vapor at room pressure. After cooling, most of it condenses, but some stays as vapor at the liquid's room-temperature vapor pressure, and that vapor keeps some air from coming back in. You weigh against the empty flask full of air, so the condensate appears lighter than the vapor really was. For volatile liquids like acetone or ether this is a 10–20% error.</p><p>The vapor itself is not ideal so close to its boiling point (Z ≈ 0.96–0.98), which pushes the result the other way.</p>`,
     andrews: `<h3>Isotherms and the critical point</h3><p>Above 31.0 °C, CO₂ cannot be liquefied however hard you squeeze it. Below, each isotherm has a flat section where liquid and vapor coexist. A cubic equation of state predicts an S-shaped loop there instead; the equal-area (Maxwell) rule replaces the loop with a flat line at the pressure where the two phases have equal fugacity. The shaded region is the measured liquid–vapor dome.</p><p>van der Waals gets the shape right but the numbers wrong: its critical compressibility is 0.375, while real substances have 0.23–0.30. Peng–Robinson (0.307) is built to do better for liquids.</p>`,
     corresponding: `<h3>The principle of corresponding states</h3><p>If every gas obeyed van der Waals with its own a and b, then Z would depend only on T/Tc and P/Pc. Real gases nearly do this: methane, nitrogen and argon fall on one curve. Polar and non-spherical molecules deviate, and Pitzer's acentric factor ω measures how much. Peng–Robinson and SRK use ω to shift the curve.</p>`,
@@ -2815,6 +2959,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     setRanges(e);
     if (e.kind === 'mixture') S.ranges = { P: [0.01, 20], T: [100, 800], n: [0.001, 0.5], V: [0.1, 10] };
     S.lab = defaultLab(e); if (e.kind === 'tube') { S.T = e.T; tubeReset(); }
+    if (e.kind === 'eudiometer' || e.kind === 'lighter') { if (S.labLog && S.labLog.length) S.labTrial = (S.labTrial || 1) + 1; logEv(`Opened ${e.title}.`); }
     if (e.kind === 'dumas') S.lab.liquid = S.gas;
     S.view = e.view || (e.kind === 'cylinder' && lvl(e.level) >= 1 && !['zfactor', 'shootout', 'boyleT', 'corresponding', 'andrews'].includes(e.id) ? 'bench' : 'bench');
     if (e.view) S.view = e.view;
@@ -2990,7 +3135,10 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     const view = () => document.body.dataset.view;
     const cyl = () => exp().kind === 'cylinder';
     const held = k => ({ Tn: ['T', 'n'], Pn: ['P', 'n'], Vn: ['V', 'n'], PT: ['P', 'T'] })[S.hold].includes(k);
+    const tubeKind = () => ['eudiometer', 'lighter'].includes(exp().kind) && view() !== 'particles';
+    const onTube = p => { const k = exp().kind, g = B.GEOM[k], tx = k === 'lighter' ? 280 : 300, tw = k === 'lighter' ? 76 : 56, top = g.top0 + (S.lab.shift || 0); return p.x > tx - 8 && p.x < tx + tw + 8 && p.y > top && p.y < top + g.len; };
     const target = p => {
+      if (tubeKind()) return onTube(p) ? 'tube' : null;
       if (!cyl()) return null;
       if (view() === 'particles') { const h = PART.PV.handle; return h && Math.abs(p.cx - h.x) < 34 && Math.abs(p.cy - h.y) < 34 ? 'V3' : null; }
       const py = pistonY();
@@ -3001,6 +3149,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     const name = { V: 'volume', V3: 'volume', T: 'temperature' };
     cv.addEventListener('pointerdown', ev => {
       const p = toV(ev), k = target(p); if (!k) return;
+      if (k === 'tube') { grab = { k, y0: p.y, s0: S.lab.shift || 0 }; cv.setPointerCapture(ev.pointerId); ev.preventDefault(); ev.stopPropagation(); return; }
       const q = k === 'T' ? 'T' : 'V';
       if (held(q)) { tip(`The ${name[k]} is held constant. Pick another "Hold constant" option to change it here.`, ev); setTimeout(untip, 2500); return; }
       grab = { k, dy: k === 'V' ? p.y - pistonY() : 0, y0: p.cy, yv0: p.y, V0: S.V, T0: S.T };
@@ -3008,7 +3157,8 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     });
     cv.addEventListener('pointermove', ev => {
       const p = toV(ev);
-      if (!grab) { const k = target(p); cv.style.cursor = k ? (held(k === 'T' ? 'T' : 'V') ? 'not-allowed' : 'ns-resize') : (view() === 'particles' ? 'grab' : ''); if (k && !held(k === 'T' ? 'T' : 'V')) tip(k === 'T' ? 'Drag up to heat, down to cool' : 'Drag to squeeze or expand the gas', ev); else untip(); return; }
+      if (grab && grab.k === 'tube') { const g = B.GEOM[exp().kind]; S.lab.shift = Math.max(g.lo, Math.min(g.hi, grab.s0 + (p.y - grab.y0))); const sl = $('lbShift'); if (sl) sl.value = -S.lab.shift; buildLabLabels(); refresh(); return; }
+      if (!grab) { const k = target(p); if (k === 'tube') { cv.style.cursor = 'ns-resize'; tip('Drag to raise or lower the tube in its clamp', ev); return; } cv.style.cursor = k ? (held(k === 'T' ? 'T' : 'V') ? 'not-allowed' : 'ns-resize') : (view() === 'particles' ? 'grab' : ''); if (k && !held(k === 'T' ? 'T' : 'V')) tip(k === 'T' ? 'Drag up to heat, down to cool' : 'Drag to squeeze or expand the gas', ev); else untip(); return; }
       const [Vmin, Vmax] = rangeV();
       if (grab.k === 'V') { S.V = Math.max(Vmin, Math.min(Vmax, vFromFrac((CBOT - (p.y - grab.dy)) / MAXH))); S.last = 'V'; }
       else if (grab.k === 'V3') { S.V = Math.max(Vmin, Math.min(Vmax, grab.V0 * Math.exp((p.cy - grab.y0) / -140))); S.last = 'V'; }

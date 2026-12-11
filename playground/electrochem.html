@@ -2080,6 +2080,9 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   function massFor(couple, area) { const m = D.METALS[metalOf(couple)]; return m.rho * area * 0.05; } // 1 mm strip, both faces counted in area
   function mystery() { const e = curExp(); return e && e.mystery; }
   const MYST = ['ni', 'fe', 'sn', 'pb', 'cd', 'co', 'zn', 'mg', 'mn'];
+  // With no teacher data set, the mystery metal is drawn once per page load and kept (before, every student always got nickel).
+  const MYST_SESSION = Math.floor(Math.random() * MYST.length);
+  const mystCouple = () => MYST[ctx.dataSet ? (ctx.dataSet * 7) % MYST.length : MYST_SESSION];
   function coupleLabel(couple, side) { if (mystery() && side === 'L') return 'Metal X / Xⁿ⁺'; return D.COUPLES[couple].label; }
 
   // ---------------- simulation setup ----------------
@@ -2663,7 +2666,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   function loadExperiment(id) {
     st.exp = id; const e = curExp(); st.running = false; st.lifted = false; st.lift = 0;
     if (e) {
-      if (GROUP[e.kind] === 'gal') { st.L = JSON.parse(JSON.stringify(e.L)); st.R = JSON.parse(JSON.stringify(e.R)); st.bridge = e.bridge; st.load = e.load; if (e.mystery) st.L.couple = MYST[((ctx.dataSet || 1) * 7) % MYST.length]; }
+      if (GROUP[e.kind] === 'gal') { st.L = JSON.parse(JSON.stringify(e.L)); st.R = JSON.parse(JSON.stringify(e.R)); st.bridge = e.bridge; st.load = e.load; if (e.mystery) st.L.couple = mystCouple(); }
       else if (GROUP[e.kind] === 'el') { Object.assign(st, { el: e.el, elc: e.elc, anodeMat: e.anodeMat, cathodeMat: e.cathodeMat, cathodeObj: e.cathodeObj, ps: e.ps, vapp: e.vapp != null ? e.vapp : st.vapp, iapp: e.iapp != null ? e.iapp : st.iapp, indicator: e.indicator || 'none' }); if (lvl() < 1 && st.ps === 'I') { st.ps = 'V'; st.vapp = guessV(); } }
       else Object.assign(st, { cvCouple: e.cvCouple, cvC: e.cvC, cvv: e.cvv, cvk: e.cvk, cva: e.cva, cvr: e.cvr, cvA: e.cvA });
       st.speed = e.speed || { gal: 3600, el: 60, cv: 1 }[GROUP[e.kind]]; if (e.chartB) st.chartB = e.chartB;
@@ -2793,7 +2796,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   wire();
   ctx = UI.init({
     app: 'electrochem',
-    teacherExtra: () => '<h3>Mystery metal</h3><p class="hint">In "Identify the mystery metal" this data set\'s metal X is <b>' + esc(D.METALS[metalOf(MYST[((ctx.dataSet || 1) * 7) % MYST.length])].name) + '</b>. Each data set number picks a different metal, so students can be given different unknowns.</p>',
+    teacherExtra: () => '<h3>Mystery metal</h3><p class="hint">In "Identify the mystery metal" metal X is <b>' + esc(D.METALS[metalOf(mystCouple())].name) + '</b>' + (ctx.dataSet ? ' for this data set. Each data set number picks a different metal.' : ' on this computer. With no data set chosen, each page load draws its own metal and keeps it; set a data set number to give everyone the same one.') + '</p>',
     accuracyIntro: 'Every check below compares a number the model calculates with a published measurement or handbook value. Misses are shown, not hidden.',
     howItWorks: HOW(),
     onMode: () => { buildAll(); },

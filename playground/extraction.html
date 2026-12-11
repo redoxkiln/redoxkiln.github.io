@@ -2109,10 +2109,23 @@ globalThis.CLP=globalThis.CLP||{};CLP.EX_VALIDATION={"logP":[{"solvent":"1-Octan
   function unshake() { if (st.eq) { st.funnel = liquidsFromEq(st.eq); st.eq = null; } }
   function addLiquid(L) {
     unshake();
-    if (funnelVolume() + L.V > CAP) { status(`<span class="warn">That would overflow the ${CAP} mL funnel.</span> Drain a layer first, or use less.`); return false; }
     const o = orgOf(st.funnel);
     if (L.kind === 'org' && o && o.solvent !== L.solvent) { status(`<span class="warn">The funnel already holds ${esc(solName(o.solvent))}.</span> Mixing two organic solvents is not modelled; drain it first.`); return false; }
+    // Overfilling is allowed: whatever does not fit runs over the top and is lost, and the slip is logged with the time.
+    const room = CAP - funnelVolume();
+    if (L.V > room + 1e-9) {
+      const lost = L.V - Math.max(0, room); scaleLiquid(L, Math.max(0, room) / L.V);
+      status(`<span class="warn">The ${CAP} mL funnel overflowed: ${fmt(lost, 0)} mL ran over the top and is gone.</span>`);
+      logStep(`SPILL (${spillClock()}): funnel overflowed, ${fmt(lost, 0)} mL lost over the top`);
+      if (L.V <= 0.01) { afterChange && afterChange(); return false; }
+    }
     st.funnel.push(L); st.predictResult = null; st.emulsion = 0; return true;
+  }
+  const spillClock = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  function scaleLiquid(L, f) { // keep the first f of a liquid: volume and every amount dissolved in it
+    for (const k of Object.keys(L)) if (typeof L[k] === 'number' && k !== 'buffer') L[k] *= f;
+    if (L.comp) for (const k of Object.keys(L.comp)) { const v = L.comp[k]; if (typeof v === 'number') L.comp[k] = v * f; else if (v && typeof v === 'object') for (const j of Object.keys(v)) if (typeof v[j] === 'number') v[j] *= f; }
+    try { if (CLP.CLASS && CLP.CLASS.log) CLP.CLASS.log('Funnel overflowed: liquid lost over the top', 'warn'); } catch (e) { /* class mode not loaded */ }
   }
   function doAddAq() { if (addLiquid(newAq())) { const lbl = `${st.aqmL} mL ${C.REAGENTS[st.reagent].name}${st.saltM ? ` + ${st.saltM} M NaCl` : ''}`; logStep('Added ' + lbl); schemeAdd('add', 'Add ' + lbl); afterChange(); } }
   function doAddOrg() { if (addLiquid(newOrg())) { logStep('Added ' + st.orgmL + ' mL ' + solName(st.solvent)); schemeAdd('add', `Add ${st.orgmL} mL ${shortSol(st.solvent)}`); afterChange(); } }
@@ -2178,7 +2191,8 @@ globalThis.CLP=globalThis.CLP||{};CLP.EX_VALIDATION={"logP":[{"solvent":"1-Octan
     const f = st.flasks.find(x => x.n === n); if (!f) return;
     const eq = flaskEq(f);
     if (op === 'back') {
-      unshake(); const vol = f.liquids.reduce((a, L) => a + (L.V || 0), 0); if (funnelVolume() + vol > CAP) { status('<span class="warn">Not enough room in the funnel.</span>'); return; }
+      unshake(); const vol = f.liquids.reduce((a, L) => a + (L.V || 0), 0), room = CAP - funnelVolume();
+      if (vol > room + 1e-9) { const fr = Math.max(0, room) / vol; f.liquids.forEach(L => scaleLiquid(L, fr)); status(`<span class="warn">The funnel overflowed: ${fmt(vol - Math.max(0, room), 0)} mL ran over the top.</span>`); logStep(`SPILL (${spillClock()}): funnel overflowed while pouring ${f.label} back, ${fmt(vol - Math.max(0, room), 0)} mL lost`); }
       const o = orgOf(st.funnel), fo = orgOf(f.liquids); if (o && fo && o.solvent !== fo.solvent) { status('<span class="warn">Different organic solvents.</span>'); return; }
       st.funnel.push(...f.liquids); st.flasks = st.flasks.filter(x => x !== f); logStep('Poured ' + f.label + ' back into the funnel'); schemeBack(f);
     } else if (op === 'acid' || op === 'base') {

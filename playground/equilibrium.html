@@ -170,6 +170,12 @@ body[data-mode=honors] [data-min=investigate],body[data-mode=honors] [data-min=r
 .modes .lvlinfo{min-width:0;padding:4px 9px;font-weight:700}
 .lvltable td,.lvltable th{vertical-align:top;font-size:.82rem}
 #whyT p{font-size:.88rem;line-height:1.42;margin:6px 0}#whyT h3{font-size:1rem;margin:10px 0 4px}
+/* lab log */
+details.lablog { margin: 8px 0; font-size: .85rem; }
+details.lablog summary { cursor: pointer; font-weight: 600; }
+.labloglist { font-family: ui-monospace, Consolas, monospace; font-size: .76rem; max-height: 160px; overflow: auto; background: #fbfaf6; border: 1px solid #eee7da; border-radius: 6px; padding: 4px 6px; margin: 4px 0; user-select: text; }
+.labloglist div { padding: 2px 0; border-bottom: 1px dotted #eee; }
+.labloglist .warn { color: #b45309; }
 
 </style>
 <style>
@@ -460,8 +466,10 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
       <button id="flow" class="primary">▶ Open stopcock</button>
       <label class="tl">Speed <select id="speed"><option value="0.3">slow</option><option value="1" selected>normal</option><option value="4">fast</option></select></label>
       <span class="tl" data-min="investigate">Go to <input type="number" id="goto" min="0" max="100" step="0.01" style="width:72px"> mL <button id="gotoBtn" class="small">Go</button></span>
-      <button id="tReset" class="small">↺ Refill and restart</button>
+      <button id="bRefill" class="small" title="Top up the buret and read the new starting volume">Refill buret</button>
+      <button id="tReset" class="small">↺ New trial</button>
       <span class="ros"><span class="readout" id="dropsRO"><span>Drops</span><b id="dropsRead">0</b></span>
+      <span class="readout"><span>Buret reads</span><b id="bRead">0.00 mL</b></span>
       <span class="readout"><span>Added</span><b id="vol">0.00 mL</b></span>
       <span class="readout" id="phRO"><span>pH</span><b id="phRead">7.00</b></span>
       <span class="readout" id="kRO"><span style="text-transform:none">κ (µS/cm)</span><b id="kRead">0</b></span></span>
@@ -489,6 +497,7 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
       <div id="regionKey" class="regionkey"></div>
     </div>
     <p class="foot">pH is solved from the full charge balance with published pKa values. Model-predicted, not measured. <a href="#" id="howLink">How it works</a></p>
+    <details class="lablog" id="labLogBox"><summary>Lab log<span id="labLogCount"></span></summary><div id="labLog" class="labloglist"></div><button id="labLogCopy" class="small">Copy log</button></details>
   </section>
 
   <aside class="panel right">
@@ -1466,7 +1475,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   ];
 
   // ------------------------------------------------------------------ state
-  const st = {
+  const st = { bv0: 0.5, bFillAt: 0, bLeft: 49.5, bDry: false, bPast: false,
     tech: 'titr', scen: 'vinegar', analytes: [{ id: 'acetic', C: 0.1 }], Va: 25, titrant: { id: 'naoh', C: 0.1 }, ind: 'phenolphthalein',
     T: 25, activity: false, bg: 0, co2: 0, Vt: 0, pts: [], flowing: false, speed: 1, runs: [], ct: 'curve', showModel: true, showRegions: true,
     predV: null, predPH: null, honC: null, unknownSeed: 1, prange: 'auto', det: 'ph', dc: false, dropVol: 0.040, dil: false, drops: 0,
@@ -1589,7 +1598,28 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   }
   let showVa, showTC, showBg, showCo2;
 
+  /* The buret holds 50 mL. It runs dry like a real one; refilling is a step the student takes and reads a new
+     starting volume for. Slips are logged as they happen, with the clock time and trial number. */
+  const BURET = 50;
+  const clockNow = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const labLog = []; let trialNo = 1;
+  function logEv(text, kind) {
+    labLog.push({ t: clockNow(), trial: trialNo, text, kind: kind || 'info' });
+    try { if (CLP.CLASS && CLP.CLASS.log) CLP.CLASS.log(text, kind); } catch (e) { /* class mode not loaded */ }
+    const box = $('labLog'); if (box) box.innerHTML = labLog.slice().reverse().map(e => `<div class="${e.kind}">${e.t} · trial ${e.trial} · ${esc(e.text)}</div>`).join('');
+    const n = labLog.filter(e => e.kind === 'warn').length, c = $('labLogCount'); if (c) c.textContent = n ? ` (${n} slip${n > 1 ? 's' : ''})` : '';
+    const d = $('labLogBox'); if (d && kind === 'warn') d.open = true;
+  }
+  const newStart = () => Math.round((0.10 + Math.random() * 1.4) * 100) / 100;   // a buret is filled to just below the 0 mark and read
+  const buretReading = () => st.bv0 + (st.Vt - st.bFillAt);
+  function refillBuret() {
+    if (st.bLeft > BURET - st.bv0 - 0.3) { logEv('Refill pressed with the buret already full: nothing to add.'); return; }
+    const before = buretReading(); st.bv0 = newStart(); st.bFillAt = st.Vt; st.bLeft = BURET - st.bv0; st.bDry = false; st.bPast = false;
+    logEv(`Buret refilled. Reading before: ${fmt(before, 2)} mL. New starting reading: ${fmt(st.bv0, 2)} mL. Total added so far: ${fmt(st.Vt, 2)} mL.`);
+  }
   function restart(soft) {
+    if (st.Vt > 0 || st.pts.length > 1) { trialNo++; logEv(`Trial ${trialNo}: fresh sample in the flask, buret topped up.`); }
+    st.bv0 = newStart(); st.bFillAt = 0; st.bLeft = BURET - st.bv0; st.bDry = false; st.bPast = false;
     st.Vt = 0; st.drops = 0; st.pts = []; st.flowing = false; $('flow').textContent = '▶ Open stopcock'; noiseR = null; drops.length = 0;
     record(); Z.reset = true; predChecked = false; renderAll();
   }
@@ -1638,9 +1668,9 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     const pHtrue = pHat(st.Vt); const pHshow = st.pts.length ? st.pts[st.pts.length - 1][1] : pHtrue;
     stand(c);
     // buret (50 mL, read from the top)
-    const bx = 128, bt = 12, bb = 206, bw = 18; const vin = st.Vt % 50, refills = Math.floor(st.Vt / 50 + 1e-9);
-    const ly = bt + 6 + (bb - bt - 6) * (vin / 50);
-    c.fillStyle = 'rgba(200,225,245,0.9)'; c.fillRect(bx - bw / 2 + 2, ly, bw - 4, bb - ly);
+    const bx = 128, bt = 12, bb = 206, bw = 18; const vin = buretReading(), refills = st.bFillAt > 0;
+    const ly = bt + 6 + (bb - bt - 6) * (Math.min(vin, BURET + 0.6) / BURET);
+    c.fillStyle = 'rgba(200,225,245,0.9)'; if (st.bLeft > 1e-6) c.fillRect(bx - bw / 2 + 2, ly, bw - 4, bb - ly);
     c.fillStyle = 'rgba(80,120,160,0.7)'; c.beginPath(); c.ellipse(bx, ly, bw / 2 - 2, 2.5, 0, 0, 7); c.fill();
     c.strokeStyle = '#7d98a3'; c.lineWidth = 2; c.strokeRect(bx - bw / 2, bt, bw, bb - bt);
     c.font = '600 10px Segoe UI, sans-serif'; c.textAlign = 'left'; c.fillStyle = '#334';
@@ -1677,7 +1707,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     c.setLineDash([3, 4]); c.beginPath(); c.moveTo(184, 314); c.lineTo(372, 250); c.stroke(); c.setLineDash([]);
     // info strip under the canvas (HTML so it is always readable)
     const hid = hideIdentity();
-    $('benchInfo').innerHTML = `<span>Buret</span><b>${fmt(st.titrant.C, 3)} M ${esc(shortName(st.titrant.id))} · reading ${fmt(vin, 2)} mL${refills ? ' (refilled ' + refills + '×)' : ''}</b>
+    $('benchInfo').innerHTML = `<span>Buret</span><b>${fmt(st.titrant.C, 3)} M ${esc(shortName(st.titrant.id))} · reading ${st.bLeft > 1e-6 ? fmt(vin, 2) + ' mL' : 'empty'}${refills ? ' (refilled at ' + fmt(st.bFillAt, 2) + ' mL added)' : ''}</b>
       <span>Flask</span><b>${st.analytes.map(a => (hid || hideConc() ? '? M ' : fmt(a.C, 3) + ' M ') + esc(hid ? label(a.id) : shortName(a.id))).join(' + ')}, ${fmt(st.Va, 1)} mL + ${fmt(st.Vt, 2)} mL = ${fmt(Vtot, 1)} mL</b>
       <span>Indicator</span><b>${esc(AB.INDICATORS[st.ind].name)}</b>${rNow.solids.length ? `<span>Solid</span><b>${rNow.solids.map(q => (LV() === 0 ? 'white ' : '') + q.name + '(s), ' + sig(q.s * (st.Va + st.Vt), 3) + ' mmol').join(' + ')}</b>` : ''}${rNow.co2lost > 1e-5 ? `<span>Gas</span><b>CO₂ bubbling off (${sig(rNow.co2lost * (st.Va + st.Vt), 3)} mmol lost)</b>` : ''}
       <span>Probes</span><b>${{ ph: 'pH electrode', cond: 'conductivity cell', both: 'pH electrode + conductivity cell' }[st.det]}${st.dc ? ' · drop counter, ' + st.dropVol.toFixed(3) + ' mL per drop' : ''}</b>`;
@@ -2452,7 +2482,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
 
   // ------------------------------------------------------------------ render all
   function renderAll() {
-    $('vol').textContent = fmt(st.Vt, 2) + ' mL'; const lp = st.pts[st.pts.length - 1]; $('phRead').textContent = lp ? fmt(lp[1], 2) : '';
+    $('vol').textContent = fmt(st.Vt, 2) + ' mL'; if ($('bRead')) $('bRead').textContent = st.bLeft > 1e-6 ? fmt(buretReading(), 2) + ' mL' : 'empty'; const lp = st.pts[st.pts.length - 1]; $('phRead').textContent = lp ? fmt(lp[1], 2) : '';
     $('kRead').textContent = lp ? fmtK(lp[2]) : ''; $('dropsRead').textContent = st.drops;
     $('phRO').classList.toggle('hidden', !hasPH()); $('kRO').classList.toggle('hidden', !hasK()); $('dropsRO').classList.toggle('hidden', !st.dc);
     reconcile(); drawBench(); renderChart(); renderNow(); renderWhy(); renderInd(); renderAnalysis(); renderData();
@@ -2493,6 +2523,12 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   on('predPH', 'change', e => { st.predPH = e.target.value === '' ? null : +e.target.value; renderAnalysis(); });
   on('analysis', 'change', e => { if (e.target.id === 'honC') { st.honC = e.target.value === '' ? null : +e.target.value; renderAnalysis(); } });
   function addVol(dv) {
+    if (st.bLeft <= 1e-6) { if (st.flowing) { st.flowing = false; $('flow').textContent = '▶ Open stopcock'; } if (!st.bDry) { st.bDry = true; logEv(`The buret ran dry at ${fmt(st.Vt, 2)} mL added. Refill it and read the new starting volume.`, 'warn'); } return; }
+    if (dv > st.bLeft) { if (!st.bDry) { st.bDry = true; logEv(`The buret ran out partway through an addition: only ${fmt(st.bLeft, 2)} of ${fmt(dv, 2)} mL went in.`, 'warn'); } dv = st.bLeft; }
+    const v0 = st.Vt; addVolRaw(dv); st.bLeft = Math.max(0, st.bLeft - (st.Vt - v0));
+    if (buretReading() > BURET + 1e-6 && !st.bPast) { st.bPast = true; logEv('The level went below the 50.00 mL mark: there is no scale there to read.', 'warn'); }
+  }
+  function addVolRaw(dv) {
     if (st.dc) { const n = Math.max(1, Math.round(dv / st.dropVol)); for (let i = 0; i < n && st.Vt < 100; i++) { st.Vt = Math.min(100, +(st.Vt + st.dropVol).toFixed(4)); st.drops++; record(); } if (drops.length < 6) drops.push({ y: 250 }); swirl += 0.6; checkPred(); return; }
     const nv = Math.min(100, +(st.Vt + dv).toFixed(3)); if (nv === st.Vt) return; st.Vt = nv; record();
     if (drops.length < 6) drops.push({ y: 250 }); swirl += 0.6; checkPred();
@@ -2501,8 +2537,11 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   on('drop', 'click', () => { addVol(st.dc ? st.dropVol : 0.05); renderAll(); }); on('ml01', 'click', () => { addVol(0.1); renderAll(); }); on('ml1', 'click', () => { addVol(1); renderAll(); });
   on('flow', 'click', () => { st.flowing = !st.flowing; $('flow').textContent = st.flowing ? '❚❚ Close stopcock' : '▶ Open stopcock'; });
   on('speed', 'change', e => st.speed = +e.target.value);
+  on('bRefill', 'click', () => { st.flowing = false; $('flow').textContent = '▶ Open stopcock'; refillBuret(); renderAll(); });
+  on('labLogCopy', 'click', e => { const txt = 'Titration lab log\n' + labLog.map(x => `${x.t}\ttrial ${x.trial}\t${x.kind === 'warn' ? 'SLIP: ' : ''}${x.text}`).join('\n'); try { navigator.clipboard.writeText(txt); } catch (err) { } e.target.textContent = 'Copied ✓'; setTimeout(() => e.target.textContent = 'Copy log', 1400); });
   on('gotoBtn', 'click', () => { const v = +$('goto').value; if (isNaN(v) || v < st.Vt) return; const m = model(); // add in realistic steps so the data look like a real run
-    while (st.Vt < v - 1e-9) { const near = m.steps.some(s => Math.abs(st.Vt - s.Veq) < Math.max(1, s.Veq * 0.06)); addVol(Math.min(v - st.Vt, near ? 0.1 : 1)); } drops.length = 0; renderAll(); });
+    logEv(`Used "Go to ${fmt(v, 2)} mL" from ${fmt(st.Vt, 2)} mL.`);
+    while (st.Vt < v - 1e-9 && st.bLeft > 1e-6) { const near = m.steps.some(s => Math.abs(st.Vt - s.Veq) < Math.max(1, s.Veq * 0.06)); addVol(Math.min(v - st.Vt, near ? 0.1 : 1)); } drops.length = 0; renderAll(); });
   on('tReset', 'click', () => restart());
   on('csv', 'click', () => UI.csv('titration-data.csv', [['drops', 'volume_mL', 'pH', 'conductivity_uS_per_cm', st.dil ? 'kappa_dilution_corrected' : ''].filter(Boolean)].concat(st.pts.map(p => [st.dc ? p[3] : '', fmt(p[0], 4), hasPH() ? fmt(p[1], 3) : '', hasK() ? sig(p[2], 5) : ''].concat(st.dil ? [sig(kShown(p), 5)] : [])))));
   on('saveRun', 'click', () => { if (st.pts.length < 2) return; st.runs.push({ name: (hideIdentity() ? 'Unknown' : st.analytes.map(a => shortName(a.id)).join(' + ')) + ' / ' + shortName(st.titrant.id) + ' (' + st.runs.length + 1 + ')', pts: st.pts.slice() }); renderAll(); });

@@ -2271,9 +2271,10 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
 
   // ================================================================ FREEZING POINT
   const FP = { zooms: () => [['freeze', 'Freezing'], ['ions', 'Particles in solution']] };
+  let SESSION_UNK = null;   // one unknown solute per page load, kept when the experiment is reloaded
   function soluOf(S, id) { return id === 'unknown' ? S.setup.unknown || 'naphthalene' : id; }
   FP.init = (S, e) => {
-    const st = S.setup; if (e.id === 'fp-unknown' && !st.unknownPicked) { st.unknown = st.unknown || COL.UNKNOWNS[Math.floor(Math.random() * COL.UNKNOWNS.length)]; st.unknownPicked = true; }
+    const st = S.setup; if (e.id === 'fp-unknown' && !st.unknownPicked) { st.unknown = st.unknown || (SESSION_UNK = SESSION_UNK || COL.UNKNOWNS[Math.floor(Math.random() * COL.UNKNOWNS.length)]); st.unknownPicked = true; }
     st.method = st.method || (A().lvl() === 0 ? 'max' : 'extrap'); st.kfChoice = st.kfChoice || 'calc'; st.iAssume = st.iAssume || 'ideal';
     S.R = { tubes: st.tubes.map((tb, i) => { const sim = M.coolSim({ solv: tb.solv, solu: tb.solu ? soluOf(S, tb.solu) : null, gSolv: tb.gSolv, gSolu: tb.gSolu, T0: st.T0, Tbath: st.bath, stir: st.stir, jacket: st.jacket, therm: st.therm, seed: 11 + i * 7 + Math.floor(Math.random() * 1000) }); return { sim, ts: [0], Ts: [st.T0], Ttrue: [st.T0], an: null }; }), sel: Math.max(0, st.tubes.length - 1), scoop: null, done: false };
   };
