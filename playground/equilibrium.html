@@ -168,6 +168,7 @@ body[data-mode=honors] [data-min=investigate],body[data-mode=honors] [data-min=r
 .modes button small{display:block;font-size:.66rem;font-weight:400;opacity:.8;line-height:1.1;margin-top:1px}
 .modes .lvlinfo{min-width:0;padding:4px 9px;font-weight:700}
 .lvltable td,.lvltable th{vertical-align:top;font-size:.82rem}
+#whyT p{font-size:.88rem;line-height:1.42;margin:6px 0}#whyT h3{font-size:1rem;margin:10px 0 4px}
 
 </style>
 </head>
@@ -307,9 +308,10 @@ body[data-mode=honors] [data-min=investigate],body[data-mode=honors] [data-min=r
 
   <aside class="panel right">
     <div class="tabs" id="rtabs">
-      <button data-tab="now" class="on">What's happening</button><button data-tab="ind">Indicators</button><button data-tab="analysis" data-min="honors">Analysis</button><button data-tab="data">Data</button>
+      <button data-tab="now" class="on">What's happening</button><button data-tab="why">Why?</button><button data-tab="ind">Indicators</button><button data-tab="analysis" data-min="honors">Analysis</button><button data-tab="data">Data</button>
     </div>
     <div class="tab" id="tab-now"><div id="now"></div></div>
+    <div class="tab hidden" id="tab-why"><div id="whyT" class="why"></div></div>
     <div class="tab hidden" id="tab-ind"><div id="indTab"></div></div>
     <div class="tab hidden" id="tab-analysis"><div id="analysis"></div></div>
     <div class="tab hidden" id="tab-data"><div id="dataT"></div><div class="row2"><button id="csv" class="small">Download CSV</button><button id="saveRun" class="small" data-min="honors">Save run to compare</button></div><div id="runs"></div></div>
@@ -1851,6 +1853,40 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     $('now').innerHTML = h;
   }
 
+  // ------------------------------------------------------------------ Why? tab
+  // The reason behind what "What's happening" reports, at the particle and energy level, for the part of the run on screen.
+  const WHY_TITR = {
+    start: lv => `<h3>Why does a weak acid stay mostly un-ionized?</h3><p>Ionizing means a water molecule pulls H⁺ off the acid: HA + H₂O ⇌ H₃O⁺ + A⁻. For a weak acid, A⁻ holds a proton more tightly than water does, so the reverse reaction wins most of the time. Protons keep moving back and forth, but at any moment only a few percent of the molecules are ionized. A strong acid such as HCl is different: Cl⁻ barely holds a proton at all, so every molecule gives its H⁺ to water.</p>` + (lv > 0 ? `<p class="mini">That balance is Ka = [H₃O⁺][A⁻]/[HA]. A small Ka means the right side is short of particles at equilibrium.</p>` : ''),
+    strong: lv => `<h3>Why does the pH barely move here?</h3><p>The flask still holds lots of free H₃O⁺ (or OH⁻). Each drop of titrant removes only a small fraction of it, and pH is a logarithm: it changes by 1 only when [H₃O⁺] changes ten times. Going from 0.1 M to 0.05 M moves the pH by just 0.3.</p>`,
+    buffer: lv => `<h3>Why does a buffer resist change?</h3><p>The flask holds a large supply of both the weak acid HA and its partner A⁻. Added OH⁻ does not stay free: it takes a proton from HA and becomes water. The pH depends on the <i>ratio</i> of A⁻ to HA, and a ratio changes slowly when both amounts are large. Halfway to the equivalence point the two are equal, so the pH equals the pKa.</p>` + (lv > 0 ? `<p class="mini">pH = pKa + log([A⁻]/[HA]) (Henderson–Hasselbalch). A buffer works best within about 1 pH unit of pKa, where neither partner is running out.</p>` : ''),
+    amph: lv => `<h3>Why does the pH sit halfway between two pKa values?</h3><p>The in-between form (such as HA⁻) can both give a proton and take one. The two reactions use each other's products, so they balance. The pH lands near the average of the two pKa values, almost whatever the concentration.</p>`,
+    eq: lv => `<h3>Why does the pH jump at the equivalence point?</h3><p>Just before it, almost all of the acid (or base) in the flask is gone. One drop now uses up most of what is left, so [H₃O⁺] changes by a factor of hundreds or thousands, and the pH jumps several units. The pH <i>at</i> equivalence is set by the products. A⁻ from a weak acid takes protons from water and makes OH⁻, so a weak acid gives a basic equivalence point. Cl⁻ from HCl does not, so a strong acid gives pH 7. A weak base works the other way: NH₃ becomes NH₄⁺, a weak acid, so its equivalence point is acidic.</p>` + (lv > 0 ? `<p class="mini">A⁻ + H₂O ⇌ HA + OH⁻, with Kb = Kw/Ka. The weaker the acid, the stronger its partner base and the higher the pH at equivalence.</p>` : ''),
+    excess: lv => `<h3>Why does the curve flatten again after the jump?</h3><p>Nothing is left to react with the titrant, so its OH⁻ (or H₃O⁺) simply piles up. Each drop adds about the same amount, and on a logarithmic scale a growing amount changes the pH less and less.</p>`,
+    buffer2: lv => `<h3>Why is there no sharp end point?</h3><p>The titrant is itself weak. After equivalence it forms a buffer with its own partner, so the pH creeps instead of jumping. That is why weak titrants are not used for analysis.</p>`
+  };
+  function renderWhy() {
+    const lv = LV(), hon = HON(); let h = '';
+    if (st.tech === 'titr') {
+      const reg = AB.region(setup(), st.Vt, model().info); const f = WHY_TITR[reg.kind];
+      h += f ? f(lv > 0 || hon ? 1 : 0) : '<p>Add some titrant to see why the curve behaves as it does.</p>';
+      if (hasK()) h += `<h3>Why does conductivity change?</h3><p>Current is carried by ions, and some ions are much faster than others. H₃O⁺ moves about seven times faster than Na⁺, and OH⁻ about four times faster, because they pass protons along chains of water molecules instead of pushing through. When fast ions are swapped for slow ones (or for water, or for a solid), the conductivity falls.</p>`;
+      h += `<h3>Why does an indicator change color?</h3><p>An indicator is itself a weak acid whose two forms have different colors. It turns when the pH passes its own pKa, so it marks the end point only if its pKa sits inside the steep jump.</p>`;
+    } else if (st.tech === 'buf') {
+      h += WHY_TITR.buffer(lv > 0 || hon ? 1 : 0);
+      h += `<h3>Why does concentration matter?</h3><p>The pH depends only on the ratio, but how much acid or base the buffer can absorb (its capacity) depends on how many particles are there. A dilute buffer has the same pH as a concentrated one and gives up much sooner.</p>`;
+    } else if (st.tech === 'ppt') {
+      h += `<h3>Why does a solid form?</h3><p>A solid that touches water is always dissolving a little and re-forming a little. When the dissolved ions are crowded enough (Q larger than Ksp), they meet and stick faster than the solid falls apart, so solid appears until the two rates match again. Ksp is small when the ions attract each other in the crystal more strongly than water molecules can hold onto them.</p>`;
+      h += `<h3>Why can a solid dissolve again?</h3><p>A ligand such as NH₃, or extra OH⁻, can grab the dissolved metal ion and hold it as a complex. That takes free metal ions away, Q drops below Ksp, and the solid dissolves to replace them. Two equilibria share the same ion and pull on it.</p>`;
+    } else if (st.tech === 'gas') {
+      h += `<h3>Why does heating make more brown NO₂?</h3><p>Splitting N₂O₄ into two NO₂ breaks a bond, which takes energy (ΔH = +57.2 kJ/mol). At a higher temperature more collisions have enough energy to break it, and the forward reaction speeds up more than the reverse. K grows, so the mixture shifts toward NO₂.</p>`;
+      h += `<h3>Why does squeezing make less NO₂?</h3><p>Squeezing crowds the molecules. Two NO₂ molecules have to meet to join, and they meet more often when crowded, so joining speeds up more than splitting. The mixture shifts toward N₂O₄, which has fewer molecules and lowers the pressure. K itself does not change with pressure; Q does.</p>`;
+      if (lv > 0 || hon) h += `<p class="mini">Qp = P(NO₂)² / P(N₂O₄). Doubling the pressure doubles both partial pressures, so the top grows four times and the bottom only twice: Q &gt; K, and the reaction goes left.</p>`;
+      if (lv === 2) h += `<p class="mini">ΔG° = ΔH° − TΔS° = −RT ln K. Making two molecules from one raises the entropy (ΔS° &gt; 0), so the TΔS° term wins as T rises, which is the same result written in energy terms.</p>`;
+    }
+    if (lv === 2 && st.tech !== 'gas') h += `<p class="mini">Every K here is ΔG° in disguise: K = e^(−ΔG°/RT). A pKa of 4.76 means ionizing acetic acid costs about 27 kJ/mol of standard free energy.</p>`;
+    $('whyT').innerHTML = h;
+  }
+
   // Honors: plain-language reading of the curve shape (starting pH, number of sharp breaks, pH at each equivalence point).
   function curveShape(m) {
     const p0 = m.curve[0].pH, sharp = m.steps.filter(s => s.sharp).length;
@@ -2119,7 +2155,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     $('vol').textContent = fmt(st.Vt, 2) + ' mL'; const lp = st.pts[st.pts.length - 1]; $('phRead').textContent = lp ? fmt(lp[1], 2) : '';
     $('kRead').textContent = lp ? fmtK(lp[2]) : ''; $('dropsRead').textContent = st.drops;
     $('phRO').classList.toggle('hidden', !hasPH()); $('kRO').classList.toggle('hidden', !hasK()); $('dropsRO').classList.toggle('hidden', !st.dc);
-    reconcile(); drawBench(); renderChart(); renderNow(); renderInd(); renderAnalysis(); renderData();
+    reconcile(); drawBench(); renderChart(); renderNow(); renderWhy(); renderInd(); renderAnalysis(); renderData();
   }
   function fillTech() {
     document.querySelectorAll('#tech button').forEach(b => b.classList.toggle('on', b.dataset.tech === st.tech));
@@ -2188,8 +2224,8 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   on('pptReset', 'click', () => { st.hidden = false; fillPpt(); newTube(); });
   on('unknown', 'click', () => { const all = Object.keys(Q.CATIONS); const r = C.rng(Date.now() % 100000); const n = 1 + Math.floor(r() * 3); const pick = []; while (pick.length < n) { const k = all[Math.floor(r() * all.length)]; if (!pick.includes(k)) pick.push(k); } st.cats = pick; st.hidden = true; fillPpt(); newTube(); });
   // gas
-  const showGT = bindField('gT', () => st.gT, v => st.gT = v, 0, () => { renderChart(); renderNow(); drawBench(); });
-  const showGP = bindField('gP', () => st.gP, v => { st.gP = v; if (st.gShown) st.gShown.P = v; }, 2, () => { renderChart(); renderNow(); drawBench(); });
+  const showGT = bindField('gT', () => st.gT, v => st.gT = v, 0, () => { renderChart(); renderNow(); renderWhy(); drawBench(); });
+  const showGP = bindField('gP', () => st.gP, v => { st.gP = v; if (st.gShown) st.gShown.P = v; }, 2, () => { renderChart(); renderNow(); renderWhy(); drawBench(); });
 
   let rz = null; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(renderAll, 80); });
   const ctx = UI.init({

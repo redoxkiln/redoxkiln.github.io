@@ -222,6 +222,7 @@ body[data-view=molecule] [data-view-only=spring],body[data-view=spring] [data-vi
     <div class="tabs" id="tabs">
       <button data-tab="flow">Flowchart</button>
       <button data-tab="elements">Elements</button>
+      <button data-tab="why">Why?</button>
       <button data-tab="table" data-min="investigate">Character table</button>
       <button data-tab="vib">Vibrations</button>
       <button data-tab="bonds" data-min="investigate">Bond stretches</button>
@@ -1506,7 +1507,7 @@ body[data-view=molecule] [data-view-only=spring],body[data-view=spring] [data-vi
   // ---------------- right tabs ----------------
   function renderTab() {
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === st.tab));
-    const f = { flow: tabFlow, elements: tabElements, table: tabTable, vib: tabVib, bonds: tabBonds, salc: tabSalc, product: tabProduct, data: tabData }[st.tab] || tabFlow;
+    const f = { flow: tabFlow, elements: tabElements, why: tabWhy, table: tabTable, vib: tabVib, bonds: tabBonds, salc: tabSalc, product: tabProduct, data: tabData }[st.tab] || tabFlow;
     $('tabBody').innerHTML = f(); wireTab();
   }
   const irr = (n, lower) => { let t = lower ? n[0].toLowerCase() + n.slice(1) : n; const m = t.match(/^([A-Za-z])(\d?)([gu]?)('*)$/); if (!m) return esc(t); return m[1] + (m[2] || m[3] ? `<sub>${m[2]}${m[3]}</sub>` : '') + m[4].replace(/''/, '″').replace(/'/, '′'); };
@@ -1562,6 +1563,30 @@ body[data-view=molecule] [data-view-only=spring],body[data-view=spring] [data-vi
     N.forEach(([id, t, x, y]) => { const on = vis.has(id); const isRes = /R$|res$|^Dinfh|^Cinfv/.test(id); const lab = id === fin && !/^D?C?inf/.test(id) ? '→ ' + res : t; const wdt = Math.max(46, lab.length * 6.6 + 16); s += `<rect x="${x - wdt / 2}" y="${y - 11}" width="${wdt}" height="22" rx="${isRes ? 10 : 4}" fill="${on ? (isRes ? '#14323a' : '#fde7d6') : '#fff'}" stroke="${on ? '#c2571a' : '#cbd5e1'}"/><text x="${x}" y="${y + 4}" font-size="${id === fin ? 13 : 11}" text-anchor="middle" fill="${on && isRes ? '#fff' : '#1d2430'}" font-weight="${on ? 700 : 400}">${esc(lab)}</text>`; });
     s += `<text x="6" y="306" font-size="11" fill="#6b7280">Orange path: the route for ${esc(mol.f)}.</text></svg>`;
     return s;
+  }
+  // "Why?" tab: the reasons behind what the other tabs report, for the molecule on screen.
+  function tabWhy() {
+    const lv = st.mode === 'research' ? 2 : st.mode === 'investigate' ? 1 : 0;
+    const N = A.pts.length, hasI = A.elements.some((e) => e.type === 'i');
+    const hasImp = A.elements.some((e) => e.type === 's' || e.type === 'i' || e.type === 'S');
+    const hasS = A.elements.some((e) => e.type === 'S'), hasSig = A.elements.some((e) => e.type === 's');
+    const nC = A.elements.filter((e) => e.type === 'C' && e.n !== Infinity && e.n >= 2).length;
+    const bent = !!(st.dist.stretch || st.dist.twist || st.dist.push || st.dist.jig);
+    const name = esc(mol.f), grp = pgHidden() ? 'its point group' : A.label;
+    let h = '<div class="why">';
+    h += `<h3>Why does ${name} have this symmetry?</h3><p>Atoms settle where the energy is lowest. Electron pairs around a central atom push each other as far apart as they can (VSEPR), and identical bonds come out identical in length and angle. That evenness is the symmetry. Lone pairs count for the shape but are not drawn, which is why NH₃ is a pyramid (C₃ᵥ) and not flat like BF₃ (D₃ₕ).</p>`;
+    if (bent) h += `<h3>Why did the point group change when you distorted it?</h3><p>Symmetry is all or nothing. An operation either puts every atom back on an identical atom or it does not count. A small twist or stretch can remove several operations at once, so the group drops to a smaller one. The tolerance slider sets how close "back in place" has to be (now ${fmt(st.tol, 2)} Å). Real molecules vibrate all the time, so the point group describes the average shape, not a snapshot.</p>`;
+    h += `<h3>Why ${chiral() ? 'is it chiral' : 'is it not chiral'}?</h3><p>Reflecting in a mirror, inverting through a point and an improper rotation (Sₙ) all turn a left hand into a right hand. If the molecule already contains one of these operations, its mirror image is the same molecule. ${chiral() ? `${name} has none of them, so its mirror image is a different molecule.` : hasS && !hasSig && !hasI ? `${name} has no mirror plane and no inversion center, but it has an Sₙ axis, and that alone makes it achiral. A rule that only checks for mirror planes would get this wrong.` : `${name} has at least one, so it is not chiral.`}</p>`;
+    h += `<h3>Why ${polar() ? 'can it have' : 'can it not have'} a dipole moment?</h3><p>A dipole is an arrow. Every symmetry operation has to leave the molecule, and so the arrow, unchanged. An arrow survives a rotation only if it lies on the axis, and a reflection only if it lies in the plane. ${polar() ? 'Here there is a direction that sits on every element at once, so a dipole is allowed. Symmetry only says it <i>can</i> be there; its size comes from the electronegativity differences.' : hasI ? 'An inversion center flips every arrow end for end, so the only arrow left unchanged has zero length.' : nC > 1 ? 'Here there is more than one rotation axis, and no arrow can lie on two different axes, so the dipole must be zero.' : hasS && !hasSig ? 'Here an improper axis (turn, then reflect) flips any arrow along the axis, so the dipole must be zero.' : 'Here a mirror plane perpendicular to the axis would flip any arrow along the axis, so the dipole must be zero.'}${polar() ? '' : ' The bond dipoles are still there; they cancel.'}</p>`;
+    h += `<h3>Why do equivalent atoms matter?</h3><p>Atoms that a symmetry operation swaps sit in identical surroundings, so experiments cannot tell them apart. That is why they give one NMR signal and why their bonds have the same length and the same stretching frequency.</p>`;
+    if (lv >= 1 && V && V.ok) {
+      h += `<h3>Why ${A.linear ? '3N − 5' : '3N − 6'} vibrations?</h3><p>Each of the ${N} atoms can move in x, y and z: ${3 * N} motions. Three of them move the whole molecule (translation) and ${A.linear ? 'two' : 'three'} turn it (rotation). What is left, ${A.linear ? 3 * N - 5 : 3 * N - 6}, are true vibrations.</p>`;
+      h += `<h3>Why are some vibrations IR active and others Raman active?</h3><p>Infrared light is absorbed only if the vibration changes the dipole moment, so the mode must behave like x, y or z under the operations. Raman scattering needs a change in how easily the electron cloud is distorted (the polarizability), so the mode must behave like x², xy and so on. The character table lists both in its right-hand columns.${hasI ? ` ${name} has an inversion center, so x, y, z are all u (they flip under i) and x², xy … are all g (they do not). No mode can be both: this is the <b>rule of mutual exclusion</b>, and it is a quick experimental test for a center of symmetry.` : ''}${V.nSilent ? ` ${V.nSilent === 1 ? 'One mode is' : V.nSilent + ' modes are'} silent: ${V.nSilent === 1 ? 'it changes' : 'they change'} neither, so ${V.nSilent === 1 ? 'it is' : 'they are'} invisible to both.` : ''}</p>`;
+      h += `<h3>Why does a character table work?</h3><p>Any property of the molecule (a vibration, an orbital, a dipole) must respond to each operation in one of a few allowed patterns: stay the same (+1), flip sign (−1), or mix with partners. Each row of the table is one allowed pattern, an irreducible representation. Sorting motions into rows tells you which ones can interact with light or with each other, without solving any equations of motion.</p>`;
+    }
+    if (lv === 2 && V && V.ok && !A.linear) h += `<h3>Why the reduction formula gives whole numbers</h3><p>The rows of a character table are orthogonal (the great orthogonality theorem), like perpendicular axes. The count of each irreducible representation, nᵢ = (1/h) Σ g·χ(R)·χᵢ(R) (g = operations in each class), is the projection of the reducible representation onto that row, and ${grp} has order h = ${A.order}. A non-whole number would mean the geometry or the table is wrong, so whole numbers are a built-in check on the analysis.</p>`;
+    h += `<p class="hint">These reasons come from group theory and hold for any molecule. What they cannot tell you is how big an effect is: the size of a dipole or the frequency of a vibration needs the forces and charges, which the Molecular Vibrations and IMF apps model.</p>`;
+    return h + '</div>';
   }
   function tabElements() {
     let h = '<div class="why">';
