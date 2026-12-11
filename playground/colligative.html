@@ -908,11 +908,16 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
   // freezing point from a cooling curve: intersect the line through the liquid cooling and the line through the freezing region
   function analyzeCooling(ts, Ts, method) {
     const n = Ts.length; if (n < 20) return null;
-    let iMin = 0, iMax = 0; // supercooling minimum then recalescence maximum
-    let i0 = 0; for (let i = 1; i < n; i++) if (Ts[i] < Ts[iMin]) iMin = i;
-    for (let i = 1; i < n - 1; i++) { if (Ts[i + 1] > Ts[i] + 0.002) { i0 = i; break; } }
-    if (!i0) return null; iMin = i0; while (iMin + 1 < n && Ts[iMin + 1] < Ts[iMin]) iMin++;
-    iMax = iMin; for (let i = iMin; i < Math.min(n, iMin + 400); i++) if (Ts[i] > Ts[iMax]) iMax = i;
+    // Supercooling minimum = the start of the biggest warm-up within the next minute (recalescence).
+    // Thermometer noise makes small rises everywhere, so the first rise is not the freezing point.
+    let iMin = -1, best = 0; const W = 60;
+    for (let i = 0; i < n - 1; i++) { let m = -Infinity; for (let j = i + 1; j < Math.min(n, i + W); j++) if (Ts[j] > m) m = Ts[j]; const r = m - Ts[i]; if (r > best + 1e-9) { best = r; iMin = i; } }
+
+    if (iMin < 0 || best < 0.15) { // no clear supercooling (seeded or very slow): the freezing point is where the curve goes flat
+      let bi = -1, bs = Infinity; for (let i = 0; i + 30 < n; i++) { if (Ts[0] - Ts[i] < 1) continue; const sl = Math.abs(Ts[i + 30] - Ts[i]); if (sl < bs) { bs = sl; bi = i; } }
+      if (bi < 0 || bs > 0.5) return null; iMin = bi;
+    }
+    let iMax = iMin; for (let i = iMin; i < Math.min(n, iMin + 400); i++) if (Ts[i] > Ts[iMax]) iMax = i;
     const Tmax = Ts[iMax];
     if (method === 'max') return { Tf: Tmax, iMin, iMax };
     // line fit to the freezing region after the maximum

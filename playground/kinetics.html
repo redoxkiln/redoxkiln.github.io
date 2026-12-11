@@ -1981,7 +1981,8 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     if (lvl() >= 1) {
       const fb = fits[1]; const ko = run.kobs;
       if (best === 1 && ko) h += `<div class="result">From the ln plot: slope = −k${r.excess ? '<sub>obs</sub>' : ''}, so <b>k${r.excess ? '<sub>obs</sub>' : ''} = ${sig(ko.k, 3)} s⁻¹</b>${lvl() >= 2 ? ' ± ' + sig(ko.se, 2) : ''}; half-life = ln 2 / k = ${fmtT(Math.LN2 / ko.k)}.${r.excess && !hideLaw() ? ` Because k<sub>obs</sub> = k[${r.species[r.excess[0]].label}], k = k<sub>obs</sub> ÷ [${r.species[r.excess[0]].label}] = <b>${sig(ko.k / run.c0[r.excess[0]], 3)} M⁻¹ s⁻¹</b>.` : ''}</div>`;
-      if (best === 2) { const f = fits[2]; h += `<div class="result">From the 1/[A] plot: slope = k = <b>${sig(f.m * un.f / (1 / tu.f) / (r.torr ? 1 : 1), 3)} ${un.u}⁻¹ ${tu.u}⁻¹</b>.</div>`; }
+      if (best === 2) { const f = fits[2]; const base = r.torr ? 'torr' : (r.bac ? '(g/dL)' : 'M'), uu = un.u.includes('/') ? `(${un.u})` : un.u; // slope is in the plotted units; k is reported per base unit per second
+        const same = un.f === 1 && tu.f === 1; h += `<div class="result">From the 1/[A] plot: slope = k = <b>${sig(f.m, 3)} ${uu}⁻¹ ${tu.u}⁻¹</b>${same ? '' : ` = <b>${sig(f.m * un.f * tu.f, 3)} ${base}⁻¹ s⁻¹</b>`}.</div>`; }
       if (best === 0) { const f = fits[0]; h += `<div class="result">From the [A] plot: slope = −k = <b>${sig(-f.m, 3)} ${un.u}/${tu.u}</b> (zero order: the rate does not depend on [${lab}]).</div>`; }
     }
     if (lvl() >= 2) {
