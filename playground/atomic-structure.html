@@ -792,7 +792,11 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     'HS-PS4-1': 'Frequency, wavelength and speed of waves',
     'HS-PS4-3': 'Light behaves as a wave and as a particle',
     'HS-PS4-4': 'Effects of absorbed electromagnetic radiation on matter',
-    'HS-ESS2-4': 'Changes in the flow of energy into and out of Earth change the climate'
+    'HS-ESS2-4': 'Changes in the flow of energy into and out of Earth change the climate',
+    'HS-PS1-8': 'Model the changes in the nucleus and the energy released in fission, fusion and radioactive decay',
+    'HS-ESS1-1': 'Nuclear fusion in the Sun makes its energy',
+    'HS-ESS1-3': 'Stars make the elements over their lifetimes',
+    'HS-ESS1-2': 'Light spectra, the Universe\'s motion and the makeup of matter are evidence for the Big Bang'
   };
 
   const AP = {
@@ -1002,6 +1006,26 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
         honors: { ngss: ['HS-PS1-1', 'HS-PS1-2', 'HS-PS4-1'], ap: ['1.2', '1.5', '1.6', '1.7', '1.8', '3.11', '3.12'], ib: ['S1.2', 'S1.3', 'S3.1'] },
         investigate: { ngss: ['HS-PS1-1', 'HS-PS4-1', 'HS-PS4-3'], ap: ['1.2', '1.5', '1.6', '1.7', '1.8', '3.11', '3.12'], ib: ['S1.2', 'S1.3', 'S3.1'] },
         research: { college: 'General and physical chemistry: Slater shielding, quantum defects, Rydberg fits, spin-orbit splitting, relativistic effects in heavy atoms' }
+      }
+    },
+    'nuclear': {
+      name: 'Nuclear models and superheavy elements',
+      uses: 'a nuclear unit without radioactive sources; half-life labs; absent students; students who want to go past the textbook.',
+      levels: {
+        explore: { ngss: ['HS-PS1-8', 'HS-ESS1-3'], ap: ['1.2'], ib: ['S1.2'] },
+        honors: { ngss: ['HS-PS1-8', 'HS-ESS1-1', 'HS-ESS1-3'], ap: ['1.2', '5.3'], ib: ['S1.2', 'R2.2'] },
+        investigate: { ngss: ['HS-PS1-8', 'HS-ESS1-1', 'HS-ESS1-3'], ap: ['1.2', '1.5', '5.3'], ib: ['S1.2', 'S1.3', 'S3.1', 'R2.2'] },
+        research: { college: 'Modern physics and nuclear chemistry: liquid drop and shell models, alpha tunneling, superheavy synthesis, relativistic quantum chemistry' }
+      }
+    },
+    'element-origins': {
+      name: 'Element origins: Big Bang, stars and neutron capture',
+      uses: 'connecting the periodic table to astronomy; isotope abundances; a nuclear or Earth-and-space unit; students who ask where atoms come from.',
+      levels: {
+        explore: { ngss: ['HS-ESS1-2', 'HS-ESS1-3', 'HS-PS1-8'], ap: ['1.2'], ib: ['S1.2'] },
+        honors: { ngss: ['HS-ESS1-1', 'HS-ESS1-2', 'HS-ESS1-3', 'HS-PS1-8'], ap: ['1.2'], ib: ['S1.2'] },
+        investigate: { ngss: ['HS-ESS1-1', 'HS-ESS1-2', 'HS-ESS1-3', 'HS-PS1-8'], ap: ['1.2', '5.1', '5.5'], ib: ['S1.2', 'R2.2'] },
+        research: { college: 'Nuclear astrophysics: Big Bang nucleosynthesis, stellar reaction rates and Gamow peaks, s- and r-process neutron capture, cosmochemistry' }
       }
     },
     'molecular-vibrations': {
@@ -2106,7 +2130,10 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
       intro: 'Element 119 has not been made yet. It goes below francium. Extend the group 1 trend to predict its ionization energy, then open its square to see what relativistic calculations predict.' },
     // ---------------------------------------------------------------- Xenochem (rule-bending mode; files from the Xenochem build)
     { id: 'xeno', ws: 'xeno', grp: 'Xenochem: what if?', t: 'Bend one law and rebuild the periodic table', lv: 'explore', tags: ['egg'], setup: {},
-      intro: 'Change one rule of physics (spin states, the speed of light, the proton\'s charge, shielding) and watch the whole periodic table rebuild itself from the same model. An alien universe, not a real one.' }
+      intro: 'Change one rule of physics (spin states, the speed of light, the proton\'s charge, shielding) and watch the whole periodic table rebuild itself from the same model. An alien universe, not a real one.' },
+    // ---------------------------------------------------------------- the element-119 secret: keep adding protons (hidden until found from the 119 card)
+    { id: 'beyond-118', ws: 'past118', grp: 'Build an atom', t: 'Past 118: keep adding protons', lv: 'explore', tags: ['egg'], secret: true, setup: { Z: 119 },
+      intro: 'You found the secret. Element 119 has not been made, but the physics still works on paper. Keep adding protons and watch what happens to the innermost electrons as they approach the speed of light.' }
   ];
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -2166,7 +2193,7 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
 
   // ---------------------------------------------------------------- experiment select
   function buildExpSelect() {
-    const groups = {}; A.EXP.forEach(e => { if (!lvOK(e.lv)) return; (groups[e.grp] = groups[e.grp] || []).push(e); });
+    const groups = {}; A.EXP.forEach(e => { if (!lvOK(e.lv) || (e.secret && !S.past118 && e.id !== S.expId)) return; (groups[e.grp] = groups[e.grp] || []).push(e); });
     $('experiment').innerHTML = Object.keys(groups).map(g => `<optgroup label="${g}">${groups[g].map(e => `<option value="${e.id}"${e.id === S.expId ? ' selected' : ''}>${esc(e.t)}</option>`).join('')}</optgroup>`).join('');
     if (!lvOK(exp().lv)) { S.expId = A.EXP.find(e => lvOK(e.lv)).id; $('experiment').value = S.expId; }
   }
@@ -2302,7 +2329,7 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     requestAnimationFrame(loop);
   }
   function start() {
-    const q = new URLSearchParams(location.search); if (q.get('exp') && A.EXP.some(e => e.id === q.get('exp'))) S.expId = q.get('exp'); if (q.get('level') && LV[q.get('level')] != null) S.mode = q.get('level');
+    const q = new URLSearchParams(location.search); if (q.get('exp') && A.EXP.some(e => e.id === q.get('exp'))) S.expId = q.get('exp'); try { if (sessionStorage.getItem('clp-past118') || q.get('exp') === 'beyond-118') S.past118 = true; } catch (_) { } if (q.get('level') && LV[q.get('level')] != null) S.mode = q.get('level');
     if (!lvOK(exp().lv)) S.mode = exp().lv;
     applyLevel(); buildExpSelect();
     $('experiment').onchange = () => { loadExp($('experiment').value); updateURL(); };
@@ -4302,10 +4329,138 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
       <p><b>The surprise:</b> the group 1 trend says 119 should be the easiest atom of all to ionize. Calculations say the opposite: its 8s electron is held tighter than francium's or cesium's, because relativity pulls s orbitals in. It may even show a +3 state, using 7p electrons.</p>
       <h3>How do we know?</h3><p>We don't, yet: these are calculations. They earned trust with lawrencium: its IE₁ was calculated as ${LR.IEcalc} eV and measured in 2015 at ${LR.IEmeas} eV, one atom at a time. Different methods give slightly different numbers, so treat 119's values as good to a few percent, not exact.</p>
       <p class="hint"><b>Status:</b> ${STATUS}</p>
-      <p>${X.lvOK('honors') ? '<button id="eggGo" class="primary">Predict it yourself from the group 1 trend</button> ' : ''}<button id="eggXeno" title="Leave real physics: change one law and rebuild the table">What if? Open Xenochem</button></p>`);
+      <p>${X.lvOK('honors') ? '<button id="eggGo" class="primary">Predict it yourself from the group 1 trend</button> ' : ''}<button id="eggPast" class="primary" title="A secret: the Atom Builder goes past 118">Keep going: add more protons →</button></p>`);
     const go = id => { X.closeModal(); X.loadExp(id); X.buildExpSelect(); X.updateURL(); };
-    const b = document.getElementById('eggGo'); if (b) b.onclick = () => go('trends-119'); const bx = document.getElementById('eggXeno'); if (bx) bx.onclick = () => { X.logEvent('Left real physics for Xenochem from the 119 card'); X.S.xenoPreset = 'slowlight'; go('xeno'); };
+    const b = document.getElementById('eggGo'); if (b) b.onclick = () => go('trends-119'); const bp = document.getElementById('eggPast'); if (bp) bp.onclick = () => { X.logEvent('Found the secret: building past 118'); X.S.past118 = true; try { sessionStorage.setItem('clp-past118', '1'); } catch (_) { } go('beyond-118'); };
   } };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* The whole atom for very heavy elements (Z up to ~180): electrons as dots on rings (Bohr), snapshots (dots found in
+ * their shells, a new look every half second) or a cloud. Shell filling uses the simple n + l (Madelung) order extended
+ * with g orbitals, for the picture only. The 1s ring shrinks by 1/γ with v/c = Z/137 (dashed ring: no relativity).
+ * When o.E (1s energy, units of mc²) is below −1, an emptied 1s spot is refilled by pair creation and a positron escapes.
+ * Used by the Nuclear playground (ws-beyond.js) and the Atom Builder's past-118 page. Code: PolyForm Noncommercial 1.0.0. */
+(function (G) {
+  const ALPHA = 1 / 137.035999;
+  const wrap = (D, c, t, x, y, maxW, o, lh) => { c.save(); c.font = `${o.size || 12}px ${D.FONT}`; let line = '', yy = y; t.split(' ').forEach(w => { const tt = line ? line + ' ' + w : w; if (c.measureText(tt).width > maxW && line) { D.text(c, line, x, yy, o); line = w; yy += lh; } else line = tt; }); if (line) D.text(c, line, x, yy, o); c.restore(); return yy + lh; };
+  // ---------------------------------------------------------------- the whole atom: rings, dots (snapshots) or cloud
+  const SUBC = ['#56b4e9', '#e69f00', '#cc79a7', '#009e73', '#f0e442']; // s p d f g (Okabe–Ito, colorblind-safe)
+  const SUBL = 'spdfg';
+  const ORDER = []; for (let s = 1; s <= 10; s++) for (let l = 0; l < s; l++) { const n = s - l; if (n > l && l <= 4) ORDER.push([n, l]); }
+  ORDER.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]) || a[0] - b[0]);
+  const fill = Z => { const out = []; let left = Z; for (const [n, l] of ORDER) { if (left <= 0) break; const k = Math.min(left, 2 * (2 * l + 1)); out.push({ n, l, k }); left -= k; } return out; };
+  const rnd = (i, t) => { const x = Math.sin(i * 127.1 + t * 311.7) * 43758.5453; return x - Math.floor(x); };
+  const draw = function (c, cx, cy, R, o) {
+    const D = o.D, ST = o.st;
+    const Z = o.Z, b = Z * ALPHA, gm = (b < 1 ? 1 / Math.sqrt(1 - b * b) : Infinity), E = o.E; const sub = fill(Z); const nMax = Math.max(...sub.map(q => q.n));
+    const bg = c.createRadialGradient(cx, cy, 0, cx, cy, R * 1.15); bg.addColorStop(0, 'rgba(30,41,59,.9)'); bg.addColorStop(1, 'rgba(15,23,42,0)'); c.fillStyle = bg; c.beginPath(); c.arc(cx, cy, R * 1.15, 0, Math.PI * 2); c.fill();
+    const rN = n => R * (0.12 + 0.88 * Math.pow((n - 1) / Math.max(1, nMax - 1), 0.85)); const shrink = isFinite(gm) ? 1 / gm : 0.25; const r1 = n => n === 1 ? R * 0.12 * Math.max(0.3, shrink) + 10 : rN(n);
+    const t = o.t; const snap = Math.floor(t * 2); const mode = o.mode;
+    // shells
+    for (let n = 1; n <= nMax; n++) { const r = r1(n); const cnt = sub.filter(q => q.n === n).reduce((a, q) => a + q.k, 0);
+      if (mode === 'cloud') { const w = Math.max(6, R * 0.05); const gr = c.createRadialGradient(cx, cy, Math.max(0, r - w), cx, cy, r + w); gr.addColorStop(0, 'rgba(45,212,191,0)'); gr.addColorStop(0.5, `rgba(45,212,191,${Math.min(0.55, 0.06 + cnt / 70)})`); gr.addColorStop(1, 'rgba(45,212,191,0)'); c.fillStyle = gr; c.beginPath(); c.arc(cx, cy, r + w, 0, Math.PI * 2); c.fill(); }
+      else { c.strokeStyle = n === 1 ? `rgba(${Math.round(45 + 200 * Math.min(1, b))},${Math.round(212 - 120 * Math.min(1, b))},${Math.round(191 - 100 * Math.min(1, b))},.9)` : 'rgba(148,163,184,.28)'; c.lineWidth = n === 1 ? 2 : 1; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.stroke(); }
+      if (n === 1 && isFinite(gm) && gm > 1.02) { c.setLineDash([3, 4]); c.strokeStyle = 'rgba(148,163,184,.5)'; c.beginPath(); c.arc(cx, cy, R * 0.12 + 10, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); }
+    }
+    // electrons
+    if (mode !== 'cloud') { let idx = 0; for (let n = 1; n <= nMax; n++) { const r = r1(n); const list = sub.filter(q => q.n === n); const tot = list.reduce((a, q) => a + q.k, 0); let j = 0;
+      const spin = n === 1 ? (2 + 10 * Math.min(1, b)) : 0.6 / n; const dsz = Math.max(1.8, Math.min(4.5, 2 * Math.PI * r / tot * 0.32));
+      list.forEach(q => { for (let k = 0; k < q.k; k++, j++, idx++) { if (n === 1 && ST.vac && k === 0 && q.l === 0) continue; let x, y; if (mode === 'dots') { const a = rnd(idx, snap) * Math.PI * 2, rr = r * (0.88 + 0.24 * rnd(idx + 999, snap)); x = cx + Math.cos(a) * rr; y = cy + Math.sin(a) * rr; } else { const a = j / tot * Math.PI * 2 + t * spin; x = cx + Math.cos(a) * r; y = cy + Math.sin(a) * r; }
+        const isNew = o.hlNew && q === sub[sub.length - 1]; if (isNew && k === q.k - 1 && o.arrive != null && o.arrive < 1) { const f = o.arrive * o.arrive * (3 - 2 * o.arrive), ang = Math.atan2(y - cy, x - cx); x = cx + Math.cos(ang) * (R * 1.25 + (Math.hypot(x - cx, y - cy) - R * 1.25) * f); y = cy + Math.sin(ang) * (R * 1.25 + (Math.hypot(x - cx, y - cy) - R * 1.25) * f) ; D.glow(c, x, y, 16, '#fde68a', 1 - f * 0.5); }
+        if (n === 1 || isNew) D.glow(c, x, y, isNew ? 8 : 9, isNew ? '#fde68a' : '#5eead4', isNew ? 0.55 : 0.7); c.fillStyle = SUBC[q.l]; c.beginPath(); c.arc(x, y, n === 1 ? 4.5 : isNew ? dsz + 1.4 : dsz, 0, Math.PI * 2); c.fill(); if (isNew) { c.strokeStyle = '#fde68a'; c.lineWidth = 1; c.stroke(); } } }); } }
+    // nucleus
+    const rn = Math.max(6, R * 0.035 + Math.cbrt(Z) * 0.8); D.sphere(c, cx, cy, rn, '#e4572e', { glow: 0.5 }); D.text(c, `+${Z}`, cx, cy + rn + 13, { size: 11, bold: true, color: '#fecaca', align: 'center' });
+    // pair creation when the 1s has dived (Z ≥ ~172): a 1s spot is emptied now and then, refilled from the vacuum
+    if (isFinite(E) && E < -1) { ST.pc = (ST.pc || 0) + 0.016; const ph = ST.pc % 3; ST.vac = ph < 0.8; if (ph > 0.8 && ph < 1.0) { D.glow(c, cx, cy, 28, '#fde68a', 1 - (ph - 0.8) * 5); D.text(c, 'pair made', cx, cy - rn - 10, { size: 11, bold: true, color: '#fde68a', align: 'center' }); } if (ph >= 0.8) { const d = (ph - 0.8) * R * 0.5; const a = 0.7; D.glow(c, cx + Math.cos(a) * d, cy - Math.sin(a) * d, 11, '#f472b6', Math.max(0, 1 - (ph - 0.8) / 2.2)); D.text(c, 'e⁺ escapes', cx + Math.cos(a) * d + 10, cy - Math.sin(a) * d - 6, { size: 11, color: '#f9a8d4' }); } if (ST.vac) D.text(c, 'empty 1s spot', cx + r1(1) + 6, cy + 4, { size: 10.5, color: '#fca5a5' }); } else ST.vac = false;
+    // legend and notes, under the atom
+    const used = [...new Set(sub.map(q => q.l))]; let lx = cx - R, ly = cy + R + 18; if (mode !== 'cloud') used.forEach(l => { c.fillStyle = SUBC[l]; c.beginPath(); c.arc(lx + 5, ly - 4, 4.5, 0, Math.PI * 2); c.fill(); D.text(c, SUBL[l], lx + 13, ly, { size: 11, bold: true, color: '#cbd5e1' }); lx += 30; });
+    const per = []; for (let n = 1; n <= nMax; n++) per.push(sub.filter(q => q.n === n).reduce((a, q) => a + q.k, 0)); const pt = `per shell: ${per.join('·')}`; c.font = `10.5px ${D.FONT || "system-ui,sans-serif"}`; let px = mode !== 'cloud' ? lx + 6 : cx - R; if (px + c.measureText(pt).width > cx + R + 20) { px = cx - R; ly += 15; } D.text(c, pt, px, ly, { size: 10.5, color: '#94a3b8' });
+    wrap(D, c, (isFinite(gm) && gm > 1.02 ? `1s at ${b.toFixed(2)} c sits ${Math.round((1 - 1 / gm) * 100)}% closer (dashed ring: no relativity). ` : '') + (mode === 'dots' ? 'Snapshots: each look finds electrons somewhere new.' : mode === 'cloud' ? 'Cloud: where electrons are likely to be.' : 'Ring model; sizes not to scale.'), cx - R, ly + 17, 2 * R + 20, { size: 10.5, color: '#94a3b8' }, 14);
+  };
+  (G.CLP = G.CLP || {}).HEAVYATOM = { fill, draw, SUBC, SUBL };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* Workspace: past 118 (the element-119 secret). Keep adding protons beyond oganesson and watch the innermost electrons:
+ * Bohr speed v/c = Z/137, the 1s shell shrinking by 1/γ, Z = 137 (point-nucleus Dirac equation fails) and Z ≈ 172
+ * (with a real-size nucleus the 1s level reaches −mc²: an empty 1s fills by pair creation, the positron escapes).
+ * The full story lives in the Nuclear Models & Superheavy Elements playground; this page links there. */
+(function (G) {
+  const A = G.CLP.ATOM, D = A.DRAW;
+  const P = () => A.APP;
+  const W_ = {}; A.WS.past118 = W_;
+  const ALPHA = 1 / 137.035999;
+  const ST = { ph: 0, ramp: false, pos: [] };
+  const ROOT = ['nil', 'un', 'bi', 'tri', 'quad', 'pent', 'hex', 'sept', 'oct', 'enn'], SYM = 'nubtqphsoe';
+  const sysName = Z => { const d = String(Z).split('').map(Number); let n = d.map(x => ROOT[x]).join('') + 'ium'; n = n.replace('nnn', 'nn').replace('iium', 'ium'); return n[0].toUpperCase() + n.slice(1); };
+  const sysSym = Z => { const s = String(Z).split('').map(x => SYM[+x]).join(''); return s[0].toUpperCase() + s.slice(1); };
+  // finite-size nucleus 1s energy E/mc² (schematic curve through published calculations: Pieper & Greiner 1969, Zeldovich & Popov 1971)
+  const FN = [[90, Math.sqrt(1 - (90 * ALPHA) ** 2)], [100, 0.69], [120, 0.505], [137, 0.30], [147, 0.0], [160, -0.47], [172, -1.0], [185, -1.45]];
+  const e1s = Z => { if (Z <= 90) return Math.sqrt(1 - (Z * ALPHA) ** 2); for (let i = 0; i < FN.length - 1; i++) if (Z <= FN[i + 1][0]) { const t = (Z - FN[i][0]) / (FN[i + 1][0] - FN[i][0]); return FN[i][1] + t * (FN[i + 1][1] - FN[i][1]); } return FN[FN.length - 1][1]; };
+  // simple (Madelung) filling, extended with g orbitals: shell populations for drawing only
+  const SUB = []; for (let s = 1; s <= 10; s++) for (let l = 0; l < s; l++) { const n = s - l; if (n > l && l <= 4) SUB.push([n, l]); }
+  SUB.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]) || a[0] - b[0]);
+  const shells = Z => { const out = []; let left = Z; for (const [n, l] of SUB) { if (left <= 0) break; const k = Math.min(left, 2 * (2 * l + 1)); out[n - 1] = (out[n - 1] || 0) + k; left -= k; } return out; };
+  const nucURL = exp => (/\/apps\/atomic-structure\//.test(location.pathname) ? '../nuclear/index.html' : 'nuclear.html') + `?exp=${exp}&from=ab`;
+  A.nucURL = nucURL;
+  function status(Z) {
+    if (Z <= 118) return ['Made in a lab', 'Every element up to 118 (oganesson) has been made and named.', '#86efac'];
+    if (Z <= 120) return ['Not made yet', `Labs in Japan, Russia and the US are trying to make ${Z} right now, a few atoms a year at best.`, '#fde68a'];
+    if (Z <= 126) return ['Predicted only', 'Period 8 would start a new g block here. 126 might be a magic number for protons.', '#fde68a'];
+    if (Z < 137) return ['Predicted only', 'Nobody knows if a nucleus this big can hold together long enough to grab electrons.', '#fdba74'];
+    if (Z === 137) return ['"Feynmanium"', 'In the simple picture, the 1s electron moves at the speed of light. Dirac\'s equation for a point nucleus stops working.', '#fca5a5'];
+    if (Z < 172) return ['Beyond the simple limit', 'A real nucleus has a size, which saves the 1s level, but it is being pulled down hard.', '#fca5a5'];
+    return ['The electrons crash out', 'The 1s level has dropped below −mc². An empty 1s fills itself by making an electron and a positron; the positron flies away.', '#f87171'];
+  }
+  W_.init = function (S, e) { S.setup.Z = S.setup.Z || 119; ST.ramp = false; ST.pos = []; };
+  W_.sidebar = function (S, e) {
+    const X = P(), Z = S.setup.Z;
+    return X.section('Protons', X.row('Protons Z', 'p8Z', 100, 180, 1, Z, z => `${z}`) + X.sel('Draw electrons as', 'p8M', [['rings', 'Dots on rings'], ['dots', 'Snapshots'], ['cloud', 'Cloud']], S.setup.amode || 'rings') + '<p class="hint">You found the secret. Keep adding protons past oganesson (118) and watch the innermost electrons.</p>')
+      + X.section('Go deeper', `<p class="hint">The full story (making 119, the island of stability, magic numbers, Dirac, gold, lawrencium):</p><p><a class="btn primary" href="${nucURL('beyond-137')}">Open the Nuclear &amp; Superheavy playground</a></p><p><a href="${nucURL('she-119')}">How labs are trying to make 119</a></p>`);
+  };
+  W_.bind = function (S, e) { P().bindRange('p8Z', z => { setZ(S, z); }, z => `${z}`); P().bindSel('p8M', v => { S.setup.amode = v; }); };
+  function setZ(S, z) { const old = S.setup.Z; S.setup.Z = Math.max(100, Math.min(180, z)); const Z = S.setup.Z;
+    [119, 137, 172].forEach(m => { if (old < m && Z >= m) P().logEvent(m === 119 ? 'Passed 118: element 119 has not been made' : m === 137 ? 'Z = 137: the simple 1s speed reaches light speed' : 'Z = 172: the 1s level dives; electrons crash out', m === 172 ? 'warn' : undefined); }); }
+  W_.buttons = function (S, e) {
+    return [{ label: '+1 proton', cls: 'primary', fn: () => setZ(S, S.setup.Z + 1) }, { label: '−1', fn: () => setZ(S, S.setup.Z - 1) },
+      { label: ST.ramp ? '■ Stop' : '▶ Keep adding', fn: () => { ST.ramp = !ST.ramp; if (S.setup.Z >= 180) S.setup.Z = 118; } },
+      { label: '✎ Record', fn: () => { const Z = S.setup.Z, b = Z * ALPHA; P().record({ Z, name: Z > 118 ? sysName(Z) : 'made', 'v/c (1s)': b.toFixed(3), 'γ': b < 1 ? (1 / Math.sqrt(1 - b * b)).toFixed(3) : '∞', 'E(1s)/mc²': e1s(Z).toFixed(2) }); } }];
+  };
+  W_.anim = function (S, e, dt) { ST.ph += dt; if (ST.ramp) { ST.acc = (ST.acc || 0) + dt * 8; while (ST.acc >= 1) { ST.acc -= 1; setZ(S, S.setup.Z + 1); const el = P().$('p8Z'); if (el) { el.value = S.setup.Z; const v = P().$('p8ZV'); if (v) v.textContent = S.setup.Z; } if (S.setup.Z >= 180) { ST.ramp = false; P().buildRunBtns(); } } }
+    if (S.setup.Z >= 172 && Math.random() < dt * (1 + (S.setup.Z - 172) * 0.3)) ST.pos.push({ t: 0, a: Math.random() * Math.PI * 2 }); ST.pos.forEach(p => p.t += dt); ST.pos = ST.pos.filter(p => p.t < 2.5); };
+  W_.live = true; W_.liveText = true;
+  W_.bench = function (S, e, c, W, H) {
+    const Z = S.setup.Z, b = Z * ALPHA, g = b < 1 ? 1 / Math.sqrt(1 - b * b) : Infinity; c.fillStyle = '#0b1020'; c.fillRect(0, 0, W, H);
+    const cx = W * 0.3, cy = H * 0.44, Rmax = Math.min(W * 0.27, H * 0.36); G.CLP.HEAVYATOM.draw(c, cx, cy, Rmax, { Z, mode: S.setup.amode || 'rings', E: e1s(Z), D, t: ST.ph, st: ST }); const E = e1s(Z);
+    // gauge
+    const gx = W * 0.76, gy = H * 0.3, R = Math.min(W * 0.15, H * 0.2); c.lineWidth = 12; [[0, 0.5, '#22c55e'], [0.5, 0.8, '#eab308'], [0.8, 1, '#ef4444']].forEach(([f0, f1, col]) => { c.strokeStyle = col; c.beginPath(); c.arc(gx, gy, R, Math.PI * (0.8 + 1.4 * f0), Math.PI * (0.8 + 1.4 * f1)); c.stroke(); });
+    const f = Math.min(1.02, b) + (b >= 1 ? Math.sin(ST.ph * 40) * 0.015 : 0), a = Math.PI * (0.8 + 1.4 * f); c.strokeStyle = b >= 1 ? '#f87171' : '#f8fafc'; c.lineWidth = 3; c.beginPath(); c.moveTo(gx, gy); c.lineTo(gx + Math.cos(a) * (R - 6), gy + Math.sin(a) * (R - 6)); c.stroke(); D.sphere(c, gx, gy, 6, '#94a3b8');
+    D.text(c, b < 1 ? `1s speed ≈ ${b.toFixed(3)} c` : '1s speed ≥ c ?!', gx, gy + R * 0.6, { size: 14, bold: true, color: b < 1 ? '#f8fafc' : '#fca5a5', align: 'center' }); D.text(c, `Z/137 · γ = ${isFinite(g) ? g.toFixed(2) : '∞'}`, gx, gy + R * 0.6 + 18, { size: 11, color: '#94a3b8', align: 'center' });
+    // status
+    const [h, t, col] = status(Z); const px = W * 0.6, py = H * 0.58, pw = W - px - 16; D.panel(c, px, py, pw, H - py - 16, { fill: 'rgba(15,23,42,.92)', stroke: 'rgba(148,163,184,.35)' });
+    D.text(c, Z > 118 ? `${Z}: ${sysName(Z)} (${sysSym(Z)})` : `${Z}: a real element`, px + 14, py + 26, { size: 15, bold: true, color: '#f8fafc' }); D.text(c, h, px + 14, py + 48, { size: 13, bold: true, color: col });
+    c.save(); c.font = `12px ${D.FONT}`; let line = '', yy = py + 70; t.split(' ').forEach(w => { const tt = line ? line + ' ' + w : w; if (c.measureText(tt).width > pw - 28 && line) { D.text(c, line, px + 14, yy, { size: 12, color: '#cbd5e1' }); line = w; yy += 17; } else line = tt; }); D.text(c, line, px + 14, yy, { size: 12, color: '#cbd5e1' }); c.restore();
+    D.text(c, `1s energy: ${E.toFixed(2)} mc² (schematic)`, px + 14, yy + 26, { size: 11, color: E < -1 ? '#fca5a5' : '#94a3b8' });
+    return [];
+  };
+  W_.zooms = () => [['inner', 'The innermost electrons']];
+  W_.zoom = function (S, e, mode, c, W, H) { const Z = S.setup.Z, b = Z * ALPHA, g = b < 1 ? 1 / Math.sqrt(1 - b * b) : Infinity; c.fillStyle = '#0b1020'; c.fillRect(0, 0, W, H); const cx = W / 2, cy = H / 2, R0 = Math.min(W, H) * 0.36, R = isFinite(g) ? R0 / g : 0;
+    c.setLineDash([4, 4]); c.strokeStyle = 'rgba(148,163,184,.6)'; c.lineWidth = 1.2; c.beginPath(); c.arc(cx, cy, R0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); D.sphere(c, cx, cy, 12, '#e4572e', { glow: 0.4 });
+    if (R > 0 && e1s(Z) > -1) { c.strokeStyle = '#2dd4bf'; c.lineWidth = 2; c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.stroke(); for (let k = 0; k < 2; k++) { const a = ST.ph * (1.5 + 6 * b) + k * Math.PI; D.sphere(c, cx + Math.cos(a) * R, cy + Math.sin(a) * R, 5, '#14b8a6'); } }
+    return { head: `The 1s electrons at Z = ${Z}`, sub: isFinite(g) ? `Moving at ${b.toFixed(2)} c, they act ${g.toFixed(2)}× heavier and sit ${Math.round((1 - 1 / g) * 100)}% closer (dashed: without relativity).` : 'The simple picture breaks: it would need the electron to beat light.', stats: '' }; };
+  W_.plots = () => [['speed', '1s speed vs Z'], ['e1s', '1s energy vs Z']];
+  W_.drawPlot = function (S, e, id, c, W, H) {
+    const Z = S.setup.Z;
+    if (id === 'e1s') { const p = [], q = []; for (let z = 1; z <= 180; z++) { p.push([z, z * ALPHA < 1 ? Math.sqrt(1 - (z * ALPHA) ** 2) : NaN]); q.push([z, e1s(z)]); } return D.plot(c, W, H, { title: '1s energy E/mc²: point nucleus (grey) stops at 137; real-size nucleus (teal, schematic) reaches −1 near 172', x: { label: 'Protons Z', min: 0, max: 180 }, y: { label: 'E / mc²', min: -1.4, max: 1.05 }, series: [{ pts: p, color: '#94a3b8', width: 2.5 }, { pts: q, color: '#0f766e', dash: [6, 3] }], hlines: [{ y: -1, color: '#e11d48' }], vlines: [{ x: Z, color: '#7c3aed', dash: [] }] }); }
+    const p = []; for (let z = 1; z <= 180; z++) p.push([z, z * ALPHA]); return D.plot(c, W, H, { title: 'Simple (Bohr) estimate of the 1s electron speed: v/c = Z/137', x: { label: 'Protons Z', min: 0, max: 180 }, y: { label: 'v / c', min: 0, max: 1.35 }, series: [{ pts: p, color: '#0f766e' }], hlines: [{ y: 1, color: '#e11d48' }], vlines: [{ x: Z, color: '#7c3aed', dash: [] }] });
+  };
+  W_.cards = function (S, e) { const X = P(), Z = S.setup.Z, b = Z * ALPHA; return X.card('Element', Z > 118 ? sysSym(Z) : String(Z), Z > 118 ? sysName(Z) : 'made', true) + X.card('1s speed', b < 1 ? `${b.toFixed(3)} c` : '≥ c', 'Z / 137') + X.card('Status', status(Z)[0], ''); };
+  W_.math = function (S, e) { const X = P(), Z = S.setup.Z, b = Z * ALPHA; return X.calc('Speed of a 1s electron (Bohr estimate)', `v/c = Z / 137.036 = ${Z} / 137.036 = ${b.toFixed(4)}\nγ = 1 / √(1 − (v/c)²) = ${b < 1 ? (1 / Math.sqrt(1 - b * b)).toFixed(4) : 'undefined'}`, 'A rough picture. The full treatment (Dirac equation) is in the Nuclear & Superheavy playground.'); };
+  W_.why = () => '<h3>Why can\'t the table go on forever?</h3><p>Each proton pulls the innermost electrons harder, so they move faster. In the simplest picture the 1s electron moves at Z/137 of light speed, so at Z = 137 it would reach light speed (that is why element 137 is nicknamed "Feynmanium"). The real limit is later: because a nucleus has a size, the 1s level survives until about Z = 172. Past that it drops so low that empty space can make an electron–positron pair to fill it, and the positron flies away: the electrons "crash out". Long before that, the nucleus itself may fall apart by fission, which is the other big unknown.</p>';
+  W_.data = () => '<p class="hint">Bohr speed v/c = Zα with α = 1/137.036. Finite-nucleus 1s energy: a smooth curve through published calculations (Pieper &amp; Greiner 1969; Zeldovich &amp; Popov 1971), labeled schematic. Shell rings use the simple filling order extended with g orbitals, for the picture only.</p>';
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -5031,6 +5186,7 @@ ${lvl === 'research' || lvl === 'investigate' ? `<tr><td>Z<sub>eff</sub> on oute
 
 <h3>Element 119</h3>
 <p>Not made yet. Its values (configuration [Og] 8s¹, IE₁ ≈ 4.8 eV, electron affinity ≈ 0.66 eV) are predictions from relativistic quantum chemistry. The same methods predicted lawrencium's IE₁ before it was measured in 2015. The app labels every 119 number as a prediction.</p>
+<p><b>The secret past 118:</b> the 119 card opens a hidden page that keeps adding protons up to Z = 180. It shows only the innermost electrons: the Bohr speed estimate v/c = Z/137, the 1s shell shrinking by 1/γ, Z = 137 (where Dirac's equation for a point nucleus fails) and Z ≈ 172 (where, with a real-size nucleus, calculations put the 1s level below −mc²). The outer-shell rings use the simple filling order for the picture only. It links to the Nuclear Models &amp; Superheavy Elements playground for the full story.</p>
 
 <h3>Things students can do wrong, on purpose</h3>
 <p>Nothing stops a student from adding too many electrons, sweeping a dirty loop through every dish, pulling an inner electron first, or reading the wrong line. The physics plays out, and each slip is written to the lab log the moment it happens, with clock time and trial number.</p>
@@ -5039,7 +5195,7 @@ ${lvl === 'research' || lvl === 'investigate' ? `<tr><td>Z<sub>eff</sub> on oute
 <p>Each student can get their own unknown (salt, gas tube, PES element, mass spectrum or mystery atom) from a class code and their name. Nothing is stored or sent anywhere. Teacher controls are under <b>Teacher</b>.</p>
 
 <h3>What this app is not</h3>
-<p>Nuclear stability is shown only as "stable" or "decays" with the measured half-life. Nuclear models belong in a separate playground. Nothing in this app models fission or reactors.</p>
+<p>Nuclear stability is shown only as "stable" or "decays" with the measured half-life. Nuclear models are in the Nuclear Models &amp; Superheavy Elements playground. Nothing in this app models fission or reactors.</p>
 <p class="hint">Sources: NIST Atomic Spectra Database (Kramida et al.); Lotz, J. Opt. Soc. Am. 60, 206 (1970); Kondev et al., Chin. Phys. C 45, 030001 (2021) (NUBASE2020); Wang et al., Chin. Phys. C 45, 030003 (2021) (AME2020); Slater, J. Chem. Phys. 41, 3199 (1964); Shannon, Acta Cryst. A32, 751 (1976); Clementi &amp; Raimondi, J. Chem. Phys. 38, 2686 (1963); Mann, Meek &amp; Allen, JACS 122, 2780 (2000); Sato et al., Nature 520, 209 (2015); CIE 1931 color-matching functions.</p>`;
 })(typeof window !== 'undefined' ? window : globalThis);
 
