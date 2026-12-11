@@ -2124,10 +2124,13 @@ window.SP_EXPERIMENTS = [
     }
   }
 
+  // class mode: the bond and fragment views would name the groups in a student's unknown compound
+  function hiddenView(c, w) { txt(c, 'Close-up off for your unknown compound:', 16, 28, { bold: true }); txt(c, 'it would show which bonds and fragments are in it.', 16, 48); if (stats) stats.innerHTML = '<p class="hint">Work out the groups from the spectra themselves.</p>'; }
   // ---------- IR: a vibrating bond ----------
   const MASS = { H: 1.008, D: 2.014, C: 12.0, N: 14.0, O: 16.0, Cl: 35.45, Br: 79.9 };
   function ir(c, w, h, t) {
     if (st.ir.gas) return rovibView(c, w, h, t);
+    if (st.clsHide && st.clsHide()) return hiddenView(c, w);
     const strongest = (g) => R.ir.bands.filter(x => x.group === g).sort((p, q) => q.I - p.I)[0]; const b = (st.sel && st.sel.band) || strongest('C=O') || strongest('OH') || strongest('NH') || R.ir.bands.slice().sort((p, q) => q.I - p.I)[0];
     let a1 = 'C', a2 = 'H', order = 1;
     if (/O–D|O–H/.test(b.label)) { a1 = 'O'; a2 = /O–D/.test(b.label) ? 'D' : 'H'; } else if (/N–H/.test(b.label)) a1 = 'N';
@@ -2143,7 +2146,7 @@ window.SP_EXPERIMENTS = [
     // dipole arrow
     const dip = Math.sin(2 * Math.PI * f * t); c.strokeStyle = '#c2571a'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx - 40, cy + 48); c.lineTo(cx + 40 + 18 * dip, cy + 48); c.stroke(); c.beginPath(); c.moveTo(cx + 40 + 18 * dip, cy + 48); c.lineTo(cx + 32 + 18 * dip, cy + 43); c.lineTo(cx + 32 + 18 * dip, cy + 53); c.closePath(); c.fillStyle = '#c2571a'; c.fill();
     txt(c, 'changing dipole → absorbs IR', cx, cy + 70, { align: 'center', size: 11, color: '#c2571a' });
-    c.fillStyle = '#1d2430'; c.textAlign = 'left'; D.fitText(c, b.label, 16, 22, w - 32, 12, '600');
+    c.fillStyle = '#1d2430'; c.textAlign = 'left'; D.fitText(c, st.clsHide && st.clsHide() ? Math.round(b.nu) + ' cm⁻¹ band' : b.label, 16, 22, w - 32, 12, '600');
     let yy = D.wrap(c, `μ = ${mu.toFixed(3)} u,  k = ${k.toFixed(1)} mdyn/Å,  ν = (1/2πc)√(k/μ) = ${Math.round(b.nu)} cm⁻¹`, 16, h - 92, w - 32, 16, '11.5px ' + D.FONT, '#3d4652');
     if (a2 === 'H' || a2 === 'D') { const other = a2 === 'H' ? 'D' : 'H'; const mu2 = m1 * MASS[other] / (m1 + MASS[other]); yy = D.wrap(c, `With ${a1}–${other}: μ = ${mu2.toFixed(3)} u, so ν ≈ ${Math.round(b.nu * Math.sqrt(mu / mu2))} cm⁻¹ (same spring, different mass).`, 16, yy + 2, w - 32, 16, '11.5px ' + D.FONT, '#0f6e6e'); }
     D.wrap(c, 'Animation speed is proportional to the real frequency (' + (b.nu * 2.998e10 / 1e12).toFixed(0) + ' THz).', 16, yy + 2, w - 32, 15, '10.5px ' + D.FONT, '#6b7280');
@@ -2197,8 +2200,9 @@ window.SP_EXPERIMENTS = [
 
   // ---------- MS: electron impact and the bond that breaks ----------
   function ms(c, w, h, t) {
+    if (st.clsHide && st.clsHide()) return hiddenView(c, w);
     const mol = R.mol; const p = st.sel && st.sel.peak; const io = p && p.ion; const ph = (t % 4) / 4;
-    c.fillStyle = '#1d2430'; D.fitText(c, io ? 'm/z ' + (st.ms.resolution === 'high' ? p.mz.toFixed(4) : p.mz) + ': ' + io.label : 'A 70 eV electron knocks out an electron → M⁺•', 16, 20, w - 32, 12, '600');
+    c.fillStyle = '#1d2430'; D.fitText(c, io ? 'm/z ' + (st.ms.resolution === 'high' ? p.mz.toFixed(4) : p.mz) + (st.clsHide && st.clsHide() ? '' : ': ' + io.label) : 'A 70 eV electron knocks out an electron → M⁺•', 16, 20, w - 32, 12, '600');
     const box = { x: 20, y: 30, w: w - 40, h: 170 };
     const cut = io && io.meta && io.meta.cut ? mol.bonds.indexOf(io.meta.cut) : -1; const keep = io && io.meta && io.meta.atoms ? new Set(io.meta.atoms) : null;
     // draw molecule; split pieces apart after ph > 0.45
@@ -2225,6 +2229,495 @@ window.SP_EXPERIMENTS = [
   }
   window.SP_CLOSEUP = { reset };
 })();
+
+</script>
+<script>
+/* Chem Lab Playground class mode, shared by every app.
+ *
+ *   Per-student unknowns   the teacher makes a class code; each student types a name or ID; a seed made from both
+ *                          picks that student's unknown. The teacher's key rebuilds every answer from the same seed.
+ *   Predict first          students commit to numbers (and can sketch the graph) before the run; the app overlays it.
+ *   Check card             after a run, three short questions about that student's own data, to ask face to face.
+ *   Sabotage               the teacher secretly plants a lab fault; students find it from their data.
+ *   Lab log                procedure slips and runs are logged as they happen, with clock time and trial number.
+ *
+ * Offline and private: nothing is sent anywhere, and nothing is saved except the student's name and class code in
+ * this browser tab (sessionStorage, gone when the tab closes), so a reload keeps the same unknown.
+ *
+ * An app calls CLP.CLASS.init(spec) once. spec:
+ *   app, title, levels                 app key, display name, level keys in order
+ *   unknowns: [{ id, n, exp, level, intro, gen(r) -> u, brief(u) -> html for the student, key(u) -> text for the key }]
+ *        The ORDER of this list is part of the class code. Only ever add to the end.
+ *   sabotage: [{ id, n, fits(expId) -> bool, gen(r) -> p, what(p) -> teacher text, clue -> what it does to the data }]
+ *        Same rule: only add to the end.
+ *   experiments() -> [[id, name, level]]  for the unknown picker labels
+ *   setLevel(level, lock), apply(state)  the app reconfigures itself when a student joins or leaves
+ *   predict(info) -> { fields: [{ id, label, unit, choices? }], sketch: { x: [min, max, label], y: [min, max, label] } | null }
+ *   questions(run) -> [{ q, look }]     at least three; three are picked per run
+ */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  const CLASS = CLP.CLASS = {};
+
+  // ------------------------------------------------------------------ hashing, seeded random, codes
+  function h53(str, seed) { // cyrb53: fast, well-mixed 53-bit string hash
+    let h1 = 0xdeadbeef ^ (seed || 0), h2 = 0x41c6ce57 ^ (seed || 0);
+    for (let i = 0; i < str.length; i++) { const ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+  }
+  const h32 = (s, seed) => h53(String(s), seed) % 4294967296 >>> 0;
+  function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  CLASS.rng = seed => mulberry(h32(seed));
+  CLASS.hash = h32;
+  const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford: no I, L, O, U
+  function toB32(bytes) { let bits = 0, val = 0, out = ''; for (const b of bytes) { val = (val << 8) | b; bits += 8; while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; } val &= (1 << bits) - 1; } if (bits) out += B32[(val << (5 - bits)) & 31]; return out; }
+  function fromB32(s, n) { s = s.toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0').replace(/U/g, 'V'); let bits = 0, val = 0; const out = []; for (const ch of s) { const v = B32.indexOf(ch); if (v < 0) return null; val = (val << 5) | v; bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; val &= (1 << bits) - 1; } } return out.length >= n ? out.slice(0, n) : null; }
+  const norm = name => String(name || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const CONTROL = [0, 0.25, 1 / 3, 0.5];
+
+  // A class code packs the teacher's settings into 11 bytes = 18 characters.
+  //  b0 version(3) predict(2) check(1) announce(1) lock(1) · b1 level(2) sabMode(2) control(2) · b2 unknown index (0 = none)
+  //  b3-4 sabotage index or mask · b5-8 class key K = hash(class name + passphrase) · b9 app · b10 checksum
+  function packCode(o, app) {
+    const K = o.K >>> 0, b = [((1 & 7) << 5) | ((o.predict & 3) << 3) | ((o.check ? 1 : 0) << 2) | ((o.announce ? 1 : 0) << 1) | (o.lock ? 1 : 0),
+      ((o.level & 3) << 6) | ((o.sabMode & 3) << 4) | ((o.control & 3) << 2), o.unk & 255, (o.sab >>> 8) & 255, o.sab & 255,
+      K >>> 24, (K >>> 16) & 255, (K >>> 8) & 255, K & 255, h32(app) & 255];
+    b.push(h32(b.join(',')) & 255);
+    return toB32(b).replace(/(.{6})(?=.)/g, '$1-');
+  }
+  function unpackCode(code, app) {
+    const b = fromB32(String(code || ''), 11); if (!b) return { err: 'That code is too short. It has 18 letters and numbers.' };
+    if ((h32(b.slice(0, 10).join(',')) & 255) !== b[10]) return { err: 'That code has a typo. Check it letter by letter.' };
+    if ((b[0] >>> 5) !== 1) return { err: 'That code is from a newer version of this page.' };
+    if (b[9] !== (h32(app) & 255)) return { err: 'That code is for a different playground.' };
+    return { predict: (b[0] >>> 3) & 3, check: !!(b[0] & 4), announce: !!(b[0] & 2), lock: !!(b[0] & 1), level: b[1] >>> 6, sabMode: (b[1] >>> 4) & 3, control: (b[1] >>> 2) & 3, unk: b[2], sab: (b[3] << 8) | b[4], K: ((b[5] << 24) | (b[6] << 16) | (b[7] << 8) | b[8]) >>> 0 };
+  }
+  const classKey = (cls, pass) => h32(norm(cls) + '|' + String(pass || '').trim());
+  CLASS._pack = packCode; CLASS._unpack = unpackCode; CLASS._key = classKey; // for the validation script
+
+  // ------------------------------------------------------------------ init
+  CLASS.init = function (spec) {
+    const app = spec.app, levels = spec.levels || ['explore', 'honors', 'investigate', 'research'];
+    const SS = 'clp-class-' + app;
+    const C = { spec, joined: null, log: [], trial: 0, preds: {}, runs: [], checkRun: null, teacherOK: false, fault: null };
+
+    // a student's assignment, rebuilt from the code settings and the name: the same inputs always give the same lab
+    function assignment(set, name) {
+      const seed = h53(set.K + '|' + norm(name));
+      const r = p => mulberry(h32(seed + ':' + p));
+      const tag = toB32([(seed / 4294967296) & 255, (seed >>> 8) & 255, seed & 255]).slice(0, 4);
+      let unknown = null, sab = null;
+      if (set.unk) { const def = spec.unknowns[set.unk - 1]; if (def) unknown = { def, u: def.gen(r('unknown:' + def.id)) }; }
+      if (set.sabMode) {
+        let list = set.sabMode === 1 ? [spec.sabotage[set.sab]] : spec.sabotage.filter((s, i) => set.sab & (1 << i));
+        // random mode: when the unknown fixes the experiment, only draw faults that can show up in it (none fits: this student gets a working lab)
+        if (set.sabMode === 2 && unknown && unknown.def.exp) { list = list.filter(s => !s.fits || s.fits(unknown.def.exp)); }
+        const rr = r('sabotage');
+        if (list.length && list[0] && rr() >= CONTROL[set.control]) { const def = list[Math.floor(rr() * list.length) % list.length]; sab = { def, p: def.gen(r('sabotage:' + def.id)) }; }
+      }
+      return { name: String(name).trim(), tag, seed, unknown, sab, set };
+    }
+    C.assignment = assignment;
+
+    // ---------------------------------------------------------------- styles (injected so apps only add one script tag)
+    const css = document.createElement('style');
+    css.textContent = `
+.clp-cbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff7e6;border-bottom:1px solid #f0d9a8;padding:6px 18px;font-size:.88rem;color:#3b2f17}
+.clp-cbar b{font-weight:650}.clp-cbar .tag{font-family:ui-monospace,Consolas,monospace;background:#fff;border:1px solid #e8cf98;border-radius:6px;padding:1px 6px}
+.clp-cbar .sp{flex:1}.clp-cbar button{background:#fff;border:1px solid #e3c88f;border-radius:7px;padding:3px 10px;font-size:.84rem;cursor:pointer}
+.clp-cbar button.hot{background:#c2571a;color:#fff;border-color:#c2571a}
+.clp-cm h2{margin-top:0}.clp-cm h3{margin:14px 0 6px}.clp-cm .grid{display:grid;grid-template-columns:150px 1fr;gap:6px 10px;align-items:center;margin:6px 0}
+.clp-cm input[type=text],.clp-cm input[type=password],.clp-cm textarea{width:100%;border:1px solid #d9d3c6;border-radius:6px;padding:5px 7px;font:inherit;box-sizing:border-box}
+.clp-cm .code{font:600 1.35rem ui-monospace,Consolas,monospace;letter-spacing:.06em;background:#f6f3ec;border:1px dashed #b9b1a0;border-radius:8px;padding:8px 12px;display:inline-block;margin:4px 0}
+.clp-cm table{border-collapse:collapse;width:100%;font-size:.86rem}.clp-cm td,.clp-cm th{border-bottom:1px solid #eee7da;padding:4px 6px;text-align:left;vertical-align:top}
+.clp-cm .note{background:#f3f7f6;border-left:3px solid #0f6e6e;padding:6px 10px;font-size:.85rem;margin:8px 0}
+.clp-cm .warnbox{background:#fff4e5;border-left:3px solid #c2571a;padding:6px 10px;font-size:.85rem;margin:8px 0}
+.clp-cm .sabs label{display:block;font-size:.86rem;margin:2px 0}.clp-cm details{margin:8px 0}.clp-cm summary{cursor:pointer;font-weight:600}
+.clp-cm .btns{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.clp-cm .muted{color:#6b7280;font-size:.82rem}
+.clp-cm .ok{color:#15803d;font-weight:600}.clp-cm .bad{color:#b91c1c;font-weight:600}
+.clp-sketch{width:100%;height:260px;border:1px solid #d9d3c6;border-radius:8px;background:#fff;touch-action:none;cursor:crosshair;display:block}
+.clp-card{border:2px solid #14323a;border-radius:12px;padding:14px 18px;background:#fff}
+.clp-card .hd{display:flex;justify-content:space-between;gap:10px;font-size:.85rem;color:#444;border-bottom:1px solid #ddd;padding-bottom:6px;margin-bottom:8px}
+.clp-card ol{padding-left:22px;margin:8px 0}.clp-card li{margin:0 0 26px;font-size:1.02rem;line-height:1.4}
+.clp-card .look{display:block;font-size:.84rem;color:#0f6e6e;margin-top:4px}
+.clp-log{font-family:ui-monospace,Consolas,monospace;font-size:.8rem;max-height:340px;overflow:auto;background:#fbfaf6;border:1px solid #eee7da;border-radius:8px;padding:6px 8px}
+.clp-log div{padding:2px 0;border-bottom:1px dotted #eee}.clp-log .err{color:#b91c1c}.clp-log .warn{color:#b45309}.clp-log .pred{color:#6d28d9}
+.clp-toast{position:fixed;right:18px;bottom:18px;background:#14323a;color:#fff;padding:9px 14px;border-radius:10px;font-size:.88rem;z-index:2000;box-shadow:0 6px 20px rgba(0,0,0,.2);max-width:360px}
+@media print{body.clp-printing>*:not(#clpPrint){display:none!important}#clpPrint{display:block!important}#clpPrint .noprint{display:none}}
+#clpPrint{display:none}`;
+    document.head.appendChild(css);
+
+    // ---------------------------------------------------------------- modal (own one, so it works in every app)
+    function modal(html, wide) {
+      let m = document.getElementById('clpModal');
+      if (!m) {
+        m = document.createElement('div'); m.id = 'clpModal'; m.className = 'modal hidden';
+        m.innerHTML = '<div class="box clp-cm"><button class="x" id="clpModalX">×</button><div id="clpModalBody"></div></div>';
+        m.style.zIndex = 1500; document.body.appendChild(m);
+        m.addEventListener('click', e => { if (e.target === m) m.classList.add('hidden'); });
+        document.getElementById('clpModalX').onclick = () => m.classList.add('hidden');
+      }
+      m.querySelector('.box').style.maxWidth = wide ? '980px' : '';
+      document.getElementById('clpModalBody').innerHTML = html; m.classList.remove('hidden');
+      return document.getElementById('clpModalBody');
+    }
+    const close = () => { const m = document.getElementById('clpModal'); if (m) m.classList.add('hidden'); };
+    const $ = id => document.getElementById(id);
+    function toast(t) { const d = document.createElement('div'); d.className = 'clp-toast'; d.innerHTML = t; document.body.appendChild(d); setTimeout(() => d.remove(), 4200); }
+    function copy(text, el) { try { navigator.clipboard.writeText(text); } catch (e) { /* older browsers */ const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); } if (el) { const o = el.textContent; el.textContent = 'Copied'; setTimeout(() => el.textContent = o, 1200); } }
+    function printHTML(html) {
+      let p = $('clpPrint'); if (!p) { p = document.createElement('div'); p.id = 'clpPrint'; document.body.appendChild(p); }
+      p.innerHTML = `<div class="clp-cm">${html}</div>`; document.body.classList.add('clp-printing');
+      const done = () => { document.body.classList.remove('clp-printing'); window.removeEventListener('afterprint', done); };
+      window.addEventListener('afterprint', done); window.print(); setTimeout(done, 1500);
+    }
+    const clock = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+    // ---------------------------------------------------------------- lab log
+    C.log = [];
+    CLASS.log = C.logEvent = function (text, kind) {
+      C.log.push({ t: clock(), trial: C.trial + 1, text: String(text), kind: kind || 'info' });
+      if (kind === 'err' || kind === 'warn') { bar(); }
+      const L = $('clpLogBox'); if (L) L.innerHTML = logHTML();
+    };
+    const logHTML = () => C.log.length ? C.log.slice().reverse().map(e => `<div class="${e.kind}">${e.t} · trial ${e.trial} · ${esc(e.text)}</div>`).join('') : '<div class="muted">Nothing logged yet. Runs, predictions and procedure slips appear here as they happen.</div>';
+    const logText = () => C.log.map(e => `${e.t}\ttrial ${e.trial || '-'}\t${e.kind === 'info' ? '' : e.kind.toUpperCase() + ': '}${e.text}`).join('\n');
+    function showLog() {
+      modal(`<h2>Lab log</h2><p class="muted">Everything that happened in this lab, with the clock time and trial number. Slips (marked in red or orange) are logged the moment they happen, the way a real lab notebook should. Copy it into your report.</p><div class="clp-log" id="clpLogBox">${logHTML()}</div><div class="btns"><button id="clpLogCopy">Copy log</button></div>`);
+      $('clpLogCopy').onclick = e => copy(`${spec.title} lab log${C.joined ? ' · ' + C.joined.name + ' · sample ' + C.joined.tag : ''}\n` + logText(), e.target);
+    }
+
+    // ---------------------------------------------------------------- student bar
+    let barEl = null;
+    function bar() {
+      const J = C.joined;
+      if (!J) { if (barEl) { barEl.remove(); barEl = null; } return; }
+      if (!barEl) { barEl = document.createElement('div'); barEl.className = 'clp-cbar'; const top = document.querySelector('header.top'); top.parentNode.insertBefore(barEl, top.nextSibling); }
+      const slips = C.log.filter(e => e.kind === 'err' || e.kind === 'warn').length;
+      barEl.innerHTML = `<span>👤 <b>${esc(J.name)}</b> <span class="tag" title="Your sample tag. Your teacher's key shows the same tag next to your name.">${J.tag}</span></span>
+        <span>${J.unknown ? 'Unknown: <b>' + esc(J.unknown.def.n) + '</b>' : 'Class lab'}${J.set.predict ? ' · predict first' : ''}</span>
+        <span class="sp"></span>
+        <button id="clpTask">My task</button>
+        ${J.set.predict ? '<button id="clpPred">My prediction</button>' : ''}
+        ${J.set.check ? `<button id="clpCheck" class="${C.checkRun ? 'hot' : ''}" ${C.checkRun ? '' : 'disabled title="Finish a run first"'}>Check card</button>` : ''}
+        ${J.set.sabMode && J.set.announce ? '<button id="clpFault">Report a fault</button>' : ''}
+        <button id="clpLog">Lab log${slips ? ` (${slips} slip${slips > 1 ? 's' : ''})` : ''}</button>
+        <button id="clpTeach" title="For the teacher: show this student's answer">Teacher</button>`;
+      $('clpTask').onclick = showTask; if ($('clpPred')) $('clpPred').onclick = () => openPredict(null, null, true);
+      if ($('clpCheck')) $('clpCheck').onclick = () => showCheck(C.checkRun);
+      if ($('clpFault')) $('clpFault').onclick = showFault; $('clpLog').onclick = showLog; $('clpTeach').onclick = teacherPeek;
+    }
+    function showTask() {
+      const J = C.joined; if (!J) return; const U = J.unknown;
+      modal(`<h2>Your lab</h2><p><b>${esc(J.name)}</b>, sample <span class="code" style="font-size:1rem;padding:2px 8px">${J.tag}</span></p>
+        ${U ? `<h3>${esc(U.def.n)}</h3><p>${U.def.intro || ''}</p><div class="note">${U.def.brief(U.u)}</div><p class="muted">Your sample stays the same for this whole session, even if you reset or reload. It is made from your name, so your classmates almost certainly have different samples and copying their numbers won't work.</p>` : '<p>Your teacher has set up a class lab. Follow their instructions.</p>'}
+        ${J.set.predict ? `<p>🔒 <b>Predict first:</b> before ${J.set.predict === 2 ? 'every run' : 'your first run'}, you'll write down what you expect. Your prediction is drawn on top of your results.</p>` : ''}
+        ${J.set.check ? '<p>🗣 <b>Check card:</b> after a run you get three questions about your own data. Your teacher may ask you them in person.</p>' : ''}
+        ${J.set.sabMode && J.set.announce ? '<div class="warnbox"><b>Something in your lab may be faulty.</b> Real equipment fails: a probe reads wrong, a label is wrong, a seal leaks. Look at your data closely. If it doesn\'t make sense, use <b>Report a fault</b> to say what you think is wrong and what evidence you have. Your lab might also be fine.</div>' : ''}
+        <div class="btns"><button id="clpLeave">Leave class mode</button></div>`);
+      $('clpLeave').onclick = () => { if (confirmLeave()) { close(); } };
+    }
+    function confirmLeave() { leave(); return true; }
+
+    // ---------------------------------------------------------------- joining
+    function join(code, name, silent) {
+      const set = unpackCode(code, app); if (set.err) return set.err;
+      if (norm(name).length < 2) return 'Type your name or the ID your teacher asked for.';
+      const A = assignment(set, name); A.code = code;
+      if (C.lastName && norm(C.lastName) !== norm(A.name)) C.log = []; C.lastName = A.name; // a different student on the same computer starts a fresh log
+      C.joined = A; C.trial = 0; C.preds = {}; C.runs = []; C.checkRun = null; C.fault = null; C.teacherOK = false;
+      try { sessionStorage.setItem(SS, JSON.stringify({ code, name })); } catch (e) { /* private mode */ }
+      if (spec.setLevel) spec.setLevel(levels[set.level] || levels[0], set.lock);
+      if (spec.apply) spec.apply(A);
+      C.logEvent(`Joined class lab as ${A.name} (sample ${A.tag})${A.unknown ? '. Unknown: ' + A.unknown.def.n : ''}`);
+      bar(); if (!silent) showTask();
+      return null;
+    }
+    function leave() {
+      C.joined = null; try { sessionStorage.removeItem(SS); } catch (e) { }
+      if (spec.setLevel) spec.setLevel(null, false); if (spec.apply) spec.apply(null); bar();
+      if (/class=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+    }
+    function joinDialog(prefill) {
+      modal(`<h2>Join your class lab</h2><p class="muted">Your teacher gives you a class code (or a link with the code in it). You type your name or ID, and you get your own sample. Nothing is sent anywhere.</p>
+        <div class="grid"><span>Class code</span><input type="text" id="clpJCode" value="${esc(prefill || '')}" placeholder="XXXXXX-XXXXXX-XXXXXX" autocomplete="off" spellcheck="false">
+        <span>Your name or ID</span><input type="text" id="clpJName" placeholder="Type it exactly the way your teacher asked" autocomplete="off"></div>
+        <p class="muted">Type your name the same way every time, or you'll get a different sample. Capitals and spaces don't matter.</p>
+        <p id="clpJMsg" class="bad"></p><div class="btns"><button class="primary" id="clpJGo">Start my lab</button></div>`);
+      const go = () => { const err = join($('clpJCode').value, $('clpJName').value); if (err) $('clpJMsg').textContent = err; };
+      $('clpJGo').onclick = go; $('clpJName').onkeydown = e => { if (e.key === 'Enter') go(); };
+      setTimeout(() => (prefill ? $('clpJName') : $('clpJCode')).focus(), 30);
+    }
+    CLASS.join = join;
+
+    // ---------------------------------------------------------------- teacher unlock (class name + passphrase must rebuild K)
+    function unlockForm(id, after) {
+      return `<div class="grid"><span>Class name</span><input type="text" id="${id}C" autocomplete="off"><span>Passphrase</span><input type="password" id="${id}P" autocomplete="off"></div><p id="${id}M" class="bad"></p><div class="btns"><button class="primary" id="${id}Go">${after}</button></div>`;
+    }
+    function checkUnlock(id) { const J = C.joined; if (!J) return false; const ok = classKey($(id + 'C').value, $(id + 'P').value) === J.set.K; if (!ok) $(id + 'M').textContent = 'That class name and passphrase do not match this class code.'; else C.teacherOK = true; return ok; }
+    function teacherPeek() {
+      const J = C.joined; if (!J) return;
+      const show = () => {
+        const runs = C.runs.map(r => `<tr><td>${r.trial}</td><td>${esc(r.what || '')}</td><td>${esc(r.result || '')}</td></tr>`).join('');
+        modal(`<h2>Teacher view: ${esc(J.name)} <span class="code" style="font-size:1rem;padding:2px 8px">${J.tag}</span></h2>
+          ${J.unknown ? `<h3>Unknown</h3><p>${esc(J.unknown.def.n)}: <b>${esc(J.unknown.def.key(J.unknown.u))}</b></p>` : ''}
+          ${J.set.sabMode ? `<h3>Planted fault</h3><p>${J.sab ? `<b>${esc(J.sab.def.n)}</b>: ${esc(J.sab.def.what(J.sab.p))}<br><span class="muted">What it does to the data: ${esc(J.sab.def.clue)}</span>` : '<b>None</b> (control: this student\'s lab is working properly)'}</p>
+            <p>Student's report: ${C.fault ? `<b>${esc(C.fault.label)}</b>: “${esc(C.fault.why)}” <span class="${C.fault.id === (J.sab ? J.sab.def.id : 'none') ? 'ok' : 'bad'}">${C.fault.id === (J.sab ? J.sab.def.id : 'none') ? 'correct' : 'not the planted fault'}</span>` : '<span class="muted">not reported yet</span>'}</p>` : ''}
+          <h3>Runs</h3>${runs ? `<table><tr><th>Trial</th><th>Setup</th><th>Result</th></tr>${runs}</table>` : '<p class="muted">No finished runs yet.</p>'}
+          <p class="muted">Close this before the student sees it. Nothing here is saved.</p>`);
+      };
+      if (C.teacherOK) return show();
+      modal(`<h2>Teacher view</h2><p class="muted">Type the class name and passphrase you used to make the code. They are never stored in the code, so a student can't open this.</p>${unlockForm('clpU', 'Show the answer')}`);
+      $('clpUGo').onclick = () => { if (checkUnlock('clpU')) show(); };
+    }
+
+    // ---------------------------------------------------------------- predict first
+    function needPrediction(key) {
+      const J = C.joined; if (!J || !J.set.predict) return false;
+      if (J.set.predict === 1) return !Object.keys(C.preds).length && !C.runs.length;
+      return !(C.preds[key] && C.preds[key].trial === C.trial + 1);
+    }
+    // the app calls gate() before a run starts; proceed runs right away or after the prediction is saved
+    CLASS.gate = function (info, proceed) {
+      const key = (info && info.key) || 'run';
+      if (!needPrediction(key)) { proceed(); return true; }
+      openPredict(info, proceed, false); return false;
+    };
+    function openPredict(info, proceed, view) {
+      const J = C.joined; info = info || C.lastInfo || { key: 'run' }; C.lastInfo = info;
+      const key = info.key || 'run', old = C.preds[key];
+      const P = spec.predict ? spec.predict(info) : null;
+      if (!P) { if (proceed) proceed(); return; }
+      if (view && old) {
+        modal(`<h2>Your prediction</h2><p class="muted">Made at ${old.t} for trial ${old.trial}. It is drawn on the graph as a dashed purple line.</p><table>${P.fields.map(f => `<tr><td>${esc(f.label)}</td><td><b>${esc(old.v[f.id] == null ? '–' : old.v[f.id])}</b> ${esc(f.unit || '')}</td></tr>`).join('')}${old.why ? `<tr><td>Reasoning</td><td>${esc(old.why)}</td></tr>` : ''}</table>${old.cmp ? `<h3>How it compared</h3>${old.cmp}` : ''}`);
+        return;
+      }
+      const fieldsHTML = P.fields.map(f => `<span>${esc(f.label)}</span>${f.choices ? `<select id="clpPf_${f.id}"><option value="">choose…</option>${f.choices.map(c => `<option>${esc(c)}</option>`).join('')}</select>` : `<span><input type="number" step="any" id="clpPf_${f.id}" style="width:120px"> ${esc(f.unit || '')}</span>`}`).join('');
+      modal(`<h2>🔒 Predict first</h2><p class="muted">${esc(P.intro || 'Before you run it, write down what you expect. There is no penalty for being wrong: the point is to find out what you were thinking.')}</p>
+        <div class="grid">${fieldsHTML}<span>Why do you think so?</span><textarea id="clpPwhy" rows="2" placeholder="One sentence is enough"></textarea></div>
+        ${P.sketch ? `<h3>Sketch the graph you expect</h3><p class="muted">Draw with your mouse or finger. ${esc(P.sketch.hint || '')}</p><canvas class="clp-sketch" id="clpSk"></canvas><div class="btns"><button id="clpSkClear">Clear sketch</button></div>` : ''}
+        <p id="clpPmsg" class="bad"></p><div class="btns"><button class="primary" id="clpPgo">Lock in my prediction${proceed ? ' and run' : ''}</button></div>`);
+      let sk = null; if (P.sketch) sk = sketchPad($('clpSk'), P.sketch); if ($('clpSkClear')) $('clpSkClear').onclick = () => sk.clear();
+      $('clpPgo').onclick = () => {
+        const v = {}; let filled = 0;
+        for (const f of P.fields) { const el = $('clpPf_' + f.id); const x = f.choices ? el.value : (el.value === '' ? null : +el.value); v[f.id] = x === '' ? null : x; if (v[f.id] != null) filled++; }
+        if (!filled && !(sk && sk.pts.length > 3)) { $('clpPmsg').textContent = 'Fill in at least one prediction (or sketch the graph) first.'; return; }
+        const pr = { key, v, why: $('clpPwhy').value.trim(), sketch: sk ? sk.pts : null, sk: P.sketch, t: clock(), trial: C.trial + 1, fields: P.fields };
+        C.preds[key] = pr; C.logEvent(`Prediction locked for trial ${pr.trial}: ` + P.fields.filter(f => v[f.id] != null).map(f => `${f.label} ${v[f.id]}${f.unit ? ' ' + f.unit : ''}`).join('; ') + (pr.sketch ? (filled ? '; ' : '') + 'graph sketched' : ''), 'pred');
+        close(); if (proceed) proceed();
+      };
+    }
+    // freehand sketch on a grid with the app's axes; stored in data coordinates so the app can plot it with its own scale
+    function sketchPad(cv, sk) {
+      const dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 600, H = cv.clientHeight || 260; cv.width = W * dpr; cv.height = H * dpr;
+      const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const pad = { l: 52, r: 12, t: 12, b: 34 }, [x0, x1, xl] = sk.x, [y0, y1, yl] = sk.y;
+      const X = x => pad.l + (x - x0) / (x1 - x0) * (W - pad.l - pad.r), Y = y => H - pad.b - (y - y0) / (y1 - y0) * (H - pad.t - pad.b);
+      const iX = px => x0 + (px - pad.l) / (W - pad.l - pad.r) * (x1 - x0), iY = py => y0 + (H - pad.b - py) / (H - pad.t - pad.b) * (y1 - y0);
+      const S = { pts: [] };
+      function nice(span) { const raw = span / 6, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
+      function draw() {
+        c.clearRect(0, 0, W, H); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.strokeStyle = '#ece7dc'; c.fillStyle = '#666'; c.font = '11px Segoe UI, sans-serif'; c.lineWidth = 1;
+        const xs = nice(x1 - x0), ys = nice(y1 - y0); c.textAlign = 'center';
+        for (let x = Math.ceil(x0 / xs) * xs; x <= x1 + 1e-9; x += xs) { c.beginPath(); c.moveTo(X(x), pad.t); c.lineTo(X(x), H - pad.b); c.stroke(); c.fillText(+x.toPrecision(5), X(x), H - pad.b + 13); }
+        c.textAlign = 'right'; for (let y = Math.ceil(y0 / ys) * ys; y <= y1 + 1e-9; y += ys) { c.beginPath(); c.moveTo(pad.l, Y(y)); c.lineTo(W - pad.r, Y(y)); c.stroke(); c.fillText(+y.toPrecision(5), pad.l - 4, Y(y) + 4); }
+        c.strokeStyle = '#999'; c.strokeRect(pad.l, pad.t, W - pad.l - pad.r, H - pad.t - pad.b);
+        c.fillStyle = '#333'; c.textAlign = 'center'; c.font = '12px Segoe UI, sans-serif'; c.fillText(xl, (pad.l + W - pad.r) / 2, H - 4);
+        c.save(); c.translate(12, (pad.t + H - pad.b) / 2); c.rotate(-Math.PI / 2); c.fillText(yl, 0, 0); c.restore();
+        if (S.pts.length) { c.strokeStyle = '#6d28d9'; c.lineWidth = 2.5; c.beginPath(); S.pts.forEach((p, i) => i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1]))); c.stroke(); }
+      }
+      let down = false;
+      const at = e => { const r = cv.getBoundingClientRect(); return [Math.max(x0, Math.min(x1, iX(e.clientX - r.left))), Math.max(y0, Math.min(y1, iY(e.clientY - r.top)))]; };
+      cv.onpointerdown = e => { down = true; cv.setPointerCapture(e.pointerId); const p = at(e); S.pts = S.pts.filter(q => q[0] < p[0]); S.pts.push(p); draw(); };
+      cv.onpointermove = e => { if (!down) return; const p = at(e); const last = S.pts[S.pts.length - 1]; if (p[0] > last[0]) { S.pts.push(p); } else if (p[0] < last[0]) { S.pts = S.pts.filter(q => q[0] < p[0]); S.pts.push(p); } else last[1] = p[1]; draw(); };
+      cv.onpointerup = () => { down = false; };
+      S.clear = () => { S.pts = []; draw(); }; draw(); return S;
+    }
+    // the app adds this as a series on its own graph
+    CLASS.prediction = key => { const p = C.joined && C.preds[key || 'run']; return p || null; };
+    CLASS.sketch = key => { const p = CLASS.prediction(key); return p && p.sketch && p.sketch.length > 1 ? p.sketch : null; };
+
+    // ---------------------------------------------------------------- after a run
+    // run = { key, what, result, values: {fieldId: number}, facts: {...} } ; the app passes what the questions need
+    CLASS.runDone = function (run) {
+      const J = C.joined; if (!J) return;
+      run.trial = C.trial + 1; run.t = clock(); C.runs.push(run); C.checkRun = run;
+      const pr = C.preds[run.key || 'run'];
+      if (pr && pr.trial === run.trial) {
+        const rows = pr.fields.filter(f => pr.v[f.id] != null && run.values && run.values[f.id] != null).map(f => {
+          const a = run.values[f.id], p = pr.v[f.id]; const num = typeof a === 'number' && typeof p === 'number';
+          return `<tr><td>${esc(f.label)}</td><td>${esc(p)} ${esc(f.unit || '')}</td><td>${esc(num ? +a.toPrecision(4) : a)} ${esc(f.unit || '')}</td><td>${num ? (Math.abs(a - p) <= Math.max(Math.abs(a) * 0.05, f.tol || 0) ? '<span class="ok">close</span>' : `off by ${+(p - a).toPrecision(3)}`) : (String(a) === String(p) ? '<span class="ok">right</span>' : '<span class="bad">different</span>')}</td></tr>`;
+        });
+        if (rows.length) { pr.cmp = `<table><tr><th></th><th>Predicted</th><th>Measured</th><th></th></tr>${rows.join('')}</table>`; C.logEvent(`Trial ${run.trial} vs prediction: ` + pr.fields.filter(f => pr.v[f.id] != null && run.values && run.values[f.id] != null).map(f => `${f.label}: predicted ${pr.v[f.id]}, got ${typeof run.values[f.id] === 'number' ? +run.values[f.id].toPrecision(4) : run.values[f.id]}`).join('; '), 'pred'); }
+      }
+      C.logEvent(`Trial ${run.trial} finished: ${run.what || ''}${run.result ? ' → ' + run.result : ''}`);
+      C.trial++; bar();
+      if (J.set.check) toast(`Trial ${run.trial} saved. Your <b>check card</b> is ready.${pr && pr.cmp ? ' Your prediction is on the graph.' : ''}`);
+      else if (pr && pr.cmp) toast(`Trial ${run.trial} saved. Your prediction is on the graph (My prediction shows how close you were).`);
+    };
+    function cardHTML(run, notes) {
+      const J = C.joined, qs = (spec.questions ? spec.questions(run) : []).filter(Boolean);
+      const r = mulberry(h32(J.seed + ':card:' + run.trial));
+      const pick = qs.slice(); for (let i = pick.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pick[i], pick[j]] = [pick[j], pick[i]]; }
+      // keep the first question (always about the student's own headline number), shuffle the rest
+      const first = qs[0], chosen = [first].concat(pick.filter(q => q !== first)).slice(0, 3);
+      return `<div class="clp-card"><div class="hd"><span><b>${esc(spec.title)} check card</b> · ${esc(J.name)} · sample ${J.tag}</span><span>trial ${run.trial} · ${run.t}</span></div>
+        <div class="muted">${esc(run.what || '')}${run.result ? ' · result: ' + esc(run.result) : ''}</div>
+        <ol>${chosen.map(q => `<li>${q.q}${notes && q.look ? `<span class="look">Listen for: ${q.look}</span>` : ''}</li>`).join('')}</ol>
+        <div class="muted">Answer out loud, in your own words, using your own numbers.</div></div>`;
+    }
+    function showCheck(run) {
+      if (!run) return;
+      const body = modal(`<h2>Check card</h2><p class="muted">Your teacher may ask you these face to face. Be ready to explain using your own data.</p><div id="clpCardBox">${cardHTML(run, false)}</div>
+        <div class="btns"><button id="clpCardPrint">Print</button>${C.runs.length > 1 ? `<select id="clpCardRun" style="width:auto">${C.runs.map(x => `<option value="${x.trial}"${x === run ? ' selected' : ''}>Trial ${x.trial}</option>`).join('')}</select>` : ''}<button id="clpCardNotes">Teacher notes</button></div><div id="clpCardUnlock"></div>`);
+      void body;
+      $('clpCardPrint').onclick = () => printHTML($('clpCardBox').innerHTML);
+      if ($('clpCardRun')) $('clpCardRun').onchange = e => showCheck(C.runs.find(x => x.trial === +e.target.value));
+      $('clpCardNotes').onclick = () => {
+        if (C.teacherOK) { $('clpCardBox').innerHTML = cardHTML(run, true); return; }
+        $('clpCardUnlock').innerHTML = `<p class="muted">The notes say what a good answer includes. Type the class name and passphrase.</p>` + unlockForm('clpN', 'Show notes');
+        $('clpNGo').onclick = () => { if (checkUnlock('clpN')) { $('clpCardBox').innerHTML = cardHTML(run, true); $('clpCardUnlock').innerHTML = ''; } };
+      };
+    }
+
+    // ---------------------------------------------------------------- fault report (sabotage)
+    function showFault() {
+      const list = spec.sabotage.filter(s => !s.fits || s.fits(spec.currentExp ? spec.currentExp() : null));
+      modal(`<h2>Report a fault</h2><p class="muted">What do you think is wrong with your equipment or materials? Pick one and give your evidence from the data. You can change your answer.</p>
+        <div class="grid"><span>Fault</span><select id="clpFsel"><option value="">choose…</option>${list.map(s => `<option value="${s.id}">${esc(s.student || s.n)}</option>`).join('')}<option value="none">Nothing is wrong: my lab works properly</option></select>
+        <span>Evidence</span><textarea id="clpFwhy" rows="3" placeholder="Which numbers or which part of the graph tell you?"></textarea></div>
+        ${C.fault ? `<p class="muted">Your current report: ${esc(C.fault.label)} (${C.fault.t}).</p>` : ''}
+        <p id="clpFmsg" class="bad"></p><div class="btns"><button class="primary" id="clpFgo">Save my report</button></div>`);
+      $('clpFgo').onclick = () => {
+        const id = $('clpFsel').value, why = $('clpFwhy').value.trim(); if (!id) { $('clpFmsg').textContent = 'Pick a fault (or "nothing is wrong").'; return; } if (why.length < 8) { $('clpFmsg').textContent = 'Give your evidence in a sentence.'; return; }
+        const label = id === 'none' ? 'Nothing is wrong' : (spec.sabotage.find(s => s.id === id).student || spec.sabotage.find(s => s.id === id).n);
+        C.fault = { id, label, why, t: clock() }; C.logEvent(`Fault report: ${label}. Evidence: ${why}`); close(); toast('Report saved. Your teacher can check it.');
+      };
+    }
+
+    // ---------------------------------------------------------------- teacher setup and answer key
+    const T = { cls: '', pass: '', level: 0, lock: true, unk: 0, predict: 0, check: true, sabMode: 0, sab: 0, mask: 0, control: 1, announce: true };
+    function settingsFromT() { return { predict: +T.predict, check: T.check, announce: T.announce, lock: T.lock, level: +T.level, sabMode: +T.sabMode, control: +T.control, unk: +T.unk, sab: +T.sabMode === 1 ? +T.sab : +T.sabMode === 2 ? T.mask : 0, K: classKey(T.cls, T.pass) }; }
+    function linkFor(code) { return location.href.split('#')[0] + '#class=' + code; }
+    function aboutHTML() {
+      const a = spec.about || {};
+      return `<details><summary>About class mode (for teachers)</summary>
+        <p><b>How the unknowns work.</b> Your class name and passphrase are mixed into one number (the class key), which goes into the code. Each student's name, with capitals, spaces and accents ignored, is mixed with that key to make a seed, and the seed picks the unknown. The key view repeats the same steps, so it gets the same answers without storing anything. Two classes with different class names get different unknowns, even with the same passphrase.</p>
+        <p><b>What it protects against.</b> Copying a lab partner's numbers, a data table found online, or an AI answer: every student's sample is different and the right answer depends on their own measurements. The 4-letter sample tag on the student's screen matches the tag in your key, so you can tell if someone typed a different name.</p>
+        <p><b>Limits.</b> This is a single offline file, so a determined student with browser developer tools and some JavaScript can dig the value out. Your passphrase is never in the code, so the key view and the teacher notes stay locked, but a short passphrase could be guessed by a program. Names must be typed the same way each time.</p>
+        <p><b>Privacy.</b> Nothing leaves the computer. No accounts, no server, no analytics. The student's name and code are kept only in that browser tab (sessionStorage) until it closes, so a reload keeps the same sample. Your roster is used only to draw the key on your screen and is not saved.</p>
+        <p><b>Predict first.</b> Students commit to numbers, a reason and (where the app offers one) a sketch of the graph before the run. The sketch is drawn on top of their real graph and the numbers are compared when the run finishes. Both go into the lab log.</p>
+        <p><b>Check cards.</b> Three questions built from that student's own run (their numbers, their choices). The first is always about their headline result; the other two are picked by the seed, so neighbors get different cards. "Teacher notes" (unlocked with your class name and passphrase) say what a good answer includes.</p>
+        <p><b>Sabotage.</b> The fault is applied inside the model, so it shows up only in the data, never on the screen: the label, the slider and the drawing all look normal. ${a.sabotage || ''} Choose "everyone gets the same fault" and make one code per fault if you want to decide who gets which (for example a different code per lab group).</p>
+        <p><b>Lab log.</b> Every run, prediction and procedure slip is logged with the clock time and trial number as it happens, not reconstructed at the end.</p>
+        ${a.unknowns ? `<p><b>This app's unknowns.</b> ${a.unknowns}</p>` : ''}</details>`;
+    }
+    function openSetup(msg) {
+      const exps = spec.experiments ? spec.experiments() : [];
+      const expName = id => (exps.find(x => x[0] === id) || [id, id])[1];
+      const sab = spec.sabotage || [];
+      if (!sab.length) T.sabMode = 0;
+      const html = `<h2>Class mode</h2><p class="muted">Give every student their own unknown, make them predict first, generate face-to-face check cards, and plant lab faults. It all runs offline: nothing is sent or stored.</p>
+        ${msg ? `<div class="warnbox">${msg}</div>` : ''}
+        <h3>1. Your class</h3>
+        <div class="grid"><span>Class name</span><input type="text" id="cmCls" value="${esc(T.cls)}" placeholder="for example: Period 3 or Chem B" autocomplete="off">
+        <span>Passphrase</span><input type="password" id="cmPass" value="${esc(T.pass)}" placeholder="any word only you know" autocomplete="off"></div>
+        <p class="muted">You need both again to open the key. Neither is put in the code students get.</p>
+        <h3>2. What students do</h3>
+        <div class="grid"><span>Level</span><span><select id="cmLevel" style="width:auto">${levels.map((l, i) => `<option value="${i}"${+T.level === i ? ' selected' : ''}>${l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select> <label><input type="checkbox" id="cmLock"${T.lock ? ' checked' : ''}> lock it</label></span>
+        <span>Own unknown</span><select id="cmUnk"><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)} · ${esc(expName(u.exp))} (${u.level})</option>`).join('')}</select>
+        <span>Predict first</span><select id="cmPred"><option value="0"${+T.predict === 0 ? ' selected' : ''}>Off</option><option value="1"${+T.predict === 1 ? ' selected' : ''}>Before the first run</option><option value="2"${+T.predict === 2 ? ' selected' : ''}>Before every run</option></select>
+        <span>Check card</span><label><input type="checkbox" id="cmCheck"${T.check ? ' checked' : ''}> three questions about each student's own run</label></div>
+        <h3>3. Sabotage (optional)</h3>
+        ${sab.length ? '' : '<p class="muted">This playground is not a bench lab, so there are no equipment faults to plant.</p>'}
+        <div class="grid"${sab.length ? '' : ' style="display:none"'}><span>Planted fault</span><select id="cmSab"><option value="0"${+T.sabMode === 0 ? ' selected' : ''}>Off</option><option value="1"${+T.sabMode === 1 ? ' selected' : ''}>Everyone gets the same fault</option><option value="2"${+T.sabMode === 2 ? ' selected' : ''}>Each student gets one at random from a list</option></select></div>
+        <div id="cmSabBox"></div>
+        <div class="btns"><button class="primary" id="cmMake">Make the student code</button></div>
+        <div id="cmOut"></div>
+        <h3>Answer key</h3>
+        <p class="muted">Paste your roster (one name or ID per line, typed the way students will type it). Nothing is saved.</p>
+        <textarea id="cmRoster" rows="5" placeholder="Student A&#10;Student B&#10;12345"></textarea>
+        <div class="btns"><button id="cmKey">Show the key</button><span class="muted" style="align-self:center">or load the settings from a code you made earlier:</span><input type="text" id="cmLoad" placeholder="XXXXXX-XXXXXX-XXXXXX" style="width:220px"><button id="cmLoadGo">Load</button></div>
+        <div id="cmKeyOut"></div>
+        ${aboutHTML()}`;
+      modal(html, true);
+      const sabBox = () => {
+        const m = +$('cmSab').value; let h = '';
+        if (m === 1) h = `<div class="grid"><span>Fault</span><select id="cmSab1">${sab.map((s, i) => `<option value="${i}"${+T.sab === i ? ' selected' : ''}>${esc(s.n)}</option>`).join('')}</select></div>`;
+        if (m === 2) h = `<div class="sabs">${sab.map((s, i) => `<label><input type="checkbox" data-sab="${i}"${T.mask & (1 << i) ? ' checked' : ''}> <b>${esc(s.n)}</b> <span class="muted">${esc(s.clue)}</span></label>`).join('')}</div><div class="grid"><span>Working labs</span><select id="cmCtl" style="width:auto">${['none (everyone has a fault)', '1 in 4 students', '1 in 3 students', '1 in 2 students'].map((t, i) => `<option value="${i}"${+T.control === i ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
+        if (m) h += `<label class="muted"><input type="checkbox" id="cmAnn"${T.announce ? ' checked' : ''}> Tell students a fault may be planted (adds a "Report a fault" button)</label>`;
+        if (m === 1) h += `<p class="muted">${esc((sab[+T.sab] || sab[0] || {}).clue || '')}</p>`;
+        $('cmSabBox').innerHTML = h;
+        if ($('cmSab1')) $('cmSab1').onchange = e => { T.sab = +e.target.value; sabBox(); };
+      };
+      sabBox();
+      const read = () => {
+        T.cls = $('cmCls').value; T.pass = $('cmPass').value; T.level = +$('cmLevel').value; T.lock = $('cmLock').checked; T.unk = +$('cmUnk').value; T.predict = +$('cmPred').value; T.check = $('cmCheck').checked; T.sabMode = +$('cmSab').value;
+        if ($('cmSab1')) T.sab = +$('cmSab1').value; if (T.sabMode === 2) { T.mask = 0; document.querySelectorAll('[data-sab]').forEach(el => { if (el.checked) T.mask |= 1 << +el.dataset.sab; }); if ($('cmCtl')) T.control = +$('cmCtl').value; }
+        if ($('cmAnn')) T.announce = $('cmAnn').checked;
+      };
+      $('cmSab').onchange = () => { T.sabMode = +$('cmSab').value; sabBox(); };
+      const problems = () => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a passphrase of at least 4 characters.'; if (T.sabMode === 2 && !T.mask) return 'Tick at least one fault for the random list.'; if (!T.unk && !T.predict && !T.check && !T.sabMode) return 'Turn on at least one feature.'; return null; };
+      $('cmMake').onclick = () => {
+        read(); const p = problems(); if (p) { $('cmOut').innerHTML = `<p class="bad">${p}</p>`; return; }
+        const code = packCode(settingsFromT(), app), link = linkFor(code);
+        const U = T.unk ? spec.unknowns[T.unk - 1] : null;
+        const slip = `<h2>${esc(spec.title)}: class lab</h2><p>Open the ${esc(spec.title)} playground and click <b>Join class</b> (top right), or use the link. Type your name exactly as your teacher said.</p><p>Class code: <span class="code">${code}</span></p>${U ? `<p>Task: ${esc(U.n)}</p>` : ''}`;
+        $('cmOut').innerHTML = `<div class="note"><p style="margin:0 0 6px">Students type this code (or open the link), then their name:</p><span class="code">${code}</span>
+          <div class="btns"><button id="cmCopyCode">Copy code</button><button id="cmCopyLink">Copy link</button><button id="cmPrintSlip">Print a code slip</button><button id="cmTry">Try it as a student</button></div>
+          <p class="muted" style="margin:4px 0 0">The link opens this same file with the code filled in. It works from your website, an LMS or a USB copy, as long as students open the same playground.</p></div>`;
+        $('cmCopyCode').onclick = e => copy(code, e.target); $('cmCopyLink').onclick = e => copy(link, e.target);
+        $('cmPrintSlip').onclick = () => printHTML([0, 1, 2, 3].map(() => `<div style="border:1px dashed #999;padding:10px 14px;margin:0 0 12px">${slip}</div>`).join(''));
+        $('cmTry').onclick = () => joinDialog(code);
+      };
+      $('cmKey').onclick = () => {
+        read(); const p = problems(); if (p) { $('cmKeyOut').innerHTML = `<p class="bad">${p}</p>`; return; }
+        const set = settingsFromT(), names = $('cmRoster').value.split(/\n/).map(s => s.trim()).filter(Boolean);
+        if (!names.length) { $('cmKeyOut').innerHTML = '<p class="bad">Paste at least one name.</p>'; return; }
+        const rows = names.map(n => assignment(set, n));
+        const seen = {}; rows.forEach(r => { seen[norm(r.name)] = (seen[norm(r.name)] || 0) + 1; });
+        const code = packCode(set, app), U = set.unk ? spec.unknowns[set.unk - 1] : null;
+        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}</tr>${rows.map(r => `<tr><td>${esc(r.name)}${seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}</td>` : ''}${set.sabMode ? `<td>${r.sab ? `<b>${esc(r.sab.def.n)}</b>: ${esc(r.sab.def.what(r.sab.p))}` : 'none (working lab)'}</td>` : ''}</tr>`).join('')}</table>`;
+        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? 'Faults: ' + (set.sabMode === 1 ? esc(sab[set.sab].n) : sab.filter((s, i) => set.sab & (1 << i)).map(s => esc(s.n)).join(', ')) + '. ' : ''}Check the tag on the student's screen matches.</p>`;
+        $('cmKeyOut').innerHTML = head + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each fault does to the data</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}</td></tr>`).join('')}</table></details>` : ''}`;
+        $('cmKeyPrint').onclick = () => printHTML(head + table);
+        $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sab ? [r.sab.def.n, r.sab.def.what(r.sab.p)] : ['none', '']) : []))).map(l => l.join('\t')).join('\n'), e.target);
+      };
+      $('cmLoadGo').onclick = () => {
+        read(); const s = unpackCode($('cmLoad').value, app); if (s.err) { $('cmKeyOut').innerHTML = `<p class="bad">${s.err}</p>`; return; }
+        if (classKey(T.cls, T.pass) !== s.K) { $('cmKeyOut').innerHTML = '<p class="bad">Type the class name and passphrase you used for that code first (step 1). They must match.</p>'; return; }
+        Object.assign(T, { level: s.level, lock: s.lock, unk: s.unk, predict: s.predict, check: s.check, sabMode: s.sabMode, sab: s.sabMode === 1 ? s.sab : 0, mask: s.sabMode === 2 ? s.sab : 0, control: s.control, announce: s.announce });
+        const keepRoster = $('cmRoster').value; openSetup('Settings loaded from the code. Paste the roster and press Show the key.'); $('cmRoster').value = keepRoster;
+      };
+    }
+    CLASS.openSetup = openSetup;
+
+    // ---------------------------------------------------------------- header button and start-up
+    const tb = document.querySelector('.topbtns');
+    if (tb) { const b = document.createElement('button'); b.id = 'btnClass'; b.textContent = 'Join class'; b.title = 'Students: join your class lab with the code your teacher gave you'; b.onclick = () => C.joined ? showTask() : joinDialog(''); tb.insertBefore(b, tb.firstChild); }
+    // the app's own Teacher panel can call teacherSection() to add the class-mode entry
+    CLASS.teacherSection = () => `<h3>Class mode</h3><p class="hint">Per-student unknowns, predict first, face-to-face check cards and planted lab faults. Offline; nothing is stored or sent.</p><button class="primary" id="btnClassSetup">Set up class mode…</button>`;
+    CLASS.wireTeacherSection = () => { const b = document.getElementById('btnClassSetup'); if (b) b.onclick = () => openSetup(); };
+    CLASS.active = () => !!C.joined;
+    CLASS.state = () => C.joined;
+    CLASS.sab = id => (C.joined && C.joined.sab && (!id || C.joined.sab.def.id === id)) ? C.joined.sab : null;
+    CLASS.unknown = () => C.joined && C.joined.unknown;
+    CLASS.trial = () => C.trial + 1;
+    CLASS.showLog = showLog; // apps can open the lab log even without joining a class (solo use)
+    CLASS._C = C;
+
+    setTimeout(() => {
+      const m = location.hash.match(/class=([0-9A-Za-z-]+)/);
+      let saved = null; try { saved = JSON.parse(sessionStorage.getItem(SS) || 'null'); } catch (e) { }
+      if (saved && (!m || norm(m[1]) === norm(saved.code))) { if (join(saved.code, saved.name, true)) leave(); }
+      else if (m) joinDialog(m[1].toUpperCase());
+    }, 60);
+    return CLASS;
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
 
 </script>
 <script>
@@ -2260,7 +2753,7 @@ window.SP_EXPERIMENTS = [
   // ---------------- UV helpers ----------------
   function uvMolar() {
     const m = {}; const u = st.uv;
-    for (const id in u.mix) { const sp = S.SPECIES[id]; if (sp) m[id] = u.mix[id] * sp.scale; }
+    for (const id in u.mix) { const sp = S.SPECIES[id]; if (sp) m[id] = u.mix[id] * sp.scale * stdFactor(); }
     if (u.ind) { const r = S.indicatorMix(u.ind.key, u.ind.c * 1e-6, u.ind.pH); m[u.ind.key + ':a'] = r[u.ind.key + ':a']; m[u.ind.key + ':b'] = r[u.ind.key + ':b']; }
     if (u.mb) { const r = S.mbMix(u.mb * 1e-6); m.mbmono = r.mbmono; m.mbdimer = r.mbdimer; }
     if (st.exp === 'job' || u.analysis === 'job') { const tot = u.job.tot * 1e-3; const fe = tot * u.job.x, scn = tot * (1 - u.job.x); m.fescn = S.fescn(fe, scn); }
@@ -2270,7 +2763,7 @@ window.SP_EXPERIMENTS = [
   const cutoff = () => Math.max(S.CUVETTES[st.uv.cuv].cutoff, S.UVSOLVENTS[st.uv.solvent].cutoff);
   let nCount = 0;
   function noiseT() { const n = ctx.teacher.noise || 0; if (!n) return 0; const r = UI.noiseRng(ctx, ++nCount); return C.gauss(r) * 0.002 * n; }
-  function uvRead(lam, mix) { const A = S.absorbance(mix || uvMolar(), lam, st.uv.path, st.uv.slit); return Object.assign(S.measured(A, st.uv.stray / 100, cutoff(), lam, noiseT()), { Atrue: A }); }
+  function uvRead(lam, mix) { const L = clsLam(lam); const A = S.absorbance(mix || uvMolar(), L, st.uv.path, st.uv.slit); return Object.assign(clsMeter(S.measured(A, clsStray(), cutoff(), L, noiseT() + clsNoise()), true), { Atrue: A }); }
   function calSpecies() { const u = st.uv; if (u.mb) return { id: 'mb', name: 'Methylene blue (total)', c: u.mb, unit: 'µM' }; const id = Object.keys(u.mix)[0]; if (!id) return null; const sp = S.SPECIES[id]; return { id, name: sp.name, c: u.mix[id], unit: sp.unit }; }
 
   // ---------------- compute everything for the current technique ----------------
@@ -2280,7 +2773,7 @@ window.SP_EXPERIMENTS = [
     if (st.tech === 'uv') {
       const mix = uvMolar(); R.mix = mix; R.cut = cutoff();
       const lo = 190, hi = 800; const pts = [], tru = [];
-      for (let l = lo; l <= hi; l += 1) { const A = S.absorbance(mix, l, st.uv.path, st.uv.slit); const m = S.measured(A, st.uv.stray / 100, R.cut, l, 0); pts.push([l, m.A]); tru.push([l, A]); }
+      for (let l = lo; l <= hi; l += 1) { const A = S.absorbance(mix, l, st.uv.path, st.uv.slit); const L = clsLam(l); const m = clsMeter(S.measured(L === l ? A : S.absorbance(mix, L, st.uv.path, st.uv.slit), clsStray(), R.cut, L, 0)); pts.push([l, m.A]); tru.push([l, A]); }
       R.scan = pts; R.true = tru; R.read = uvRead(st.uv.lam, mix); R.color = S.color(mix, st.uv.path);
       // peak of measured visible/UV absorbance above the cut-off
       let best = null; for (const [l, a] of pts) if (l > R.cut + 5 && (!best || a > best[1])) best = [l, a]; R.peak = best;
@@ -2328,7 +2821,8 @@ window.SP_EXPERIMENTS = [
       if (u.cy) h += `<div class="mixrow"><div class="mixname">Cyanine dye</div><div class="mixctl"><select id="cySel">${S.CYANINES.map(c => `<option value="${c.key}" ${c.key === u.cy ? 'selected' : ''} title="${esc(c.name)}">${esc(c.short || c.name)}</option>`).join('')}</select></div></div>`;
       h += `</div>`;
       if (!u.cy && !u.mb && !(st.exp === 'job')) { h += `<select id="addSp" ${LEVEL[ctx.mode] < 1 && Object.keys(u.mix).length >= 2 ? 'disabled' : ''}><option value="">+ add a substance…</option>`; const grp = {}; for (const id in S.SPECIES) { const sp = S.SPECIES[id]; if (sp.hidden || u.mix[id] != null) continue; (grp[sp.group] = grp[sp.group] || []).push(id); } for (const g in grp) { h += `<optgroup label="${esc(g)}">${grp[g].map(id => `<option value="${id}">${esc(S.SPECIES[id].name)}</option>`).join('')}</optgroup>`; } h += '</select>'; }
-      if (u.ind) h += `<div class="sub"><label class="lbl">Indicator</label><select id="indSel">${Object.keys(S.INDICATORS).map(k => `<option value="${k}" ${k === u.ind.key ? 'selected' : ''}>${esc(S.INDICATORS[k].name)} (pKa ${S.INDICATORS[k].pKa})</option>`).join('')}</select>${row('pH', `<input type="range" id="indPH" min="1" max="13" step="0.05" value="${u.ind.pH}">`, fmt(u.ind.pH, 2))}${row('Total dye', `<input type="range" id="indC" min="1" max="60" step="1" value="${u.ind.c}">`, u.ind.c + ' µM')}</div>`;
+      if (u.ind && indSecret()) h += `<div class="sub"><label class="lbl">Indicator</label><p class="unk">Your unknown indicator</p>${row('pH', `<input type="range" id="indPH" min="1" max="13" step="0.05" value="${u.ind.pH}">`, fmt(u.ind.pH, 2))}${row('Total dye', `<input type="range" id="indC" min="1" max="60" step="1" value="${u.ind.c}">`, u.ind.c + ' µM')}</div>`;
+      else if (u.ind) h += `<div class="sub"><label class="lbl">Indicator</label><select id="indSel">${Object.keys(S.INDICATORS).map(k => `<option value="${k}" ${k === u.ind.key ? 'selected' : ''}>${esc(S.INDICATORS[k].name)} (pKa ${S.INDICATORS[k].pKa})</option>`).join('')}</select>${row('pH', `<input type="range" id="indPH" min="1" max="13" step="0.05" value="${u.ind.pH}">`, fmt(u.ind.pH, 2))}${row('Total dye', `<input type="range" id="indC" min="1" max="60" step="1" value="${u.ind.c}">`, u.ind.c + ' µM')}</div>`;
       if (st.exp === 'job') h += `<div class="sub"><label class="lbl">Mixture (Fe³⁺ + SCN⁻)</label>${row('Mole fraction Fe³⁺', `<input type="range" id="jobX" min="0" max="1" step="0.05" value="${u.job.x}">`, fmt(u.job.x, 2))}${row('Total', `<input type="range" id="jobT" min="0.5" max="5" step="0.1" value="${u.job.tot}">`, fmt(u.job.tot, 1) + ' mM')}<p class="hint">K<sub>f</sub> = ${S.FESCN_KF} M⁻¹ (J. Am. Chem. Soc. 1947).</p></div>`;
       h += `</section><section><label class="lbl">Cuvette and solvent</label>`;
       h += row('Path length', `<input type="range" id="path" min="0.1" max="5" step="0.1" value="${u.path}">`, fmt(u.path, 1) + ' cm');
@@ -2339,7 +2833,7 @@ window.SP_EXPERIMENTS = [
       h += row('Slit (bandwidth)', `<input type="range" id="slit" min="0.5" max="30" step="0.5" value="${u.slit}">`, fmt(u.slit, 1) + ' nm', 'data-min="research"');
       h += row('Stray light', `<input type="range" id="stray" min="0" max="3" step="0.01" value="${u.stray}">`, fmt(u.stray, 2) + ' %', 'data-min="research"');
       h += `<div class="seg small" id="uvY"><button data-y="A" class="${u.yaxis === 'A' ? 'on' : ''}">Absorbance</button><button data-y="T" class="${u.yaxis === 'T' ? 'on' : ''}">% Transmittance</button></div>`;
-      h += `<label class="chk" data-min="research"><input type="checkbox" id="showTrue" ${u.showTrue ? 'checked' : ''}> Also show the true (ideal) absorbance</label></section>`;
+      h += sabMode() ? '</section>' : `<label class="chk" data-min="research"><input type="checkbox" id="showTrue" ${u.showTrue ? 'checked' : ''}> Also show the true (ideal) absorbance</label></section>`;
     }
     if (st.tech === 'atomic') {
       const a = st.atomic;
@@ -2550,7 +3044,7 @@ window.SP_EXPERIMENTS = [
     if (tech === 'ms' && st.sel && st.sel.ion && st.sel.ion.meta) { const m = st.sel.ion.meta; (m.atoms || []).forEach(a => opt.highlight.add(a)); if (m.cut) { opt.highlightBonds.add(mol.bonds.indexOf(m.cut)); opt.cut = true; } }
     if (tech === 'ir' && st.sel && st.sel.band) { const atoms = bandAtoms(mol, st.sel.band); atoms.forEach(a => opt.highlight.add(a)); }
     D.structure(c, mol, { x: bx, y: 8, w: bw, h: bh }, opt);
-    const f = S.formula(mol); const hide = st.unknown && !st.unknown.revealed && st.tech !== 'ms';
+    const f = S.formula(mol); const hide = st.unknown && !st.unknown.revealed && (st.tech !== 'ms' || cmpSecret());
     c.font = '600 12px ' + D.FONT; c.fillStyle = '#1d2430'; c.textAlign = 'center';
     D.fitText(c, (hide ? 'Unknown' : nameOf(mol.key || molKey())) + (hide ? '' : '  ·  ' + S.formulaString(f)), bx + bw / 2, H - 10, bw - 10, 12, '600');
     if (hide) { c.fillStyle = 'rgba(244,241,234,.97)'; c.fillRect(bx, 8, bw, bh - 4); label(c, 'Structure hidden: work it out from the spectra', bx + bw / 2, H / 2, { color: '#6b7280' }); }
@@ -2713,7 +3207,7 @@ window.SP_EXPERIMENTS = [
   function showReadout(x) {
     const el = $('reading'); if (x == null) { el.textContent = defaultReadout(); return; }
     if (st.tech === 'uv') { const r = uvRead(Math.round(x)); el.textContent = Math.round(x) + ' nm   A = ' + fmt(r.A, 3) + '   %T = ' + fmt(100 * Math.min(1, r.T), 1); }
-    else if (st.tech === 'ir' && !st.ir.gas) { const b = R.ir.bands.reduce((b0, b1) => Math.abs(b1.nu - x) < Math.abs(b0.nu - x) ? b1 : b0, R.ir.bands[0]); el.textContent = Math.round(x) + ' cm⁻¹' + (b && Math.abs(b.nu - x) < 40 ? '   nearest band: ' + Math.round(b.nu) + ' cm⁻¹, ' + b.label : ''); }
+    else if (st.tech === 'ir' && !st.ir.gas) { const b = R.ir.bands.reduce((b0, b1) => Math.abs(b1.nu - x) < Math.abs(b0.nu - x) ? b1 : b0, R.ir.bands[0]); el.textContent = Math.round(x) + ' cm⁻¹' + (b && Math.abs(b.nu - x) < 40 ? '   nearest band: ' + Math.round(b.nu) + ' cm⁻¹' + (cmpSecret() ? '' : ', ' + b.label) : ''); }
     else if (st.tech === 'ir') el.textContent = fmt(x, 1) + ' cm⁻¹';
     else if (st.tech === 'nmr') el.textContent = 'δ ' + fmt(x, 3) + ' ppm' + (st.nmr.nucleus === 'h1' ? ' = ' + fmt(x * st.nmr.field, 1) + ' Hz from TMS' : '');
     else if (st.tech === 'ms') el.textContent = 'm/z ' + fmt(x, st.ms.resolution === 'high' ? 3 : 0);
@@ -2734,10 +3228,12 @@ window.SP_EXPERIMENTS = [
     if (u.analysis === 'pka' && u.ind) { x = u.ind.pH; xl = 'pH'; }
     else if (u.analysis === 'job') { x = u.job.x; xl = 'X(Fe³⁺)'; }
     else { const cs = calSpecies(); if (!cs) return; x = cs.c; xl = cs.name + ' (' + cs.unit + ')'; }
+    clsRecordSlips(r, u);
     u.points.push({ x, A: r.A, lam: u.lam, xl, analysis: u.analysis, path: u.path }); renderSide();
   };
+  const recordClick = $('record').onclick; $('record').onclick = () => { if (inClass() && st.tech === 'uv' && !st.uv.points.some(q => q.analysis === st.uv.analysis)) CLX().gate({ key: st.exp }, recordClick); else recordClick(); };
   $('clearPts').onclick = () => { st.uv.points = []; st.uv.unkA = null; renderSide(); };
-  $('measureUnk').onclick = () => { const u = st.uv; if (!u.unknown) return; const sp = S.SPECIES[u.unknown.id]; const r = uvRead(u.lam, { [u.unknown.id]: u.unknown.c * sp.scale }); u.unkA = { A: r.A, lam: u.lam, path: u.path }; renderSide(); };
+  $('measureUnk').onclick = () => { const u = st.uv; if (!u.unknown) return; const sp = S.SPECIES[u.unknown.id]; const r = clsUnkCuvette(uvRead(u.lam, { [u.unknown.id]: u.unknown.c * sp.scale })); u.unkA = { A: r.A, lam: u.lam, path: u.path }; if (inClass()) clsMeasureUnk(); renderSide(); };
 
   // ---------------- right panel ----------------
   function renderSide() {
@@ -2749,6 +3245,8 @@ window.SP_EXPERIMENTS = [
   function terms(list) { return UI.whyBars(list.map(([l, v]) => ({ label: l, v })), { d: 2 }); }
   function termTable(list, unit, total, totLabel) { return `<table class="terms">${list.map(([l, v]) => `<tr><td>${esc(l)}</td><td class="num">${v > 0 && list[0][0] !== l ? '+' : ''}${fmt(v, 2)}</td></tr>`).join('')}<tr class="tot"><td>${esc(totLabel || 'Predicted')}</td><td class="num">${fmt(total, 2)} ${unit}</td></tr></table>`; }
   function whyHTML() {
+    if (cmpSecret() && ['ir', 'nmr', 'ms'].includes(st.tech)) return clsWhyHTML();
+    if (st.tech === 'uv' && (sabMode() || indSecret())) return `<h3>Beer–Lambert at ${st.uv.lam} nm</h3><p class="hint">A = Σ ε·b·c over every absorbing species, then the instrument effects (stray light, slit, cut-off).</p><div class="note">In class mode this tab does not show the model's own numbers: work from your readings, as in a real lab.</div><div class="kv"><span>Photon energy</span><b>${fmt(1239.84 / st.uv.lam, 2)} eV = ${fmt(119627 / st.uv.lam, 0)} kJ/mol</b><span>Predicted color</span><b><i class="sw" style="background:${R.color.css}"></i> ${S.colorName(R.color.hue, R.color.sat)}</b></div><canvas id="wheel" width="320" height="200"></canvas>`;
     if (st.tech === 'uv') {
       const u = st.uv; const lam = u.lam; let h = `<h3>Beer–Lambert at ${lam} nm</h3><p class="hint">A = Σ ε·b·c over every absorbing species, then the instrument effects.</p><table class="terms"><tr><th>Species</th><th class="num">ε (M⁻¹cm⁻¹)</th><th class="num">c</th><th class="num">A</th></tr>`;
       let tot = 0; for (const id in R.mix) { const sp = S.lookup(id); const e = S.epsAt(sp, lam, u.slit); const a = e * u.path * R.mix[id]; tot += a; h += `<tr><td>${esc(sp.name)}</td><td class="num">${sig(e, 3)}</td><td class="num">${sig(R.mix[id], 3)} M</td><td class="num">${fmt(a, 3)}</td></tr>`; }
@@ -2827,11 +3325,12 @@ window.SP_EXPERIMENTS = [
         h += `<p class="hint">Set the wavelength, change the concentration, and press <b>Record point</b> for each standard.${u.unknown ? ' Then press <b>Measure unknown</b>.' : ''}</p><canvas id="calChart"></canvas>`;
         if (fit) { h += `<div class="kv"><span>Slope (εb)</span><b>${sig(fit.m, 4)} ± ${sig(fit.sm, 2)} per ${cs ? cs.unit : 'unit'}</b><span>Intercept</span><b>${fmt(fit.b, 4)} ± ${fmt(fit.sb, 4)}</b><span>R²</span><b>${fmt(fit.r2, 5)}</b><span>LOD (3.3 s/m)</span><b>${fit.n > 2 ? sig(3.3 * fit.sy / fit.m, 2) + ' ' + (cs ? cs.unit : '') : 'need 3+ points'}</b></div>`;
           if (cs && cs.id !== 'mb') { const sp = S.SPECIES[cs.id]; h += `<p class="hint">ε from the slope: ${sig(fit.m / (u.path * sp.scale), 4)} M⁻¹cm⁻¹ (model ε at ${u.lam} nm: ${sig(S.epsAt(sp, u.lam, u.slit), 4)}).</p>`; }
-          if (u.unkA) { const x0 = (u.unkA.A - fit.b) / fit.m; const sx = fit.n > 2 ? fit.sy / Math.abs(fit.m) * Math.sqrt(1 + 1 / fit.n + Math.pow(u.unkA.A - fit.ybar, 2) / (fit.m * fit.m * fit.sxx)) : NaN; h += `<div class="result">Unknown: A = ${fmt(u.unkA.A, 3)} → c = <b>${sig(x0, 4)}${isFinite(sx) ? ' ± ' + sig(sx, 2) : ''} ${cs ? cs.unit : ''}</b>${ctx.teacher.hideNames ? '' : ` <span class="hint">(true value ${u.unknown.c} ${cs ? cs.unit : ''})</span>`}</div>`; }
+          if (u.unkA && dyeSecret()) h += `<div class="result">Your unknown: A = <b>${fmt(u.unkA.A, 3)}</b> at ${u.unkA.lam} nm (${fmt(u.unkA.path, 1)} cm). Use your line to work out its concentration.</div>`;
+          else if (u.unkA) { const x0 = (u.unkA.A - fit.b) / fit.m; const sx = fit.n > 2 ? fit.sy / Math.abs(fit.m) * Math.sqrt(1 + 1 / fit.n + Math.pow(u.unkA.A - fit.ybar, 2) / (fit.m * fit.m * fit.sxx)) : NaN; h += `<div class="result">Unknown: A = ${fmt(u.unkA.A, 3)} → c = <b>${sig(x0, 4)}${isFinite(sx) ? ' ± ' + sig(sx, 2) : ''} ${cs ? cs.unit : ''}</b>${ctx.teacher.hideNames || inClass() ? '' : ` <span class="hint">(true value ${u.unknown.c} ${cs ? cs.unit : ''})</span>`}</div>`; }
           if (fit.n >= 4) { const res = pts.map(p => p.A - (fit.m * p.x + fit.b)); const curved = res[0] < 0 && res[res.length - 1] < 0 && Math.max(...res) > 0; if (curved || fit.r2 < 0.995) h += `<div class="note">The points curve away from the line. Look for stray light, a wide slit, or a chemical change (like dimers) at high concentration.</div>`; }
         }
         if (u.unknown) h += `<p class="hint">Unknown sample: ${esc(S.SPECIES[u.unknown.id].name)} at an unknown concentration.</p>`;
-        return h;
+        return h + clsFinishBtn(pts);
       }
       if (u.analysis === 'mixture') {
         const ids = Object.keys(u.mix).slice(0, 2); if (ids.length < 2) return h + '<p class="hint">Add two dyes to the cuvette.</p>';
@@ -2840,19 +3339,19 @@ window.SP_EXPERIMENTS = [
         const s0 = S.SPECIES[ids[0]], s1 = S.SPECIES[ids[1]];
         h += `<p class="hint">Measure A at two wavelengths. ε values come from standards of each pure dye.</p>${row('λ₁', `<input type="range" id="ml1" min="350" max="800" value="${l1}">`, l1 + ' nm')}${row('λ₂', `<input type="range" id="ml2" min="350" max="800" value="${l2}">`, l2 + ' nm')}`;
         h += `<table class="terms"><tr><th></th><th class="num">ε·b at λ₁</th><th class="num">ε·b at λ₂</th></tr><tr><td>${esc(s0.name)}</td><td class="num">${sig(a, 4)}</td><td class="num">${sig(c, 4)}</td></tr><tr><td>${esc(s1.name)}</td><td class="num">${sig(b, 4)}</td><td class="num">${sig(d, 4)}</td></tr><tr class="tot"><td>Mixture A</td><td class="num">${fmt(A1, 3)}</td><td class="num">${fmt(A2, 3)}</td></tr></table>`;
-        h += `<div class="result">${esc(s0.name)}: <b>${sig(x / s0.scale, 3)} ${s0.unit}</b> (true ${u.mix[ids[0]]})<br>${esc(s1.name)}: <b>${sig(y / s1.scale, 3)} ${s1.unit}</b> (true ${u.mix[ids[1]]})</div><p class="hint">Pick wavelengths where the dyes differ most; if both absorb alike at λ₁ and λ₂ the equations become ill-conditioned (determinant ${sig(det, 3)}).</p>`;
+        h += `<div class="result">${esc(s0.name)}: <b>${sig(x / s0.scale, 3)} ${s0.unit}</b> ${inClass() ? '' : `(true ${u.mix[ids[0]]})`}<br>${esc(s1.name)}: <b>${sig(y / s1.scale, 3)} ${s1.unit}</b> ${inClass() ? '' : `(true ${u.mix[ids[1]]})`}</div><p class="hint">Pick wavelengths where the dyes differ most; if both absorb alike at λ₁ and λ₂ the equations become ill-conditioned (determinant ${sig(det, 3)}).</p>`;
         return h;
       }
       if (u.analysis === 'pka') {
         h += `<p class="hint">Change pH, press <b>Record point</b>. The fit is A = (A<sub>acid</sub> + A<sub>base</sub>·10<sup>pH−pKa</sup>)/(1 + 10<sup>pH−pKa</sup>).</p><canvas id="calChart"></canvas>`;
-        const f = fitPka(pts); if (f) h += `<div class="result">Fitted pKa = <b>${fmt(f.pKa, 2)}</b> (literature ${S.INDICATORS[u.ind.key].pKa})</div>`;
+        const f = fitPka(pts); if (f && indSecret()) h += `<div class="result">Your unknown indicator: read the pH where A is halfway between its acid and base values. That pH is the pKa.</div>`; else if (f) h += `<div class="result">Fitted pKa = <b>${fmt(f.pKa, 2)}</b> (literature ${S.INDICATORS[u.ind.key].pKa})</div>`;
         const iso = isosbestic(); if (iso) h += `<p class="hint">Isosbestic point near ${iso} nm: there both forms absorb equally, so A there does not change with pH.</p>`;
-        return h;
+        return h + clsFinishBtn(pts);
       }
       if (u.analysis === 'job') {
         h += `<p class="hint">Vary the mole fraction of Fe³⁺ at constant total and record A at 447 nm.</p><canvas id="calChart"></canvas>`;
         if (pts.length >= 3) { const mx = pts.reduce((b, p) => p.A > b.A ? p : b, pts[0]); h += `<div class="result">Maximum at X(Fe³⁺) ≈ <b>${fmt(mx.x, 2)}</b> → Fe : SCN = ${fmt(mx.x / (1 - mx.x), 2)} : 1, so FeSCN²⁺ is 1 : 1.</div><p class="hint">The rounded peak (not a sharp V) shows the complex is only partly formed (K<sub>f</sub> = ${S.FESCN_KF} M⁻¹).</p>`; }
-        return h;
+        return h + clsFinishBtn(pts);
       }
       if (u.analysis === 'ringbom') {
         h += `${row('Shot noise k₁', `<input type="range" id="rk1" min="0" max="0.01" step="0.0005" value="${u.ring.k1}">`, fmt(u.ring.k1, 4))}${row('Dark noise k₀', `<input type="range" id="rk0" min="0" max="0.005" step="0.0001" value="${u.ring.k0}">`, fmt(u.ring.k0, 4))}<canvas id="calChart"></canvas>`;
@@ -2916,6 +3415,7 @@ window.SP_EXPERIMENTS = [
     return `<h3>Formula finder (±5 ppm)</h3><p class="hint">Measured M⁺• ${meas.toFixed(5)} u. Candidates with whole-number rings + double bonds:</p><table class="terms"><tr><th>Formula</th><th class="num">ppm</th><th class="num">DBE</th></tr>${cands.slice(0, 8).map(cd => `<tr><td>${S.formulaString(cd.f)}</td><td class="num">${fmt(cd.ppm, 2)}</td><td class="num">${cd.dbe}</td></tr>`).join('')}</table><p class="hint">Use the M+1 and M+2 heights to rule candidates in or out.</p>`;
   }
   function unknownHTML() {
+    if (cmpSecret()) return clsUnknownHTML();
     const u = st.unknown; let h = `<h3>Unknown compound</h3><p class="hint">Data set ${ctx.dataSet}. Look at the IR, ¹H NMR and MS (buttons on the left), then choose.</p>`;
     if (LEVEL[ctx.mode] >= 2) { const f = S.formula(getMol(u.key)); h += `<div class="kv"><span>Formula (from HRMS)</span><b>${S.formulaString(f)}</b><span>Rings + π bonds</span><b>${S.dbe(f)}</b></div>`; }
     else { const M = S.MS.nominal(S.formula(getMol(u.key))); h += `<div class="kv"><span>Molecular ion</span><b>m/z ${M}</b></div>`; }
@@ -2933,6 +3433,7 @@ window.SP_EXPERIMENTS = [
     const wk = $('wfKind'); if (wk) wk.querySelectorAll('button').forEach(b => b.onclick = () => { u.wf = { kind: b.dataset.k, base: b.dataset.k === 'diene' ? 'hetero' : 'acyclic' }; renderSide(); });
     on('wfBase', 'change', (e) => { u.wf.base = e.target.value; renderSide(); });
     document.querySelectorAll('[data-wf]').forEach(el => el.onchange = () => { u.wf[el.dataset.wf] = +el.value; renderSide(); });
+    on('clsLock', 'click', clsLockAnswer); on('clsFinish', 'click', clsFinish);
     on('checkGuess', 'click', () => { const g = $('guess').value; if (!g) return; const ok = g === st.unknown.key || S.formulaString(S.formula(getMol(g))) === S.formulaString(S.formula(getMol(st.unknown.key))) && g === st.unknown.key; st.unknown.msg = ok ? '<div class="result pass">Correct! ' + esc(S.LIBRARY[g].name) + '.</div>' : `<div class="result fail">Not quite. ${esc(S.LIBRARY[g].name)} would show ${S.MS.nominal(S.formula(getMol(g))) !== S.MS.nominal(S.formula(getMol(st.unknown.key))) ? 'a different molecular ion' : 'a different NMR pattern'}.</div>`; if (ok) st.unknown.revealed = true; renderControls(); update(); });
     on('newUnk', 'click', () => { newUnknown(Math.floor(Math.random() * 1e6)); renderControls(); update(); });
     on('reveal', 'click', () => { st.unknown.revealed = true; st.unknown.msg = '<div class="result">It was ' + esc(S.LIBRARY[st.unknown.key].name) + '.</div>'; renderControls(); update(); });
@@ -2957,9 +3458,9 @@ window.SP_EXPERIMENTS = [
     const cv = $('calChart'); if (!cv) return; const W = cv.parentElement.clientWidth - 4; const u = st.uv;
     if (st.tech === 'uv') {
       const pts = u.points.filter(p => p.analysis === u.analysis);
-      if (u.analysis === 'cal') { const fit = linfitStats(pts.map(p => [p.x, p.A])); const xm = pts.length ? Math.max(1e-9, ...pts.map(p => p.x), u.unkA && fit ? (u.unkA.A - fit.b) / fit.m : 0) * 1.1 : ((calSpecies() || {}).max || 10); const curves = [{ pts: pts.map(p => [p.x, p.A]), color: '#0f6e6e', dots: true, width: 0, name: 'standards' }]; if (fit) curves.push({ pts: [[0, fit.b], [xm, fit.m * xm + fit.b]], color: '#c2571a', width: 1.4, dash: [5, 4], name: 'least-squares line' }); const markers = u.unkA && fit ? [{ x: (u.unkA.A - fit.b) / fit.m, y: u.unkA.A, color: '#7a2f86', shape: 'sq' }] : []; D.plot(cv, { W, H: 230, x0: 0, x1: xm || 1, y0: 0, y1: Math.max(0.2, ...pts.map(p => p.A), u.unkA ? u.unkA.A : 0) * 1.12, xlabel: (calSpecies() || { name: 'concentration' }).name.split('(')[0] + ' (' + ((calSpecies() || {}).unit || '') + ')', ylabel: 'A at ' + u.lam + ' nm', curves, markers, padL: 48 }); }
-      if (u.analysis === 'pka') { const f = fitPka(pts); const curves = [{ pts: pts.map(p => [p.x, p.A]), color: '#0f6e6e', dots: true, width: 0, name: 'measured' }]; if (f) { const fp = []; for (let x = 1; x <= 13; x += 0.1) { const fb = 1 / (1 + Math.pow(10, f.pKa - x)); fp.push([x, f.Aa * (1 - fb) + f.Ab * fb]); } curves.push({ pts: fp, color: '#c2571a', width: 1.4, name: 'fit' }); } D.plot(cv, { W, H: 230, x0: 1, x1: 13, y0: 0, y1: Math.max(0.2, ...pts.map(p => p.A)) * 1.15, xlabel: 'pH', ylabel: 'A at ' + u.lam + ' nm', curves, vlines: f ? [{ x: f.pKa, label: 'pKa ' + fmt(f.pKa, 2) }] : [], padL: 48 }); }
-      if (u.analysis === 'job') D.plot(cv, { W, H: 230, x0: 0, x1: 1, y0: 0, y1: Math.max(0.1, ...pts.map(p => p.A)) * 1.15, xlabel: 'Mole fraction Fe³⁺', ylabel: 'A at ' + u.lam + ' nm', curves: [{ pts: pts.slice().sort((a, b) => a.x - b.x).map(p => [p.x, p.A]), color: '#0f6e6e', dots: true, width: 1.2 }], padL: 48 });
+      if (u.analysis === 'cal') { const fit = linfitStats(pts.map(p => [p.x, p.A])); const xm = clsXmax(pts.length ? Math.max(1e-9, ...pts.map(p => p.x), u.unkA && fit ? (u.unkA.A - fit.b) / fit.m : 0) * 1.1 : ((calSpecies() || {}).max || 10)); const curves = [{ pts: pts.map(p => [p.x, p.A]), color: '#0f6e6e', dots: true, width: 0, name: 'standards' }]; if (fit) curves.push({ pts: [[0, fit.b], [xm, fit.m * xm + fit.b]], color: '#c2571a', width: 1.4, dash: [5, 4], name: 'least-squares line' }); clsSketch(curves); const markers = u.unkA && fit && !dyeSecret() ? [{ x: (u.unkA.A - fit.b) / fit.m, y: u.unkA.A, color: '#7a2f86', shape: 'sq' }] : []; D.plot(cv, { W, H: 230, x0: 0, x1: xm || 1, y0: 0, y1: clsYmax(Math.max(0.2, ...pts.map(p => p.A), u.unkA ? u.unkA.A : 0) * 1.12), xlabel: (calSpecies() || { name: 'concentration' }).name.split('(')[0] + ' (' + ((calSpecies() || {}).unit || '') + ')', ylabel: 'A at ' + u.lam + ' nm', curves, markers, padL: 48 }); }
+      if (u.analysis === 'pka') { const f = indSecret() ? null : fitPka(pts); const curves = [{ pts: pts.map(p => [p.x, p.A]), color: '#0f6e6e', dots: true, width: 0, name: 'measured' }]; if (f) { const fp = []; for (let x = 1; x <= 13; x += 0.1) { const fb = 1 / (1 + Math.pow(10, f.pKa - x)); fp.push([x, f.Aa * (1 - fb) + f.Ab * fb]); } curves.push({ pts: fp, color: '#c2571a', width: 1.4, name: 'fit' }); } clsSketch(curves); D.plot(cv, { W, H: 230, x0: 1, x1: 13, y0: 0, y1: clsYmax(Math.max(0.2, ...pts.map(p => p.A)) * 1.15), xlabel: 'pH', ylabel: 'A at ' + u.lam + ' nm', curves, vlines: f ? [{ x: f.pKa, label: 'pKa ' + fmt(f.pKa, 2) }] : [], padL: 48 }); }
+      if (u.analysis === 'job') { const curves = [{ pts: pts.slice().sort((a, b) => a.x - b.x).map(p => [p.x, p.A]), color: '#0f6e6e', dots: true, width: 1.2 }]; clsSketch(curves); D.plot(cv, { W, H: 230, x0: 0, x1: 1, y0: 0, y1: clsYmax(Math.max(0.1, ...pts.map(p => p.A)) * 1.15), xlabel: 'Mole fraction Fe³⁺', ylabel: 'A at ' + u.lam + ' nm', curves, padL: 48 }); }
       if (u.analysis === 'ringbom') { const c1 = [], c0 = [], ct = []; for (let A = 0.02; A <= 2.5; A += 0.01) { const T = Math.pow(10, -A); ct.push([A, 100 * S.relError(T, u.ring.k1, u.ring.k0)]); c1.push([A, 100 * S.relError(T, u.ring.k1, 0)]); c0.push([A, 100 * S.relError(T, 0, u.ring.k0)]); } const ym = Math.min(10, Math.max(...ct.map(p => p[1]).filter(isFinite)) ); D.plot(cv, { W, H: 230, x0: 0, x1: 2.5, y0: 0, y1: Math.min(8, Math.max(1, ...ct.slice(20, 200).map(p => p[1])) * 1.5), xlabel: 'Absorbance', ylabel: 'Relative error in c (%)', curves: [{ pts: ct, color: '#0f6e6e', width: 2, name: 'total' }, { pts: c1, color: '#c2571a', dash: [4, 3], width: 1.2, name: 'shot' }, { pts: c0, color: '#7a2f86', dash: [2, 3], width: 1.2, name: 'dark' }], vlines: [{ x: Math.min(2.5, R.read.A), label: 'sample' }], padL: 48 }); }
       if (u.analysis === 'pib') { const pts2 = S.CYANINES.map(cy => [cy.exp, S.cyanine(cy.p, u.pibAlpha).lam]); D.plot(cv, { W, H: 220, x0: 400, x1: 800, y0: 400, y1: 800, xlabel: 'Measured λmax (nm)', ylabel: 'Model λmax (nm)', curves: [{ pts: [[400, 400], [800, 800]], color: '#9aa1ab', dash: [4, 3], width: 1 }, { pts: pts2, color: '#0f6e6e', dots: true, width: 0 }], padL: 48 }); }
     }
@@ -2976,9 +3477,11 @@ window.SP_EXPERIMENTS = [
     if (st.tech === 'uv') { const pts = st.uv.points; return pts.length ? UI.table(['#', 'x', 'λ (nm)', 'b (cm)', 'A'], pts.map((p, i) => [i + 1, sig(p.x, 4) + ' <small>' + esc(p.xl) + '</small>', p.lam, p.path, fmt(p.A, 4)])) : '<p class="hint">No points yet. Use Record point.</p>'; }
     if (st.tech === 'atomic') return UI.table(['λ (nm)', 'Rel. intensity', 'Assignment'], R.lines.slice().sort((a, b) => a.nm - b.nm).map(l => [fmt(l.nm, 3), fmt(100 * l.rel, 1), l.n1 ? `${l.n2}→${l.n1} ${esc(l.series)}` : esc(l.kind || '')]));
     if (st.tech === 'ir' && st.ir.gas) return UI.table(['Line', 'Isotopologue', 'ν (cm⁻¹)', 'Rel. I'], R.gas.slice().sort((a, b) => a.nu - b.nu).map(l => [l.branch + '(' + l.J + ')', l.iso, fmt(l.nu, 3), fmt(l.I, 3)]));
+    if (st.tech === 'ir' && cmpSecret()) return UI.table(['ν (cm⁻¹)', 'Strength', 'Width'], R.ir.bands.slice().sort((a, b) => b.nu - a.nu).map(b => [Math.round(b.nu), b.I > 0.6 ? 'strong' : b.I > 0.3 ? 'medium' : 'weak', Math.round(b.w)]));
     if (st.tech === 'ir') return UI.table(['ν (cm⁻¹)', 'Assignment', 'Width'], R.ir.bands.slice().sort((a, b) => b.nu - a.nu).map(b => [Math.round(b.nu), esc(b.label), Math.round(b.w)]));
     if (st.tech === 'nmr' && R.c13) return UI.table(['δ (ppm)', 'Carbons', 'Type'], R.c13.map(cg => [fmt(cg.d, 1), cg.n, ['C', 'CH', 'CH₂', 'CH₃'][cg.h]]));
     if (st.tech === 'nmr') return UI.table(['δ (ppm)', 'H', 'Multiplicity', 'J (Hz)'], R.nmr.pr.groups.slice().sort((a, b) => b.d - a.d).map(g => [fmt(g.d, 2), g.n, esc(g.mult.name), g.mult.sets.map(s => fmt(s.J, 1)).join(', ')]));
+    if (st.tech === 'ms' && cmpSecret()) return UI.table(['m/z', 'Rel. abundance (%)'], R.ms.peaks.filter(p => p.I >= 1).map(p => [st.ms.resolution === 'high' ? p.mz.toFixed(4) : p.mz, fmt(p.I, 1)]));
     if (st.tech === 'ms') return UI.table(['m/z', 'Rel. abundance (%)', 'Ion'], R.ms.peaks.filter(p => p.I >= 1).map(p => [st.ms.resolution === 'high' ? p.mz.toFixed(4) : p.mz, fmt(p.I, 1), esc(p.ion.label)]));
     return '';
   }
@@ -2989,6 +3492,7 @@ window.SP_EXPERIMENTS = [
     else if (st.tech === 'ir') rows = [['branch', 'J', 'isotopologue', 'nu_cm-1', 'rel_I']].concat(R.gas.map(l => [l.branch, l.J, l.iso, l.nu.toFixed(4), l.I.toFixed(4)]));
     else if (st.tech === 'nmr' && R.nmr) rows = [['freq_Hz', 'ppm', 'intensity']].concat(R.nmr.lines.map(l => [l.f.toFixed(3), l.ppm.toFixed(5), l.I.toFixed(5)]));
     else if (st.tech === 'nmr') rows = [['ppm', 'carbons']].concat(R.c13.map(c => [c.d.toFixed(2), c.n]));
+    else if (st.tech === 'ms' && cmpSecret()) rows = [['mz', 'rel_abundance']].concat(R.ms.peaks.map(p => [p.mz, p.I.toFixed(2)]));
     else if (st.tech === 'ms') rows = [['mz', 'rel_abundance', 'ion']].concat(R.ms.peaks.map(p => [p.mz, p.I.toFixed(2), p.ion.label]));
     else rows = [['nm', 'rel_I']].concat(R.lines.map(l => [l.nm.toFixed(4), l.rel.toFixed(4)]));
     UI.csv('spectroscopy-' + st.tech + '.csv', rows);
@@ -3013,11 +3517,12 @@ window.SP_EXPERIMENTS = [
     if (e.unknown) newUnknown(ctx.dataSet);
     if (u.analysis === 'job') u.view = 'single';
     $('intro').textContent = e.intro;
+    if (inClass()) clsOnLoad(e);
     const tab = e.tab || 'zoom'; st.tab = tab; UI.showTab(document.querySelector('.panel.right .tabs'), tab);
     renderControls(); update();
   }
   $('experiment').onchange = (e) => loadExperiment(e.target.value);
-  document.querySelectorAll('#technique button').forEach(b => b.onclick = () => { st.tech = b.dataset.tech; st.sel = null; if (st.tech === 'uv' && st.unknown) { /* keep unknown for others */ } renderControls(); update(); });
+  document.querySelectorAll('#technique button').forEach(b => b.onclick = () => { if (cmpSecret() && b.dataset.tech === 'nmr' && st.tech !== 'nmr') { CLX().gate({ key: 'unknown' }, () => { clsSeen.nmr = 1; st.tech = 'nmr'; st.sel = null; renderControls(); update(); }); return; } if (cmpSecret()) clsSeen[b.dataset.tech] = 1; st.tech = b.dataset.tech; st.sel = null; if (st.tech === 'uv' && st.unknown) { /* keep unknown for others */ } renderControls(); update(); });
 
   // ---------------- update loop ----------------
   let pending = false;
@@ -3027,6 +3532,215 @@ window.SP_EXPERIMENTS = [
       document.querySelector('.uvonly').classList.toggle('hidden', st.tech !== 'uv'); $('measureUnk').classList.toggle('hidden', !(st.tech === 'uv' && st.uv.unknown)); });
   }
   window.addEventListener('resize', () => update());
+
+  // ---------------- class mode (core/classroom.js): per-student unknowns, predict first, check cards, sabotage, lab log ----------------
+  // A planted fault changes only what is in the cuvette (stdFactor) or what the spectrophotometer reports (clsLam, clsStray,
+  // clsNoise, clsMeter, clsUnkCuvette). Labels, sliders and drawings stay at the values the student set, as in a real lab.
+  function CLX() { return C.CLASS; }
+  function inClass() { return !!(CLX() && CLX().active && CLX().active()); }
+  function sabMode() { return inClass() && !!CLX().state().set.sabMode; }
+  function clsUnk(id) { const u = inClass() && CLX().unknown(); return u && u.def.id === id && st.exp === u.def.exp ? u : null; }
+  function dyeSecret() { return !!clsUnk('dye'); }
+  function indSecret() { return !!clsUnk('ind') && !!st.uv.ind; }
+  function cmpSecret() { return !!clsUnk('compound') && !!st.unknown && !st.unknown.revealed; }
+  st.clsHide = cmpSecret; // read by closeup.js: no bond or ion labels while the compound is a class unknown
+  function fault(id) { const f = inClass() ? CLX().sab(id) : null; return f && f.def.fits(st.exp) ? f : null; }
+  function slip(t, k) { if (inClass()) CLX().log(t, k || 'warn'); }
+  let clsN = 0, clsAnswer = null; const clsSeen = {};
+  function stdFactor() { const f = fault('standards'); return f ? f.p.f / 100 : 1; }
+  function clsLam(l) { const f = fault('wavelength'); return f ? l + f.p.d : l; }
+  function clsStray() { const f = fault('stray'); return st.uv.stray / 100 + (f ? f.p.s / 100 : 0); }
+  function clsNoise() { const f = fault('lamp'); return f ? C.gauss(UI.noiseRng(ctx, 7000 + (++clsN))) * f.p.n : 0; }
+  function clsMeter(m) { if (!inClass()) return m; let A = m.A, f; if ((f = fault('blank'))) A -= f.p.d; if ((f = fault('rinse'))) A *= f.p.f; return A === m.A ? m : { A, T: Math.pow(10, -A) }; }
+  function clsUnkCuvette(m) { const f = fault('finger'); if (!f) return m; const A = m.A + f.p.d; return Object.assign({}, m, { A, T: Math.pow(10, -A) }); }
+  const isUV = id => { const e = EXP.find(x => x.id === id); return !!e && e.tech === 'uv'; };
+  const UNK_DYES = ['blue1', 'red40', 'yellow5', 'yellow6', 'red3'];
+  const UNK_IND = ['mo', 'bcg', 'btb', 'phenolred', 'php'];
+  const UNK_CMP = ['ethylacetate', 'butanone', 'propan1ol', 'toluene', 'acetophenone', 'benzaldehyde', 'diethylether', 'propanoicacid', 'bromo1butane', 'propylamine', 'methylbenzoate', 'pentan3one', 'propan2ol', 'chloro1propane', 'anisole', 'butanal', 'cumene', 'aceticacid', 'ethylbenzene', 'nitromethane'];
+  const GROUPS = ['alcohol (O–H)', 'carboxylic acid', 'aldehyde or ketone (C=O)', 'ester', 'ether', 'amine (N–H)', 'benzene ring, no other group', 'alkyl halide (C–Cl, C–Br)', 'nitro (NO₂)'];
+  const CMP_GROUP = { ethylacetate: 3, butanone: 2, propan1ol: 0, toluene: 6, acetophenone: 2, benzaldehyde: 2, diethylether: 4, propanoicacid: 1, bromo1butane: 7, propylamine: 5, methylbenzoate: 3, pentan3one: 2, propan2ol: 0, chloro1propane: 7, anisole: 4, butanal: 2, cumene: 6, aceticacid: 1, ethylbenzene: 6, nitromethane: 8 };
+  const SHAPES = ['a straight line through zero', 'a straight line that misses zero', 'a curve that levels off'];
+  const dyeRange = id => { const sp = S.SPECIES[id]; return [Math.round(sp.max * 1.5) / 10, Math.round(sp.max * 6) / 10]; };
+  const CLASS_UNKNOWNS = [ // ORDER IS PART OF THE CLASS CODE: only add to the end
+    { id: 'dye', n: 'Dye concentration in a drink (Beer’s law)', exp: 'sports', level: 'investigate',
+      intro: 'Your drink is colored with one food dye. Find its λmax, make standards of the same dye, record a calibration curve, then measure the drink.',
+      gen: r => { const id = UNK_DYES[Math.floor(r() * UNK_DYES.length)]; const [lo, hi] = dyeRange(id); return { id, c: Math.round((lo + (hi - lo) * r()) * 10) / 10 }; },
+      brief: u => { const sp = S.SPECIES[u.id], [lo, hi] = dyeRange(u.id); return `Your drink is colored with <b>${esc(sp.name)}</b> at an unknown concentration between ${lo} and ${hi} ${sp.unit}. The same dye is in the cuvette for your standards. Find λmax from a scan, record at least four standards at one wavelength, press <b>Measure unknown</b>, and report the concentration of the drink in ${sp.unit}.`; },
+      key: u => `${u.c} ${S.SPECIES[u.id].unit} ${S.SPECIES[u.id].name}` },
+    { id: 'ind', n: 'Identify an indicator from its pKa', exp: 'pka', level: 'investigate',
+      intro: 'Your flask holds an unknown acid–base indicator. Record its absorbance across a range of pH, find the pKa from the middle of the curve, and identify it.',
+      gen: r => ({ key: UNK_IND[Math.floor(r() * UNK_IND.length)] }),
+      brief: () => `Your flask holds an <b>unknown acid–base indicator</b>, ${20} µM. It is one of these (25 °C):<table>${UNK_IND.slice().sort((a, b) => S.INDICATORS[a].pKa - S.INDICATORS[b].pKa).map(k => `<tr><td>${esc(S.INDICATORS[k].name)}</td><td>pKa ${S.INDICATORS[k].pKa}</td></tr>`).join('')}</table>Scan it at low and high pH and pick a wavelength where the two forms differ. Record A at that wavelength at several pH values, find the pH where A is halfway between its low-pH and high-pH values (that pH is the pKa), and say which indicator it is.`,
+      key: u => `${S.INDICATORS[u.key].name} (pKa ${S.INDICATORS[u.key].pKa})` },
+    { id: 'compound', n: 'Identify a compound from IR, NMR and mass spectra', exp: 'unknown', level: 'investigate',
+      intro: 'Use the IR, ¹H NMR and mass spectrum of your compound together to decide which compound it is.',
+      gen: r => ({ key: UNK_CMP[Math.floor(r() * UNK_CMP.length)] }),
+      brief: () => `Your compound is one of these:<table>${UNK_CMP.slice().sort((a, b) => S.LIBRARY[a].name.localeCompare(S.LIBRARY[b].name)).map(k => `<tr><td>${esc(S.LIBRARY[k].name)}</td><td>${S.formulaString(S.formula(getMol(k)))}</td></tr>`).join('')}</table>Look at all three spectra (IR, NMR and Mass spec buttons on the left). Choose your answer in the Analysis tab and lock it in, with one piece of evidence from each spectrum.`,
+      key: u => `${S.LIBRARY[u.key].name} (${S.formulaString(S.formula(getMol(u.key)))})` }
+  ];
+  const STD_EXPS = ['beer', 'sports', 'mixture', 'protein', 'deviations', 'color', 'ringbom'];
+  const FAULTS = [ // ORDER IS PART OF THE CLASS CODE: only add to the end
+    { id: 'stray', n: 'Stray light in the spectrophotometer', student: 'The spectrophotometer reads high absorbances too low', fits: isUV,
+      gen: r => ({ s: Math.round((1.5 + r() * 2) * 10) / 10 }), what: p => `${p.s.toFixed(1)}% stray light reaches the detector`,
+      clue: 'High absorbances read too low and low ones are nearly right: the calibration curve bends over above about A = 0.8, the slope comes out low, R² drops, and a straight line through the bent points puts the unknown off by a few percent. Peaks look flattened. Using lower concentrations avoids it.' },
+    { id: 'wavelength', n: 'Wavelength scale off', student: 'The wavelength setting is wrong', fits: isUV,
+      gen: r => ({ d: (r() < 0.5 ? -1 : 1) * Math.round(4 + r() * 4) }), what: p => `the light really is ${Math.abs(p.d)} nm ${p.d > 0 ? 'longer' : 'shorter'} than the dial says`,
+      clue: 'Every peak shows up shifted by the same few nm from its published λmax, and absorbances set "at the peak" are a little low. A calibration made and used at one setting still gives the right concentration.' },
+    { id: 'blank', n: 'Zeroed on a dirty blank', student: 'The spectrophotometer was not zeroed properly', fits: isUV,
+      gen: r => ({ d: Math.round((0.02 + r() * 0.03) * 1000) / 1000 }), what: p => `every reading is ${p.d.toFixed(3)} too low (the blank cuvette was smudged when it was zeroed)`,
+      clue: 'Same shift on every reading: the calibration line has a negative intercept and a blank reads below zero, but the slope and an unknown read from the line are fine. ε from a single standard comes out low.' },
+    { id: 'standards', n: 'Stock for the standards made up wrong', student: 'My standards are not the concentrations I think', fits: id => STD_EXPS.includes(id),
+      gen: r => ({ f: Math.round(85 + r() * 8) }), what: p => `the stock used for the standards is only ${p.f}% of its label`,
+      clue: 'Every standard is weaker than its label, so the slope (and ε) comes out low by that percentage and an unknown read from the line comes out too HIGH. The line still goes through zero and looks perfect.' },
+    { id: 'finger', n: 'Fingerprints on the unknown’s cuvette', student: 'The cuvette for my unknown was dirty', fits: id => id === 'sports',
+      gen: r => ({ d: Math.round((0.03 + r() * 0.05) * 1000) / 1000 }), what: p => `the unknown's reading is ${p.d.toFixed(3)} too high`,
+      clue: 'Standards are fine, but the unknown reads high, so its concentration comes out too high. Measuring the unknown again in a clean cuvette, or a standard in that cuvette, shows it.' },
+    { id: 'lamp', n: 'Lamp near the end of its life', student: 'The readings are noisy', fits: isUV,
+      gen: r => ({ n: Math.round((0.005 + r() * 0.005) * 10000) / 10000 }), what: p => `readings jump around (noise of ${(100 * p.n).toFixed(1)}% in transmittance)`,
+      clue: 'No bias, just scatter: repeat readings of the same solution disagree, R² drops, and the uncertainty of the answer grows. Averaging repeats helps; very low and very high absorbances are worst.' },
+    { id: 'rinse', n: 'Cuvette rinsed with water, not sample (harmless)', student: 'Water left in the cuvette diluted my samples', fits: isUV,
+      gen: r => ({ f: Math.round((0.985 + r() * 0.01) * 1000) / 1000 }), what: p => `each reading is ${(100 * (1 - p.f)).toFixed(1)}% low from a drop of rinse water`,
+      clue: 'A trap: every reading, standards and unknown alike, is about 1% low. That is inside the normal scatter and cancels out of a calibration, so the answer is unchanged. A student who blames it has not checked.' }
+  ];
+  // ---- slips, logged the moment they happen
+  function clsRecordSlips(r, u) {
+    if (!inClass()) return; const prev = u.points.filter(p => p.analysis === u.analysis);
+    if (r.A > 1.5) slip(`Recorded A = ${fmt(r.A, 2)}: above about 1.5 almost no light reaches the detector, so the reading is unreliable. Dilute it.`);
+    if (prev.length && prev.some(p => p.lam !== u.lam)) slip(`This point is at ${u.lam} nm but earlier points were at ${prev[prev.length - 1].lam} nm. One calibration curve must use one wavelength.`);
+    if (prev.length && prev.some(p => p.path !== u.path)) slip(`This point uses a ${fmt(u.path, 1)} cm cuvette but earlier points used ${fmt(prev[prev.length - 1].path, 1)} cm.`);
+    if (u.lam < R.cut + 2) slip(`Recorded at ${u.lam} nm, below the ${R.cut} nm cut-off of the cuvette or solvent: the reading is the cuvette, not the sample.`);
+  }
+  function clsMeasureUnk() {
+    const u = st.uv, pts = u.points.filter(p => p.analysis === 'cal');
+    if (pts.length < 3) slip(`Measured the unknown with only ${pts.length} standard${pts.length === 1 ? '' : 's'}: a calibration line needs at least three, better four or five.`);
+    if (pts.length && pts.some(p => p.lam !== u.unkA.lam)) slip(`Measured the unknown at ${u.unkA.lam} nm, but the standards were at ${pts[0].lam} nm.`);
+    if (pts.length && pts.some(p => p.path !== u.unkA.path)) slip('Measured the unknown in a different path length from the standards.');
+    if (pts.length >= 2) { const As = pts.map(p => p.A); if (u.unkA.A > Math.max(...As) * 1.02 || u.unkA.A < Math.min(...As) * 0.98) slip(`The unknown (A = ${fmt(u.unkA.A, 3)}) is outside the range of your standards: you are extrapolating. Make a standard beyond it, or dilute the unknown.`); }
+    if (pts.length >= 3) clsFinish();
+  }
+  function clsFinishBtn(pts) { return inClass() && pts.length >= 3 ? `<div class="row2"><button id="clsFinish" class="small">Finish this data set (check card)</button></div>` : ''; }
+  function clsShape(pts, fit) {
+    if (!fit || fit.n < 3) return null; const sorted = pts.slice().sort((a, b) => a.x - b.x); const res = sorted.map(p => p.A - (fit.m * p.x + fit.b));
+    const bent = Math.max(...res.map(Math.abs)) > 0.004 && res[0] < 0 && res[res.length - 1] < 0 && Math.max(...res) > 0;
+    if (fit.n >= 4 && (bent || fit.r2 < 0.995)) return SHAPES[2];
+    return Math.abs(fit.b) > Math.max(0.01, 2 * fit.sb) ? SHAPES[1] : SHAPES[0];
+  }
+  function clsFinish() {
+    const u = st.uv, pts = u.points.filter(p => p.analysis === u.analysis); if (pts.length < 2) return;
+    const lam = pts[pts.length - 1].lam, path = pts[pts.length - 1].path, maxA = Math.max(...pts.map(p => p.A));
+    if (u.analysis === 'cal') {
+      const cs = calSpecies(), fit = linfitStats(pts.map(p => [p.x, p.A])), unkA = u.unkA ? u.unkA.A : null, cU = unkA != null && fit ? (unkA - fit.b) / fit.m : null;
+      const sp = cs && S.SPECIES[cs.id];
+      CLX().runDone({ key: st.exp, kind: 'cal', what: `${pts.length} standards of ${cs ? cs.name : 'the dye'} at ${lam} nm, ${fmt(path, 1)} cm${unkA != null ? ' + unknown' : ''}`,
+        result: fit ? `slope ${sig(fit.m, 4)} per ${cs ? cs.unit : 'unit'}, intercept ${fmt(fit.b, 4)}, R² ${fmt(fit.r2, 4)}${unkA != null ? `; unknown A = ${fmt(unkA, 3)}` : ''}` : '',
+        values: { lmax: R.peak ? R.peak[0] : null, shape: clsShape(pts, fit) },
+        facts: { kind: 'cal', m: fit && fit.m, b: fit && fit.b, r2: fit && fit.r2, n: pts.length, lam, path, unit: cs ? cs.unit : '', name: cs ? cs.name : '', scale: sp ? sp.scale : null, maxA, unkA, cU, peak: R.peak ? R.peak[0] : null, xmin: Math.min(...pts.map(p => p.x)), xmax: Math.max(...pts.map(p => p.x)), unknown: dyeSecret() } });
+    } else if (u.analysis === 'pka') {
+      const f = fitPka(pts), sorted = pts.slice().sort((a, b) => a.x - b.x);
+      CLX().runDone({ key: st.exp, kind: 'pka', what: `${pts.length} pH values at ${lam} nm`, result: `A from ${fmt(sorted[0].A, 3)} (pH ${fmt(sorted[0].x, 1)}) to ${fmt(sorted[sorted.length - 1].A, 3)} (pH ${fmt(sorted[sorted.length - 1].x, 1)})`,
+        values: { pKa: f && !indSecret() ? +f.pKa.toFixed(2) : null, dir: sorted[sorted.length - 1].A > sorted[0].A * 1.05 ? 'go up' : sorted[sorted.length - 1].A < sorted[0].A * 0.95 ? 'go down' : 'stay about the same' },
+        facts: { kind: 'pka', lam, pKa: f ? f.pKa : null, Alo: sorted[0].A, Ahi: sorted[sorted.length - 1].A, pHlo: sorted[0].x, pHhi: sorted[sorted.length - 1].x, n: pts.length, iso: isosbestic(), unknown: indSecret(), name: indSecret() ? null : S.INDICATORS[u.ind.key].name } });
+    } else if (u.analysis === 'job') {
+      const mx = pts.reduce((b, p) => p.A > b.A ? p : b, pts[0]);
+      CLX().runDone({ key: st.exp, kind: 'job', what: `${pts.length} mixtures at ${lam} nm, total ${fmt(u.job.tot, 1)} mM`, result: `highest A ${fmt(mx.A, 3)} at X(Fe³⁺) = ${fmt(mx.x, 2)}`, values: { xmax: mx.x }, facts: { kind: 'job', x: mx.x, A: mx.A, lam, tot: u.job.tot } });
+    } else CLX().runDone({ key: st.exp, kind: 'other', what: `${pts.length} readings`, result: '', values: {}, facts: { kind: 'other' } });
+    renderSide();
+  }
+  // ---- the compound unknown
+  function clsUnknownHTML() {
+    const u = st.unknown; let h = `<h3>Your unknown compound</h3><p class="hint">Look at the IR, ¹H NMR and mass spectrum (buttons on the left), then lock in your answer. The list of candidates is under <b>My task</b>.</p>`;
+    if (LEVEL[ctx.mode] >= 2) { const f = S.formula(getMol(u.key)); h += `<div class="kv"><span>Formula (from HRMS)</span><b>${S.formulaString(f)}</b><span>Rings + π bonds</span><b>${S.dbe(f)}</b></div>`; }
+    else h += `<div class="kv"><span>Molecular ion</span><b>m/z ${S.MS.nominal(S.formula(getMol(u.key)))}</b></div>`;
+    h += `<select id="guess"><option value="">Your answer…</option>${UNK_CMP.slice().sort((a, b) => S.LIBRARY[a].name.localeCompare(S.LIBRARY[b].name)).map(k => `<option value="${k}" ${k === clsAnswer ? 'selected' : ''}>${esc(S.LIBRARY[k].name)}</option>`).join('')}</select><div class="row2"><button id="clsLock" class="primary">Lock in my answer</button></div>`;
+    if (clsAnswer) h += `<p class="hint">Locked in: <b>${esc(S.LIBRARY[clsAnswer].name)}</b>. Your teacher checks it. You can change it and lock it in again.</p>`;
+    return h;
+  }
+  function cmpFacts(key) {
+    const mol = getMol(key), f = S.formula(mol), ir = S.IR.predict(mol, { phase: 'neat' }), nm = S.NMR.spectrum(mol, { field: 400, solvent: 'cdcl3', conc: 0.1 }), M = S.MS.nominal(f);
+    const gs = nm.pr.groups.slice().sort((a, b) => b.d - a.d);
+    return { M, nsig: gs.length, areas: gs.map(g => g.n).join(' : '), shifts: gs.map(g => fmt(g.d, 1)).join(', '), hasCO: ir.bands.some(b => b.group === 'C=O'), hasOH: ir.bands.some(b => (b.group === 'OH' || b.group === 'COOH') && b.nu > 2500), sameM: UNK_CMP.filter(k => k !== key && S.MS.nominal(S.formula(getMol(k))) === M).map(k => S.LIBRARY[k].name) };
+  }
+  function clsLockAnswer() {
+    const g = $('guess') && $('guess').value; if (!g || !st.unknown) return;
+    const miss = ['ir', 'nmr', 'ms'].filter(t => !clsSeen[t]); if (miss.length) slip(`Locked in an answer without looking at the ${miss.map(t => TECH[t]).join(' or the ')} spectrum.`);
+    clsAnswer = g; const F = cmpFacts(st.unknown.key);
+    CLX().runDone({ key: 'unknown', kind: 'compound', what: 'Unknown compound (IR, ¹H NMR, MS)', result: `answered ${S.LIBRARY[g].name}`, values: { nsig: F.nsig, group: GROUPS[CMP_GROUP[g]] }, facts: Object.assign({ kind: 'compound', answer: S.LIBRARY[g].name }, F) });
+    renderSide();
+  }
+  function clsWhyHTML() { // data only: no assignments, shift increments or ion structures while the compound is the unknown
+    if (st.tech === 'ir') return `<h3>Bands in your IR spectrum</h3><p class="hint">Positions and strengths only. Use a correlation table to decide what each band means.</p><table class="terms"><tr><th class="num">cm⁻¹</th><th>Strength</th><th>Shape</th></tr>${R.ir.bands.slice().sort((a, c) => c.nu - a.nu).map(x => `<tr><td class="num">${Math.round(x.nu)}</td><td>${x.I > 0.6 ? 'strong' : x.I > 0.3 ? 'medium' : 'weak'}</td><td>${x.w > 150 ? 'broad' : 'sharp'}</td></tr>`).join('')}</table>`;
+    if (st.tech === 'nmr' && st.nmr.nucleus === 'c13') return `<h3>¹³C signals</h3><table class="terms"><tr><th class="num">δ (ppm)</th><th>Type</th><th class="num">C</th></tr>${R.c13.map(cg => `<tr><td class="num">${fmt(cg.d, 1)}</td><td>${['C', 'CH', 'CH₂', 'CH₃'][cg.h]}</td><td class="num">${cg.n}</td></tr>`).join('')}</table>`;
+    if (st.tech === 'nmr') return `<p class="hint">Shifts, areas and splitting only. Work out what each signal is from your own reasoning.</p>` + nmrTable();
+    if (st.tech === 'ms') return `<h3>Biggest peaks</h3><table class="terms"><tr><th class="num">m/z</th><th class="num">Rel. abundance (%)</th></tr>${R.ms.peaks.slice().sort((a, b) => b.I - a.I).slice(0, 8).map(p => `<tr><td class="num">${st.ms.resolution === 'high' ? p.mz.toFixed(4) : p.mz}</td><td class="num">${fmt(p.I, 1)}</td></tr>`).join('')}</table>` + msNotes();
+    return '';
+  }
+  // ---- predict first and its sketch on the Analysis graph
+  function clsPredict(info) {
+    const key = info && info.key, u = st.uv;
+    if (key === 'unknown') return { intro: 'Before you look at the NMR, make a first guess from the mass spectrum and the IR.', fields: [{ id: 'nsig', label: 'How many ¹H NMR signals do you expect?', unit: 'signals', tol: 0 }, { id: 'group', label: 'Main functional group', choices: GROUPS }], sketch: null };
+    if (st.tech !== 'uv') return null;
+    if (u.analysis === 'pka' && u.ind) return { intro: 'Before you record, decide what the absorbance will do as the pH changes.', fields: [{ id: 'pKa', label: 'pKa of the indicator', unit: '', tol: 0.3 }, { id: 'dir', label: `As the pH goes up, A at ${u.lam} nm will`, choices: ['go up', 'go down', 'stay about the same'] }], sketch: { x: [1, 13, 'pH'], y: [0, 1.5, `A at ${u.lam} nm`], hint: 'Show A from pH 1 to pH 13.' } };
+    if (u.analysis === 'job') return { intro: 'Before you record, decide where the absorbance will be highest.', fields: [{ id: 'xmax', label: 'Mole fraction of Fe³⁺ with the highest absorbance', unit: '', tol: 0.05 }], sketch: { x: [0, 1, 'Mole fraction Fe³⁺'], y: [0, 1, `A at ${u.lam} nm`], hint: 'Show A from all SCN⁻ (left) to all Fe³⁺ (right).' } };
+    if (u.analysis === 'cal') { const cs = calSpecies(); if (!cs) return null; const mx = (S.SPECIES[cs.id] || { max: 40 }).max; return { intro: 'Before you record your standards, decide what the calibration graph will look like.', fields: [{ id: 'lmax', label: 'Wavelength where it absorbs most (λmax)', unit: 'nm', tol: 5 }, { id: 'shape', label: 'Your calibration graph will be', choices: SHAPES }], sketch: { x: [0, mx, `${cs.name.split('(')[0].trim()} (${cs.unit})`], y: [0, 2, `A at ${u.lam} nm`], hint: 'Show A against concentration for your standards.' } }; }
+    return null;
+  }
+  function clsSketch(curves) { const pk = inClass() && CLX().sketch(st.tech === 'uv' ? st.exp : 'unknown'); if (pk) curves.push({ pts: pk, color: '#6d28d9', width: 2, dash: [7, 5], name: 'your prediction' }); }
+  function clsXmax(x) { const pk = inClass() && CLX().sketch(st.exp); return pk ? Math.max(x, ...pk.map(p => p[0])) : x; }
+  function clsYmax(y) { const pk = inClass() && CLX().sketch(st.exp); return pk ? Math.max(y, ...pk.map(p => p[1])) : y; }
+  // ---- check-card questions, built from the student's own run
+  function clsQuestions(run) {
+    const f = run.facts || {}, q = [];
+    if (f.kind === 'cal') {
+      const U = f.unit, eps = f.scale && f.m ? f.m / (f.path * f.scale) : null;
+      if (f.unkA != null && f.m) q.push({ q: `Your unknown read A = ${fmt(f.unkA, 3)} at ${f.lam} nm, and your line was A = ${sig(f.m, 4)} × c ${f.b < 0 ? '−' : '+'} ${fmt(Math.abs(f.b), 4)}. Walk me through getting its concentration.`, look: `c = (A − intercept) ÷ slope = ${sig(f.cU, 3)} ${U}.` });
+      else q.push({ q: `Your calibration slope was ${sig(f.m, 4)} per ${U} at ${f.lam} nm in a ${fmt(f.path, 1)} cm cuvette. What is ε for this substance, with units?`, look: eps ? `ε = slope ÷ (b × unit) = ${sig(eps, 3)} M⁻¹ cm⁻¹ (slope per ${U} converted to per M, divided by ${fmt(f.path, 1)} cm).` : 'ε = slope ÷ path length, with concentration in mol/L.' });
+      q.push({ q: `Your intercept was ${fmt(f.b, 4)}. Should a calibration line go through zero? What could make yours miss it?`, look: 'A blank (c = 0) should read 0. A blank that was not zeroed, a dirty cuvette, stray light or one bad point moves the intercept.' });
+      if (f.peak) q.push({ q: `You measured at ${f.lam} nm, and your scan peaks near ${f.peak} nm. Why is it best to measure at the peak?`, look: 'Biggest slope (most sensitive), and the top of the peak is flat, so a small wavelength error barely changes A.' });
+      q.push({ q: `Your highest standard read A = ${fmt(f.maxA, 3)}. Why are readings above about 1.5 less trustworthy?`, look: 'At A = 1.5 only about 3% of the light gets through; stray light and noise then matter, and the curve bends.' });
+      q.push({ q: `If you had used a ${fmt(f.path / 2, 2)} cm cuvette for everything, what would happen to your slope? To the concentration you get for an unknown?`, look: 'The slope halves (A = εbc), but the unknown is read from the same kind of line, so its concentration is unchanged.' });
+      if (f.unkA != null) q.push({ q: `Your standards went from ${sig(f.xmin, 3)} to ${sig(f.xmax, 3)} ${U}. Is your unknown inside that range? Why does that matter?`, look: 'Inside the range you interpolate; outside it you assume the line keeps going straight, which may not be true.' });
+      q.push({ q: `Your R² was ${fmt(f.r2, 4)}. If one standard were off, how would you spot it, and what would you do?`, look: 'Look at the residuals (the point far from the line); remake that standard and measure it again rather than just deleting it.' });
+      return q;
+    }
+    if (f.kind === 'pka') {
+      q.push({ q: `Your absorbance at ${f.lam} nm went from ${fmt(f.Alo, 3)} at pH ${fmt(f.pHlo, 1)} to ${fmt(f.Ahi, 3)} at pH ${fmt(f.pHhi, 1)}. At what pH is it halfway, and what does that pH tell you?${f.unknown ? ' Which indicator is it?' : ''}`, look: `Halfway A = ${fmt((f.Alo + f.Ahi) / 2, 3)}; that pH is the pKa (≈ ${f.pKa != null ? fmt(f.pKa, 2) : '—'} from a fit of the data), because [HIn] = [In⁻] there.` });
+      q.push({ q: `Why did you pick ${f.lam} nm? What would go wrong at a wavelength where both forms absorb the same?`, look: 'Biggest difference between acid and base forms gives the biggest change; where they absorb equally (isosbestic point) A does not change with pH at all.' });
+      q.push({ q: 'At pH = pKa, what fraction of the indicator is in the base form? At one pH unit above the pKa?', look: '50%; at pKa + 1 the ratio [In⁻]/[HIn] = 10, so about 91%.' });
+      if (f.iso) q.push({ q: `The spectra at different pH cross near ${f.iso} nm. What is special about that wavelength?`, look: 'The isosbestic point: both forms have the same ε there, so A depends only on the total dye, and its presence shows only two forms are involved.' });
+      q.push({ q: 'If the indicator solution were twice as concentrated, would the pKa you find change? What would change?', look: 'No: the midpoint pH is the same; both A values double.' });
+      return q;
+    }
+    if (f.kind === 'job') {
+      q.push({ q: `Your highest absorbance was at a mole fraction of Fe³⁺ of ${fmt(f.x, 2)}. What formula does that give for the complex?`, look: `X = 0.5 means a 1 : 1 ratio, FeSCN²⁺ (X = 0.33 would be 1 : 2, 0.67 would be 2 : 1).` });
+      q.push({ q: 'Why must the total concentration stay the same in every mixture?', look: 'Then the only thing that changes is the ratio, so the most complex forms at the ratio of the formula.' });
+      q.push({ q: 'Why is the top of your graph rounded instead of a sharp point?', look: 'The complex is only partly formed (Kf is not huge), so near the top neither ion is fully used up.' });
+      q.push({ q: `Why measure at ${f.lam} nm?`, look: 'Near the complex\'s λmax, where Fe³⁺ and SCN⁻ alone absorb little.' });
+      return q;
+    }
+    if (f.kind === 'compound') {
+      q.push({ q: `You chose ${esc(f.answer)}. Give one piece of evidence from each spectrum (IR, NMR, mass spec) that supports it.`, look: `This sample: M⁺ m/z ${f.M}; ${f.nsig} ¹H signals (areas ${f.areas}, δ ${f.shifts} ppm); IR ${f.hasCO ? 'has' : 'has no'} C=O band, ${f.hasOH ? 'has' : 'has no'} O–H band.` });
+      q.push({ q: `Your molecular ion was at m/z ${f.M}. What does that number tell you, and which candidates does it leave?`, look: `The molar mass, ${f.M} g/mol.${f.sameM.length ? ' Other candidates with the same M: ' + esc(f.sameM.join(', ')) + '.' : ' No other candidate has it.'}` });
+      q.push({ q: `Your ¹H NMR had ${f.nsig} signal${f.nsig > 1 ? 's' : ''} with areas ${f.areas}. Match each signal to a set of hydrogens in your structure.`, look: 'Each signal = one set of equivalent H; areas = how many H; splitting = neighbors (n + 1).' });
+      q.push({ q: `Your IR ${f.hasCO ? 'has' : 'does not have'} a strong band between 1650 and 1800 cm⁻¹. What does that rule in or out?`, look: f.hasCO ? 'A C=O: ketone, aldehyde, acid or ester. Rules out alcohols, ethers, amines, plain hydrocarbons.' : 'No C=O: rules out ketones, aldehydes, acids and esters.' });
+      q.push({ q: `Your IR ${f.hasOH ? 'has' : 'does not have'} a broad band between 2500 and 3600 cm⁻¹. What does that tell you?`, look: f.hasOH ? 'An O–H: alcohol (3200–3550) or, very broad down to 2500, a carboxylic acid.' : 'No O–H: not an alcohol or acid.' });
+      return q;
+    }
+    return [{ q: 'Walk me through what you measured and what it shows.', look: 'Uses their own numbers.' }, { q: 'What would you repeat to be more sure?', look: 'Repeats, more points.' }, { q: 'What is the biggest source of error here?', look: 'Specific to their setup.' }];
+  }
+  function clsOnLoad(e) {
+    const U = inClass() && CLX().unknown(); if (!U || U.def.exp !== e.id) return; const u = st.uv;
+    if (U.def.id === 'dye') { const sp = S.SPECIES[U.u.id]; u.mix = { [U.u.id]: sp.def }; u.unknown = { id: U.u.id, c: U.u.c }; u.lam = 550; u.view = 'scan'; }
+    if (U.def.id === 'ind') { u.ind = { key: U.u.key, c: 20, pH: 7 }; u.lam = 550; }
+    if (U.def.id === 'compound') { st.unknown = { key: U.u.key, revealed: false, msg: '' }; clsSeen[st.tech] = 1; }
+    $('intro').textContent = U.def.intro;
+  }
+  function clsApply(A) {
+    clsAnswer = null; for (const k in clsSeen) delete clsSeen[k];
+    if (A && A.set.sabMode) st.uv.showTrue = false;
+    const U = A && A.unknown;
+    if (U && LEVEL[U.def.level] > LEVEL[ctx.mode]) { const lk = ctx.teacher.lockMode; ctx.teacher.lockMode = false; ctx.setMode(U.def.level, true); ctx.teacher.lockMode = lk; }
+    fillExperiments(); loadExperiment(U ? U.def.exp : st.exp);
+  }
 
   // ---------------- shell ----------------
   const ctx = UI.init({
@@ -3043,10 +3757,18 @@ window.SP_EXPERIMENTS = [
     onTeacher: () => { renderControls(); update(); },
     getSetup: () => JSON.parse(JSON.stringify({ exp: st.exp, tech: st.tech, uv: Object.assign({}, st.uv, { points: [] }), atomic: st.atomic, ir: st.ir, nmr: st.nmr, ms: st.ms })),
     setSetup: (s) => { if (!s) return; st.exp = s.exp; st.tech = s.tech; Object.assign(st.uv, s.uv); Object.assign(st.atomic, s.atomic); Object.assign(st.ir, s.ir); Object.assign(st.nmr, s.nmr); Object.assign(st.ms, s.ms); fillExperiments(); renderControls(); update(); },
-    onTab: (t) => { st.tab = t; renderSide(); }
+    onTab: (t) => { st.tab = t; renderSide(); },
+    teacherExtra: () => (CLX() ? CLX().teacherSection() : ''),
+    teacherWire: () => { if (CLX()) CLX().wireTeacherSection(); }
   });
   window.SP.ctx = ctx;
   fillExperiments(); loadExperiment(st.exp);
+  if (CLX()) CLX().init({ app: 'spectroscopy', title: 'Spectroscopy', levels: ['explore', 'investigate', 'research'], unknowns: CLASS_UNKNOWNS, sabotage: FAULTS,
+    experiments: () => EXP.map(e => [e.id, e.name, e.level]), currentExp: () => st.exp,
+    setLevel: (lv, lock) => { if (lv) { ctx.teacher.lockMode = false; ctx.setMode(lv, true); ctx.teacher.lockMode = !!lock; } else ctx.teacher.lockMode = false; },
+    apply: clsApply, predict: clsPredict, questions: clsQuestions,
+    about: { unknowns: 'Dye in a drink: one of FD&C Blue 1, Red 40, Yellow 5, Yellow 6 or Red 3 at 15 to 60% of its slider range (for Blue 1, 2.3 to 9.0 µM; for Red 40, 12 to 48 µM), so the drink reads below A = 1.3; the dye is named, the concentration is found from the student\'s own calibration curve. Indicator: one of methyl orange (pKa 3.4), bromocresol green (4.7), bromothymol blue (7.1), phenol red (7.9) or phenolphthalein (9.4), identified from the pKa the student reads off their A vs pH data. Compound: one of 20 compounds (ketones, aldehydes, alcohols, acids, esters, ethers, an amine, alkyl halides, aromatics and nitromethane), identified from IR, ¹H NMR and MS; students lock in an answer and the app does not say if it is right. While an unknown is active the app hides the true concentration, the computed unknown concentration, the fitted and literature pKa, the indicator\'s name, the structure and formula, band assignments, shift calculations and ion labels; it shows the readings, spectra, the least-squares line and peak positions.',
+      sabotage: 'The faults are: stray light, a wavelength scale that is off by a few nm, a spectrophotometer zeroed on a dirty blank (all readings low), standards made from a stock weaker than its label, fingerprints on the unknown\'s cuvette, a lamp near the end of its life (noise), and rinse water left in the cuvette (a harmless trap: about 1% low on everything, which cancels in a calibration). They apply to the UV-Vis experiments. In sabotage mode the app hides the "true absorbance" overlay and the model\'s own ε × c table in the Why? tab for everyone, because they would show the fault directly; the published ε and λmax stay available, so comparing with them is one way to find a fault.' } });
 })();
 
 </script>

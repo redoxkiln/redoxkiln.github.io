@@ -2068,6 +2068,495 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
 
 </script>
 <script>
+/* Chem Lab Playground class mode, shared by every app.
+ *
+ *   Per-student unknowns   the teacher makes a class code; each student types a name or ID; a seed made from both
+ *                          picks that student's unknown. The teacher's key rebuilds every answer from the same seed.
+ *   Predict first          students commit to numbers (and can sketch the graph) before the run; the app overlays it.
+ *   Check card             after a run, three short questions about that student's own data, to ask face to face.
+ *   Sabotage               the teacher secretly plants a lab fault; students find it from their data.
+ *   Lab log                procedure slips and runs are logged as they happen, with clock time and trial number.
+ *
+ * Offline and private: nothing is sent anywhere, and nothing is saved except the student's name and class code in
+ * this browser tab (sessionStorage, gone when the tab closes), so a reload keeps the same unknown.
+ *
+ * An app calls CLP.CLASS.init(spec) once. spec:
+ *   app, title, levels                 app key, display name, level keys in order
+ *   unknowns: [{ id, n, exp, level, intro, gen(r) -> u, brief(u) -> html for the student, key(u) -> text for the key }]
+ *        The ORDER of this list is part of the class code. Only ever add to the end.
+ *   sabotage: [{ id, n, fits(expId) -> bool, gen(r) -> p, what(p) -> teacher text, clue -> what it does to the data }]
+ *        Same rule: only add to the end.
+ *   experiments() -> [[id, name, level]]  for the unknown picker labels
+ *   setLevel(level, lock), apply(state)  the app reconfigures itself when a student joins or leaves
+ *   predict(info) -> { fields: [{ id, label, unit, choices? }], sketch: { x: [min, max, label], y: [min, max, label] } | null }
+ *   questions(run) -> [{ q, look }]     at least three; three are picked per run
+ */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  const CLASS = CLP.CLASS = {};
+
+  // ------------------------------------------------------------------ hashing, seeded random, codes
+  function h53(str, seed) { // cyrb53: fast, well-mixed 53-bit string hash
+    let h1 = 0xdeadbeef ^ (seed || 0), h2 = 0x41c6ce57 ^ (seed || 0);
+    for (let i = 0; i < str.length; i++) { const ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+  }
+  const h32 = (s, seed) => h53(String(s), seed) % 4294967296 >>> 0;
+  function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  CLASS.rng = seed => mulberry(h32(seed));
+  CLASS.hash = h32;
+  const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford: no I, L, O, U
+  function toB32(bytes) { let bits = 0, val = 0, out = ''; for (const b of bytes) { val = (val << 8) | b; bits += 8; while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; } val &= (1 << bits) - 1; } if (bits) out += B32[(val << (5 - bits)) & 31]; return out; }
+  function fromB32(s, n) { s = s.toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0').replace(/U/g, 'V'); let bits = 0, val = 0; const out = []; for (const ch of s) { const v = B32.indexOf(ch); if (v < 0) return null; val = (val << 5) | v; bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; val &= (1 << bits) - 1; } } return out.length >= n ? out.slice(0, n) : null; }
+  const norm = name => String(name || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const CONTROL = [0, 0.25, 1 / 3, 0.5];
+
+  // A class code packs the teacher's settings into 11 bytes = 18 characters.
+  //  b0 version(3) predict(2) check(1) announce(1) lock(1) · b1 level(2) sabMode(2) control(2) · b2 unknown index (0 = none)
+  //  b3-4 sabotage index or mask · b5-8 class key K = hash(class name + passphrase) · b9 app · b10 checksum
+  function packCode(o, app) {
+    const K = o.K >>> 0, b = [((1 & 7) << 5) | ((o.predict & 3) << 3) | ((o.check ? 1 : 0) << 2) | ((o.announce ? 1 : 0) << 1) | (o.lock ? 1 : 0),
+      ((o.level & 3) << 6) | ((o.sabMode & 3) << 4) | ((o.control & 3) << 2), o.unk & 255, (o.sab >>> 8) & 255, o.sab & 255,
+      K >>> 24, (K >>> 16) & 255, (K >>> 8) & 255, K & 255, h32(app) & 255];
+    b.push(h32(b.join(',')) & 255);
+    return toB32(b).replace(/(.{6})(?=.)/g, '$1-');
+  }
+  function unpackCode(code, app) {
+    const b = fromB32(String(code || ''), 11); if (!b) return { err: 'That code is too short. It has 18 letters and numbers.' };
+    if ((h32(b.slice(0, 10).join(',')) & 255) !== b[10]) return { err: 'That code has a typo. Check it letter by letter.' };
+    if ((b[0] >>> 5) !== 1) return { err: 'That code is from a newer version of this page.' };
+    if (b[9] !== (h32(app) & 255)) return { err: 'That code is for a different playground.' };
+    return { predict: (b[0] >>> 3) & 3, check: !!(b[0] & 4), announce: !!(b[0] & 2), lock: !!(b[0] & 1), level: b[1] >>> 6, sabMode: (b[1] >>> 4) & 3, control: (b[1] >>> 2) & 3, unk: b[2], sab: (b[3] << 8) | b[4], K: ((b[5] << 24) | (b[6] << 16) | (b[7] << 8) | b[8]) >>> 0 };
+  }
+  const classKey = (cls, pass) => h32(norm(cls) + '|' + String(pass || '').trim());
+  CLASS._pack = packCode; CLASS._unpack = unpackCode; CLASS._key = classKey; // for the validation script
+
+  // ------------------------------------------------------------------ init
+  CLASS.init = function (spec) {
+    const app = spec.app, levels = spec.levels || ['explore', 'honors', 'investigate', 'research'];
+    const SS = 'clp-class-' + app;
+    const C = { spec, joined: null, log: [], trial: 0, preds: {}, runs: [], checkRun: null, teacherOK: false, fault: null };
+
+    // a student's assignment, rebuilt from the code settings and the name: the same inputs always give the same lab
+    function assignment(set, name) {
+      const seed = h53(set.K + '|' + norm(name));
+      const r = p => mulberry(h32(seed + ':' + p));
+      const tag = toB32([(seed / 4294967296) & 255, (seed >>> 8) & 255, seed & 255]).slice(0, 4);
+      let unknown = null, sab = null;
+      if (set.unk) { const def = spec.unknowns[set.unk - 1]; if (def) unknown = { def, u: def.gen(r('unknown:' + def.id)) }; }
+      if (set.sabMode) {
+        let list = set.sabMode === 1 ? [spec.sabotage[set.sab]] : spec.sabotage.filter((s, i) => set.sab & (1 << i));
+        // random mode: when the unknown fixes the experiment, only draw faults that can show up in it (none fits: this student gets a working lab)
+        if (set.sabMode === 2 && unknown && unknown.def.exp) { list = list.filter(s => !s.fits || s.fits(unknown.def.exp)); }
+        const rr = r('sabotage');
+        if (list.length && list[0] && rr() >= CONTROL[set.control]) { const def = list[Math.floor(rr() * list.length) % list.length]; sab = { def, p: def.gen(r('sabotage:' + def.id)) }; }
+      }
+      return { name: String(name).trim(), tag, seed, unknown, sab, set };
+    }
+    C.assignment = assignment;
+
+    // ---------------------------------------------------------------- styles (injected so apps only add one script tag)
+    const css = document.createElement('style');
+    css.textContent = `
+.clp-cbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff7e6;border-bottom:1px solid #f0d9a8;padding:6px 18px;font-size:.88rem;color:#3b2f17}
+.clp-cbar b{font-weight:650}.clp-cbar .tag{font-family:ui-monospace,Consolas,monospace;background:#fff;border:1px solid #e8cf98;border-radius:6px;padding:1px 6px}
+.clp-cbar .sp{flex:1}.clp-cbar button{background:#fff;border:1px solid #e3c88f;border-radius:7px;padding:3px 10px;font-size:.84rem;cursor:pointer}
+.clp-cbar button.hot{background:#c2571a;color:#fff;border-color:#c2571a}
+.clp-cm h2{margin-top:0}.clp-cm h3{margin:14px 0 6px}.clp-cm .grid{display:grid;grid-template-columns:150px 1fr;gap:6px 10px;align-items:center;margin:6px 0}
+.clp-cm input[type=text],.clp-cm input[type=password],.clp-cm textarea{width:100%;border:1px solid #d9d3c6;border-radius:6px;padding:5px 7px;font:inherit;box-sizing:border-box}
+.clp-cm .code{font:600 1.35rem ui-monospace,Consolas,monospace;letter-spacing:.06em;background:#f6f3ec;border:1px dashed #b9b1a0;border-radius:8px;padding:8px 12px;display:inline-block;margin:4px 0}
+.clp-cm table{border-collapse:collapse;width:100%;font-size:.86rem}.clp-cm td,.clp-cm th{border-bottom:1px solid #eee7da;padding:4px 6px;text-align:left;vertical-align:top}
+.clp-cm .note{background:#f3f7f6;border-left:3px solid #0f6e6e;padding:6px 10px;font-size:.85rem;margin:8px 0}
+.clp-cm .warnbox{background:#fff4e5;border-left:3px solid #c2571a;padding:6px 10px;font-size:.85rem;margin:8px 0}
+.clp-cm .sabs label{display:block;font-size:.86rem;margin:2px 0}.clp-cm details{margin:8px 0}.clp-cm summary{cursor:pointer;font-weight:600}
+.clp-cm .btns{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.clp-cm .muted{color:#6b7280;font-size:.82rem}
+.clp-cm .ok{color:#15803d;font-weight:600}.clp-cm .bad{color:#b91c1c;font-weight:600}
+.clp-sketch{width:100%;height:260px;border:1px solid #d9d3c6;border-radius:8px;background:#fff;touch-action:none;cursor:crosshair;display:block}
+.clp-card{border:2px solid #14323a;border-radius:12px;padding:14px 18px;background:#fff}
+.clp-card .hd{display:flex;justify-content:space-between;gap:10px;font-size:.85rem;color:#444;border-bottom:1px solid #ddd;padding-bottom:6px;margin-bottom:8px}
+.clp-card ol{padding-left:22px;margin:8px 0}.clp-card li{margin:0 0 26px;font-size:1.02rem;line-height:1.4}
+.clp-card .look{display:block;font-size:.84rem;color:#0f6e6e;margin-top:4px}
+.clp-log{font-family:ui-monospace,Consolas,monospace;font-size:.8rem;max-height:340px;overflow:auto;background:#fbfaf6;border:1px solid #eee7da;border-radius:8px;padding:6px 8px}
+.clp-log div{padding:2px 0;border-bottom:1px dotted #eee}.clp-log .err{color:#b91c1c}.clp-log .warn{color:#b45309}.clp-log .pred{color:#6d28d9}
+.clp-toast{position:fixed;right:18px;bottom:18px;background:#14323a;color:#fff;padding:9px 14px;border-radius:10px;font-size:.88rem;z-index:2000;box-shadow:0 6px 20px rgba(0,0,0,.2);max-width:360px}
+@media print{body.clp-printing>*:not(#clpPrint){display:none!important}#clpPrint{display:block!important}#clpPrint .noprint{display:none}}
+#clpPrint{display:none}`;
+    document.head.appendChild(css);
+
+    // ---------------------------------------------------------------- modal (own one, so it works in every app)
+    function modal(html, wide) {
+      let m = document.getElementById('clpModal');
+      if (!m) {
+        m = document.createElement('div'); m.id = 'clpModal'; m.className = 'modal hidden';
+        m.innerHTML = '<div class="box clp-cm"><button class="x" id="clpModalX">×</button><div id="clpModalBody"></div></div>';
+        m.style.zIndex = 1500; document.body.appendChild(m);
+        m.addEventListener('click', e => { if (e.target === m) m.classList.add('hidden'); });
+        document.getElementById('clpModalX').onclick = () => m.classList.add('hidden');
+      }
+      m.querySelector('.box').style.maxWidth = wide ? '980px' : '';
+      document.getElementById('clpModalBody').innerHTML = html; m.classList.remove('hidden');
+      return document.getElementById('clpModalBody');
+    }
+    const close = () => { const m = document.getElementById('clpModal'); if (m) m.classList.add('hidden'); };
+    const $ = id => document.getElementById(id);
+    function toast(t) { const d = document.createElement('div'); d.className = 'clp-toast'; d.innerHTML = t; document.body.appendChild(d); setTimeout(() => d.remove(), 4200); }
+    function copy(text, el) { try { navigator.clipboard.writeText(text); } catch (e) { /* older browsers */ const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); } if (el) { const o = el.textContent; el.textContent = 'Copied'; setTimeout(() => el.textContent = o, 1200); } }
+    function printHTML(html) {
+      let p = $('clpPrint'); if (!p) { p = document.createElement('div'); p.id = 'clpPrint'; document.body.appendChild(p); }
+      p.innerHTML = `<div class="clp-cm">${html}</div>`; document.body.classList.add('clp-printing');
+      const done = () => { document.body.classList.remove('clp-printing'); window.removeEventListener('afterprint', done); };
+      window.addEventListener('afterprint', done); window.print(); setTimeout(done, 1500);
+    }
+    const clock = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+    // ---------------------------------------------------------------- lab log
+    C.log = [];
+    CLASS.log = C.logEvent = function (text, kind) {
+      C.log.push({ t: clock(), trial: C.trial + 1, text: String(text), kind: kind || 'info' });
+      if (kind === 'err' || kind === 'warn') { bar(); }
+      const L = $('clpLogBox'); if (L) L.innerHTML = logHTML();
+    };
+    const logHTML = () => C.log.length ? C.log.slice().reverse().map(e => `<div class="${e.kind}">${e.t} · trial ${e.trial} · ${esc(e.text)}</div>`).join('') : '<div class="muted">Nothing logged yet. Runs, predictions and procedure slips appear here as they happen.</div>';
+    const logText = () => C.log.map(e => `${e.t}\ttrial ${e.trial || '-'}\t${e.kind === 'info' ? '' : e.kind.toUpperCase() + ': '}${e.text}`).join('\n');
+    function showLog() {
+      modal(`<h2>Lab log</h2><p class="muted">Everything that happened in this lab, with the clock time and trial number. Slips (marked in red or orange) are logged the moment they happen, the way a real lab notebook should. Copy it into your report.</p><div class="clp-log" id="clpLogBox">${logHTML()}</div><div class="btns"><button id="clpLogCopy">Copy log</button></div>`);
+      $('clpLogCopy').onclick = e => copy(`${spec.title} lab log${C.joined ? ' · ' + C.joined.name + ' · sample ' + C.joined.tag : ''}\n` + logText(), e.target);
+    }
+
+    // ---------------------------------------------------------------- student bar
+    let barEl = null;
+    function bar() {
+      const J = C.joined;
+      if (!J) { if (barEl) { barEl.remove(); barEl = null; } return; }
+      if (!barEl) { barEl = document.createElement('div'); barEl.className = 'clp-cbar'; const top = document.querySelector('header.top'); top.parentNode.insertBefore(barEl, top.nextSibling); }
+      const slips = C.log.filter(e => e.kind === 'err' || e.kind === 'warn').length;
+      barEl.innerHTML = `<span>👤 <b>${esc(J.name)}</b> <span class="tag" title="Your sample tag. Your teacher's key shows the same tag next to your name.">${J.tag}</span></span>
+        <span>${J.unknown ? 'Unknown: <b>' + esc(J.unknown.def.n) + '</b>' : 'Class lab'}${J.set.predict ? ' · predict first' : ''}</span>
+        <span class="sp"></span>
+        <button id="clpTask">My task</button>
+        ${J.set.predict ? '<button id="clpPred">My prediction</button>' : ''}
+        ${J.set.check ? `<button id="clpCheck" class="${C.checkRun ? 'hot' : ''}" ${C.checkRun ? '' : 'disabled title="Finish a run first"'}>Check card</button>` : ''}
+        ${J.set.sabMode && J.set.announce ? '<button id="clpFault">Report a fault</button>' : ''}
+        <button id="clpLog">Lab log${slips ? ` (${slips} slip${slips > 1 ? 's' : ''})` : ''}</button>
+        <button id="clpTeach" title="For the teacher: show this student's answer">Teacher</button>`;
+      $('clpTask').onclick = showTask; if ($('clpPred')) $('clpPred').onclick = () => openPredict(null, null, true);
+      if ($('clpCheck')) $('clpCheck').onclick = () => showCheck(C.checkRun);
+      if ($('clpFault')) $('clpFault').onclick = showFault; $('clpLog').onclick = showLog; $('clpTeach').onclick = teacherPeek;
+    }
+    function showTask() {
+      const J = C.joined; if (!J) return; const U = J.unknown;
+      modal(`<h2>Your lab</h2><p><b>${esc(J.name)}</b>, sample <span class="code" style="font-size:1rem;padding:2px 8px">${J.tag}</span></p>
+        ${U ? `<h3>${esc(U.def.n)}</h3><p>${U.def.intro || ''}</p><div class="note">${U.def.brief(U.u)}</div><p class="muted">Your sample stays the same for this whole session, even if you reset or reload. It is made from your name, so your classmates almost certainly have different samples and copying their numbers won't work.</p>` : '<p>Your teacher has set up a class lab. Follow their instructions.</p>'}
+        ${J.set.predict ? `<p>🔒 <b>Predict first:</b> before ${J.set.predict === 2 ? 'every run' : 'your first run'}, you'll write down what you expect. Your prediction is drawn on top of your results.</p>` : ''}
+        ${J.set.check ? '<p>🗣 <b>Check card:</b> after a run you get three questions about your own data. Your teacher may ask you them in person.</p>' : ''}
+        ${J.set.sabMode && J.set.announce ? '<div class="warnbox"><b>Something in your lab may be faulty.</b> Real equipment fails: a probe reads wrong, a label is wrong, a seal leaks. Look at your data closely. If it doesn\'t make sense, use <b>Report a fault</b> to say what you think is wrong and what evidence you have. Your lab might also be fine.</div>' : ''}
+        <div class="btns"><button id="clpLeave">Leave class mode</button></div>`);
+      $('clpLeave').onclick = () => { if (confirmLeave()) { close(); } };
+    }
+    function confirmLeave() { leave(); return true; }
+
+    // ---------------------------------------------------------------- joining
+    function join(code, name, silent) {
+      const set = unpackCode(code, app); if (set.err) return set.err;
+      if (norm(name).length < 2) return 'Type your name or the ID your teacher asked for.';
+      const A = assignment(set, name); A.code = code;
+      if (C.lastName && norm(C.lastName) !== norm(A.name)) C.log = []; C.lastName = A.name; // a different student on the same computer starts a fresh log
+      C.joined = A; C.trial = 0; C.preds = {}; C.runs = []; C.checkRun = null; C.fault = null; C.teacherOK = false;
+      try { sessionStorage.setItem(SS, JSON.stringify({ code, name })); } catch (e) { /* private mode */ }
+      if (spec.setLevel) spec.setLevel(levels[set.level] || levels[0], set.lock);
+      if (spec.apply) spec.apply(A);
+      C.logEvent(`Joined class lab as ${A.name} (sample ${A.tag})${A.unknown ? '. Unknown: ' + A.unknown.def.n : ''}`);
+      bar(); if (!silent) showTask();
+      return null;
+    }
+    function leave() {
+      C.joined = null; try { sessionStorage.removeItem(SS); } catch (e) { }
+      if (spec.setLevel) spec.setLevel(null, false); if (spec.apply) spec.apply(null); bar();
+      if (/class=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+    }
+    function joinDialog(prefill) {
+      modal(`<h2>Join your class lab</h2><p class="muted">Your teacher gives you a class code (or a link with the code in it). You type your name or ID, and you get your own sample. Nothing is sent anywhere.</p>
+        <div class="grid"><span>Class code</span><input type="text" id="clpJCode" value="${esc(prefill || '')}" placeholder="XXXXXX-XXXXXX-XXXXXX" autocomplete="off" spellcheck="false">
+        <span>Your name or ID</span><input type="text" id="clpJName" placeholder="Type it exactly the way your teacher asked" autocomplete="off"></div>
+        <p class="muted">Type your name the same way every time, or you'll get a different sample. Capitals and spaces don't matter.</p>
+        <p id="clpJMsg" class="bad"></p><div class="btns"><button class="primary" id="clpJGo">Start my lab</button></div>`);
+      const go = () => { const err = join($('clpJCode').value, $('clpJName').value); if (err) $('clpJMsg').textContent = err; };
+      $('clpJGo').onclick = go; $('clpJName').onkeydown = e => { if (e.key === 'Enter') go(); };
+      setTimeout(() => (prefill ? $('clpJName') : $('clpJCode')).focus(), 30);
+    }
+    CLASS.join = join;
+
+    // ---------------------------------------------------------------- teacher unlock (class name + passphrase must rebuild K)
+    function unlockForm(id, after) {
+      return `<div class="grid"><span>Class name</span><input type="text" id="${id}C" autocomplete="off"><span>Passphrase</span><input type="password" id="${id}P" autocomplete="off"></div><p id="${id}M" class="bad"></p><div class="btns"><button class="primary" id="${id}Go">${after}</button></div>`;
+    }
+    function checkUnlock(id) { const J = C.joined; if (!J) return false; const ok = classKey($(id + 'C').value, $(id + 'P').value) === J.set.K; if (!ok) $(id + 'M').textContent = 'That class name and passphrase do not match this class code.'; else C.teacherOK = true; return ok; }
+    function teacherPeek() {
+      const J = C.joined; if (!J) return;
+      const show = () => {
+        const runs = C.runs.map(r => `<tr><td>${r.trial}</td><td>${esc(r.what || '')}</td><td>${esc(r.result || '')}</td></tr>`).join('');
+        modal(`<h2>Teacher view: ${esc(J.name)} <span class="code" style="font-size:1rem;padding:2px 8px">${J.tag}</span></h2>
+          ${J.unknown ? `<h3>Unknown</h3><p>${esc(J.unknown.def.n)}: <b>${esc(J.unknown.def.key(J.unknown.u))}</b></p>` : ''}
+          ${J.set.sabMode ? `<h3>Planted fault</h3><p>${J.sab ? `<b>${esc(J.sab.def.n)}</b>: ${esc(J.sab.def.what(J.sab.p))}<br><span class="muted">What it does to the data: ${esc(J.sab.def.clue)}</span>` : '<b>None</b> (control: this student\'s lab is working properly)'}</p>
+            <p>Student's report: ${C.fault ? `<b>${esc(C.fault.label)}</b>: “${esc(C.fault.why)}” <span class="${C.fault.id === (J.sab ? J.sab.def.id : 'none') ? 'ok' : 'bad'}">${C.fault.id === (J.sab ? J.sab.def.id : 'none') ? 'correct' : 'not the planted fault'}</span>` : '<span class="muted">not reported yet</span>'}</p>` : ''}
+          <h3>Runs</h3>${runs ? `<table><tr><th>Trial</th><th>Setup</th><th>Result</th></tr>${runs}</table>` : '<p class="muted">No finished runs yet.</p>'}
+          <p class="muted">Close this before the student sees it. Nothing here is saved.</p>`);
+      };
+      if (C.teacherOK) return show();
+      modal(`<h2>Teacher view</h2><p class="muted">Type the class name and passphrase you used to make the code. They are never stored in the code, so a student can't open this.</p>${unlockForm('clpU', 'Show the answer')}`);
+      $('clpUGo').onclick = () => { if (checkUnlock('clpU')) show(); };
+    }
+
+    // ---------------------------------------------------------------- predict first
+    function needPrediction(key) {
+      const J = C.joined; if (!J || !J.set.predict) return false;
+      if (J.set.predict === 1) return !Object.keys(C.preds).length && !C.runs.length;
+      return !(C.preds[key] && C.preds[key].trial === C.trial + 1);
+    }
+    // the app calls gate() before a run starts; proceed runs right away or after the prediction is saved
+    CLASS.gate = function (info, proceed) {
+      const key = (info && info.key) || 'run';
+      if (!needPrediction(key)) { proceed(); return true; }
+      openPredict(info, proceed, false); return false;
+    };
+    function openPredict(info, proceed, view) {
+      const J = C.joined; info = info || C.lastInfo || { key: 'run' }; C.lastInfo = info;
+      const key = info.key || 'run', old = C.preds[key];
+      const P = spec.predict ? spec.predict(info) : null;
+      if (!P) { if (proceed) proceed(); return; }
+      if (view && old) {
+        modal(`<h2>Your prediction</h2><p class="muted">Made at ${old.t} for trial ${old.trial}. It is drawn on the graph as a dashed purple line.</p><table>${P.fields.map(f => `<tr><td>${esc(f.label)}</td><td><b>${esc(old.v[f.id] == null ? '–' : old.v[f.id])}</b> ${esc(f.unit || '')}</td></tr>`).join('')}${old.why ? `<tr><td>Reasoning</td><td>${esc(old.why)}</td></tr>` : ''}</table>${old.cmp ? `<h3>How it compared</h3>${old.cmp}` : ''}`);
+        return;
+      }
+      const fieldsHTML = P.fields.map(f => `<span>${esc(f.label)}</span>${f.choices ? `<select id="clpPf_${f.id}"><option value="">choose…</option>${f.choices.map(c => `<option>${esc(c)}</option>`).join('')}</select>` : `<span><input type="number" step="any" id="clpPf_${f.id}" style="width:120px"> ${esc(f.unit || '')}</span>`}`).join('');
+      modal(`<h2>🔒 Predict first</h2><p class="muted">${esc(P.intro || 'Before you run it, write down what you expect. There is no penalty for being wrong: the point is to find out what you were thinking.')}</p>
+        <div class="grid">${fieldsHTML}<span>Why do you think so?</span><textarea id="clpPwhy" rows="2" placeholder="One sentence is enough"></textarea></div>
+        ${P.sketch ? `<h3>Sketch the graph you expect</h3><p class="muted">Draw with your mouse or finger. ${esc(P.sketch.hint || '')}</p><canvas class="clp-sketch" id="clpSk"></canvas><div class="btns"><button id="clpSkClear">Clear sketch</button></div>` : ''}
+        <p id="clpPmsg" class="bad"></p><div class="btns"><button class="primary" id="clpPgo">Lock in my prediction${proceed ? ' and run' : ''}</button></div>`);
+      let sk = null; if (P.sketch) sk = sketchPad($('clpSk'), P.sketch); if ($('clpSkClear')) $('clpSkClear').onclick = () => sk.clear();
+      $('clpPgo').onclick = () => {
+        const v = {}; let filled = 0;
+        for (const f of P.fields) { const el = $('clpPf_' + f.id); const x = f.choices ? el.value : (el.value === '' ? null : +el.value); v[f.id] = x === '' ? null : x; if (v[f.id] != null) filled++; }
+        if (!filled && !(sk && sk.pts.length > 3)) { $('clpPmsg').textContent = 'Fill in at least one prediction (or sketch the graph) first.'; return; }
+        const pr = { key, v, why: $('clpPwhy').value.trim(), sketch: sk ? sk.pts : null, sk: P.sketch, t: clock(), trial: C.trial + 1, fields: P.fields };
+        C.preds[key] = pr; C.logEvent(`Prediction locked for trial ${pr.trial}: ` + P.fields.filter(f => v[f.id] != null).map(f => `${f.label} ${v[f.id]}${f.unit ? ' ' + f.unit : ''}`).join('; ') + (pr.sketch ? (filled ? '; ' : '') + 'graph sketched' : ''), 'pred');
+        close(); if (proceed) proceed();
+      };
+    }
+    // freehand sketch on a grid with the app's axes; stored in data coordinates so the app can plot it with its own scale
+    function sketchPad(cv, sk) {
+      const dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 600, H = cv.clientHeight || 260; cv.width = W * dpr; cv.height = H * dpr;
+      const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const pad = { l: 52, r: 12, t: 12, b: 34 }, [x0, x1, xl] = sk.x, [y0, y1, yl] = sk.y;
+      const X = x => pad.l + (x - x0) / (x1 - x0) * (W - pad.l - pad.r), Y = y => H - pad.b - (y - y0) / (y1 - y0) * (H - pad.t - pad.b);
+      const iX = px => x0 + (px - pad.l) / (W - pad.l - pad.r) * (x1 - x0), iY = py => y0 + (H - pad.b - py) / (H - pad.t - pad.b) * (y1 - y0);
+      const S = { pts: [] };
+      function nice(span) { const raw = span / 6, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
+      function draw() {
+        c.clearRect(0, 0, W, H); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.strokeStyle = '#ece7dc'; c.fillStyle = '#666'; c.font = '11px Segoe UI, sans-serif'; c.lineWidth = 1;
+        const xs = nice(x1 - x0), ys = nice(y1 - y0); c.textAlign = 'center';
+        for (let x = Math.ceil(x0 / xs) * xs; x <= x1 + 1e-9; x += xs) { c.beginPath(); c.moveTo(X(x), pad.t); c.lineTo(X(x), H - pad.b); c.stroke(); c.fillText(+x.toPrecision(5), X(x), H - pad.b + 13); }
+        c.textAlign = 'right'; for (let y = Math.ceil(y0 / ys) * ys; y <= y1 + 1e-9; y += ys) { c.beginPath(); c.moveTo(pad.l, Y(y)); c.lineTo(W - pad.r, Y(y)); c.stroke(); c.fillText(+y.toPrecision(5), pad.l - 4, Y(y) + 4); }
+        c.strokeStyle = '#999'; c.strokeRect(pad.l, pad.t, W - pad.l - pad.r, H - pad.t - pad.b);
+        c.fillStyle = '#333'; c.textAlign = 'center'; c.font = '12px Segoe UI, sans-serif'; c.fillText(xl, (pad.l + W - pad.r) / 2, H - 4);
+        c.save(); c.translate(12, (pad.t + H - pad.b) / 2); c.rotate(-Math.PI / 2); c.fillText(yl, 0, 0); c.restore();
+        if (S.pts.length) { c.strokeStyle = '#6d28d9'; c.lineWidth = 2.5; c.beginPath(); S.pts.forEach((p, i) => i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1]))); c.stroke(); }
+      }
+      let down = false;
+      const at = e => { const r = cv.getBoundingClientRect(); return [Math.max(x0, Math.min(x1, iX(e.clientX - r.left))), Math.max(y0, Math.min(y1, iY(e.clientY - r.top)))]; };
+      cv.onpointerdown = e => { down = true; cv.setPointerCapture(e.pointerId); const p = at(e); S.pts = S.pts.filter(q => q[0] < p[0]); S.pts.push(p); draw(); };
+      cv.onpointermove = e => { if (!down) return; const p = at(e); const last = S.pts[S.pts.length - 1]; if (p[0] > last[0]) { S.pts.push(p); } else if (p[0] < last[0]) { S.pts = S.pts.filter(q => q[0] < p[0]); S.pts.push(p); } else last[1] = p[1]; draw(); };
+      cv.onpointerup = () => { down = false; };
+      S.clear = () => { S.pts = []; draw(); }; draw(); return S;
+    }
+    // the app adds this as a series on its own graph
+    CLASS.prediction = key => { const p = C.joined && C.preds[key || 'run']; return p || null; };
+    CLASS.sketch = key => { const p = CLASS.prediction(key); return p && p.sketch && p.sketch.length > 1 ? p.sketch : null; };
+
+    // ---------------------------------------------------------------- after a run
+    // run = { key, what, result, values: {fieldId: number}, facts: {...} } ; the app passes what the questions need
+    CLASS.runDone = function (run) {
+      const J = C.joined; if (!J) return;
+      run.trial = C.trial + 1; run.t = clock(); C.runs.push(run); C.checkRun = run;
+      const pr = C.preds[run.key || 'run'];
+      if (pr && pr.trial === run.trial) {
+        const rows = pr.fields.filter(f => pr.v[f.id] != null && run.values && run.values[f.id] != null).map(f => {
+          const a = run.values[f.id], p = pr.v[f.id]; const num = typeof a === 'number' && typeof p === 'number';
+          return `<tr><td>${esc(f.label)}</td><td>${esc(p)} ${esc(f.unit || '')}</td><td>${esc(num ? +a.toPrecision(4) : a)} ${esc(f.unit || '')}</td><td>${num ? (Math.abs(a - p) <= Math.max(Math.abs(a) * 0.05, f.tol || 0) ? '<span class="ok">close</span>' : `off by ${+(p - a).toPrecision(3)}`) : (String(a) === String(p) ? '<span class="ok">right</span>' : '<span class="bad">different</span>')}</td></tr>`;
+        });
+        if (rows.length) { pr.cmp = `<table><tr><th></th><th>Predicted</th><th>Measured</th><th></th></tr>${rows.join('')}</table>`; C.logEvent(`Trial ${run.trial} vs prediction: ` + pr.fields.filter(f => pr.v[f.id] != null && run.values && run.values[f.id] != null).map(f => `${f.label}: predicted ${pr.v[f.id]}, got ${typeof run.values[f.id] === 'number' ? +run.values[f.id].toPrecision(4) : run.values[f.id]}`).join('; '), 'pred'); }
+      }
+      C.logEvent(`Trial ${run.trial} finished: ${run.what || ''}${run.result ? ' → ' + run.result : ''}`);
+      C.trial++; bar();
+      if (J.set.check) toast(`Trial ${run.trial} saved. Your <b>check card</b> is ready.${pr && pr.cmp ? ' Your prediction is on the graph.' : ''}`);
+      else if (pr && pr.cmp) toast(`Trial ${run.trial} saved. Your prediction is on the graph (My prediction shows how close you were).`);
+    };
+    function cardHTML(run, notes) {
+      const J = C.joined, qs = (spec.questions ? spec.questions(run) : []).filter(Boolean);
+      const r = mulberry(h32(J.seed + ':card:' + run.trial));
+      const pick = qs.slice(); for (let i = pick.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pick[i], pick[j]] = [pick[j], pick[i]]; }
+      // keep the first question (always about the student's own headline number), shuffle the rest
+      const first = qs[0], chosen = [first].concat(pick.filter(q => q !== first)).slice(0, 3);
+      return `<div class="clp-card"><div class="hd"><span><b>${esc(spec.title)} check card</b> · ${esc(J.name)} · sample ${J.tag}</span><span>trial ${run.trial} · ${run.t}</span></div>
+        <div class="muted">${esc(run.what || '')}${run.result ? ' · result: ' + esc(run.result) : ''}</div>
+        <ol>${chosen.map(q => `<li>${q.q}${notes && q.look ? `<span class="look">Listen for: ${q.look}</span>` : ''}</li>`).join('')}</ol>
+        <div class="muted">Answer out loud, in your own words, using your own numbers.</div></div>`;
+    }
+    function showCheck(run) {
+      if (!run) return;
+      const body = modal(`<h2>Check card</h2><p class="muted">Your teacher may ask you these face to face. Be ready to explain using your own data.</p><div id="clpCardBox">${cardHTML(run, false)}</div>
+        <div class="btns"><button id="clpCardPrint">Print</button>${C.runs.length > 1 ? `<select id="clpCardRun" style="width:auto">${C.runs.map(x => `<option value="${x.trial}"${x === run ? ' selected' : ''}>Trial ${x.trial}</option>`).join('')}</select>` : ''}<button id="clpCardNotes">Teacher notes</button></div><div id="clpCardUnlock"></div>`);
+      void body;
+      $('clpCardPrint').onclick = () => printHTML($('clpCardBox').innerHTML);
+      if ($('clpCardRun')) $('clpCardRun').onchange = e => showCheck(C.runs.find(x => x.trial === +e.target.value));
+      $('clpCardNotes').onclick = () => {
+        if (C.teacherOK) { $('clpCardBox').innerHTML = cardHTML(run, true); return; }
+        $('clpCardUnlock').innerHTML = `<p class="muted">The notes say what a good answer includes. Type the class name and passphrase.</p>` + unlockForm('clpN', 'Show notes');
+        $('clpNGo').onclick = () => { if (checkUnlock('clpN')) { $('clpCardBox').innerHTML = cardHTML(run, true); $('clpCardUnlock').innerHTML = ''; } };
+      };
+    }
+
+    // ---------------------------------------------------------------- fault report (sabotage)
+    function showFault() {
+      const list = spec.sabotage.filter(s => !s.fits || s.fits(spec.currentExp ? spec.currentExp() : null));
+      modal(`<h2>Report a fault</h2><p class="muted">What do you think is wrong with your equipment or materials? Pick one and give your evidence from the data. You can change your answer.</p>
+        <div class="grid"><span>Fault</span><select id="clpFsel"><option value="">choose…</option>${list.map(s => `<option value="${s.id}">${esc(s.student || s.n)}</option>`).join('')}<option value="none">Nothing is wrong: my lab works properly</option></select>
+        <span>Evidence</span><textarea id="clpFwhy" rows="3" placeholder="Which numbers or which part of the graph tell you?"></textarea></div>
+        ${C.fault ? `<p class="muted">Your current report: ${esc(C.fault.label)} (${C.fault.t}).</p>` : ''}
+        <p id="clpFmsg" class="bad"></p><div class="btns"><button class="primary" id="clpFgo">Save my report</button></div>`);
+      $('clpFgo').onclick = () => {
+        const id = $('clpFsel').value, why = $('clpFwhy').value.trim(); if (!id) { $('clpFmsg').textContent = 'Pick a fault (or "nothing is wrong").'; return; } if (why.length < 8) { $('clpFmsg').textContent = 'Give your evidence in a sentence.'; return; }
+        const label = id === 'none' ? 'Nothing is wrong' : (spec.sabotage.find(s => s.id === id).student || spec.sabotage.find(s => s.id === id).n);
+        C.fault = { id, label, why, t: clock() }; C.logEvent(`Fault report: ${label}. Evidence: ${why}`); close(); toast('Report saved. Your teacher can check it.');
+      };
+    }
+
+    // ---------------------------------------------------------------- teacher setup and answer key
+    const T = { cls: '', pass: '', level: 0, lock: true, unk: 0, predict: 0, check: true, sabMode: 0, sab: 0, mask: 0, control: 1, announce: true };
+    function settingsFromT() { return { predict: +T.predict, check: T.check, announce: T.announce, lock: T.lock, level: +T.level, sabMode: +T.sabMode, control: +T.control, unk: +T.unk, sab: +T.sabMode === 1 ? +T.sab : +T.sabMode === 2 ? T.mask : 0, K: classKey(T.cls, T.pass) }; }
+    function linkFor(code) { return location.href.split('#')[0] + '#class=' + code; }
+    function aboutHTML() {
+      const a = spec.about || {};
+      return `<details><summary>About class mode (for teachers)</summary>
+        <p><b>How the unknowns work.</b> Your class name and passphrase are mixed into one number (the class key), which goes into the code. Each student's name, with capitals, spaces and accents ignored, is mixed with that key to make a seed, and the seed picks the unknown. The key view repeats the same steps, so it gets the same answers without storing anything. Two classes with different class names get different unknowns, even with the same passphrase.</p>
+        <p><b>What it protects against.</b> Copying a lab partner's numbers, a data table found online, or an AI answer: every student's sample is different and the right answer depends on their own measurements. The 4-letter sample tag on the student's screen matches the tag in your key, so you can tell if someone typed a different name.</p>
+        <p><b>Limits.</b> This is a single offline file, so a determined student with browser developer tools and some JavaScript can dig the value out. Your passphrase is never in the code, so the key view and the teacher notes stay locked, but a short passphrase could be guessed by a program. Names must be typed the same way each time.</p>
+        <p><b>Privacy.</b> Nothing leaves the computer. No accounts, no server, no analytics. The student's name and code are kept only in that browser tab (sessionStorage) until it closes, so a reload keeps the same sample. Your roster is used only to draw the key on your screen and is not saved.</p>
+        <p><b>Predict first.</b> Students commit to numbers, a reason and (where the app offers one) a sketch of the graph before the run. The sketch is drawn on top of their real graph and the numbers are compared when the run finishes. Both go into the lab log.</p>
+        <p><b>Check cards.</b> Three questions built from that student's own run (their numbers, their choices). The first is always about their headline result; the other two are picked by the seed, so neighbors get different cards. "Teacher notes" (unlocked with your class name and passphrase) say what a good answer includes.</p>
+        <p><b>Sabotage.</b> The fault is applied inside the model, so it shows up only in the data, never on the screen: the label, the slider and the drawing all look normal. ${a.sabotage || ''} Choose "everyone gets the same fault" and make one code per fault if you want to decide who gets which (for example a different code per lab group).</p>
+        <p><b>Lab log.</b> Every run, prediction and procedure slip is logged with the clock time and trial number as it happens, not reconstructed at the end.</p>
+        ${a.unknowns ? `<p><b>This app's unknowns.</b> ${a.unknowns}</p>` : ''}</details>`;
+    }
+    function openSetup(msg) {
+      const exps = spec.experiments ? spec.experiments() : [];
+      const expName = id => (exps.find(x => x[0] === id) || [id, id])[1];
+      const sab = spec.sabotage || [];
+      if (!sab.length) T.sabMode = 0;
+      const html = `<h2>Class mode</h2><p class="muted">Give every student their own unknown, make them predict first, generate face-to-face check cards, and plant lab faults. It all runs offline: nothing is sent or stored.</p>
+        ${msg ? `<div class="warnbox">${msg}</div>` : ''}
+        <h3>1. Your class</h3>
+        <div class="grid"><span>Class name</span><input type="text" id="cmCls" value="${esc(T.cls)}" placeholder="for example: Period 3 or Chem B" autocomplete="off">
+        <span>Passphrase</span><input type="password" id="cmPass" value="${esc(T.pass)}" placeholder="any word only you know" autocomplete="off"></div>
+        <p class="muted">You need both again to open the key. Neither is put in the code students get.</p>
+        <h3>2. What students do</h3>
+        <div class="grid"><span>Level</span><span><select id="cmLevel" style="width:auto">${levels.map((l, i) => `<option value="${i}"${+T.level === i ? ' selected' : ''}>${l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select> <label><input type="checkbox" id="cmLock"${T.lock ? ' checked' : ''}> lock it</label></span>
+        <span>Own unknown</span><select id="cmUnk"><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)} · ${esc(expName(u.exp))} (${u.level})</option>`).join('')}</select>
+        <span>Predict first</span><select id="cmPred"><option value="0"${+T.predict === 0 ? ' selected' : ''}>Off</option><option value="1"${+T.predict === 1 ? ' selected' : ''}>Before the first run</option><option value="2"${+T.predict === 2 ? ' selected' : ''}>Before every run</option></select>
+        <span>Check card</span><label><input type="checkbox" id="cmCheck"${T.check ? ' checked' : ''}> three questions about each student's own run</label></div>
+        <h3>3. Sabotage (optional)</h3>
+        ${sab.length ? '' : '<p class="muted">This playground is not a bench lab, so there are no equipment faults to plant.</p>'}
+        <div class="grid"${sab.length ? '' : ' style="display:none"'}><span>Planted fault</span><select id="cmSab"><option value="0"${+T.sabMode === 0 ? ' selected' : ''}>Off</option><option value="1"${+T.sabMode === 1 ? ' selected' : ''}>Everyone gets the same fault</option><option value="2"${+T.sabMode === 2 ? ' selected' : ''}>Each student gets one at random from a list</option></select></div>
+        <div id="cmSabBox"></div>
+        <div class="btns"><button class="primary" id="cmMake">Make the student code</button></div>
+        <div id="cmOut"></div>
+        <h3>Answer key</h3>
+        <p class="muted">Paste your roster (one name or ID per line, typed the way students will type it). Nothing is saved.</p>
+        <textarea id="cmRoster" rows="5" placeholder="Student A&#10;Student B&#10;12345"></textarea>
+        <div class="btns"><button id="cmKey">Show the key</button><span class="muted" style="align-self:center">or load the settings from a code you made earlier:</span><input type="text" id="cmLoad" placeholder="XXXXXX-XXXXXX-XXXXXX" style="width:220px"><button id="cmLoadGo">Load</button></div>
+        <div id="cmKeyOut"></div>
+        ${aboutHTML()}`;
+      modal(html, true);
+      const sabBox = () => {
+        const m = +$('cmSab').value; let h = '';
+        if (m === 1) h = `<div class="grid"><span>Fault</span><select id="cmSab1">${sab.map((s, i) => `<option value="${i}"${+T.sab === i ? ' selected' : ''}>${esc(s.n)}</option>`).join('')}</select></div>`;
+        if (m === 2) h = `<div class="sabs">${sab.map((s, i) => `<label><input type="checkbox" data-sab="${i}"${T.mask & (1 << i) ? ' checked' : ''}> <b>${esc(s.n)}</b> <span class="muted">${esc(s.clue)}</span></label>`).join('')}</div><div class="grid"><span>Working labs</span><select id="cmCtl" style="width:auto">${['none (everyone has a fault)', '1 in 4 students', '1 in 3 students', '1 in 2 students'].map((t, i) => `<option value="${i}"${+T.control === i ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
+        if (m) h += `<label class="muted"><input type="checkbox" id="cmAnn"${T.announce ? ' checked' : ''}> Tell students a fault may be planted (adds a "Report a fault" button)</label>`;
+        if (m === 1) h += `<p class="muted">${esc((sab[+T.sab] || sab[0] || {}).clue || '')}</p>`;
+        $('cmSabBox').innerHTML = h;
+        if ($('cmSab1')) $('cmSab1').onchange = e => { T.sab = +e.target.value; sabBox(); };
+      };
+      sabBox();
+      const read = () => {
+        T.cls = $('cmCls').value; T.pass = $('cmPass').value; T.level = +$('cmLevel').value; T.lock = $('cmLock').checked; T.unk = +$('cmUnk').value; T.predict = +$('cmPred').value; T.check = $('cmCheck').checked; T.sabMode = +$('cmSab').value;
+        if ($('cmSab1')) T.sab = +$('cmSab1').value; if (T.sabMode === 2) { T.mask = 0; document.querySelectorAll('[data-sab]').forEach(el => { if (el.checked) T.mask |= 1 << +el.dataset.sab; }); if ($('cmCtl')) T.control = +$('cmCtl').value; }
+        if ($('cmAnn')) T.announce = $('cmAnn').checked;
+      };
+      $('cmSab').onchange = () => { T.sabMode = +$('cmSab').value; sabBox(); };
+      const problems = () => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a passphrase of at least 4 characters.'; if (T.sabMode === 2 && !T.mask) return 'Tick at least one fault for the random list.'; if (!T.unk && !T.predict && !T.check && !T.sabMode) return 'Turn on at least one feature.'; return null; };
+      $('cmMake').onclick = () => {
+        read(); const p = problems(); if (p) { $('cmOut').innerHTML = `<p class="bad">${p}</p>`; return; }
+        const code = packCode(settingsFromT(), app), link = linkFor(code);
+        const U = T.unk ? spec.unknowns[T.unk - 1] : null;
+        const slip = `<h2>${esc(spec.title)}: class lab</h2><p>Open the ${esc(spec.title)} playground and click <b>Join class</b> (top right), or use the link. Type your name exactly as your teacher said.</p><p>Class code: <span class="code">${code}</span></p>${U ? `<p>Task: ${esc(U.n)}</p>` : ''}`;
+        $('cmOut').innerHTML = `<div class="note"><p style="margin:0 0 6px">Students type this code (or open the link), then their name:</p><span class="code">${code}</span>
+          <div class="btns"><button id="cmCopyCode">Copy code</button><button id="cmCopyLink">Copy link</button><button id="cmPrintSlip">Print a code slip</button><button id="cmTry">Try it as a student</button></div>
+          <p class="muted" style="margin:4px 0 0">The link opens this same file with the code filled in. It works from your website, an LMS or a USB copy, as long as students open the same playground.</p></div>`;
+        $('cmCopyCode').onclick = e => copy(code, e.target); $('cmCopyLink').onclick = e => copy(link, e.target);
+        $('cmPrintSlip').onclick = () => printHTML([0, 1, 2, 3].map(() => `<div style="border:1px dashed #999;padding:10px 14px;margin:0 0 12px">${slip}</div>`).join(''));
+        $('cmTry').onclick = () => joinDialog(code);
+      };
+      $('cmKey').onclick = () => {
+        read(); const p = problems(); if (p) { $('cmKeyOut').innerHTML = `<p class="bad">${p}</p>`; return; }
+        const set = settingsFromT(), names = $('cmRoster').value.split(/\n/).map(s => s.trim()).filter(Boolean);
+        if (!names.length) { $('cmKeyOut').innerHTML = '<p class="bad">Paste at least one name.</p>'; return; }
+        const rows = names.map(n => assignment(set, n));
+        const seen = {}; rows.forEach(r => { seen[norm(r.name)] = (seen[norm(r.name)] || 0) + 1; });
+        const code = packCode(set, app), U = set.unk ? spec.unknowns[set.unk - 1] : null;
+        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}</tr>${rows.map(r => `<tr><td>${esc(r.name)}${seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}</td>` : ''}${set.sabMode ? `<td>${r.sab ? `<b>${esc(r.sab.def.n)}</b>: ${esc(r.sab.def.what(r.sab.p))}` : 'none (working lab)'}</td>` : ''}</tr>`).join('')}</table>`;
+        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? 'Faults: ' + (set.sabMode === 1 ? esc(sab[set.sab].n) : sab.filter((s, i) => set.sab & (1 << i)).map(s => esc(s.n)).join(', ')) + '. ' : ''}Check the tag on the student's screen matches.</p>`;
+        $('cmKeyOut').innerHTML = head + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each fault does to the data</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}</td></tr>`).join('')}</table></details>` : ''}`;
+        $('cmKeyPrint').onclick = () => printHTML(head + table);
+        $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sab ? [r.sab.def.n, r.sab.def.what(r.sab.p)] : ['none', '']) : []))).map(l => l.join('\t')).join('\n'), e.target);
+      };
+      $('cmLoadGo').onclick = () => {
+        read(); const s = unpackCode($('cmLoad').value, app); if (s.err) { $('cmKeyOut').innerHTML = `<p class="bad">${s.err}</p>`; return; }
+        if (classKey(T.cls, T.pass) !== s.K) { $('cmKeyOut').innerHTML = '<p class="bad">Type the class name and passphrase you used for that code first (step 1). They must match.</p>'; return; }
+        Object.assign(T, { level: s.level, lock: s.lock, unk: s.unk, predict: s.predict, check: s.check, sabMode: s.sabMode, sab: s.sabMode === 1 ? s.sab : 0, mask: s.sabMode === 2 ? s.sab : 0, control: s.control, announce: s.announce });
+        const keepRoster = $('cmRoster').value; openSetup('Settings loaded from the code. Paste the roster and press Show the key.'); $('cmRoster').value = keepRoster;
+      };
+    }
+    CLASS.openSetup = openSetup;
+
+    // ---------------------------------------------------------------- header button and start-up
+    const tb = document.querySelector('.topbtns');
+    if (tb) { const b = document.createElement('button'); b.id = 'btnClass'; b.textContent = 'Join class'; b.title = 'Students: join your class lab with the code your teacher gave you'; b.onclick = () => C.joined ? showTask() : joinDialog(''); tb.insertBefore(b, tb.firstChild); }
+    // the app's own Teacher panel can call teacherSection() to add the class-mode entry
+    CLASS.teacherSection = () => `<h3>Class mode</h3><p class="hint">Per-student unknowns, predict first, face-to-face check cards and planted lab faults. Offline; nothing is stored or sent.</p><button class="primary" id="btnClassSetup">Set up class mode…</button>`;
+    CLASS.wireTeacherSection = () => { const b = document.getElementById('btnClassSetup'); if (b) b.onclick = () => openSetup(); };
+    CLASS.active = () => !!C.joined;
+    CLASS.state = () => C.joined;
+    CLASS.sab = id => (C.joined && C.joined.sab && (!id || C.joined.sab.def.id === id)) ? C.joined.sab : null;
+    CLASS.unknown = () => C.joined && C.joined.unknown;
+    CLASS.trial = () => C.trial + 1;
+    CLASS.showLog = showLog; // apps can open the lab log even without joining a class (solo use)
+    CLASS._C = C;
+
+    setTimeout(() => {
+      const m = location.hash.match(/class=([0-9A-Za-z-]+)/);
+      let saved = null; try { saved = JSON.parse(sessionStorage.getItem(SS) || 'null'); } catch (e) { }
+      if (saved && (!m || norm(m[1]) === norm(saved.code))) { if (join(saved.code, saved.name, true)) leave(); }
+      else if (m) joinDialog(m[1].toUpperCase());
+    }, 60);
+    return CLASS;
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
 /* Colligative Properties & Phase Diagrams: app controller (workspaces live in ws-*.js) */
 (function (G) {
   const COL = G.CLP.COL, M = COL.M, DR = COL.DRAW, PL = COL.PLOT;
@@ -2277,7 +2766,7 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
   // ================================================================ FREEZING POINT
   const FP = { zooms: () => [['freeze', 'Freezing'], ['ions', 'Particles in solution']] };
   let SESSION_UNK = null;   // one unknown solute per page load, kept when the experiment is reloaded
-  function soluOf(S, id) { return id === 'unknown' ? S.setup.unknown || 'naphthalene' : id; }
+  function soluOf(S, id) { return id === 'unknown' ? (COL.classUnknown && COL.classUnknown(S)) || S.setup.unknown || 'naphthalene' : id; }
   FP.init = (S, e) => {
     const st = S.setup; if (e.id === 'fp-unknown' && !st.unknownPicked) { st.unknown = st.unknown || (SESSION_UNK = SESSION_UNK || COL.UNKNOWNS[Math.floor(Math.random() * COL.UNKNOWNS.length)]); st.unknownPicked = true; }
     st.method = st.method || (A().lvl() === 0 ? 'max' : 'extrap'); st.kfChoice = st.kfChoice || 'calc'; st.iAssume = st.iAssume || 'ideal';
@@ -3248,6 +3737,486 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
   }
   if (typeof document !== 'undefined') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install); else install(); }
   if (typeof module !== 'undefined' && module.exports) module.exports = CLP.STD;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* Colligative Properties: class mode (core/classroom.js): per-student unknowns, predict first, check cards, sabotage, lab log.
+ * Everything here wraps the workspace objects (COL.WS.fp / bp / osm) and the model's simulators from the outside, so the
+ * workspaces themselves stay unchanged. With class mode off, every wrapper passes straight through to the original.
+ * The unknown and the planted fault only change what goes INTO the simulation (solute identity, masses, pressure, bath)
+ * or what the thermometer reports; labels, sliders and drawings stay normal. */
+(function (G) {
+  const COL = G.CLP.COL, M = COL.M, PL = COL.PLOT, WS = COL.WS;
+  const FP = WS.fp, BP = WS.bp, OSM = WS.osm;
+  const A = () => COL.APP;
+  const $ = id => document.getElementById(id);
+  const CLX = () => G.CLP.CLASS;
+  const inClass = () => !!(CLX() && CLX().active && CLX().active());
+  const sabMode = () => inClass() && !!CLX().state().set.sabMode;      // instrument-only view for the whole class, faulty or not
+  const sab = id => (inClass() ? CLX().sab(id) : null);
+  const unk = () => (inClass() ? CLX().unknown() : null);
+  const expOf = id => COL.EXP.find(x => x.id === id);
+  const cur = () => expOf(A().S.expId);
+  const unkHere = id => { const u = unk(); return u && (!id || u.def.id === id) && A().S.expId === u.def.exp ? u : null; };
+  const guarded = () => inClass() && (sabMode() || !!unkHere());       // the app's "true value" views give way to instrument-only ones
+  const slip = (t, k) => { if (inClass()) CLX().log(t, k || 'warn'); };
+  const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const sn = id => COL.WSU.shortName(id);
+  const LVN = { explore: 0, investigate: 1, research: 2 };
+  const PURPLE = '#6d28d9';
+  const R_GAS = 8.314462618;
+
+  // ---------------------------------------------------------------- unknowns
+  // Candidate lists: molar masses at least 16% apart (cryoscopy and ebullioscopy are good to a few percent);
+  // salts: measured i per gram (i/M) at least 30% apart, so only one candidate gives a sensible i.
+  const MM_CANDS = ['naphthalene', 'biphenyl', 'benzophenone', 'eicosane']; // cyclohexane runs read M a few % high (up to ~15% for eicosane)
+  const BP_CANDS = ['naphthalene', 'biphenyl', 'benzophenone', 'triphenylmethane'];
+  const SALT_CANDS = ['licl', 'nacl', 'cacl2', 'kno3', 'mgso4'];
+  const typicalI = id => M.solution('water', id, 0.3 * M.SOLU[id].M / 100, 10, -1).i; // i at 0.3 mol/kg near its freezing point
+  const candTable = ids => `<table class="clp-cands"><tr><th>Candidate</th><th>Formula</th><th>Molar mass</th></tr>${ids.map(id => { const s = M.SOLU[id]; return `<tr><td>${esc(s.n.replace(/ \(.*\)/, ''))}</td><td>${esc(s.f)}</td><td>${s.M.toFixed(1)} g/mol</td></tr>`; }).join('')}</table>`;
+  const saltTable = () => `<table class="clp-cands"><tr><th>Candidate</th><th>Formula</th><th>Molar mass</th><th>Ions per formula unit</th><th>Measured i near 0.3 mol/kg</th></tr>${SALT_CANDS.map(id => { const s = M.SOLU[id]; return `<tr><td>${esc(s.n.replace(/ \(.*\)/, ''))}</td><td>${esc(s.f)}</td><td>${s.M.toFixed(2)} g/mol</td><td>${s.nc + s.na}</td><td>${typicalI(id).toFixed(2)}</td></tr>`; }).join('')}</table>`;
+  const CLASS_UNKNOWNS = [ // ORDER IS PART OF THE CLASS CODE: only add to the end
+    { id: 'fpMM', n: 'Molar mass of an unknown solid by freezing-point depression', exp: 'fp-unknown', level: 'investigate', fp: true,
+      intro: 'Measure the freezing point of pure cyclohexane and of your unknown dissolved in it, find the molar mass, and identify the solid.',
+      gen: r => ({ id: MM_CANDS[Math.floor(r() * MM_CANDS.length)] }),
+      brief: () => `Tube 2 holds <b>0.80 g of your unknown solid</b> in 12 g of cyclohexane (you can change the masses). It is one of these:${candTable(MM_CANDS)}Measure the freezing point of your own pure cyclohexane (tube 1) and of the solution, then use ΔTf = Kf·m to find the molar mass. Kf for cyclohexane is in the Solvent panel, in °C·kg/mol.`,
+      key: u => { const s = M.SOLU[u.id]; return `${s.n} (${s.f}), M = ${s.M.toFixed(1)} g/mol`; } },
+    { id: 'salt', n: 'Identify an unknown salt from its van ’t Hoff factor', exp: 'fp-vanthoff', level: 'investigate', fp: true,
+      intro: 'Measure how far your unknown salt lowers the freezing point of water, work out what i would have to be for each candidate, and decide which salt it is.',
+      gen: r => ({ id: SALT_CANDS[Math.floor(r() * SALT_CANDS.length)], g: Math.round((0.2 + r() * 0.2) * 100) / 100 }),
+      brief: u => `Tube 2 holds <b>${u.g.toFixed(2)} g of an unknown salt</b> in 10 g of water (you can change the mass). It is one of these:${saltTable()}Measure ΔTf against your own pure water (tube 1). For each candidate, work out the i your ΔTf would mean (i = ΔTf ÷ (Kf·m), Kf = 1.86 °C·kg/mol for water). Only one candidate gives an i that makes sense.`,
+      key: u => { const s = M.SOLU[u.id]; const st = M.solution('water', u.id, u.g, 10, -1); return `${s.n.replace(/ \(.*\)/, '')} (${s.f}, ${s.M.toFixed(2)} g/mol, ${s.nc + s.na} ions); i ≈ ${typicalI(u.id).toFixed(2)} near 0.3 mol/kg (${st.m.toFixed(3)} mol/kg with ${u.g.toFixed(2)} g in 10 g)`; } },
+    { id: 'bpMM', n: 'Molar mass of an unknown solid by boiling-point elevation', exp: 'bp-ebullio', level: 'investigate', fp: false,
+      intro: 'Boil pure ethanol under reflux, then your solution of the unknown. The rise in boiling point gives the molar mass.',
+      gen: r => ({ id: BP_CANDS[Math.floor(r() * BP_CANDS.length)], g: Math.round(6 + r() * 6) }),
+      brief: u => `Your flask holds <b>${u.g} g of an unknown solid</b> in 100 g of ethanol (you can change the masses, or choose “none” to boil pure ethanol). It is one of these:${candTable(BP_CANDS)}Boil pure ethanol first and record the thermometer, then the solution, at the same air pressure. Use ΔTb = Kb·m (Kb for ethanol is in the Solvent list, in °C·kg/mol).`,
+      key: u => { const s = M.SOLU[u.id]; return `${s.n} (${s.f}), M = ${s.M.toFixed(1)} g/mol`; } },
+    { id: 'osmMn', n: 'Molar mass of an unknown protein by osmotic pressure', exp: 'osm-poly', level: 'research', fp: false,
+      intro: 'Measure the osmotic pressure of your protein at several concentrations, plot Π/c against c and find the molar mass from the intercept.',
+      gen: r => ({ Mn: Math.round((15 + r() * 145) * 10) * 100, A2: Math.round((0.5 + r() * 4) * 10) / 10 * 1e-4 }),
+      brief: () => 'Your sample is <b>Unknown protein (in saline)</b> in the Sample list, at 25.0 °C (298.15 K). Measure Π at four or more concentrations spread over the range, plot Π/c against c, and extrapolate to c = 0: the intercept is R·T/M<sub>n</sub>. R = 8.314 J/(mol·K). Watch the units: Π in Pa, c in g/L.',
+      key: u => `Mn = ${(u.Mn / 1000).toFixed(1)} kDa (${u.Mn.toLocaleString('en-US')} g/mol); A₂ = ${(u.A2 * 1e4).toFixed(1)}×10⁻⁴ mol·mL/g²` }
+  ];
+  function removeClones() { delete M.SOLU.unknown; for (let i = M.MACRO.length - 1; i >= 0; i--) if (M.MACRO[i].id === 'unknown') M.MACRO.splice(i, 1); }
+  function makeClone(U) {
+    const u = U.u, d = U.def;
+    // the clone keeps the real solute's id and data, so the model treats it exactly like the real substance; only the name is hidden
+    if (d.id === 'osmMn') M.MACRO.push({ id: 'unknown', n: 'Unknown protein (in saline)', Mn: u.Mn, A2: u.A2, rho: 1.005, solv: 'water' });
+    else M.SOLU.unknown = Object.assign({}, M.SOLU[u.id], { n: d.id === 'salt' ? 'Unknown salt' : 'Unknown solid', f: '?' });
+  }
+  // the hook ws-fp.js asks for: which solute a tube marked "unknown" really holds
+  COL.classUnknown = S => { const u = unk(); return u && u.def.fp && S && S.expId === u.def.exp && M.SOLU.unknown ? 'unknown' : null; };
+
+  // ---------------------------------------------------------------- sabotage
+  const wsOf = id => { const e = expOf(id); return e ? e.ws : null; };
+  const FAULTS = [ // ORDER IS PART OF THE CLASS CODE: only add to the end
+    { id: 'thOffset', n: 'Thermometer reads high', student: 'The thermometer is miscalibrated', fits: id => ['fp', 'bp'].includes(wsOf(id)),
+      gen: r => ({ d: Math.round((0.4 + r() * 0.5) * 100) / 100 }), what: p => `every reading is ${p.d.toFixed(2)} °C too high`,
+      clue: 'Same shift on every reading. Pure solvent freezes (or boils) above the published value. ΔT measured against your own pure solvent is fine; ΔT against the book value is off.' },
+    { id: 'slowTherm', n: 'Sluggish thermometer', student: 'The thermometer responds too slowly', fits: id => wsOf(id) === 'fp',
+      gen: r => ({ tau: Math.round(30 + r() * 15) }), what: p => `takes about ${p.tau} s to catch up with the sample (a good probe takes about 1 s)`,
+      clue: 'Rounded curves: the supercooling dip is shallow or missing and the reading creeps onto the plateau; sometimes no freezing point is found at all. “Highest point” freezing points read low, so ΔTf comes out about 10% too big and M too small; extrapolating fixes most of it.' },
+    { id: 'balance', n: 'Balance is off', student: 'The balance gives the wrong mass', fits: id => ['fp', 'bp'].includes(wsOf(id)),
+      gen: r => ({ f: Math.round(8 + r() * 7), dir: r() < 0.5 ? 'low' : 'high' }), what: p => `reads ${p.f}% ${p.dir} on the solute (the real mass is ${p.dir === 'low' ? 'more' : 'less'} than shown)`,
+      clue: 'The solute really has a different mass than recorded: ΔT is bigger or smaller than the masses predict, so molar masses come out low (balance reads low) or high (reads high) by the same percentage every time, and i is off for a known salt.' },
+    { id: 'noStir', n: 'Stirrer not turning', student: 'The sample is not being stirred', fits: id => wsOf(id) === 'fp',
+      gen: () => ({}), what: () => 'stirring is selected but the sample is not stirred',
+      clue: 'Deep, random supercooling (several degrees) and slower cooling; water often stays liquid until the run ends. Freezing points scatter a lot from run to run.' },
+    { id: 'dirtyRef', n: 'Dirty pure-solvent tube', student: 'The pure-solvent tube was not clean', fits: id => wsOf(id) === 'fp',
+      gen: r => ({ m: Math.round((0.03 + r() * 0.03) * 1000) / 1000 }), what: p => `the pure-solvent tube still holds about ${p.m.toFixed(3)} mol/kg of solute left from an earlier run`,
+      clue: 'The “pure” solvent freezes 0.1–0.9 °C below the published value and its plateau slopes down instead of staying flat. ΔTf comes out too small, so M is about 5–10% too high and i too low.' },
+    { id: 'bathCold', n: 'Bath colder than the dial (harmless)', student: 'The cold bath is not at the set temperature', fits: id => wsOf(id) === 'fp',
+      gen: r => ({ d: Math.round((1 + r()) * 10) / 10 }), what: p => `the bath is really ${p.d.toFixed(1)} °C colder than set`,
+      clue: 'A trap: tubes cool a little faster, but freezing points and ΔTf stay within the normal run-to-run scatter. A student who blames this has to show it changed a result.' },
+    { id: 'baro', n: 'Air pressure dropped', student: 'The air pressure is not what the barometer shows', fits: id => wsOf(id) === 'bp',
+      gen: r => ({ dP: Math.round((0.5 + r() * 0.6) * 100) / 100 }), what: p => `every run with a solute boils at ${p.dP.toFixed(2)} kPa less than the barometer shows (the weather changed; the barometer is stuck)`,
+      clue: 'Solutions boil too low: ΔTb comes out too small (even negative for a small sample) and the molar mass too high. Pure solvent still boils where the barometer says it should.' },
+    { id: 'weakHeater', n: 'Hot plate weaker than the dial (harmless)', student: 'The heater is not giving its set power', fits: id => wsOf(id) === 'bp',
+      gen: r => ({ f: Math.round(65 + r() * 15) }), what: p => `the heater gives only ${p.f}% of the power shown`,
+      clue: 'A trap: it takes longer to reach boiling, but the boiling reading and ΔTb do not change.' }
+  ];
+  // the faults only change what goes into the simulators, or what the thermometer reports
+  const origCool = M.coolSim, origBoil = M.boilSim;
+  function wrapReadT(S, th) {
+    const off = sab('thOffset'), slow = sab('slowTherm'); if (!off && !slow) return S;
+    const read0 = S.readT.bind(S), rnd = M.rng(0x5eed + Math.floor(Math.random() * 1e6));
+    if (slow) {
+      let y = S.Tth; const step0 = S.step;
+      S.step = function (dt) { const r = step0.call(S, dt); y += (S.Tth - y) * (1 - Math.exp(-dt / slow.p.tau)); return r; };
+      S.readT = () => { const v = y + th.noise * M.gauss(rnd) + (off ? off.p.d : 0); return Math.round(v / th.res) * th.res; };
+    } else S.readT = () => Math.round((read0() + off.p.d) / th.res) * th.res;
+    return S;
+  }
+  M.coolSim = function (o) {
+    if (!inClass()) return origCool(o);
+    o = Object.assign({}, o); const sv = M.SOLV[o.solv];
+    const bal = sab('balance'); if (bal && o.solu) o.gSolu = o.gSolu * (1 + (bal.p.dir === 'low' ? 1 : -1) * bal.p.f / 100);
+    if (sab('noStir') && o.stir === 'stir') o.stir = 'none';
+    const bc = sab('bathCold'); if (bc) o.Tbath -= bc.p.d;
+    const dr = sab('dirtyRef'); if (dr && !o.solu) { const c = sv.pol === 'water' ? 'nacl' : 'naphthalene'; o.solu = c; o.gSolu = dr.p.m * M.SOLU[c].M * o.gSolv / 1000; }
+    return wrapReadT(origCool(o), M.THERMO[o.therm || 'digital']);
+  };
+  M.boilSim = function (o) {
+    if (!inClass()) return origBoil(o);
+    o = Object.assign({}, o);
+    const bal = sab('balance'); if (bal && o.solu) o.gSolu = o.gSolu * (1 + (bal.p.dir === 'low' ? 1 : -1) * bal.p.f / 100);
+    const bar = sab('baro'); if (bar && o.solu) o.P -= bar.p.dP;
+    const wh = sab('weakHeater'); if (wh) o.power *= wh.p.f / 100;
+    const S = origBoil(o); const off = sab('thOffset');
+    if (off) { const r0 = S.readT; S.readT = () => Math.round((r0() + off.p.d) * 100) / 100; }
+    return S;
+  };
+
+  // Before the upstream fix (core/col-model.js now looks for the biggest warm-up, and for the flat part when there is none), the
+  // finder started at the first 0.002 °C rise, which probe noise tripped long before freezing. In class mode the finder is still
+  // given the readings with noise blips flattened up to the first real rise (0.03 °C or more within 4 s); when there is no such
+  // rise and no bend, the readings go to the app's own finder unchanged, so class mode never finds less than solo mode does.
+  const origAn = M.analyzeCooling;
+  M.analyzeCooling = function (ts, Ts, method) {
+    if (!inClass()) return origAn(ts, Ts, method);
+    let k = -1; for (let i = 1; i < Ts.length - 4; i++) if (Ts[i + 4] - Ts[i] > 0.03 && Ts[i + 1] > Ts[i]) { k = i; break; }
+    if (k < 0) { // no visible dip (a slow thermometer can hide it): take the bend where the cooling suddenly slows down
+      const W = 20, sl = i => (Ts[i + W] - Ts[i]) / W;
+      for (let i = 2 * W; i < Ts.length - W - 1; i++) { const before = sl(i - 2 * W); if (before < -0.004 && sl(i) > 0.25 * before) { k = i; break; } }
+      if (k < 0) return origAn(ts, Ts, method); // seeded or very sluggish runs: let the app's flat-part search handle it
+    }
+    const T2 = Ts.slice(); for (let i = 1; i <= k; i++) T2[i] = Math.min(T2[i - 1], Ts[i]);
+    // The app's finder now starts at the biggest warm-up (0.15 °C or more within a minute). With no warm-up that big (a solution that
+    // starts to freeze with little or no supercooling, which the class set-up's colder bath gives often), it looks for the flattest
+    // stretch, and a solution's freezing curve keeps sloping down, so it lands near the end of the run, kelvins too low. In that case
+    // only, start the finder at k: the one reading at k is pushed far down in the copy it gets, so the biggest warm-up starts there.
+    // Students' readings, the plot and the 'highest point' value are untouched (they use Ts and the real readings after k).
+    let best = 0; const n = T2.length;
+    for (let i = 0; i < n - 1; i++) { let m = -Infinity; for (let j = i + 1; j < Math.min(n, i + 60); j++) if (T2[j] > m) m = T2[j]; if (m - T2[i] > best) best = m - T2[i]; }
+    if (best >= 0.15) return origAn(ts, T2, method);
+    const T3 = T2.slice(); T3[k] -= 100; return origAn(ts, T3, method);
+  };
+
+  // ---------------------------------------------------------------- small wrapping helper and the plot hook
+  const wrap = (obj, name, f) => { const orig = obj[name]; obj[name] = f(orig); };
+  let plotCtx = null; const origPlot = PL.plot;
+  PL.plot = function (c, W, H, sp) { if (plotCtx && inClass()) sp = adjustPlot(sp, plotCtx); return origPlot.call(this, c, W, H, sp); };
+  function adjustPlot(sp, ctx) {
+    sp = Object.assign({}, sp, { series: sp.series.slice(), x: Object.assign({}, sp.x), y: Object.assign({}, sp.y) });
+    const S = A().S, U = A().U;
+    if (ctx.ws === 'osm' && unkHere('osmMn')) sp.series = sp.series.filter(s => s.label !== 'model'); // the model line is fitted to the true Mn
+    if (ctx.ws === 'fp' && ctx.id === 'zoomc' && guarded()) { // the app zooms around the true liquidus; use the readings instead
+      const sv = M.SOLV[S.setup.tubes[0].solv]; const lows = S.R.tubes.map(t => t.an ? t.an.Tf : null).filter(v => v != null);
+      sp.y.min = U.Tv(Math.min(sv.Tm - 6, ...lows.map(v => v - 2)) + 273.15); sp.y.max = U.Tv(sv.Tm + 2 + 273.15);
+    }
+    const sk = CLX().sketch(ctx.key);
+    if (sk && ctx.sketchOn) { sp.series.push({ pts: sk.map(p => [p[0], p[1]]), color: PURPLE, dash: [7, 5], width: 2, label: 'your prediction' }); const xm = sk[sk.length - 1][0]; if (sp.x.max != null && xm > sp.x.max) sp.x.max = xm; }
+    return sp;
+  }
+
+  // ---------------------------------------------------------------- freezing point workspace
+  const KF = st => { const sv = M.SOLV[st.tubes[0].solv]; return st.kfChoice === 'lit' && sv.KfLit ? sv.KfLit : sv.Kf; };
+  const soluId = (S, id) => id === 'unknown' ? (COL.classUnknown(S) || S.setup.unknown || 'naphthalene') : id;
+  function fpRes(S) { // from the thermometer readings and the masses on the labels only
+    const st = S.setup, R = S.R, sv = M.SOLV[st.tubes[0].solv], Kf = KF(st);
+    const pi = st.tubes.findIndex(t => !t.solu); const ref = pi >= 0 && R.tubes[pi] && R.tubes[pi].an ? R.tubes[pi].an.Tf : null;
+    const Tref = ref != null ? ref : sv.Tm, refFrom = ref != null ? 'measured' : 'published';
+    return st.tubes.map((tb, i) => { const rt = R.tubes[i]; const o = { tb, rt, i, Kf, Tref, refFrom, name: `Tube ${i + 1}: ${sn(tb.solu)}` };
+      if (rt && rt.an) { o.Tf = rt.an.Tf; o.dT = Tref - o.Tf;
+        if (tb.solu && o.dT > 0.005) { const id = soluId(S, tb.solu), su = M.SOLU[id]; const lab = M.solution(tb.solv, id, tb.gSolu, tb.gSolv, sv.Tm);
+          o.iA = st.iAssume === 'ideal' && su.kind === 'el' ? su.nc + su.na : 1; o.Mcalc = tb.gSolu / (o.dT / (Kf * o.iA) * tb.gSolv / 1000); o.iMeas = lab.m > 0 ? o.dT / (Kf * lab.m) : null; o.trueM = su.M; } }
+      return o; });
+  }
+  const unknownInfo = (S, tb) => { const sv = M.SOLV[tb.solv]; const s2 = M.solution(tb.solv, soluId(S, 'unknown'), tb.gSolu, tb.gSolv, sv.Tm); return s2.undissolved > 0.0005 ? '<b style="color:#b91c1c">Some of the solid stays undissolved.</b>' : 'Dissolves completely. What it is, and how many particles it makes, is what you are finding.'; };
+  function scrubInfo(S) {
+    if (!COL.classUnknown(S)) return;
+    S.setup.tubes.forEach((tb, i) => { if (tb.solu === 'unknown') { const el = $('fInfo' + i); if (el) el.innerHTML = unknownInfo(S, tb); } });
+  }
+  function addUnknownOption(h, selTag, on, label) { // put "unknown" right after "none" in a solute list
+    const at = h.indexOf(selTag); if (at < 0) return h; const m = /<option value=""( selected)?>none \(pure solvent\)<\/option>/.exec(h.slice(at)); if (!m) return h;
+    const k = at + m.index + m[0].length; return h.slice(0, k) + `<option value="unknown"${on ? ' selected' : ''}>${label}</option>` + h.slice(k);
+  }
+  wrap(FP, 'init', orig => (S, e) => {
+    if (inClass() && S.phase === 'running') slip('Started over in the middle of a run (a setting changed or Reset): the data from that run were lost.');
+    const um = unkHere('fpMM'); if (um && e.id === um.def.exp && !S.setup._cls) { Object.assign(S.setup, { bath: -10, _cls: true }); S.setup.tubes = [{ solv: 'cyclohexane', solu: null, gSolv: 12, gSolu: 0 }, { solv: 'cyclohexane', solu: 'unknown', gSolv: 12, gSolu: 0.8 }]; }
+    const u = unkHere('salt'); if (u && e.id === u.def.exp && !S.setup._cls) { S.setup.tubes = [{ solv: 'water', solu: null, gSolv: 10, gSolu: 0 }, { solv: 'water', solu: 'unknown', gSolv: 10, gSolu: u.u.g }]; S.setup._cls = true; }
+    orig(S, e); scrubInfo(S);
+  });
+  wrap(FP, 'sidebar', orig => (S, e) => {
+    let h = orig(S, e); if (!COL.classUnknown(S)) return h;
+    if (e.id !== 'fp-unknown') S.setup.tubes.forEach((tb, i) => { // offer the unknown in every tube's solute list
+      h = addUnknownOption(h, `<select id="fSu${i}">`, tb.solu === 'unknown', 'Unknown salt (identity hidden)'); });
+    S.setup.tubes.forEach((tb, i) => { if (tb.solu === 'unknown') h = h.replace(new RegExp(`(<p class="hint" id="fInfo${i}">)[\\s\\S]*?(</p>)`), `$1${unknownInfo(S, tb)}$2`); });
+    return h;
+  });
+  wrap(FP, 'cards', orig => (S, e) => {
+    if (!guarded()) return orig(S, e);
+    const a = A(), U = a.U, lv = a.lvl(), calc = !unkHere();
+    return fpRes(S).map(r => {
+      if (r.Tf == null) return a.card(r.name, r.rt.sim.nuc ? 'freezing…' : 'liquid', 'waiting for crystals');
+      if (!r.tb.solu) return a.card(r.name, U.fTc(r.Tf, 2), `published ${U.fTc(M.SOLV[r.tb.solv].Tm)}`, a.errTag(r.Tf + 273.15, M.SOLV[r.tb.solv].Tm + 273.15));
+      const sub = `ΔTf ${r.dT.toFixed(3)} K below ${r.refFrom === 'measured' ? 'your pure tube' : 'the published Tf'}`;
+      if (!calc || r.tb.solu === 'unknown' || lv === 0) return a.card(r.name, U.fTc(r.Tf, 2), sub);
+      if (e.id === 'fp-vanthoff' || e.id === 'fp-osmo') return a.card(r.name, `i = ${r.iMeas ? r.iMeas.toFixed(2) : '—'}`, sub);
+      return a.card(r.name, r.Mcalc ? `${a.sig(r.Mcalc, 3)} g/mol` : '—', sub, r.Mcalc ? a.errTag(r.Mcalc, r.trueM) : '');
+    }).join('');
+  });
+  wrap(FP, 'chips', orig => (S, e) => { const ch = orig(S, e); return guarded() ? ch.filter(c => !/True temperature/.test(c.title || '')) : ch; });
+  wrap(FP, 'plots', orig => (S, e) => { const p = orig(S, e); return guarded() ? p.filter(x => x[0] !== 'dT') : p; });
+  wrap(FP, 'drawPlot', orig => (S, e, id, c, W, H) => { if (!inClass() || id === 'dT') return orig(S, e, id, c, W, H); plotCtx = { ws: 'fp', id, key: e.id, sketchOn: true }; try { return orig(S, e, id, c, W, H); } finally { plotCtx = null; } });
+  wrap(FP, 'zoom', orig => (S, e, mode) => {
+    const z = orig(S, e, mode); if (!z || !inClass()) return z;
+    const st = S.setup, i = Math.min(S.R.sel, st.tubes.length - 1), tb = st.tubes[i], sim = S.R.tubes[i].sim;
+    const hideU = tb.solu === 'unknown' && !!unk();
+    if (hideU && z.mode === 'ions') return { mode: 'ions', vm: { key: 'unk' + i, units: 0, molecular: true, molCol: '#94a3b8', dimer: false, fDimer: 0, zc: 1, za: 1, na: 1, fPair: 0, shells: true, title: 'Unknown solute (not shown)', right: '' },
+      head: 'What the solute becomes in solution', sub: 'The close-up does not show your unknown. How many particles it makes in solution is what your data will tell you.' };
+    if (hideU && z.mode === 'freeze') { z.vm = Object.assign({}, z.vm, { key: 'unk' + i + '|' + tb.solv, nSolute: 8, soluKinds: [{ n: 8, col: '#94a3b8', r: 10 }] }); z.sub = 'Solute particles (grey: your unknown, drawn as generic particles) cannot fit into the solvent’s crystal, so the liquid must get colder before freezing keeps up with melting.'; }
+    if (z.stats && (hideU || sabMode())) z.stats = () => `<div class="stat"><span>Tube shown (click a tube on the bench)</span><b>${i + 1}</b></div><div class="stat"><span>Frozen</span><b>${Math.round(sim.f * 100)}%</b></div>`;
+    return z;
+  });
+  wrap(FP, 'math', orig => (S, e) => {
+    let h = orig(S, e); if (!inClass()) return h;
+    if (sabMode()) h = h.replace(/<div class="eq">Model: [\s\S]*?<\/div>/g, ''); // research detail of the true solution (shows a planted mass error)
+    const u = unkHere(); if (!u || !u.def.fp) return h;
+    const cut = h.indexOf('<h3>Tube'); let out = cut >= 0 ? h.slice(0, cut) : h.replace(/<p class="hint">Run the experiment[\s\S]*$/, '');
+    const U = A().U, res = fpRes(S);
+    out += `<h3>Your readings</h3><table class="calc">${res.map(r => `<tr><td>${esc(r.name)}</td><td class="n">${r.Tf != null ? U.fTc(r.Tf, 3) : 'not frozen yet'}</td><td class="n">${r.tb.solu && r.dT != null ? `ΔTf ${r.dT.toFixed(3)} K` : ''}</td></tr>`).join('')}</table>`;
+    out += u.def.id === 'salt'
+      ? `<h3>Your calculation</h3><p>1. m = mass ÷ molar mass ÷ kg of water, for each candidate.<br>2. i = ΔTf ÷ (Kf · m).<br>3. Compare each i with that salt’s number of ions and its measured i in the table. Only one fits.</p>${saltTable()}`
+      : `<h3>Your calculation</h3><p>1. m = ΔTf ÷ Kf (use the Kf you chose, in °C·kg/mol).<br>2. moles of solute = m × kg of solvent.<br>3. M = grams of solute ÷ moles. Then pick the closest candidate and say how far off you are.</p>${candTable(MM_CANDS)}`;
+    return out;
+  });
+  function fpRecord(S, e) { // the notebook gets readings and label masses, never values from the true solution
+    const U = A().U, calc = !unkHere();
+    fpRes(S).forEach(r => { if (r.Tf == null) return; A().record({ tube: r.i + 1, solvent: r.tb.solv, solute: r.tb.solu ? sn(r.tb.solu) : 'pure', 'g solute': r.tb.gSolu, 'g solvent': r.tb.gSolv, 'Tf (°C)': r.Tf.toFixed(3), 'ΔTf (K)': r.dT != null ? r.dT.toFixed(3) : '', 'M calc (g/mol)': calc && r.tb.solu !== 'unknown' && r.Mcalc ? r.Mcalc.toFixed(1) : '', 'i measured': calc && r.tb.solu !== 'unknown' && r.iMeas ? r.iMeas.toFixed(2) : '' }); });
+    void U;
+  }
+  wrap(FP, 'buttons', orig => (S, e) => {
+    const b = orig(S, e); if (!inClass()) return b;
+    b.forEach(btn => {
+      if (/Start cooling|Run again/.test(btn.label)) { const fn = btn.fn; btn.fn = () => CLX().gate({ key: e.id }, () => { fn(); fpStartSlips(S, e); A().buildRunBtns(); A().refreshText(); }); }
+      if (/Record/.test(btn.label) && guarded()) btn.fn = () => fpRecord(S, e);
+    });
+    return b;
+  });
+  function fpStartSlips(S, e) {
+    const st = S.setup, sv = M.SOLV[st.tubes[0].solv], th = M.THERMO[st.therm];
+    if (st.bath >= sv.Tm - 0.5) slip(`The bath (${st.bath} °C) is not colder than the solvent’s freezing point (${sv.Tm} °C): nothing can freeze.`);
+    if (st.stir === 'none') slip('Not stirring: expect deep, random supercooling and an uneven reading.');
+    if (st.tubes.some(t => t.solu) && !st.tubes.some(t => !t.solu)) slip('No pure-solvent tube in this run: ΔTf will rest on the published freezing point, so any thermometer error goes straight into the answer.');
+    st.tubes.forEach((tb, i) => { if (!tb.solu) return; const s2 = M.solution(tb.solv, soluId(S, tb.solu), tb.gSolu, tb.gSolv, sv.Tm);
+      if (s2.undissolved > 0.0005) slip(`Tube ${i + 1}: not all of the solute dissolved, so the solution is weaker than the masses say.`);
+      else if (tb.gSolu / tb.gSolv < 0.005) slip(`Tube ${i + 1}: very little solute (${tb.gSolu} g in ${tb.gSolv} g), so the freezing point will barely drop.`); });
+    if (e.lv !== 'explore' && th && th.res >= 0.1) slip(`${th.n}: it reads to ${th.res} °C. For a molar mass you want 0.01 °C or better.`, 'info');
+  }
+  const METHOD = { max: 'the highest point after supercooling', extrap: 'extrapolating the two straight parts', plateau: 'the average of the flat part' };
+  wrap(FP, 'step', orig => (S, e, dt) => { const was = S.phase; orig(S, e, dt); if (was === 'running' && S.phase === 'done' && inClass()) fpFinish(S, e); });
+  function fpFinish(S, e) {
+    const st = S.setup, U = A().U, sv = M.SOLV[st.tubes[0].solv], res = fpRes(S);
+    res.forEach(r => { if (r.Tf == null) slip(`${r.name} did not freeze before the run ended: the bath may be too warm for it.`); });
+    const done = res.filter(r => r.Tf != null); if (!done.length) return;
+    const low = done.reduce((a, b) => b.Tf < a.Tf ? b : a);
+    const ur = res.find(r => r.tb.solu === 'unknown' && r.dT != null && COL.classUnknown(S));
+    const pure = res.find(r => !r.tb.solu && r.Tf != null);
+    const sc = done.map(r => ({ i: r.i, lo: r.rt.Ts[r.rt.an.iMin], hi: r.rt.Ts[r.rt.an.iMax] })).filter(x => x.hi - x.lo > 0.05).sort((a, b) => (b.hi - b.lo) - (a.hi - a.lo))[0];
+    const T2 = v => U.fTc(v, 2);
+    const run = { key: e.id, kind: 'fp', values: { low: low.name, Tf: +U.Tv(low.Tf + 273.15).toFixed(2) },
+      facts: { exp: e.id, uid: unkHere() ? unkHere().def.id : null, solv: sv.n, Tm: sv.Tm, Kf: res[0].Kf, kfChoice: st.kfChoice, method: st.method, stir: st.stir, therm: st.therm, n: st.tubes.length,
+        low: { name: low.name, Tf: low.Tf, solu: !!low.tb.solu }, pure: pure ? pure.Tf : null, sc, ur: ur ? { i: ur.i, dT: ur.dT, g: ur.tb.gSolu, gSolv: ur.tb.gSolv } : null,
+        solTube: (r => r ? { i: r.i, g: r.tb.gSolu, dT: r.dT, name: r.name } : null)(done.find(x => x.tb.solu)), T2: null } };
+    if (ur) run.values.dT = +ur.dT.toFixed(3);
+    run.what = `${sv.n}: ${res.map(r => r.name.replace(/^Tube \d+: /, '') + (r.tb.solu ? ` ${r.tb.gSolu} g` : '')).join(', ')} (${r2(st.tubes[0].gSolv)} g solvent)`;
+    run.result = `lowest Tf ${T2(low.Tf)} (${low.name})` + (ur ? `; unknown ΔTf ${ur.dT.toFixed(3)} K` : '');
+    run.facts.T2 = T2; run.facts.unitT = U.tu;
+    CLX().runDone(run); A().buildRunBtns(); A().refreshText();
+  }
+  const r2 = v => +(+v).toFixed(2);
+
+  // ---------------------------------------------------------------- boiling point workspace
+  wrap(BP, 'init', orig => (S, e) => {
+    if (inClass() && S.phase === 'running' && !S._bRec) slip('Started over before recording a boiling reading (a setting changed or Reset): that heating run was lost.');
+    S._bRec = false; const u = unkHere('bpMM'); if (u && !S.setup._cls) { Object.assign(S.setup, { solv: 'ethanol', solu: 'unknown', gSolv: 100, gSolu: u.u.g }); S.setup._cls = true; }
+    S._bStart = null; orig(S, e);
+  });
+  wrap(BP, 'sidebar', orig => (S, e) => {
+    let h = orig(S, e); if (!unkHere('bpMM')) return h;
+    return addUnknownOption(h, '<select id="bSu">', S.setup.solu === 'unknown', 'Unknown solid (identity hidden)');
+  });
+  wrap(BP, 'step', orig => (S, e, dt) => { orig(S, e, dt); if (S.R.sim.boiling && S._bStart == null) { S._bStart = S.R.sim.t; if (inClass()) A().buildRunBtns(); } }); // the Record button only enables on a rebuild
+  wrap(BP, 'chips', orig => (S, e) => { const ch = orig(S, e); return guarded() ? ch.filter(c => !['Liquid', 'Boils at'].includes(c.label)) : ch; });
+  wrap(BP, 'plots', orig => (S, e) => { const p = orig(S, e); return guarded() ? p.filter(x => x[0] === 'T') : p; });
+  wrap(BP, 'drawPlot', orig => (S, e, id, c, W, H) => { if (!inClass() || id !== 'T') return orig(S, e, id, c, W, H); plotCtx = { ws: 'bp', id, key: e.id, sketchOn: true }; try { return orig(S, e, id, c, W, H); } finally { plotCtx = null; } });
+  const bpRecs = S => (S._bpRec = S._bpRec || []);
+  wrap(BP, 'cards', orig => (S, e) => {
+    if (!guarded()) return orig(S, e);
+    const a = A(), U = a.U, st = S.setup, sim = S.R.sim, recs = bpRecs(S).filter(r => r.solv === st.solv);
+    const c = [a.card('Thermometer', U.fTc(sim.readT(), 2), sim.boiling ? 'boiling' : 'heating'), a.card('Pure solvent here (published)', U.fTc(S.R.pure, 2), `at ${U.fP(st.P * 1000)}`)];
+    const lp = recs.filter(r => !r.solu).pop(), ls = recs.filter(r => r.solu).pop();
+    if (lp) c.push(a.card('Your pure reading', U.fTc(lp.T, 2), `recorded at ${U.fP(lp.P * 1000)}`)); if (ls) c.push(a.card('Your solution reading', U.fTc(ls.T, 2), `${ls.g} g ${esc(sn(ls.solu))}`));
+    if (!st.reflux) c.push(a.card('Boiled off', `${a.fmt(sim.boiled, 1)} g`, `${a.fmt(sim.gSolv, 1)} g left`));
+    return c.join('');
+  });
+  wrap(BP, 'math', orig => (S, e) => {
+    const h = orig(S, e); if (!guarded()) return h;
+    const cut = h.indexOf('<h3>Boiling point at'); let out = cut >= 0 ? h.slice(0, cut) : '';
+    out += '<h3>Your calculation</h3><p>1. ΔTb = your solution reading − your pure-solvent reading (same thermometer, same air pressure).<br>2. m = ΔTb ÷ Kb.<br>3. moles = m × kg of solvent; M = grams of solute ÷ moles.</p><p class="hint">A 1 kPa change in air pressure moves the boiling point of ethanol by about 0.3 K, which can be as large as the effect of your solute.</p>';
+    if (unkHere('bpMM')) out += candTable(BP_CANDS);
+    return out;
+  });
+  wrap(BP, 'buttons', orig => (S, e) => {
+    const b = orig(S, e); if (!inClass()) return b;
+    b.forEach(btn => {
+      if (/Start heating/.test(btn.label) && S.t === 0) { const fn = btn.fn; btn.fn = () => CLX().gate({ key: e.id }, () => { fn(); bpStartSlips(S, e); A().buildRunBtns(); A().refreshText(); }); }
+      if (/Record/.test(btn.label)) { const fn = btn.fn; btn.fn = () => { if (guarded()) bpRecord(S, e); else fn(); bpDone(S, e); }; }
+    });
+    return b;
+  });
+  function bpStartSlips(S, e) {
+    const st = S.setup;
+    if (!st.reflux) slip('No reflux condenser: solvent boils away, so the solution gets more concentrated and its boiling point keeps creeping up.');
+    if (st.solu && !bpRecs(S).some(r => !r.solu && r.solv === st.solv)) slip('Started the solution before measuring the pure solvent with the same thermometer and air pressure.', 'info');
+  }
+  function bpRecord(S, e) {
+    const st = S.setup, sim = S.R.sim, T = sim.readT();
+    A().record({ solvent: st.solv, solute: st.solu ? sn(st.solu) : 'none', 'g solute': st.solu ? st.gSolu : 0, 'g solvent': sim.gSolv.toFixed(1), 'P (kPa)': st.P, 'thermometer (°C)': T.toFixed(2) });
+    return T;
+  }
+  function bpDone(S, e) {
+    const st = S.setup, sim = S.R.sim, U = A().U, sv = M.SOLV[st.solv];
+    const T = guarded() ? (S.nb[S.nb.length - 1] || {})['thermometer (°C)'] * 1 : sim.readT();
+    if (S._bStart != null && sim.t - S._bStart < 60) slip(`Recorded only ${Math.round(sim.t - S._bStart)} s after boiling began: the reading had not settled.`);
+    const recs = bpRecs(S); const pure = recs.filter(r => !r.solu && r.solv === st.solv).pop();
+    if (st.solu && !pure) slip('Recorded a solution without a pure-solvent reading from the same thermometer: ΔTb now depends on the book value and today’s air pressure.');
+    if (st.solu && pure && Math.abs(pure.P - st.P) > 0.05) slip(`Air pressure was ${pure.P} kPa for the pure solvent but ${st.P} kPa now: the two readings are not comparable.`);
+    recs.push({ solv: st.solv, solu: st.solu, T, P: st.P, g: st.gSolu }); S._bRec = true;
+    const ref = pure ? pure.T : S.R.pure, dTb = st.solu ? T - ref : null;
+    const run = { key: e.id, kind: 'bp', values: { Tb: +U.Tv(T + 273.15).toFixed(2) },
+      facts: { solv: sv.n, Kb: sv.Kb, solu: st.solu ? sn(st.solu) : null, unknown: !!unkHere('bpMM'), g: st.gSolu, gSolv: sim.gSolv, P: st.P, T, ref, refFrom: pure ? 'your pure reading' : 'the published value', dTb, reflux: st.reflux, power: st.power, T2: v => U.fTc(v, 2), fP: v => U.fP(v * 1000) } };
+    if (dTb != null) run.values.dTb = +dTb.toFixed(3);
+    run.what = `${sv.n} ${r2(sim.gSolv)} g${st.solu ? ` + ${st.gSolu} g ${sn(st.solu)}` : ' (pure)'} at ${st.P} kPa`;
+    run.result = `boiling reading ${U.fTc(T, 2)}` + (dTb != null ? `, ΔTb ${dTb.toFixed(3)} K vs ${run.facts.refFrom}` : '');
+    CLX().runDone(run); A().refreshText();
+  }
+
+  // ---------------------------------------------------------------- osmometry workspace (polymer / protein)
+  wrap(OSM, 'init', orig => (S, e) => { const u = unkHere('osmMn'); if (u && e.sub === 'poly' && !S.setup._cls) { S.setup.macro = 'unknown'; S.setup._cls = true; } orig(S, e); });
+  wrap(OSM, 'cards', orig => (S, e) => {
+    if (!(e.sub === 'poly' && unkHere('osmMn'))) return orig(S, e);
+    const a = A(), st = S.setup, mm = M.MACRO.find(m => m.id === st.macro); const T = 298.15, Pi = R_GAS * (mm.id === 'ps100c' ? 307.65 : T) * st.c * 1000 * (1 / mm.Mn + mm.A2 * st.c / 1000);
+    return a.card('Π at this c', `${Pi.toFixed(1)} Pa`, `${(Pi / (mm.rho * 9806.65) * 100).toFixed(2)} cm of solvent`) + a.card('Points measured', `${S.R.rec.length}`, 'Measure four or more, spread out');
+  });
+  wrap(OSM, 'drawPlot', orig => (S, e, id, c, W, H) => { if (!inClass() || e.sub !== 'poly') return orig(S, e, id, c, W, H); plotCtx = { ws: 'osm', id, key: e.id, sketchOn: true }; try { return orig(S, e, id, c, W, H); } finally { plotCtx = null; } });
+  wrap(OSM, 'data', orig => (S, e) => { if (!unk()) return orig(S, e); const keep = M.MACRO.slice(); M.MACRO.splice(0, M.MACRO.length, ...keep.filter(m => m.id !== 'unknown')); try { return orig(S, e); } finally { M.MACRO.splice(0, M.MACRO.length, ...keep); } });
+  wrap(OSM, 'buttons', orig => (S, e) => {
+    const b = orig(S, e); if (!inClass() || e.sub !== 'poly') return b;
+    const m0 = b[0]; if (m0 && /Measure/.test(m0.label)) { const fn = m0.fn;
+      m0.fn = () => { const go = () => { const n0 = S.R.rec.length; const cs = S.R.rec.map(p => p[0]); fn(); osmAfter(S, e, n0, cs); }; if (S.R.rec.length === 0) CLX().gate({ key: e.id }, () => { go(); A().refreshAll(); }); else go(); }; }
+    return b;
+  });
+  function osmAfter(S, e, n0, cs) {
+    const st = S.setup, rec = S.R.rec; if (rec.length === n0) return;
+    if (cs.includes(st.c)) slip(`Measured ${st.c} g/L again: a repeat checks precision but adds nothing to the line.`, 'info');
+    if (rec.length !== 4) return;
+    const c = rec.map(p => p[0]); if (Math.max(...c) - Math.min(...c) < 5) slip(`Your four concentrations span only ${(Math.max(...c) - Math.min(...c)).toFixed(1)} g/L: the line to c = 0 will be poorly pinned down.`);
+    const ft = PL.fitLine(rec.map(([cc, P]) => [cc, P / cc])); const mm = M.MACRO.find(m => m.id === st.macro); const T = mm.id === 'ps100c' ? 307.65 : 298.15;
+    const trend = ft.s * 20 > 0.03 * ft.b ? 'go up' : ft.s * 20 < -0.03 * ft.b ? 'go down' : 'stay the same';
+    const dbl = trend === 'go up' ? 'more than double' : trend === 'go down' ? 'less than double' : 'about double';
+    const top = rec.reduce((a, p) => p[0] > a[0] ? p : a);
+    const run = { key: e.id, kind: 'osm', values: { trend, dbl }, facts: { name: mm.n, unknown: mm.id === 'unknown', b: ft.b, s: ft.s, T, Mn: R_GAS * T * 1000 / ft.b, A2: ft.s / (R_GAS * T * 1000) * 1000, cmin: Math.min(...c), cmax: Math.max(...c), top, rho: mm.rho, solvWater: mm.solv === 'water' } };
+    run.what = `${mm.n}: Π at ${c.map(v => v + ' g/L').join(', ')}`;
+    run.result = `${rec.length} points from ${Math.min(...c)} to ${Math.max(...c)} g/L`;
+    CLX().runDone(run);
+  }
+
+  // ---------------------------------------------------------------- predict first
+  function fpTimeScale(st) { // how long a run lasts, from a quick pure-solvent run of the unfaulted model (sets only the sketch's time axis)
+    const sim = origCool({ solv: st.tubes[0].solv, solu: null, gSolv: st.tubes[0].gSolv, gSolu: 0, T0: st.T0, Tbath: st.bath, stir: st.stir, jacket: st.jacket, therm: st.therm, seed: 1 });
+    while (sim.t < 2400 && !(sim.f > 0.9 || sim.T < st.bath + 0.3)) sim.step(2);
+    return Math.max(5, Math.ceil(sim.t * 1.3 / 60));
+  }
+  function bpTimeScale(st) { const sim = origBoil({ solv: st.solv, solu: null, gSolv: st.gSolv, gSolu: 0, P: st.P, power: st.power, reflux: true, T0: st.T0 }); while (sim.t < 7200 && !sim.boiling) sim.step(5); return Math.max(5, Math.ceil((sim.t + 300) / 60)); }
+  function predictSpec() {
+    const S = A().S, e = cur(), U = A().U, st = S.setup;
+    const rnd = v => Math.round(v);
+    if (e.ws === 'fp') {
+      const names = st.tubes.map((tb, i) => `Tube ${i + 1}: ${sn(tb.solu)}`), fields = [];
+      if (st.tubes.length > 1) fields.push({ id: 'low', label: 'Which tube will freeze at the lowest temperature?', choices: names });
+      fields.push({ id: 'Tf', label: st.tubes.length > 1 ? 'Its freezing point' : 'Freezing point', unit: U.tu, tol: 0.3 });
+      const ui = st.tubes.findIndex(t => t.solu === 'unknown'); if (ui >= 0 && COL.classUnknown(S)) fields.push({ id: 'dT', label: `How far below the pure solvent will tube ${ui + 1} freeze?`, unit: 'K', tol: 0.3 });
+      const lo = Math.min(st.bath, st.T0), hi = Math.max(st.bath, st.T0);
+      return { intro: 'Before you cool the tubes, decide what the thermometer will show.', fields,
+        sketch: { x: [0, fpTimeScale(st), 'Time (min)'], y: [rnd(U.Tv(lo - 2 + 273.15)), rnd(U.Tv(hi + 2 + 273.15)), `Temperature (${U.tu})`], hint: 'Draw the reading for one solution tube: the cooling, any dip below the freezing point, and the freezing part.' } };
+    }
+    if (e.ws === 'bp') {
+      const sv = M.SOLV[st.solv], pure = S.R.pure; const fields = [{ id: 'Tb', label: 'Thermometer reading once it boils', unit: U.tu, tol: 0.2 }];
+      if (st.solu) fields.push({ id: 'dTb', label: 'How much higher than the pure solvent?', unit: 'K', tol: 0.1 });
+      return { intro: 'Before you heat it, decide what the thermometer will show.', fields,
+        sketch: { x: [0, bpTimeScale(st), 'Time (min)'], y: [rnd(U.Tv(st.T0 - 5 + 273.15)), rnd(U.Tv(pure + 10 + 273.15)), `Temperature (${U.tu})`], hint: `Draw the reading from the start until a few minutes after it boils. ${sv.n} boils at ${U.fTc(sv.Tb)} at 1 atm.` } };
+    }
+    if (e.ws === 'osm' && e.sub === 'poly') return { intro: 'Before you measure, decide how the osmotic pressure will depend on concentration.', fields: [
+      { id: 'trend', label: 'As c goes up, Π/c will', choices: ['go up', 'stay the same', 'go down'] },
+      { id: 'dbl', label: 'If you double c, Π will', choices: ['about double', 'more than double', 'less than double'] }],
+      sketch: { x: [0, 20, 'Concentration c (g/L)'], y: [0, 200, 'Π / c (Pa·L/g)'], hint: 'Draw the line you expect through your points, all the way back to c = 0.' } };
+    return null;
+  }
+
+  // ---------------------------------------------------------------- check card questions (first one is always the student's headline result)
+  function checkQuestions(run) {
+    const f = run.facts || {}, q = [];
+    if (run.kind === 'fp') {
+      const T2 = f.T2 || (v => `${v.toFixed(2)} °C`);
+      if (f.ur && f.uid === 'fpMM') { const m = f.ur.dT / f.Kf, Mc = f.ur.g / (m * f.ur.gSolv / 1000);
+        q.push({ q: `Your unknown (tube ${f.ur.i + 1}) froze ${f.ur.dT.toFixed(3)} K below your pure solvent. Walk me through how you turned that into a molar mass, and which candidate it points to.`, look: `m = ΔTf ÷ Kf = ${f.ur.dT.toFixed(3)} ÷ ${f.Kf.toFixed(2)} = ${m.toFixed(4)} mol/kg; moles = m × ${(f.ur.gSolv / 1000).toFixed(3)} kg; M = ${f.ur.g} g ÷ moles ≈ ${Mc.toFixed(0)} g/mol; closest candidate, with the % difference.` }); }
+      else if (f.ur && f.uid === 'salt') { const per = f.ur.dT * (f.ur.gSolv / 1000) / (1.86 * f.ur.g);
+        q.push({ q: `Your unknown salt lowered the freezing point by ${f.ur.dT.toFixed(3)} K. Pick one candidate and show me how you worked out the i it would need. Why did you reject the others?`, look: `i = ΔTf·kg·M ÷ (Kf·g) = ${per.toFixed(4)} × M: ${SALT_CANDS.map(id => `${M.SOLU[id].f} ${(per * M.SOLU[id].M).toFixed(2)}`).join(', ')}. Only the salt whose i sits a little below its number of ions fits.` }); }
+      else if (f.n > 1) q.push({ q: `${f.low.name} froze lowest, at ${T2(f.low.Tf)}. Why that tube and not the others?`, look: 'It has the most dissolved particles per kilogram of solvent (i × m). What the particles are, or how heavy, does not matter.' });
+      else q.push({ q: `Your sample froze at ${T2(f.low.Tf)}. Why does the reading stay nearly flat while it freezes, even though the bath keeps pulling heat out?`, look: 'Freezing releases latent heat, which balances the heat lost to the bath; the temperature holds at the freezing point until it is all solid.' });
+      if (f.sc) q.push({ q: `Tube ${f.sc.i + 1} dipped to ${T2(f.sc.lo)} and then jumped up to ${T2(f.sc.hi)}. Where did the energy for that jump come from, when the bath was still cooling it?`, look: 'Supercooled liquid crystallizes suddenly and releases its latent heat of fusion, warming the sample back up to its freezing point.' });
+      if (f.solTube) q.push({ q: `You read the freezing point with ${METHOD[f.method] || f.method}. For a solution the curve keeps sloping down after freezing starts. Why, and how does your method deal with it?`, look: 'Pure solvent freezes out, so the liquid left gets more concentrated and freezes lower. Extrapolating back to where freezing began gives Tf of the starting solution; the highest point after supercooling reads a little low.' });
+      if (f.pure != null) q.push({ q: `Your pure ${f.solv.toLowerCase()} froze at ${T2(f.pure)}; the published value is ${T2(f.Tm)}. Why measure your own pure solvent instead of just using the book value?`, look: 'Any thermometer offset is the same in both readings and cancels in ΔTf. A difference from the book value can also mean an impure solvent or a miscalibrated thermometer.' });
+      else q.push({ q: 'You had no pure-solvent tube. What could go wrong when you subtract from the published freezing point instead?', look: 'Any thermometer offset or solvent impurity goes straight into ΔTf, which is only a few degrees or less.' });
+      if (f.solTube) q.push({ q: `If ${f.solTube.name.replace(/^Tube (\d+).*/, 'tube $1')} had twice as much solute (${r2(f.solTube.g * 2)} g), what would happen to ΔTf? To the molar mass you calculate?`, look: 'ΔTf about doubles (twice the molality); the molar mass stays the same, because it is a property of the substance.' });
+      q.push({ q: `You used Kf = ${f.Kf.toFixed(2)} °C·kg/mol. If the true Kf were 10% larger, would a molar mass you calculate go up or down, and by how much?`, look: 'M = Kf·g ÷ (ΔTf·kg), so M goes up by 10%.' });
+      q.push(f.stir === 'none' ? { q: 'You did not stir. What did that do to your cooling curve, and to the freezing point you read?', look: 'Deeper, random supercooling and an uneven temperature; with the highest-point method the freezing point reads low.' } : { q: 'What would change on your graph if you stopped stirring?', look: 'Deeper and more random supercooling, slower and less even cooling; the plateau is harder to read.' });
+      if (f.ur) q.push({ q: 'Nobody else has your exact sample. Which one measurement would you repeat to be more sure of your answer, and why that one?', look: 'ΔTf: it is a small difference of two readings, so its uncertainty dominates. Repeat both freezing points and average.' });
+    } else if (run.kind === 'bp') {
+      const T2 = f.T2, fP = f.fP;
+      if (f.solu) { const m = f.dTb / f.Kb, Mc = f.g / (m * f.gSolv / 1000);
+        q.push({ q: `Your solution read ${T2(f.T)} while boiling, ${f.dTb.toFixed(3)} K above ${f.refFrom}. ${f.unknown ? 'How did you get the molar mass of your unknown from that, and which candidate is it?' : 'How would you get the molar mass of the solute from that?'}`, look: `m = ΔTb ÷ Kb = ${f.dTb.toFixed(3)} ÷ ${f.Kb.toFixed(2)} = ${m.toFixed(4)} mol/kg; M = ${f.g} g ÷ (m × ${(f.gSolv / 1000).toFixed(3)} kg) ≈ ${isFinite(Mc) && Mc > 0 ? Mc.toFixed(0) : '—'} g/mol.` }); }
+      else q.push({ q: `Your pure ${f.solv.toLowerCase()} read ${T2(f.T)} while boiling at ${fP(f.P)}. Why isn't that exactly the book boiling point?`, look: 'The book value is at exactly 1 atm; the boiling point moves with air pressure. Thermometer calibration also matters.' });
+      q.push({ q: 'Once it boiled, the reading stopped rising although the heater stayed on. Where does the heater’s energy go?', look: 'Into vaporizing the liquid (ΔvapH). The vapor condenses in the condenser and drips back.' });
+      q.push({ q: `Air pressure can change by 1 kPa in a few hours. Roughly how much would that move your boiling point, compared with ${f.solu ? 'your ΔTb' : 'the rise a solute gives'}?`, look: 'About 0.3 K per kPa near 1 atm: as big as a typical ΔTb. Measure the pure solvent and the solution close together, with the same thermometer.' });
+      q.push({ q: `You ran ${f.reflux ? 'with' : 'without'} the reflux condenser. ${f.reflux ? 'What would happen to the reading over time without it, and why?' : 'What happened to the reading over time, and why?'}`, look: 'Without reflux the solvent leaves, the solution concentrates and its boiling point keeps creeping up.' });
+      if (f.solu) q.push({ q: `If you had dissolved twice as much (${r2(f.g * 2)} g), what would happen to ΔTb and to the molar mass you calculate?`, look: 'ΔTb about doubles; the molar mass stays the same.' });
+      q.push({ q: `If you turned the heater up from ${f.power} W, would the boiling reading go up? Why or why not?`, look: 'No: it reaches boiling sooner and boils faster, but the boiling point is set by the pressure and the solution, not by the heater.' });
+    } else if (run.kind === 'osm') {
+      q.push({ q: 'Walk me through how you got the molar mass from your Π/c points. What did you get?', look: `Line through Π/c vs c; intercept ≈ ${f.b.toFixed(1)} Pa·L/g = R·T/Mn, so Mn = ${R_GAS.toFixed(3)} × ${f.T} × 1000 ÷ ${f.b.toFixed(1)} ≈ ${(f.Mn / 1000).toFixed(1)} kDa (the ×1000 turns g/L into g/m³).` });
+      q.push({ q: 'Why not just measure Π at one concentration and use Π = cRT/M?', look: 'Π/c changes with c (the A₂ term). Only the value extrapolated to c = 0 gives Mn; one point at finite c gives the wrong Mn (too low when A₂ > 0).' });
+      q.push({ q: `Your line ${f.s > 0.03 * f.b / 20 ? 'slopes up' : f.s < -0.03 * f.b / 20 ? 'slopes down' : 'is nearly flat'}. What does that say about how the protein and the solvent get along?`, look: 'Slope = R·T·A₂. Up: a good solvent, the molecules push each other apart. Flat: a theta solvent. Down: they attract and tend to clump.' });
+      q.push({ q: 'Why do chemists use osmotic pressure, not freezing-point depression, for a big molecule like this?', look: `ΔTf = Kf·m: at 10 g/L that is about ${(1.86 * 10 / Math.max(1, f.Mn) * 1000).toFixed(2)} mK, too small to measure; Π is easy to read as a height of liquid.` });
+      q.push({ q: `At ${f.top[0]} g/L you measured Π = ${f.top[1].toFixed(1)} Pa. How tall a column of solution is that?`, look: `h = Π ÷ (ρ·g) = ${f.top[1].toFixed(1)} ÷ (${(f.rho * 1000).toFixed(0)} × 9.81) ≈ ${(f.top[1] / (f.rho * 1000 * 9.80665) * 100).toFixed(2)} cm.` });
+    }
+    return q;
+  }
+
+  // ---------------------------------------------------------------- joining and leaving
+  function loadExp(id) { const sel = $('experiment'); sel.value = id; if (sel.value !== id) return; sel.onchange(); }
+  function setMode(lv) { const S = A().S, lock = S.teacher.lock; const b = document.querySelector(`[data-setmode="${lv}"]`); if (b && S.mode !== lv) { S.teacher.lock = false; b.click(); S.teacher.lock = lock; } }
+  function classApply(J) {
+    const S = A().S; removeClones(); S._bpRec = [];
+    if (!J) { if (S._clsSaved) { S.teacher.hideTrue = S._clsSaved.hideTrue; S.flow = S._clsSaved.flow; S._clsSaved = null; } loadExp(S.expId); return; }
+    if (!S._clsSaved) S._clsSaved = { hideTrue: S.teacher.hideTrue, flow: S.flow };
+    S.teacher.hideTrue = J.unknown ? true : S._clsSaved.hideTrue; S.flow = J.set.sabMode ? false : S._clsSaved.flow; // heat-flow arrows would show a bath or stirrer fault
+    const U = J.unknown, ex = U ? U.def.exp : S.expId;
+    if (U) { makeClone(U); const need = expOf(ex).lv; if (LVN[need] > LVN[S.mode]) setMode(need); }
+    loadExp(ex);
+  }
+  // the Teacher panel gets the class-mode entry
+  const tbtn = $('btnTeacher'), tOrig = tbtn.onclick;
+  tbtn.onclick = ev => { tOrig(ev); $('modalBody').insertAdjacentHTML('beforeend', CLX().teacherSection()); CLX().wireTeacherSection(); };
+
+  if (G.CLP.CLASS && G.CLP.CLASS.init) G.CLP.CLASS.init({ app: 'colligative', title: 'Colligative Properties', levels: ['explore', 'investigate', 'research'], unknowns: CLASS_UNKNOWNS, sabotage: FAULTS,
+    experiments: () => COL.EXP.map(x => [x.id, x.t, x.lv]), currentExp: () => A().S.expId,
+    setLevel: (lv, lock) => { const S = A().S; if (lv) { setMode(lv); S.teacher.lock = !!lock; } else S.teacher.lock = false; },
+    apply: classApply, predict: predictSpec, questions: checkQuestions,
+    about: { unknowns: 'Unknown solid by freezing point: one of naphthalene, biphenyl, benzophenone or eicosane (molar masses at least 18% apart), 0.80 g in 12 g of cyclohexane to start (students can change the masses); with the default setup runs read the molar mass 2–16% high, so the closest candidate is still the right one. Unknown salt: one of LiCl, NaCl, CaCl₂, KNO₃ or MgSO₄ (0.20–0.40 g in 10 g of water), identified by working out the van ’t Hoff factor each candidate would need; the candidate table gives each salt’s ions and its measured i near 0.3 mol/kg. Unknown solid by boiling point: one of naphthalene, biphenyl, benzophenone or triphenylmethane (6–12 g in 100 g of ethanol). Unknown protein: Mn between 15 and 160 kDa and A₂ between 0.5 and 4.5 × 10⁻⁴ mol·mL/g², from Π/c against c at 25 °C. While an unknown is active the app hides everything that would give it away: names and formulas, the molality of the unknown, calculated molar masses and i values, % errors, the “predicted” freezing point, the ΔTf-vs-particles graph, the model line on the Π/c graph, the particle close-up of the unknown, and true-temperature readouts. Students get their thermometer readings and do the calculation themselves.',
+      sabotage: 'In this app the faults are: a thermometer that reads high or responds slowly, a balance that is off for the solute, a dead stirrer, a dirty pure-solvent tube and, for boiling, a drop in air pressure the barometer misses. Two are harmless traps (a bath colder than its dial, a weak hot plate): they change how fast things happen but not the result. In sabotage mode the app also hides its “X-ray” views for everyone: the true sample temperatures and boiling points, heat-flow arrows, the liquidus readout in the close-up, the ΔTf-vs-particles graph, the boiling-point-vs-pressure graph and the research-level model details. The cards and notebook use only thermometer readings and the masses on the labels, so students work from their data like in a real lab.' } });
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>

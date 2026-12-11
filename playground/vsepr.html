@@ -1432,6 +1432,495 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
 
 </script>
 <script>
+/* Chem Lab Playground class mode, shared by every app.
+ *
+ *   Per-student unknowns   the teacher makes a class code; each student types a name or ID; a seed made from both
+ *                          picks that student's unknown. The teacher's key rebuilds every answer from the same seed.
+ *   Predict first          students commit to numbers (and can sketch the graph) before the run; the app overlays it.
+ *   Check card             after a run, three short questions about that student's own data, to ask face to face.
+ *   Sabotage               the teacher secretly plants a lab fault; students find it from their data.
+ *   Lab log                procedure slips and runs are logged as they happen, with clock time and trial number.
+ *
+ * Offline and private: nothing is sent anywhere, and nothing is saved except the student's name and class code in
+ * this browser tab (sessionStorage, gone when the tab closes), so a reload keeps the same unknown.
+ *
+ * An app calls CLP.CLASS.init(spec) once. spec:
+ *   app, title, levels                 app key, display name, level keys in order
+ *   unknowns: [{ id, n, exp, level, intro, gen(r) -> u, brief(u) -> html for the student, key(u) -> text for the key }]
+ *        The ORDER of this list is part of the class code. Only ever add to the end.
+ *   sabotage: [{ id, n, fits(expId) -> bool, gen(r) -> p, what(p) -> teacher text, clue -> what it does to the data }]
+ *        Same rule: only add to the end.
+ *   experiments() -> [[id, name, level]]  for the unknown picker labels
+ *   setLevel(level, lock), apply(state)  the app reconfigures itself when a student joins or leaves
+ *   predict(info) -> { fields: [{ id, label, unit, choices? }], sketch: { x: [min, max, label], y: [min, max, label] } | null }
+ *   questions(run) -> [{ q, look }]     at least three; three are picked per run
+ */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  const CLASS = CLP.CLASS = {};
+
+  // ------------------------------------------------------------------ hashing, seeded random, codes
+  function h53(str, seed) { // cyrb53: fast, well-mixed 53-bit string hash
+    let h1 = 0xdeadbeef ^ (seed || 0), h2 = 0x41c6ce57 ^ (seed || 0);
+    for (let i = 0; i < str.length; i++) { const ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+  }
+  const h32 = (s, seed) => h53(String(s), seed) % 4294967296 >>> 0;
+  function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  CLASS.rng = seed => mulberry(h32(seed));
+  CLASS.hash = h32;
+  const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford: no I, L, O, U
+  function toB32(bytes) { let bits = 0, val = 0, out = ''; for (const b of bytes) { val = (val << 8) | b; bits += 8; while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; } val &= (1 << bits) - 1; } if (bits) out += B32[(val << (5 - bits)) & 31]; return out; }
+  function fromB32(s, n) { s = s.toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0').replace(/U/g, 'V'); let bits = 0, val = 0; const out = []; for (const ch of s) { const v = B32.indexOf(ch); if (v < 0) return null; val = (val << 5) | v; bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; val &= (1 << bits) - 1; } } return out.length >= n ? out.slice(0, n) : null; }
+  const norm = name => String(name || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const CONTROL = [0, 0.25, 1 / 3, 0.5];
+
+  // A class code packs the teacher's settings into 11 bytes = 18 characters.
+  //  b0 version(3) predict(2) check(1) announce(1) lock(1) · b1 level(2) sabMode(2) control(2) · b2 unknown index (0 = none)
+  //  b3-4 sabotage index or mask · b5-8 class key K = hash(class name + passphrase) · b9 app · b10 checksum
+  function packCode(o, app) {
+    const K = o.K >>> 0, b = [((1 & 7) << 5) | ((o.predict & 3) << 3) | ((o.check ? 1 : 0) << 2) | ((o.announce ? 1 : 0) << 1) | (o.lock ? 1 : 0),
+      ((o.level & 3) << 6) | ((o.sabMode & 3) << 4) | ((o.control & 3) << 2), o.unk & 255, (o.sab >>> 8) & 255, o.sab & 255,
+      K >>> 24, (K >>> 16) & 255, (K >>> 8) & 255, K & 255, h32(app) & 255];
+    b.push(h32(b.join(',')) & 255);
+    return toB32(b).replace(/(.{6})(?=.)/g, '$1-');
+  }
+  function unpackCode(code, app) {
+    const b = fromB32(String(code || ''), 11); if (!b) return { err: 'That code is too short. It has 18 letters and numbers.' };
+    if ((h32(b.slice(0, 10).join(',')) & 255) !== b[10]) return { err: 'That code has a typo. Check it letter by letter.' };
+    if ((b[0] >>> 5) !== 1) return { err: 'That code is from a newer version of this page.' };
+    if (b[9] !== (h32(app) & 255)) return { err: 'That code is for a different playground.' };
+    return { predict: (b[0] >>> 3) & 3, check: !!(b[0] & 4), announce: !!(b[0] & 2), lock: !!(b[0] & 1), level: b[1] >>> 6, sabMode: (b[1] >>> 4) & 3, control: (b[1] >>> 2) & 3, unk: b[2], sab: (b[3] << 8) | b[4], K: ((b[5] << 24) | (b[6] << 16) | (b[7] << 8) | b[8]) >>> 0 };
+  }
+  const classKey = (cls, pass) => h32(norm(cls) + '|' + String(pass || '').trim());
+  CLASS._pack = packCode; CLASS._unpack = unpackCode; CLASS._key = classKey; // for the validation script
+
+  // ------------------------------------------------------------------ init
+  CLASS.init = function (spec) {
+    const app = spec.app, levels = spec.levels || ['explore', 'honors', 'investigate', 'research'];
+    const SS = 'clp-class-' + app;
+    const C = { spec, joined: null, log: [], trial: 0, preds: {}, runs: [], checkRun: null, teacherOK: false, fault: null };
+
+    // a student's assignment, rebuilt from the code settings and the name: the same inputs always give the same lab
+    function assignment(set, name) {
+      const seed = h53(set.K + '|' + norm(name));
+      const r = p => mulberry(h32(seed + ':' + p));
+      const tag = toB32([(seed / 4294967296) & 255, (seed >>> 8) & 255, seed & 255]).slice(0, 4);
+      let unknown = null, sab = null;
+      if (set.unk) { const def = spec.unknowns[set.unk - 1]; if (def) unknown = { def, u: def.gen(r('unknown:' + def.id)) }; }
+      if (set.sabMode) {
+        let list = set.sabMode === 1 ? [spec.sabotage[set.sab]] : spec.sabotage.filter((s, i) => set.sab & (1 << i));
+        // random mode: when the unknown fixes the experiment, only draw faults that can show up in it (none fits: this student gets a working lab)
+        if (set.sabMode === 2 && unknown && unknown.def.exp) { list = list.filter(s => !s.fits || s.fits(unknown.def.exp)); }
+        const rr = r('sabotage');
+        if (list.length && list[0] && rr() >= CONTROL[set.control]) { const def = list[Math.floor(rr() * list.length) % list.length]; sab = { def, p: def.gen(r('sabotage:' + def.id)) }; }
+      }
+      return { name: String(name).trim(), tag, seed, unknown, sab, set };
+    }
+    C.assignment = assignment;
+
+    // ---------------------------------------------------------------- styles (injected so apps only add one script tag)
+    const css = document.createElement('style');
+    css.textContent = `
+.clp-cbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff7e6;border-bottom:1px solid #f0d9a8;padding:6px 18px;font-size:.88rem;color:#3b2f17}
+.clp-cbar b{font-weight:650}.clp-cbar .tag{font-family:ui-monospace,Consolas,monospace;background:#fff;border:1px solid #e8cf98;border-radius:6px;padding:1px 6px}
+.clp-cbar .sp{flex:1}.clp-cbar button{background:#fff;border:1px solid #e3c88f;border-radius:7px;padding:3px 10px;font-size:.84rem;cursor:pointer}
+.clp-cbar button.hot{background:#c2571a;color:#fff;border-color:#c2571a}
+.clp-cm h2{margin-top:0}.clp-cm h3{margin:14px 0 6px}.clp-cm .grid{display:grid;grid-template-columns:150px 1fr;gap:6px 10px;align-items:center;margin:6px 0}
+.clp-cm input[type=text],.clp-cm input[type=password],.clp-cm textarea{width:100%;border:1px solid #d9d3c6;border-radius:6px;padding:5px 7px;font:inherit;box-sizing:border-box}
+.clp-cm .code{font:600 1.35rem ui-monospace,Consolas,monospace;letter-spacing:.06em;background:#f6f3ec;border:1px dashed #b9b1a0;border-radius:8px;padding:8px 12px;display:inline-block;margin:4px 0}
+.clp-cm table{border-collapse:collapse;width:100%;font-size:.86rem}.clp-cm td,.clp-cm th{border-bottom:1px solid #eee7da;padding:4px 6px;text-align:left;vertical-align:top}
+.clp-cm .note{background:#f3f7f6;border-left:3px solid #0f6e6e;padding:6px 10px;font-size:.85rem;margin:8px 0}
+.clp-cm .warnbox{background:#fff4e5;border-left:3px solid #c2571a;padding:6px 10px;font-size:.85rem;margin:8px 0}
+.clp-cm .sabs label{display:block;font-size:.86rem;margin:2px 0}.clp-cm details{margin:8px 0}.clp-cm summary{cursor:pointer;font-weight:600}
+.clp-cm .btns{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.clp-cm .muted{color:#6b7280;font-size:.82rem}
+.clp-cm .ok{color:#15803d;font-weight:600}.clp-cm .bad{color:#b91c1c;font-weight:600}
+.clp-sketch{width:100%;height:260px;border:1px solid #d9d3c6;border-radius:8px;background:#fff;touch-action:none;cursor:crosshair;display:block}
+.clp-card{border:2px solid #14323a;border-radius:12px;padding:14px 18px;background:#fff}
+.clp-card .hd{display:flex;justify-content:space-between;gap:10px;font-size:.85rem;color:#444;border-bottom:1px solid #ddd;padding-bottom:6px;margin-bottom:8px}
+.clp-card ol{padding-left:22px;margin:8px 0}.clp-card li{margin:0 0 26px;font-size:1.02rem;line-height:1.4}
+.clp-card .look{display:block;font-size:.84rem;color:#0f6e6e;margin-top:4px}
+.clp-log{font-family:ui-monospace,Consolas,monospace;font-size:.8rem;max-height:340px;overflow:auto;background:#fbfaf6;border:1px solid #eee7da;border-radius:8px;padding:6px 8px}
+.clp-log div{padding:2px 0;border-bottom:1px dotted #eee}.clp-log .err{color:#b91c1c}.clp-log .warn{color:#b45309}.clp-log .pred{color:#6d28d9}
+.clp-toast{position:fixed;right:18px;bottom:18px;background:#14323a;color:#fff;padding:9px 14px;border-radius:10px;font-size:.88rem;z-index:2000;box-shadow:0 6px 20px rgba(0,0,0,.2);max-width:360px}
+@media print{body.clp-printing>*:not(#clpPrint){display:none!important}#clpPrint{display:block!important}#clpPrint .noprint{display:none}}
+#clpPrint{display:none}`;
+    document.head.appendChild(css);
+
+    // ---------------------------------------------------------------- modal (own one, so it works in every app)
+    function modal(html, wide) {
+      let m = document.getElementById('clpModal');
+      if (!m) {
+        m = document.createElement('div'); m.id = 'clpModal'; m.className = 'modal hidden';
+        m.innerHTML = '<div class="box clp-cm"><button class="x" id="clpModalX">×</button><div id="clpModalBody"></div></div>';
+        m.style.zIndex = 1500; document.body.appendChild(m);
+        m.addEventListener('click', e => { if (e.target === m) m.classList.add('hidden'); });
+        document.getElementById('clpModalX').onclick = () => m.classList.add('hidden');
+      }
+      m.querySelector('.box').style.maxWidth = wide ? '980px' : '';
+      document.getElementById('clpModalBody').innerHTML = html; m.classList.remove('hidden');
+      return document.getElementById('clpModalBody');
+    }
+    const close = () => { const m = document.getElementById('clpModal'); if (m) m.classList.add('hidden'); };
+    const $ = id => document.getElementById(id);
+    function toast(t) { const d = document.createElement('div'); d.className = 'clp-toast'; d.innerHTML = t; document.body.appendChild(d); setTimeout(() => d.remove(), 4200); }
+    function copy(text, el) { try { navigator.clipboard.writeText(text); } catch (e) { /* older browsers */ const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); } if (el) { const o = el.textContent; el.textContent = 'Copied'; setTimeout(() => el.textContent = o, 1200); } }
+    function printHTML(html) {
+      let p = $('clpPrint'); if (!p) { p = document.createElement('div'); p.id = 'clpPrint'; document.body.appendChild(p); }
+      p.innerHTML = `<div class="clp-cm">${html}</div>`; document.body.classList.add('clp-printing');
+      const done = () => { document.body.classList.remove('clp-printing'); window.removeEventListener('afterprint', done); };
+      window.addEventListener('afterprint', done); window.print(); setTimeout(done, 1500);
+    }
+    const clock = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+    // ---------------------------------------------------------------- lab log
+    C.log = [];
+    CLASS.log = C.logEvent = function (text, kind) {
+      C.log.push({ t: clock(), trial: C.trial + 1, text: String(text), kind: kind || 'info' });
+      if (kind === 'err' || kind === 'warn') { bar(); }
+      const L = $('clpLogBox'); if (L) L.innerHTML = logHTML();
+    };
+    const logHTML = () => C.log.length ? C.log.slice().reverse().map(e => `<div class="${e.kind}">${e.t} · trial ${e.trial} · ${esc(e.text)}</div>`).join('') : '<div class="muted">Nothing logged yet. Runs, predictions and procedure slips appear here as they happen.</div>';
+    const logText = () => C.log.map(e => `${e.t}\ttrial ${e.trial || '-'}\t${e.kind === 'info' ? '' : e.kind.toUpperCase() + ': '}${e.text}`).join('\n');
+    function showLog() {
+      modal(`<h2>Lab log</h2><p class="muted">Everything that happened in this lab, with the clock time and trial number. Slips (marked in red or orange) are logged the moment they happen, the way a real lab notebook should. Copy it into your report.</p><div class="clp-log" id="clpLogBox">${logHTML()}</div><div class="btns"><button id="clpLogCopy">Copy log</button></div>`);
+      $('clpLogCopy').onclick = e => copy(`${spec.title} lab log${C.joined ? ' · ' + C.joined.name + ' · sample ' + C.joined.tag : ''}\n` + logText(), e.target);
+    }
+
+    // ---------------------------------------------------------------- student bar
+    let barEl = null;
+    function bar() {
+      const J = C.joined;
+      if (!J) { if (barEl) { barEl.remove(); barEl = null; } return; }
+      if (!barEl) { barEl = document.createElement('div'); barEl.className = 'clp-cbar'; const top = document.querySelector('header.top'); top.parentNode.insertBefore(barEl, top.nextSibling); }
+      const slips = C.log.filter(e => e.kind === 'err' || e.kind === 'warn').length;
+      barEl.innerHTML = `<span>👤 <b>${esc(J.name)}</b> <span class="tag" title="Your sample tag. Your teacher's key shows the same tag next to your name.">${J.tag}</span></span>
+        <span>${J.unknown ? 'Unknown: <b>' + esc(J.unknown.def.n) + '</b>' : 'Class lab'}${J.set.predict ? ' · predict first' : ''}</span>
+        <span class="sp"></span>
+        <button id="clpTask">My task</button>
+        ${J.set.predict ? '<button id="clpPred">My prediction</button>' : ''}
+        ${J.set.check ? `<button id="clpCheck" class="${C.checkRun ? 'hot' : ''}" ${C.checkRun ? '' : 'disabled title="Finish a run first"'}>Check card</button>` : ''}
+        ${J.set.sabMode && J.set.announce ? '<button id="clpFault">Report a fault</button>' : ''}
+        <button id="clpLog">Lab log${slips ? ` (${slips} slip${slips > 1 ? 's' : ''})` : ''}</button>
+        <button id="clpTeach" title="For the teacher: show this student's answer">Teacher</button>`;
+      $('clpTask').onclick = showTask; if ($('clpPred')) $('clpPred').onclick = () => openPredict(null, null, true);
+      if ($('clpCheck')) $('clpCheck').onclick = () => showCheck(C.checkRun);
+      if ($('clpFault')) $('clpFault').onclick = showFault; $('clpLog').onclick = showLog; $('clpTeach').onclick = teacherPeek;
+    }
+    function showTask() {
+      const J = C.joined; if (!J) return; const U = J.unknown;
+      modal(`<h2>Your lab</h2><p><b>${esc(J.name)}</b>, sample <span class="code" style="font-size:1rem;padding:2px 8px">${J.tag}</span></p>
+        ${U ? `<h3>${esc(U.def.n)}</h3><p>${U.def.intro || ''}</p><div class="note">${U.def.brief(U.u)}</div><p class="muted">Your sample stays the same for this whole session, even if you reset or reload. It is made from your name, so your classmates almost certainly have different samples and copying their numbers won't work.</p>` : '<p>Your teacher has set up a class lab. Follow their instructions.</p>'}
+        ${J.set.predict ? `<p>🔒 <b>Predict first:</b> before ${J.set.predict === 2 ? 'every run' : 'your first run'}, you'll write down what you expect. Your prediction is drawn on top of your results.</p>` : ''}
+        ${J.set.check ? '<p>🗣 <b>Check card:</b> after a run you get three questions about your own data. Your teacher may ask you them in person.</p>' : ''}
+        ${J.set.sabMode && J.set.announce ? '<div class="warnbox"><b>Something in your lab may be faulty.</b> Real equipment fails: a probe reads wrong, a label is wrong, a seal leaks. Look at your data closely. If it doesn\'t make sense, use <b>Report a fault</b> to say what you think is wrong and what evidence you have. Your lab might also be fine.</div>' : ''}
+        <div class="btns"><button id="clpLeave">Leave class mode</button></div>`);
+      $('clpLeave').onclick = () => { if (confirmLeave()) { close(); } };
+    }
+    function confirmLeave() { leave(); return true; }
+
+    // ---------------------------------------------------------------- joining
+    function join(code, name, silent) {
+      const set = unpackCode(code, app); if (set.err) return set.err;
+      if (norm(name).length < 2) return 'Type your name or the ID your teacher asked for.';
+      const A = assignment(set, name); A.code = code;
+      if (C.lastName && norm(C.lastName) !== norm(A.name)) C.log = []; C.lastName = A.name; // a different student on the same computer starts a fresh log
+      C.joined = A; C.trial = 0; C.preds = {}; C.runs = []; C.checkRun = null; C.fault = null; C.teacherOK = false;
+      try { sessionStorage.setItem(SS, JSON.stringify({ code, name })); } catch (e) { /* private mode */ }
+      if (spec.setLevel) spec.setLevel(levels[set.level] || levels[0], set.lock);
+      if (spec.apply) spec.apply(A);
+      C.logEvent(`Joined class lab as ${A.name} (sample ${A.tag})${A.unknown ? '. Unknown: ' + A.unknown.def.n : ''}`);
+      bar(); if (!silent) showTask();
+      return null;
+    }
+    function leave() {
+      C.joined = null; try { sessionStorage.removeItem(SS); } catch (e) { }
+      if (spec.setLevel) spec.setLevel(null, false); if (spec.apply) spec.apply(null); bar();
+      if (/class=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+    }
+    function joinDialog(prefill) {
+      modal(`<h2>Join your class lab</h2><p class="muted">Your teacher gives you a class code (or a link with the code in it). You type your name or ID, and you get your own sample. Nothing is sent anywhere.</p>
+        <div class="grid"><span>Class code</span><input type="text" id="clpJCode" value="${esc(prefill || '')}" placeholder="XXXXXX-XXXXXX-XXXXXX" autocomplete="off" spellcheck="false">
+        <span>Your name or ID</span><input type="text" id="clpJName" placeholder="Type it exactly the way your teacher asked" autocomplete="off"></div>
+        <p class="muted">Type your name the same way every time, or you'll get a different sample. Capitals and spaces don't matter.</p>
+        <p id="clpJMsg" class="bad"></p><div class="btns"><button class="primary" id="clpJGo">Start my lab</button></div>`);
+      const go = () => { const err = join($('clpJCode').value, $('clpJName').value); if (err) $('clpJMsg').textContent = err; };
+      $('clpJGo').onclick = go; $('clpJName').onkeydown = e => { if (e.key === 'Enter') go(); };
+      setTimeout(() => (prefill ? $('clpJName') : $('clpJCode')).focus(), 30);
+    }
+    CLASS.join = join;
+
+    // ---------------------------------------------------------------- teacher unlock (class name + passphrase must rebuild K)
+    function unlockForm(id, after) {
+      return `<div class="grid"><span>Class name</span><input type="text" id="${id}C" autocomplete="off"><span>Passphrase</span><input type="password" id="${id}P" autocomplete="off"></div><p id="${id}M" class="bad"></p><div class="btns"><button class="primary" id="${id}Go">${after}</button></div>`;
+    }
+    function checkUnlock(id) { const J = C.joined; if (!J) return false; const ok = classKey($(id + 'C').value, $(id + 'P').value) === J.set.K; if (!ok) $(id + 'M').textContent = 'That class name and passphrase do not match this class code.'; else C.teacherOK = true; return ok; }
+    function teacherPeek() {
+      const J = C.joined; if (!J) return;
+      const show = () => {
+        const runs = C.runs.map(r => `<tr><td>${r.trial}</td><td>${esc(r.what || '')}</td><td>${esc(r.result || '')}</td></tr>`).join('');
+        modal(`<h2>Teacher view: ${esc(J.name)} <span class="code" style="font-size:1rem;padding:2px 8px">${J.tag}</span></h2>
+          ${J.unknown ? `<h3>Unknown</h3><p>${esc(J.unknown.def.n)}: <b>${esc(J.unknown.def.key(J.unknown.u))}</b></p>` : ''}
+          ${J.set.sabMode ? `<h3>Planted fault</h3><p>${J.sab ? `<b>${esc(J.sab.def.n)}</b>: ${esc(J.sab.def.what(J.sab.p))}<br><span class="muted">What it does to the data: ${esc(J.sab.def.clue)}</span>` : '<b>None</b> (control: this student\'s lab is working properly)'}</p>
+            <p>Student's report: ${C.fault ? `<b>${esc(C.fault.label)}</b>: “${esc(C.fault.why)}” <span class="${C.fault.id === (J.sab ? J.sab.def.id : 'none') ? 'ok' : 'bad'}">${C.fault.id === (J.sab ? J.sab.def.id : 'none') ? 'correct' : 'not the planted fault'}</span>` : '<span class="muted">not reported yet</span>'}</p>` : ''}
+          <h3>Runs</h3>${runs ? `<table><tr><th>Trial</th><th>Setup</th><th>Result</th></tr>${runs}</table>` : '<p class="muted">No finished runs yet.</p>'}
+          <p class="muted">Close this before the student sees it. Nothing here is saved.</p>`);
+      };
+      if (C.teacherOK) return show();
+      modal(`<h2>Teacher view</h2><p class="muted">Type the class name and passphrase you used to make the code. They are never stored in the code, so a student can't open this.</p>${unlockForm('clpU', 'Show the answer')}`);
+      $('clpUGo').onclick = () => { if (checkUnlock('clpU')) show(); };
+    }
+
+    // ---------------------------------------------------------------- predict first
+    function needPrediction(key) {
+      const J = C.joined; if (!J || !J.set.predict) return false;
+      if (J.set.predict === 1) return !Object.keys(C.preds).length && !C.runs.length;
+      return !(C.preds[key] && C.preds[key].trial === C.trial + 1);
+    }
+    // the app calls gate() before a run starts; proceed runs right away or after the prediction is saved
+    CLASS.gate = function (info, proceed) {
+      const key = (info && info.key) || 'run';
+      if (!needPrediction(key)) { proceed(); return true; }
+      openPredict(info, proceed, false); return false;
+    };
+    function openPredict(info, proceed, view) {
+      const J = C.joined; info = info || C.lastInfo || { key: 'run' }; C.lastInfo = info;
+      const key = info.key || 'run', old = C.preds[key];
+      const P = spec.predict ? spec.predict(info) : null;
+      if (!P) { if (proceed) proceed(); return; }
+      if (view && old) {
+        modal(`<h2>Your prediction</h2><p class="muted">Made at ${old.t} for trial ${old.trial}. It is drawn on the graph as a dashed purple line.</p><table>${P.fields.map(f => `<tr><td>${esc(f.label)}</td><td><b>${esc(old.v[f.id] == null ? '–' : old.v[f.id])}</b> ${esc(f.unit || '')}</td></tr>`).join('')}${old.why ? `<tr><td>Reasoning</td><td>${esc(old.why)}</td></tr>` : ''}</table>${old.cmp ? `<h3>How it compared</h3>${old.cmp}` : ''}`);
+        return;
+      }
+      const fieldsHTML = P.fields.map(f => `<span>${esc(f.label)}</span>${f.choices ? `<select id="clpPf_${f.id}"><option value="">choose…</option>${f.choices.map(c => `<option>${esc(c)}</option>`).join('')}</select>` : `<span><input type="number" step="any" id="clpPf_${f.id}" style="width:120px"> ${esc(f.unit || '')}</span>`}`).join('');
+      modal(`<h2>🔒 Predict first</h2><p class="muted">${esc(P.intro || 'Before you run it, write down what you expect. There is no penalty for being wrong: the point is to find out what you were thinking.')}</p>
+        <div class="grid">${fieldsHTML}<span>Why do you think so?</span><textarea id="clpPwhy" rows="2" placeholder="One sentence is enough"></textarea></div>
+        ${P.sketch ? `<h3>Sketch the graph you expect</h3><p class="muted">Draw with your mouse or finger. ${esc(P.sketch.hint || '')}</p><canvas class="clp-sketch" id="clpSk"></canvas><div class="btns"><button id="clpSkClear">Clear sketch</button></div>` : ''}
+        <p id="clpPmsg" class="bad"></p><div class="btns"><button class="primary" id="clpPgo">Lock in my prediction${proceed ? ' and run' : ''}</button></div>`);
+      let sk = null; if (P.sketch) sk = sketchPad($('clpSk'), P.sketch); if ($('clpSkClear')) $('clpSkClear').onclick = () => sk.clear();
+      $('clpPgo').onclick = () => {
+        const v = {}; let filled = 0;
+        for (const f of P.fields) { const el = $('clpPf_' + f.id); const x = f.choices ? el.value : (el.value === '' ? null : +el.value); v[f.id] = x === '' ? null : x; if (v[f.id] != null) filled++; }
+        if (!filled && !(sk && sk.pts.length > 3)) { $('clpPmsg').textContent = 'Fill in at least one prediction (or sketch the graph) first.'; return; }
+        const pr = { key, v, why: $('clpPwhy').value.trim(), sketch: sk ? sk.pts : null, sk: P.sketch, t: clock(), trial: C.trial + 1, fields: P.fields };
+        C.preds[key] = pr; C.logEvent(`Prediction locked for trial ${pr.trial}: ` + P.fields.filter(f => v[f.id] != null).map(f => `${f.label} ${v[f.id]}${f.unit ? ' ' + f.unit : ''}`).join('; ') + (pr.sketch ? (filled ? '; ' : '') + 'graph sketched' : ''), 'pred');
+        close(); if (proceed) proceed();
+      };
+    }
+    // freehand sketch on a grid with the app's axes; stored in data coordinates so the app can plot it with its own scale
+    function sketchPad(cv, sk) {
+      const dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 600, H = cv.clientHeight || 260; cv.width = W * dpr; cv.height = H * dpr;
+      const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const pad = { l: 52, r: 12, t: 12, b: 34 }, [x0, x1, xl] = sk.x, [y0, y1, yl] = sk.y;
+      const X = x => pad.l + (x - x0) / (x1 - x0) * (W - pad.l - pad.r), Y = y => H - pad.b - (y - y0) / (y1 - y0) * (H - pad.t - pad.b);
+      const iX = px => x0 + (px - pad.l) / (W - pad.l - pad.r) * (x1 - x0), iY = py => y0 + (H - pad.b - py) / (H - pad.t - pad.b) * (y1 - y0);
+      const S = { pts: [] };
+      function nice(span) { const raw = span / 6, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
+      function draw() {
+        c.clearRect(0, 0, W, H); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.strokeStyle = '#ece7dc'; c.fillStyle = '#666'; c.font = '11px Segoe UI, sans-serif'; c.lineWidth = 1;
+        const xs = nice(x1 - x0), ys = nice(y1 - y0); c.textAlign = 'center';
+        for (let x = Math.ceil(x0 / xs) * xs; x <= x1 + 1e-9; x += xs) { c.beginPath(); c.moveTo(X(x), pad.t); c.lineTo(X(x), H - pad.b); c.stroke(); c.fillText(+x.toPrecision(5), X(x), H - pad.b + 13); }
+        c.textAlign = 'right'; for (let y = Math.ceil(y0 / ys) * ys; y <= y1 + 1e-9; y += ys) { c.beginPath(); c.moveTo(pad.l, Y(y)); c.lineTo(W - pad.r, Y(y)); c.stroke(); c.fillText(+y.toPrecision(5), pad.l - 4, Y(y) + 4); }
+        c.strokeStyle = '#999'; c.strokeRect(pad.l, pad.t, W - pad.l - pad.r, H - pad.t - pad.b);
+        c.fillStyle = '#333'; c.textAlign = 'center'; c.font = '12px Segoe UI, sans-serif'; c.fillText(xl, (pad.l + W - pad.r) / 2, H - 4);
+        c.save(); c.translate(12, (pad.t + H - pad.b) / 2); c.rotate(-Math.PI / 2); c.fillText(yl, 0, 0); c.restore();
+        if (S.pts.length) { c.strokeStyle = '#6d28d9'; c.lineWidth = 2.5; c.beginPath(); S.pts.forEach((p, i) => i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1]))); c.stroke(); }
+      }
+      let down = false;
+      const at = e => { const r = cv.getBoundingClientRect(); return [Math.max(x0, Math.min(x1, iX(e.clientX - r.left))), Math.max(y0, Math.min(y1, iY(e.clientY - r.top)))]; };
+      cv.onpointerdown = e => { down = true; cv.setPointerCapture(e.pointerId); const p = at(e); S.pts = S.pts.filter(q => q[0] < p[0]); S.pts.push(p); draw(); };
+      cv.onpointermove = e => { if (!down) return; const p = at(e); const last = S.pts[S.pts.length - 1]; if (p[0] > last[0]) { S.pts.push(p); } else if (p[0] < last[0]) { S.pts = S.pts.filter(q => q[0] < p[0]); S.pts.push(p); } else last[1] = p[1]; draw(); };
+      cv.onpointerup = () => { down = false; };
+      S.clear = () => { S.pts = []; draw(); }; draw(); return S;
+    }
+    // the app adds this as a series on its own graph
+    CLASS.prediction = key => { const p = C.joined && C.preds[key || 'run']; return p || null; };
+    CLASS.sketch = key => { const p = CLASS.prediction(key); return p && p.sketch && p.sketch.length > 1 ? p.sketch : null; };
+
+    // ---------------------------------------------------------------- after a run
+    // run = { key, what, result, values: {fieldId: number}, facts: {...} } ; the app passes what the questions need
+    CLASS.runDone = function (run) {
+      const J = C.joined; if (!J) return;
+      run.trial = C.trial + 1; run.t = clock(); C.runs.push(run); C.checkRun = run;
+      const pr = C.preds[run.key || 'run'];
+      if (pr && pr.trial === run.trial) {
+        const rows = pr.fields.filter(f => pr.v[f.id] != null && run.values && run.values[f.id] != null).map(f => {
+          const a = run.values[f.id], p = pr.v[f.id]; const num = typeof a === 'number' && typeof p === 'number';
+          return `<tr><td>${esc(f.label)}</td><td>${esc(p)} ${esc(f.unit || '')}</td><td>${esc(num ? +a.toPrecision(4) : a)} ${esc(f.unit || '')}</td><td>${num ? (Math.abs(a - p) <= Math.max(Math.abs(a) * 0.05, f.tol || 0) ? '<span class="ok">close</span>' : `off by ${+(p - a).toPrecision(3)}`) : (String(a) === String(p) ? '<span class="ok">right</span>' : '<span class="bad">different</span>')}</td></tr>`;
+        });
+        if (rows.length) { pr.cmp = `<table><tr><th></th><th>Predicted</th><th>Measured</th><th></th></tr>${rows.join('')}</table>`; C.logEvent(`Trial ${run.trial} vs prediction: ` + pr.fields.filter(f => pr.v[f.id] != null && run.values && run.values[f.id] != null).map(f => `${f.label}: predicted ${pr.v[f.id]}, got ${typeof run.values[f.id] === 'number' ? +run.values[f.id].toPrecision(4) : run.values[f.id]}`).join('; '), 'pred'); }
+      }
+      C.logEvent(`Trial ${run.trial} finished: ${run.what || ''}${run.result ? ' → ' + run.result : ''}`);
+      C.trial++; bar();
+      if (J.set.check) toast(`Trial ${run.trial} saved. Your <b>check card</b> is ready.${pr && pr.cmp ? ' Your prediction is on the graph.' : ''}`);
+      else if (pr && pr.cmp) toast(`Trial ${run.trial} saved. Your prediction is on the graph (My prediction shows how close you were).`);
+    };
+    function cardHTML(run, notes) {
+      const J = C.joined, qs = (spec.questions ? spec.questions(run) : []).filter(Boolean);
+      const r = mulberry(h32(J.seed + ':card:' + run.trial));
+      const pick = qs.slice(); for (let i = pick.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pick[i], pick[j]] = [pick[j], pick[i]]; }
+      // keep the first question (always about the student's own headline number), shuffle the rest
+      const first = qs[0], chosen = [first].concat(pick.filter(q => q !== first)).slice(0, 3);
+      return `<div class="clp-card"><div class="hd"><span><b>${esc(spec.title)} check card</b> · ${esc(J.name)} · sample ${J.tag}</span><span>trial ${run.trial} · ${run.t}</span></div>
+        <div class="muted">${esc(run.what || '')}${run.result ? ' · result: ' + esc(run.result) : ''}</div>
+        <ol>${chosen.map(q => `<li>${q.q}${notes && q.look ? `<span class="look">Listen for: ${q.look}</span>` : ''}</li>`).join('')}</ol>
+        <div class="muted">Answer out loud, in your own words, using your own numbers.</div></div>`;
+    }
+    function showCheck(run) {
+      if (!run) return;
+      const body = modal(`<h2>Check card</h2><p class="muted">Your teacher may ask you these face to face. Be ready to explain using your own data.</p><div id="clpCardBox">${cardHTML(run, false)}</div>
+        <div class="btns"><button id="clpCardPrint">Print</button>${C.runs.length > 1 ? `<select id="clpCardRun" style="width:auto">${C.runs.map(x => `<option value="${x.trial}"${x === run ? ' selected' : ''}>Trial ${x.trial}</option>`).join('')}</select>` : ''}<button id="clpCardNotes">Teacher notes</button></div><div id="clpCardUnlock"></div>`);
+      void body;
+      $('clpCardPrint').onclick = () => printHTML($('clpCardBox').innerHTML);
+      if ($('clpCardRun')) $('clpCardRun').onchange = e => showCheck(C.runs.find(x => x.trial === +e.target.value));
+      $('clpCardNotes').onclick = () => {
+        if (C.teacherOK) { $('clpCardBox').innerHTML = cardHTML(run, true); return; }
+        $('clpCardUnlock').innerHTML = `<p class="muted">The notes say what a good answer includes. Type the class name and passphrase.</p>` + unlockForm('clpN', 'Show notes');
+        $('clpNGo').onclick = () => { if (checkUnlock('clpN')) { $('clpCardBox').innerHTML = cardHTML(run, true); $('clpCardUnlock').innerHTML = ''; } };
+      };
+    }
+
+    // ---------------------------------------------------------------- fault report (sabotage)
+    function showFault() {
+      const list = spec.sabotage.filter(s => !s.fits || s.fits(spec.currentExp ? spec.currentExp() : null));
+      modal(`<h2>Report a fault</h2><p class="muted">What do you think is wrong with your equipment or materials? Pick one and give your evidence from the data. You can change your answer.</p>
+        <div class="grid"><span>Fault</span><select id="clpFsel"><option value="">choose…</option>${list.map(s => `<option value="${s.id}">${esc(s.student || s.n)}</option>`).join('')}<option value="none">Nothing is wrong: my lab works properly</option></select>
+        <span>Evidence</span><textarea id="clpFwhy" rows="3" placeholder="Which numbers or which part of the graph tell you?"></textarea></div>
+        ${C.fault ? `<p class="muted">Your current report: ${esc(C.fault.label)} (${C.fault.t}).</p>` : ''}
+        <p id="clpFmsg" class="bad"></p><div class="btns"><button class="primary" id="clpFgo">Save my report</button></div>`);
+      $('clpFgo').onclick = () => {
+        const id = $('clpFsel').value, why = $('clpFwhy').value.trim(); if (!id) { $('clpFmsg').textContent = 'Pick a fault (or "nothing is wrong").'; return; } if (why.length < 8) { $('clpFmsg').textContent = 'Give your evidence in a sentence.'; return; }
+        const label = id === 'none' ? 'Nothing is wrong' : (spec.sabotage.find(s => s.id === id).student || spec.sabotage.find(s => s.id === id).n);
+        C.fault = { id, label, why, t: clock() }; C.logEvent(`Fault report: ${label}. Evidence: ${why}`); close(); toast('Report saved. Your teacher can check it.');
+      };
+    }
+
+    // ---------------------------------------------------------------- teacher setup and answer key
+    const T = { cls: '', pass: '', level: 0, lock: true, unk: 0, predict: 0, check: true, sabMode: 0, sab: 0, mask: 0, control: 1, announce: true };
+    function settingsFromT() { return { predict: +T.predict, check: T.check, announce: T.announce, lock: T.lock, level: +T.level, sabMode: +T.sabMode, control: +T.control, unk: +T.unk, sab: +T.sabMode === 1 ? +T.sab : +T.sabMode === 2 ? T.mask : 0, K: classKey(T.cls, T.pass) }; }
+    function linkFor(code) { return location.href.split('#')[0] + '#class=' + code; }
+    function aboutHTML() {
+      const a = spec.about || {};
+      return `<details><summary>About class mode (for teachers)</summary>
+        <p><b>How the unknowns work.</b> Your class name and passphrase are mixed into one number (the class key), which goes into the code. Each student's name, with capitals, spaces and accents ignored, is mixed with that key to make a seed, and the seed picks the unknown. The key view repeats the same steps, so it gets the same answers without storing anything. Two classes with different class names get different unknowns, even with the same passphrase.</p>
+        <p><b>What it protects against.</b> Copying a lab partner's numbers, a data table found online, or an AI answer: every student's sample is different and the right answer depends on their own measurements. The 4-letter sample tag on the student's screen matches the tag in your key, so you can tell if someone typed a different name.</p>
+        <p><b>Limits.</b> This is a single offline file, so a determined student with browser developer tools and some JavaScript can dig the value out. Your passphrase is never in the code, so the key view and the teacher notes stay locked, but a short passphrase could be guessed by a program. Names must be typed the same way each time.</p>
+        <p><b>Privacy.</b> Nothing leaves the computer. No accounts, no server, no analytics. The student's name and code are kept only in that browser tab (sessionStorage) until it closes, so a reload keeps the same sample. Your roster is used only to draw the key on your screen and is not saved.</p>
+        <p><b>Predict first.</b> Students commit to numbers, a reason and (where the app offers one) a sketch of the graph before the run. The sketch is drawn on top of their real graph and the numbers are compared when the run finishes. Both go into the lab log.</p>
+        <p><b>Check cards.</b> Three questions built from that student's own run (their numbers, their choices). The first is always about their headline result; the other two are picked by the seed, so neighbors get different cards. "Teacher notes" (unlocked with your class name and passphrase) say what a good answer includes.</p>
+        <p><b>Sabotage.</b> The fault is applied inside the model, so it shows up only in the data, never on the screen: the label, the slider and the drawing all look normal. ${a.sabotage || ''} Choose "everyone gets the same fault" and make one code per fault if you want to decide who gets which (for example a different code per lab group).</p>
+        <p><b>Lab log.</b> Every run, prediction and procedure slip is logged with the clock time and trial number as it happens, not reconstructed at the end.</p>
+        ${a.unknowns ? `<p><b>This app's unknowns.</b> ${a.unknowns}</p>` : ''}</details>`;
+    }
+    function openSetup(msg) {
+      const exps = spec.experiments ? spec.experiments() : [];
+      const expName = id => (exps.find(x => x[0] === id) || [id, id])[1];
+      const sab = spec.sabotage || [];
+      if (!sab.length) T.sabMode = 0;
+      const html = `<h2>Class mode</h2><p class="muted">Give every student their own unknown, make them predict first, generate face-to-face check cards, and plant lab faults. It all runs offline: nothing is sent or stored.</p>
+        ${msg ? `<div class="warnbox">${msg}</div>` : ''}
+        <h3>1. Your class</h3>
+        <div class="grid"><span>Class name</span><input type="text" id="cmCls" value="${esc(T.cls)}" placeholder="for example: Period 3 or Chem B" autocomplete="off">
+        <span>Passphrase</span><input type="password" id="cmPass" value="${esc(T.pass)}" placeholder="any word only you know" autocomplete="off"></div>
+        <p class="muted">You need both again to open the key. Neither is put in the code students get.</p>
+        <h3>2. What students do</h3>
+        <div class="grid"><span>Level</span><span><select id="cmLevel" style="width:auto">${levels.map((l, i) => `<option value="${i}"${+T.level === i ? ' selected' : ''}>${l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select> <label><input type="checkbox" id="cmLock"${T.lock ? ' checked' : ''}> lock it</label></span>
+        <span>Own unknown</span><select id="cmUnk"><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)} · ${esc(expName(u.exp))} (${u.level})</option>`).join('')}</select>
+        <span>Predict first</span><select id="cmPred"><option value="0"${+T.predict === 0 ? ' selected' : ''}>Off</option><option value="1"${+T.predict === 1 ? ' selected' : ''}>Before the first run</option><option value="2"${+T.predict === 2 ? ' selected' : ''}>Before every run</option></select>
+        <span>Check card</span><label><input type="checkbox" id="cmCheck"${T.check ? ' checked' : ''}> three questions about each student's own run</label></div>
+        <h3>3. Sabotage (optional)</h3>
+        ${sab.length ? '' : '<p class="muted">This playground is not a bench lab, so there are no equipment faults to plant.</p>'}
+        <div class="grid"${sab.length ? '' : ' style="display:none"'}><span>Planted fault</span><select id="cmSab"><option value="0"${+T.sabMode === 0 ? ' selected' : ''}>Off</option><option value="1"${+T.sabMode === 1 ? ' selected' : ''}>Everyone gets the same fault</option><option value="2"${+T.sabMode === 2 ? ' selected' : ''}>Each student gets one at random from a list</option></select></div>
+        <div id="cmSabBox"></div>
+        <div class="btns"><button class="primary" id="cmMake">Make the student code</button></div>
+        <div id="cmOut"></div>
+        <h3>Answer key</h3>
+        <p class="muted">Paste your roster (one name or ID per line, typed the way students will type it). Nothing is saved.</p>
+        <textarea id="cmRoster" rows="5" placeholder="Student A&#10;Student B&#10;12345"></textarea>
+        <div class="btns"><button id="cmKey">Show the key</button><span class="muted" style="align-self:center">or load the settings from a code you made earlier:</span><input type="text" id="cmLoad" placeholder="XXXXXX-XXXXXX-XXXXXX" style="width:220px"><button id="cmLoadGo">Load</button></div>
+        <div id="cmKeyOut"></div>
+        ${aboutHTML()}`;
+      modal(html, true);
+      const sabBox = () => {
+        const m = +$('cmSab').value; let h = '';
+        if (m === 1) h = `<div class="grid"><span>Fault</span><select id="cmSab1">${sab.map((s, i) => `<option value="${i}"${+T.sab === i ? ' selected' : ''}>${esc(s.n)}</option>`).join('')}</select></div>`;
+        if (m === 2) h = `<div class="sabs">${sab.map((s, i) => `<label><input type="checkbox" data-sab="${i}"${T.mask & (1 << i) ? ' checked' : ''}> <b>${esc(s.n)}</b> <span class="muted">${esc(s.clue)}</span></label>`).join('')}</div><div class="grid"><span>Working labs</span><select id="cmCtl" style="width:auto">${['none (everyone has a fault)', '1 in 4 students', '1 in 3 students', '1 in 2 students'].map((t, i) => `<option value="${i}"${+T.control === i ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
+        if (m) h += `<label class="muted"><input type="checkbox" id="cmAnn"${T.announce ? ' checked' : ''}> Tell students a fault may be planted (adds a "Report a fault" button)</label>`;
+        if (m === 1) h += `<p class="muted">${esc((sab[+T.sab] || sab[0] || {}).clue || '')}</p>`;
+        $('cmSabBox').innerHTML = h;
+        if ($('cmSab1')) $('cmSab1').onchange = e => { T.sab = +e.target.value; sabBox(); };
+      };
+      sabBox();
+      const read = () => {
+        T.cls = $('cmCls').value; T.pass = $('cmPass').value; T.level = +$('cmLevel').value; T.lock = $('cmLock').checked; T.unk = +$('cmUnk').value; T.predict = +$('cmPred').value; T.check = $('cmCheck').checked; T.sabMode = +$('cmSab').value;
+        if ($('cmSab1')) T.sab = +$('cmSab1').value; if (T.sabMode === 2) { T.mask = 0; document.querySelectorAll('[data-sab]').forEach(el => { if (el.checked) T.mask |= 1 << +el.dataset.sab; }); if ($('cmCtl')) T.control = +$('cmCtl').value; }
+        if ($('cmAnn')) T.announce = $('cmAnn').checked;
+      };
+      $('cmSab').onchange = () => { T.sabMode = +$('cmSab').value; sabBox(); };
+      const problems = () => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a passphrase of at least 4 characters.'; if (T.sabMode === 2 && !T.mask) return 'Tick at least one fault for the random list.'; if (!T.unk && !T.predict && !T.check && !T.sabMode) return 'Turn on at least one feature.'; return null; };
+      $('cmMake').onclick = () => {
+        read(); const p = problems(); if (p) { $('cmOut').innerHTML = `<p class="bad">${p}</p>`; return; }
+        const code = packCode(settingsFromT(), app), link = linkFor(code);
+        const U = T.unk ? spec.unknowns[T.unk - 1] : null;
+        const slip = `<h2>${esc(spec.title)}: class lab</h2><p>Open the ${esc(spec.title)} playground and click <b>Join class</b> (top right), or use the link. Type your name exactly as your teacher said.</p><p>Class code: <span class="code">${code}</span></p>${U ? `<p>Task: ${esc(U.n)}</p>` : ''}`;
+        $('cmOut').innerHTML = `<div class="note"><p style="margin:0 0 6px">Students type this code (or open the link), then their name:</p><span class="code">${code}</span>
+          <div class="btns"><button id="cmCopyCode">Copy code</button><button id="cmCopyLink">Copy link</button><button id="cmPrintSlip">Print a code slip</button><button id="cmTry">Try it as a student</button></div>
+          <p class="muted" style="margin:4px 0 0">The link opens this same file with the code filled in. It works from your website, an LMS or a USB copy, as long as students open the same playground.</p></div>`;
+        $('cmCopyCode').onclick = e => copy(code, e.target); $('cmCopyLink').onclick = e => copy(link, e.target);
+        $('cmPrintSlip').onclick = () => printHTML([0, 1, 2, 3].map(() => `<div style="border:1px dashed #999;padding:10px 14px;margin:0 0 12px">${slip}</div>`).join(''));
+        $('cmTry').onclick = () => joinDialog(code);
+      };
+      $('cmKey').onclick = () => {
+        read(); const p = problems(); if (p) { $('cmKeyOut').innerHTML = `<p class="bad">${p}</p>`; return; }
+        const set = settingsFromT(), names = $('cmRoster').value.split(/\n/).map(s => s.trim()).filter(Boolean);
+        if (!names.length) { $('cmKeyOut').innerHTML = '<p class="bad">Paste at least one name.</p>'; return; }
+        const rows = names.map(n => assignment(set, n));
+        const seen = {}; rows.forEach(r => { seen[norm(r.name)] = (seen[norm(r.name)] || 0) + 1; });
+        const code = packCode(set, app), U = set.unk ? spec.unknowns[set.unk - 1] : null;
+        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}</tr>${rows.map(r => `<tr><td>${esc(r.name)}${seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}</td>` : ''}${set.sabMode ? `<td>${r.sab ? `<b>${esc(r.sab.def.n)}</b>: ${esc(r.sab.def.what(r.sab.p))}` : 'none (working lab)'}</td>` : ''}</tr>`).join('')}</table>`;
+        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? 'Faults: ' + (set.sabMode === 1 ? esc(sab[set.sab].n) : sab.filter((s, i) => set.sab & (1 << i)).map(s => esc(s.n)).join(', ')) + '. ' : ''}Check the tag on the student's screen matches.</p>`;
+        $('cmKeyOut').innerHTML = head + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each fault does to the data</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}</td></tr>`).join('')}</table></details>` : ''}`;
+        $('cmKeyPrint').onclick = () => printHTML(head + table);
+        $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sab ? [r.sab.def.n, r.sab.def.what(r.sab.p)] : ['none', '']) : []))).map(l => l.join('\t')).join('\n'), e.target);
+      };
+      $('cmLoadGo').onclick = () => {
+        read(); const s = unpackCode($('cmLoad').value, app); if (s.err) { $('cmKeyOut').innerHTML = `<p class="bad">${s.err}</p>`; return; }
+        if (classKey(T.cls, T.pass) !== s.K) { $('cmKeyOut').innerHTML = '<p class="bad">Type the class name and passphrase you used for that code first (step 1). They must match.</p>'; return; }
+        Object.assign(T, { level: s.level, lock: s.lock, unk: s.unk, predict: s.predict, check: s.check, sabMode: s.sabMode, sab: s.sabMode === 1 ? s.sab : 0, mask: s.sabMode === 2 ? s.sab : 0, control: s.control, announce: s.announce });
+        const keepRoster = $('cmRoster').value; openSetup('Settings loaded from the code. Paste the roster and press Show the key.'); $('cmRoster').value = keepRoster;
+      };
+    }
+    CLASS.openSetup = openSetup;
+
+    // ---------------------------------------------------------------- header button and start-up
+    const tb = document.querySelector('.topbtns');
+    if (tb) { const b = document.createElement('button'); b.id = 'btnClass'; b.textContent = 'Join class'; b.title = 'Students: join your class lab with the code your teacher gave you'; b.onclick = () => C.joined ? showTask() : joinDialog(''); tb.insertBefore(b, tb.firstChild); }
+    // the app's own Teacher panel can call teacherSection() to add the class-mode entry
+    CLASS.teacherSection = () => `<h3>Class mode</h3><p class="hint">Per-student unknowns, predict first, face-to-face check cards and planted lab faults. Offline; nothing is stored or sent.</p><button class="primary" id="btnClassSetup">Set up class mode…</button>`;
+    CLASS.wireTeacherSection = () => { const b = document.getElementById('btnClassSetup'); if (b) b.onclick = () => openSetup(); };
+    CLASS.active = () => !!C.joined;
+    CLASS.state = () => C.joined;
+    CLASS.sab = id => (C.joined && C.joined.sab && (!id || C.joined.sab.def.id === id)) ? C.joined.sab : null;
+    CLASS.unknown = () => C.joined && C.joined.unknown;
+    CLASS.trial = () => C.trial + 1;
+    CLASS.showLog = showLog; // apps can open the lab log even without joining a class (solo use)
+    CLASS._C = C;
+
+    setTimeout(() => {
+      const m = location.hash.match(/class=([0-9A-Za-z-]+)/);
+      let saved = null; try { saved = JSON.parse(sessionStorage.getItem(SS) || 'null'); } catch (e) { }
+      if (saved && (!m || norm(m[1]) === norm(saved.code))) { if (join(saved.code, saved.name, true)) leave(); }
+      else if (m) joinDialog(m[1].toUpperCase());
+    }, 60);
+    return CLASS;
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
 /* Chem Lab Playground - VSEPR Shapes app.
  * All drawing is plain Canvas 2D, written from scratch. Code: PolyForm Noncommercial 1.0.0. Made with Claude.
  */
@@ -1485,7 +1974,7 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
 
   // ---------------- chemistry helpers ----------------
   const LIB = M.LIB;
-  const libById = (id) => LIB.find((m) => m.id === id);
+  const libById = (id) => (id === 'UNK' && unkEntry) || LIB.find((m) => m.id === id);
   const keyOf = (A, L, q) => A + ':' + L.slice().sort().join(',') + ':' + (q || 0);
   function libMatch(A, L, q) { const k = keyOf(A, L, q); return LIB.find((m) => keyOf(m.A, m.L, m.q) === k); }
   function formulaOf(A, L, q) {
@@ -1520,6 +2009,8 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
   }
   function recompute() {
     if (st.src === 'tm') return recomputeTm();
+    if (st.src === 'lib' && unkPoolHidden(st.molId)) st.molId = 'UNK';
+    if (st.src === 'build') checkBuiltUnknown();
     let an, entry, bl = null;
     if (st.src === 'lib') { entry = libById(st.molId) || LIB[0]; an = M.analyze(entry.A, entry.L, entry.q); bl = entry.d; }
     else { const b = st.build; an = M.analyze(b.A, b.L, b.q); entry = an.valid ? libMatch(b.A, b.L, b.q) : null; if (entry) bl = entry.d; }
@@ -1560,6 +2051,7 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
   }
   const PG_TXT = (r) => r.label.replace('Dinfh', 'D∞h').replace('Cinfv', 'C∞v');
   function renderPG() {
+    $('pgChip').classList.toggle('hidden', !!maskMode());
     const r = C.pg; $('pgChip').textContent = r ? PG_TXT(r) + (r.skeleton ? '*' : '') : '';
     $('pgChip').title = r ? (r.skeleton ? 'Point group of the heavy-atom skeleton (CH₃, OH, NH₃ and H₂O groups treated as single atoms). The real molecule can be lower, depending on how the H atoms turn.' : 'Point group of the model geometry') : '';
   }
@@ -1610,9 +2102,11 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
   let lastProj = null;
   function drawView() {
     const cv = $('view'); const { w, h, d } = fitCanvas(cv); const g = cv.getContext('2d'); g.clearRect(0, 0, w, h);
+    if (maskMode() === 'blind') { g.fillStyle = '#6b7280'; g.textAlign = 'center'; g.font = `600 ${64 * d}px Segoe UI, system-ui, sans-serif`; g.fillText('?', w / 2, h / 2); g.font = `${14 * d}px Segoe UI, system-ui, sans-serif`; wrapText(g, 'The 3D shape appears after you lock in your prediction.', w / 2, h / 2 + 40 * d, w * 0.7, 20 * d); return; }
     if (!C.an.valid) { g.fillStyle = '#6b7280'; g.font = `${14 * d}px Segoe UI, system-ui, sans-serif`; g.textAlign = 'center'; wrapText(g, C.an.msg || 'Choose a molecule.', w / 2, h / 2, w * 0.7, 20 * d); return; }
     const anim = st.anim; const U = anim ? anim.s.U : C.U;
     const S = scene(U); const space = st.style === 'space', dom = st.style === 'domain';
+    const lettersOn = maskMode() === 'letters'; const elOrder = [...new Set(S.atoms.map((a) => a.el))]; const dEl = (el) => (lettersOn ? PSEUDO[elOrder.indexOf(el)] || 'X' : el);
     const rad0 = (a) => (space ? RV(a.el) : RB(a.el));
     const ext = Math.max(1.25, ...S.atoms.map((a) => Math.hypot(...a.x) + rad0(a))) + 0.25;
     const sc = Math.min(w, h) * 0.46 / ext * st.zoom, cx = w / 2, cy = h / 2;
@@ -1625,17 +2119,17 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     if (st.ghost && C.ghost && !anim) {
       C.sol.D.forEach((dd, i) => { if (dd.kind !== 'B') return; const L = C.sol.dl[i]; const q = proj(scl(C.ghost[i], L)); items.push({ z: q.z + 5, draw: () => { g.save(); g.setLineDash([5 * d, 4 * d]); g.strokeStyle = 'rgba(30,41,59,0.45)'; g.lineWidth = 1.5 * d; g.beginPath(); g.moveTo(P[0].x, P[0].y); g.lineTo(q.x, q.y); g.stroke(); g.setLineDash([]); g.beginPath(); g.arc(q.x, q.y, 6 * d, 0, 7); g.stroke(); g.restore(); } }); });
     }
-    if (!space) S.bonds.forEach(([i, j, o, di]) => { if (dom && di >= 0) return; items.push({ z: (P[i].z + P[j].z) / 2 - 0.05, draw: () => drawBond(g, P[i], P[j], S.atoms[i].el, S.atoms[j].el, o, sc, d, lastProj[i].r, lastProj[j].r) }); });
+    if (!space) S.bonds.forEach(([i, j, o, di]) => { if (dom && di >= 0) return; items.push({ z: (P[i].z + P[j].z) / 2 - 0.05, draw: () => drawBond(g, P[i], P[j], dEl(S.atoms[i].el), dEl(S.atoms[j].el), o, sc, d, lastProj[i].r, lastProj[j].r) }); });
     if (dom) S.bonds.forEach(([i, j, o, di]) => { if (di < 0) return; const u = U[di]; const L = C.sol.dl[di]; items.push({ z: proj(scl(u, L * 0.45)).z, draw: () => drawLobe(g, proj, u, L * 0.5, 0.36 + 0.06 * (o - 1), BD_COL, 0.32, sc, d, o) }); });
-    if (st.lp || dom) S.lobes.forEach((lb) => { const big = lb.kind === 'LP'; const len = big ? 0.95 : 0.7; const wid = big ? 0.5 : 0.36; items.push({ z: proj(scl(lb.u, len * 0.5)).z, draw: () => drawLobe(g, proj, lb.u, len, wid, big ? LP_COL : E1_COL, 0.42, sc, d, big ? 2 : 1, true) }); });
-    S.atoms.forEach((a, i) => items.push({ z: P[i].z, draw: () => drawAtom(g, P[i], a.el, lastProj[i].r, d) }));
-    drawSymmetry(g, proj, ext, sc, d, 'planes', []);
+    if ((st.lp || dom) && !lettersOn) S.lobes.forEach((lb) => { const big = lb.kind === 'LP'; const len = big ? 0.95 : 0.7; const wid = big ? 0.5 : 0.36; items.push({ z: proj(scl(lb.u, len * 0.5)).z, draw: () => drawLobe(g, proj, lb.u, len, wid, big ? LP_COL : E1_COL, 0.42, sc, d, big ? 2 : 1, true) }); });
+    S.atoms.forEach((a, i) => items.push({ z: P[i].z, draw: () => drawAtom(g, P[i], dEl(a.el), lastProj[i].r, d) }));
+    if (!lettersOn) drawSymmetry(g, proj, ext, sc, d, 'planes', []);
     items.sort((a, b) => a.z - b.z).forEach((it) => it.draw());
     const placed = [];
-    if (st.labels) lastProj.forEach((p, i) => { const a = S.atoms[i]; if (a.subH && p.r < 7 * d) return; const covered = lastProj.some((q, j) => j !== i && q.z > p.z && Math.hypot(q.x - p.x, q.y - p.y) < q.r + Math.min(p.r * 0.45, 9 * d)); if (!covered && p.r > 8 * d) { drawLabel(g, p, a.el, p.r, d); } });
+    if (st.labels) lastProj.forEach((p, i) => { const a = S.atoms[i]; if (a.subH && p.r < 7 * d) return; const covered = lastProj.some((q, j) => j !== i && q.z > p.z && Math.hypot(q.x - p.x, q.y - p.y) < q.r + Math.min(p.r * 0.45, 9 * d)); if (!covered && p.r > 8 * d) { drawLabel(g, p, dEl(a.el), p.r, d); } });
     // bond-angle arcs with non-overlapping labels
     if (st.arcs && !anim && !space) drawArcs(g, proj, U, P, placed, sc, d);
-    drawSymmetry(g, proj, ext, sc, d, 'axes', placed);
+    if (!lettersOn) drawSymmetry(g, proj, ext, sc, d, 'axes', placed);
     g.textAlign = 'left'; g.fillStyle = '#6b7280'; g.font = `${11 * d}px Segoe UI, system-ui, sans-serif`;
     g.fillText(anim ? 'Domains settling: each pair pushes apart until the forces balance' : (st.src === 'tm' ? 'Geometry: Kepert (ideal ligand repulsion) · bond lengths from covalent radii' + (C.tmJT ? ' · axial bonds stretched to show the Jahn-Teller distortion' : '') : `Geometry: ${modelName(C.gm)}${C.entry && C.entry.d ? ' · measured bond lengths' : ' · estimated bond lengths'}`), 12 * d, h - 12 * d);
   }
@@ -1714,6 +2208,7 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
   function modelName(m) { return { ideal: 'ideal VSEPR', domain: 'domain model', contact: 'domain + ligand contact' }[m] || m; }
   function renderCount() {
     $('countLbl').textContent = st.src === 'tm' ? 'd-electron count' : 'Electron count';
+    if (maskMode()) { $('countBox').innerHTML = maskMode() === 'blind' ? `<div><b>Your formula: ${esc(unkEntry.f)}</b></div><p class="hint">Count the valence electrons around the central atom yourself, sort them into bonding domains and lone pairs, and predict the shape. The count and the 3D model appear after you lock in.</p>` : '<div><b>★ Your unknown molecule</b></div><p class="hint">Atoms are drawn as letters: X is the central atom, the same letter means the same element. Lone pairs are not drawn. Count the bonded atoms, look at the shape and the angles, and decide which formula it must be.</p>'; return; }
     if (st.src === 'tm') return renderCountTm();
     const an = C.an; let h = '';
     if (an.steps && an.steps.length) {
@@ -1749,11 +2244,12 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     const groups = {}; let n = 0;
     LIB.forEach((m) => {
       const a = M.analyze(m.A, m.L, m.q);
+      if (unkPoolHidden(m.id)) return;
       if (st.filter === 'breakdown' ? !m.flag : (st.filter !== 'all' && a.eShape !== st.filter)) return;
       const k = `${a.AXE} · ${a.shape}`; (groups[k] = groups[k] || { sn: a.SN, n: a.nLP, items: [] }).items.push(m); n++;
     });
     const keys = Object.keys(groups).sort((p, q) => (groups[p].sn - groups[q].sn) || (groups[p].n - groups[q].n));
-    $('molecule').innerHTML = keys.map((k) => `<optgroup label="${esc(k)}">${groups[k].items.map((m) => `<option value="${m.id}" ${m.id === st.molId ? 'selected' : ''}>${esc(m.f)} · ${esc(m.name)}${m.flag ? ' ⚠' : ''}</option>`).join('')}</optgroup>`).join('');
+    $('molecule').innerHTML = (unkEntry ? `<option value="UNK" ${st.molId === 'UNK' ? 'selected' : ''}>★ ${maskMode() === 'blind' || (unkDef() && unkDef().def.id === 'vshape') ? 'Your formula: ' + esc(unkEntry.f) : 'Your unknown molecule'}</option>` : '') + keys.map((k) => `<optgroup label="${esc(k)}">${groups[k].items.map((m) => `<option value="${m.id}" ${m.id === st.molId ? 'selected' : ''}>${esc(m.f)} · ${esc(m.name)}${m.flag ? ' ⚠' : ''}</option>`).join('')}</optgroup>`).join('');
     if (!$('molecule').value && n) { st.molId = $('molecule').options[0].value; }
     $('libCount').textContent = `${n} of ${LIB.length} molecules and ions · ⚠ = VSEPR breaks down`;
   }
@@ -1782,6 +2278,8 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
   function errClass(e) { const a = Math.abs(e); return a <= 2 ? 'e-ok' : a <= 5 ? 'e-mid' : 'e-bad'; }
   function renderStage() {
     if (st.src === 'tm') return renderStageTm();
+    ['shapeChip', 'axeChip'].forEach((id) => $(id).classList.toggle('hidden', !!maskMode()));
+    if (maskMode()) return renderStageMasked();
     const an = C.an, e = C.entry;
     $('title').textContent = (e ? e.f + ' · ' + e.name : an.valid ? formulaOf(an.A, an.L, an.q) : 'Invalid molecule');
     $('shapeChip').textContent = an.valid ? an.shape : ''; $('axeChip').textContent = an.valid ? an.AXE + ' · SN ' + an.SN : '';
@@ -1818,6 +2316,7 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     document.querySelectorAll('#tabs button').forEach((b) => { b.textContent = lab[b.dataset.tab]; });
     const f = (tm ? { close: tabCloseTm, why: tabWhyTm, energy: tabEnergyTm, bonds: tabBondsTm, data: tabDataTm } : { close: tabClose, why: tabWhy, energy: tabEnergy, bonds: tabBonds, data: tabData })[st.tab] || tabClose;
     if (!C.an.valid && st.tab !== 'data') { $('tabBody').innerHTML = '<p class="hint">Fix the molecule on the left to see this tab.</p>'; return; }
+    if (maskMode()) { $('tabBody').innerHTML = `<div class="why"><h3>Hidden for now</h3><p>${maskMode() === 'blind' ? 'This tab shows the electron count, the shape and the angles of your formula' : 'This tab names the atoms and the shape of your unknown'}, so it opens after you press <b>Lock in my answer</b>.</p><p class="hint">You can pick any other molecule in the list, or build one, to compare.</p></div>`; return; }
     f();
   }
   function tabClose() {
@@ -1989,13 +2488,13 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     const rows = libraryRows(); const res = st.mode === 'research';
     let h = `<p class="hint">Every measured angle in the library (${rows.filter((r) => !r.m.sym).length} measured, plus ${rows.filter((r) => r.m.sym).length} fixed by symmetry). Click a row to open that molecule.</p><button class="small" id="btnCsv">Download CSV</button>`;
     h += `<table style="margin-top:8px"><tr><th>Molecule</th><th>Angle</th><th class="n">Meas.</th><th class="n">Ideal</th><th class="n">Model</th>${res ? '<th class="n">+Contact</th>' : ''}</tr>`;
-    rows.forEach((r) => { const nm = `${ligSym(r.sp.a)}${r.sp.ra ? '(' + r.sp.ra + ')' : ''}–${r.m.A}–${ligSym(r.sp.b)}${r.sp.rb ? '(' + r.sp.rb + ')' : ''}`; const hid = st.teacher.hideMeas; h += `<tr data-open="${r.m.id}" style="cursor:pointer${r.m.id === st.molId && st.src === 'lib' ? ';background:#e9f3f2' : ''}"><td>${esc(r.m.f)}${r.m.flag ? ' ⚠' : ''}${r.m.set === 'test' ? ' <small title="held out of the fit">T</small>' : ''}</td><td>${esc(nm)}</td><td class="n">${hid ? '?' : fmt(r.meas, 1)}</td><td class="n">${fmt(r.ideal, 1)}</td><td class="n ${r.m.sym || hid ? '' : errClass(r.domain - r.meas)}">${fmt(r.domain, 1)}</td>${res ? `<td class="n ${r.m.sym || hid ? '' : errClass(r.contact - r.meas)}">${fmt(r.contact, 1)}</td>` : ''}</tr>`; });
+    rows.filter((r) => !unkPoolHidden(r.m.id)).forEach((r) => { const nm = `${ligSym(r.sp.a)}${r.sp.ra ? '(' + r.sp.ra + ')' : ''}–${r.m.A}–${ligSym(r.sp.b)}${r.sp.rb ? '(' + r.sp.rb + ')' : ''}`; const hid = st.teacher.hideMeas; h += `<tr data-open="${r.m.id}" style="cursor:pointer${r.m.id === st.molId && st.src === 'lib' ? ';background:#e9f3f2' : ''}"><td>${esc(r.m.f)}${r.m.flag ? ' ⚠' : ''}${r.m.set === 'test' ? ' <small title="held out of the fit">T</small>' : ''}</td><td>${esc(nm)}</td><td class="n">${hid ? '?' : fmt(r.meas, 1)}</td><td class="n">${fmt(r.ideal, 1)}</td><td class="n ${r.m.sym || hid ? '' : errClass(r.domain - r.meas)}">${fmt(r.domain, 1)}</td>${res ? `<td class="n ${r.m.sym || hid ? '' : errClass(r.contact - r.meas)}">${fmt(r.contact, 1)}</td>` : ''}</tr>`; });
     h += '</table><p class="hint">T = held out of the fit (test set). ⚠ = known VSEPR breakdown (excluded from the fit). Colours: green within 2°, amber within 5°, red beyond.</p>';
     $('tabBody').innerHTML = h;
   }
   function csv() {
     const rows = libraryRows(); const lines = ['formula,name,central,angle,measured_deg,ideal_deg,domain_model_deg,contact_model_deg,set,source'];
-    rows.forEach((r) => lines.push([r.m.f, r.m.name, r.m.A, `${ligSym(r.sp.a)}${r.sp.ra || ''}-${r.m.A}-${ligSym(r.sp.b)}${r.sp.rb || ''}`, st.teacher.hideMeas ? '' : r.meas, fmt(r.ideal, 2), fmt(r.domain, 2), r.contact == null ? '' : fmt(r.contact, 2), r.m.sym ? 'symmetry' : r.m.flag ? 'breakdown' : r.m.set, r.m.sym ? 'symmetry' : 'NIST CCCBDB ' + r.m.ref].map((x) => `"${String(x).replace(/"/g, '""')}"`).join(',')));
+    rows.filter((r) => !unkPoolHidden(r.m.id)).forEach((r) => lines.push([r.m.f, r.m.name, r.m.A, `${ligSym(r.sp.a)}${r.sp.ra || ''}-${r.m.A}-${ligSym(r.sp.b)}${r.sp.rb || ''}`, st.teacher.hideMeas ? '' : r.meas, fmt(r.ideal, 2), fmt(r.domain, 2), r.contact == null ? '' : fmt(r.contact, 2), r.m.sym ? 'symmetry' : r.m.flag ? 'breakdown' : r.m.set, r.m.sym ? 'symmetry' : 'NIST CCCBDB ' + r.m.ref].map((x) => `"${String(x).replace(/"/g, '""')}"`).join(',')));
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' })); a.download = 'vsepr-angles.csv'; a.click();
   }
 
@@ -2040,7 +2539,8 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
 <label class="lbl">Lock level</label><select id="tLock"><option value="">Not locked</option><option value="explore">Explore</option><option value="investigate">Investigate</option><option value="research">Research</option></select>
 <label class="lbl">Share this exact setup</label><p class="hint">Copy the code and students paste it below to open the same molecule, level and settings.</p>
 <input id="tCode" style="width:100%;padding:6px" readonly value="${encodeSetup()}">
-<div class="row" style="grid-template-columns:minmax(0,1fr) auto;margin-top:8px"><input id="tLoad" style="padding:6px" placeholder="Paste a setup code"><button id="tLoadBtn">Load</button></div>`);
+<div class="row" style="grid-template-columns:minmax(0,1fr) auto;margin-top:8px"><input id="tLoad" style="padding:6px" placeholder="Paste a setup code"><button id="tLoadBtn">Load</button></div>${CLX() ? CLX().teacherSection() : ''}`);
+    if (CLX()) CLX().wireTeacherSection();
     $('tLock').value = st.teacher.lock || '';
     $('tHide').onchange = (ev) => { st.teacher.hideMeas = ev.target.checked; st.revealed = {}; refresh(); };
     $('tLock').onchange = (ev) => { st.teacher.lock = ev.target.value; if (st.teacher.lock) setMode(st.teacher.lock, true); refreshModeButtons(); };
@@ -2051,6 +2551,105 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     try { const o = JSON.parse(decodeURIComponent(escape(atob(code)))); st.src = o.s || 'lib'; st.molId = o.id || st.molId; if (o.b) st.build = o.b; st.model = o.md || st.model; st.expId = o.e || 'free'; st.teacher = o.T || st.teacher; if (o.tb) st.tab = o.tb; if (o.sy) st.style = o.sy; if (o.tm) Object.assign(st.tm, o.tm); if (o.sym) { st.sym = o.sym; $('optSym').value = o.sym; } st.fromCode = true; setMode(o.m || 'explore', true);
       if (o.act === 'settle') setTimeout(startSettle, 50); if (o.act === 'accuracy') setTimeout(accuracy, 50); if (o.act === 'how') setTimeout(howItWorks, 50); }
     catch (err) { alert('That code could not be read.'); }
+  }
+
+
+  // ---------------- class mode (core/classroom.js) ----------------
+  // Theory app: no planted faults. Two kinds of unknown:
+  //  "blind"   the student gets a formula and predicts its shape before the 3D model, count and angles are shown;
+  //  "letters" the student sees a shape drawn with letters (no lone pairs) and its angles, and picks the formula.
+  const CLX = () => window.CLP && window.CLP.CLASS;
+  const inClass = () => !!(CLX() && CLX().active && CLX().active());
+  const PSEUDO = ['X', 'Q', 'Z', 'J', 'R', 'G'];
+  Object.assign(COL, { X: '#4b5563', Q: '#e5e7eb', Z: '#8b5cf6', J: '#f5c542', R: '#14b8a6', G: '#f9a8d4' }); ['Q', 'J', 'G'].forEach((p) => LIGHT.push(p));
+  const SHAPE_POOL = ['BCl3', 'SO2', 'CF4', 'PCl3', 'SCl2', 'PF5', 'SF4', 'ClF3', 'KrF2', 'SF6', 'BrF5', 'XeF4', 'NO3m', 'ClO4m']; // ORDER MATTERS (class codes)
+  const FORMULA_POOL = ['BeCl2', 'BF3', 'SO2', 'CH4', 'NH3', 'H2O', 'PCl5', 'SF4', 'ClF3', 'SF6', 'BrF5', 'XeF4'];                 // ORDER MATTERS
+  const E_SHAPES = ['linear', 'trigonal planar', 'tetrahedral', 'trigonal bipyramidal', 'octahedral'];
+  const SHAPES = ['linear', 'bent', 'trigonal planar', 'trigonal pyramidal', 'T-shaped', 'tetrahedral', 'seesaw', 'square planar', 'trigonal bipyramidal', 'square pyramidal', 'octahedral'];
+  let unkEntry = null, unkRevealed = false, builtWarned = false;
+  const unkDef = () => { const u = inClass() && CLX().unknown(); return u && /^v(shape|formula)$/.test(u.def.id) ? u : null; };
+  function maskMode() { const u = unkDef(); if (!unkEntry || unkRevealed || !u || st.src !== 'lib' || st.molId !== 'UNK') return null; return u.def.id === 'vshape' ? 'blind' : 'letters'; }
+  function unkPoolHidden(id) { const u = unkDef(); if (!u || unkRevealed) return false; return u.def.id === 'vshape' ? id === u.u.id : u.def.pool.includes(id); }
+  const smallest = (m) => Math.min(...m.ang.map((a) => a.v));
+  function truthOf(m) { const an = M.analyze(m.A, m.L, m.q); return { eShape: an.eShape, shape: an.shape, nLP: an.nLP, AXE: an.AXE, SN: an.SN, electrons: an.electrons, nLig: an.nLig, angle: +smallest(m).toFixed(1), f: m.f, name: m.name, A: m.A }; }
+  function checkBuiltUnknown() {
+    const u = unkDef(); if (!u || unkRevealed || builtWarned || u.def.id !== 'vshape') return; const m = libMatch(st.build.A, st.build.L, st.build.q);
+    if (m && m.id === u.u.id) { builtWarned = true; CLX().log(`Built ${m.f} in Build mode before locking in a prediction: the model showed the shape.`, 'warn'); }
+  }
+  function renderStageMasked() {
+    const mm2 = maskMode(); $('title').textContent = mm2 === 'blind' ? 'Your formula: ' + unkEntry.f : '★ Your unknown molecule';
+    if (mm2 === 'blind') { $('cards').innerHTML = '<div class="card"><div class="t"><span>Predict first</span></div><div class="src">Bond angles appear after you lock in your prediction.</div></div>'; $('foot').textContent = 'Lock in your predicted electron geometry, shape and smallest bond angle. Then the model, the count and the measured angles appear.'; return; }
+    const elOrder = [unkEntry.A].concat(unkEntry.L.map((l) => M.LIG[l].atom)).filter((v, i, a) => a.indexOf(v) === i); const L = (lig) => PSEUDO[elOrder.indexOf(M.LIG[lig].atom)] || 'Q';
+    $('cards').innerHTML = C.specs.map((sp, i) => { const model = modelAngle(sp), meas = unkEntry.ang && unkEntry.ang.length ? sp.v : null;
+      return `<div class="card ${i === st.sel ? 'on' : ''}" data-card="${i}"><div class="t"><span>${L(sp.a)}–X–${L(sp.b)}${sp.cis ? ' (smaller)' : sp.trans ? ' (larger)' : ''}</span></div><div class="rowv"><span>Model</span><b>${fmt(model, 1)}°</b></div>${meas != null ? `<div class="rowv"><span>Measured</span><b class="big">${fmt(meas, 1)}°</b></div>` : ''}</div>`; }).join('');
+    $('foot').textContent = 'Measured angles: NIST CCCBDB (source hidden until you lock in). Lone pairs are not drawn: work out where they must be.';
+  }
+  function syncCommit() {
+    let b = $('clxCommit');
+    if (!b) { b = document.createElement('button'); b.id = 'clxCommit'; b.className = 'primary'; b.textContent = '🔒 Lock in my answer'; b.title = 'Commit to your answer. Then everything about your unknown is shown.'; $('btnReset').insertAdjacentElement('beforebegin', b); b.onclick = () => { if (st.src !== 'lib' || st.molId !== 'UNK') { st.src = 'lib'; st.molId = 'UNK'; st.sel = 0; fullRefresh(); } CLX().gate({ key: 'unk' }, revealUnknown); }; }
+    b.classList.toggle('hidden', !(unkEntry && !unkRevealed));
+  }
+  function revealUnknown() {
+    const U = unkDef(); if (!U || unkRevealed) return;
+    const m = LIB.find((x) => x.id === U.u.id), t = truthOf(m), pr = CLX().prediction('unk');
+    if (!pr) CLX().log('Answer revealed without a locked-in prediction.', 'warn');
+    unkRevealed = true; unkEntry = null; st.src = 'lib'; st.molId = m.id; st.sel = 0; fullRefresh(); syncCommit();
+    const values = U.def.id === 'vshape' ? { eShape: t.eShape, shape: t.shape, nLP: t.nLP, angle: t.angle } : { formula: m.f, shape: t.shape, nLP: t.nLP };
+    CLX().runDone({ key: 'unk', what: U.def.id === 'vshape' ? `Predict the shape of ${m.f}` : 'Unknown shape: which formula', result: `${m.f}: ${t.shape} (${t.AXE}), smallest angle ${fmt(t.angle, 1)}°`, values,
+      facts: Object.assign({}, t, { task: U.def.id, chosen: pr ? pr.v : null, built: builtWarned }) });
+  }
+  function classPredict(info) {
+    const U = unkDef(); if (!U || info.key !== 'unk') return null;
+    if (U.def.id === 'vshape') return { intro: `Predict the shape of ${unkEntry ? unkEntry.f : 'your formula'} before the model shows it. There is no penalty for being wrong.`,
+      fields: [{ id: 'eShape', label: 'Electron geometry', choices: E_SHAPES }, { id: 'shape', label: 'Molecular shape', choices: SHAPES }, { id: 'nLP', label: 'Lone pairs on the central atom', unit: '', tol: 0.4 }, { id: 'angle', label: 'Smallest angle between two bonds', unit: '°', tol: 3 }], sketch: null };
+    return { intro: 'Lock in which formula your shape belongs to. There is no penalty for being wrong.',
+      fields: [{ id: 'formula', label: 'My unknown is', choices: U.def.pool.map((id) => LIB.find((m) => m.id === id).f) }, { id: 'shape', label: 'Its molecular shape', choices: SHAPES }, { id: 'nLP', label: 'Lone pairs on the central atom', unit: '', tol: 0.4 }], sketch: null };
+  }
+  function classQuestions(run) {
+    const f = run.facts || {}, c = f.chosen || {}; const q = [];
+    if (f.task === 'vshape') {
+      q.push(c.shape ? { q: `You predicted <b>${esc(c.shape)}</b> for ${esc(f.f)}. Show me how you counted the electrons around ${esc(f.A)} and how many lone pairs you got.`, look: `${f.electrons} electrons around ${f.A} → ${f.nLig} bonding domains + ${f.nLP} lone pair${f.nLP === 1 ? '' : 's'} (${f.AXE}), so ${f.eShape} electron geometry and a ${f.shape} shape.` }
+        : { q: `What shape did you expect for ${esc(f.f)} before you saw it, and how did you count its electron domains?`, look: `${f.AXE}: ${f.shape}. No prediction was locked in, so ask why.` });
+    } else {
+      q.push(c.formula ? { q: `You said your shape is <b>${esc(c.formula)}</b>. How did you get from the shape on the screen to that formula? Which other candidate was closest?`, look: `Counts the bonded atoms, infers the lone pairs from the shape and angles (${f.AXE}), then checks each candidate's electron count. It was ${f.f}.` }
+        : { q: 'Which formula did you think your shape was before it was shown, and why?', look: `It was ${f.f} (${f.AXE}). No answer was locked in, so ask why.` });
+      q.push({ q: `Lone pairs were not drawn on your unknown. How many does the central atom have, and how could you tell from the shape alone?`, look: `${f.nLP}: the atoms take only ${f.nLig} of the ${f.SN} domain positions; gaps and squeezed angles show where the lone pairs sit.` });
+    }
+    q.push({ q: `The smallest angle between two bonds in ${esc(f.f)} is about ${fmt(f.angle, 1)}°. Why is it ${f.nLP ? 'smaller than the ideal angle for its electron geometry' : 'equal to (or very close to) the ideal angle'}?`, look: f.nLP ? 'Lone pairs take more room than bonding pairs and push the bonds together.' : 'All domains are bonds, so they spread out evenly (symmetry fixes the angle).' });
+    q.push({ q: `What is the difference between the electron geometry (${esc(f.eShape)}) and the molecular shape (${esc(f.shape)}) of your molecule?`, look: 'Electron geometry counts every domain, lone pairs included; the shape names only where the atoms are.' });
+    if (f.nLP) q.push({ q: `Where ${f.nLP > 1 ? 'do the lone pairs' : 'does the lone pair'} of your molecule sit, and why there and not somewhere else?`, look: f.SN === 5 ? 'On the equator of the trigonal bipyramid: fewer 90° neighbors.' : f.SN === 6 && f.nLP === 2 ? 'Opposite each other (180°) to stay as far apart as possible.' : 'Wherever they are furthest from the other domains.' });
+    q.push({ q: 'Is your molecule polar? Explain using its shape, not just its bonds.', look: 'Polar bonds cancel only in symmetric shapes (linear AX₂, trigonal planar, tetrahedral, trigonal bipyramidal, octahedral, square planar).' });
+    if (f.built) q.push({ q: 'You built your formula in Build mode before locking in. What did you predict on your own, before the model showed you?', look: 'Honest account of their own reasoning.' });
+    return q;
+  }
+  function classApply(A) {
+    unkEntry = null; unkRevealed = false; builtWarned = false;
+    const U = A && A.unknown && /^v(shape|formula)$/.test(A.unknown.def.id) ? A.unknown : null;
+    if (U) {
+      const m = LIB.find((x) => x.id === U.u.id); unkEntry = Object.assign({}, m, { id: 'UNK', name: 'Unknown', note: '', ref: '', cas: '', flag: false });
+      st.src = 'lib'; st.molId = 'UNK'; st.filter = 'all'; st.sel = 0; st.expId = 'free'; $('experiment').value = 'free'; const x = M.EXPERIMENTS.find((e) => e.id === 'free'); $('intro').textContent = x ? x.intro : '';
+      if (st.anim) st.anim = null;
+    } else if (st.molId === 'UNK') st.molId = 'H2O';
+    statCache.key = ''; fullRefresh(); syncCommit();
+  }
+  function classInit() {
+    if (!CLX()) return;
+    const cand = (pool) => `<table><tr><th>Formula</th><th>Name</th></tr>${pool.map((id) => { const m = LIB.find((x) => x.id === id); return `<tr><td>${m.f}</td><td>${esc(m.name)}</td></tr>`; }).join('')}</table>`;
+    CLX().init({ app: 'vsepr', title: 'VSEPR Shapes', levels: ['explore', 'investigate', 'research'], sabotage: [],
+      unknowns: [ // ORDER IS PART OF THE CLASS CODE: only add to the end
+        { id: 'vshape', n: 'Predict the shape of your formula', exp: 'free', level: 'explore', pool: SHAPE_POOL,
+          intro: 'You get a formula. Work out its shape from the electron count before the model shows it.',
+          gen: (r) => ({ id: SHAPE_POOL[Math.floor(r() * SHAPE_POOL.length)] }), brief: (u) => { const m = LIB.find((x) => x.id === u.id); return `Your formula is <b>${m.f}</b> (${esc(m.name)}). Draw its Lewis structure, count the electron domains around the central atom, and decide its electron geometry, its molecular shape, how many lone pairs the central atom has, and the smallest angle between two bonds (in degrees). Then press <b>Lock in my answer</b>: the 3D model and the measured angles appear. You can explore other molecules first; your formula is kept out of the list until you lock in.`; },
+          key: (u) => { const t = truthOf(LIB.find((x) => x.id === u.id)); return `${t.f}: ${t.AXE}, ${t.eShape} electron geometry, ${t.shape}, ${t.nLP} lone pair(s), smallest angle ${fmt(t.angle, 1)}°`; } },
+        { id: 'vformula', n: 'Identify the formula of an unknown shape', exp: 'free', level: 'investigate', pool: FORMULA_POOL,
+          intro: 'You see a shape drawn with letters and its bond angles, without lone pairs. Work out which formula it is.',
+          gen: (r) => ({ id: FORMULA_POOL[Math.floor(r() * FORMULA_POOL.length)] }), brief: () => `Pick <b>★ Your unknown molecule</b>. X is the central atom; lone pairs are not drawn. Count the bonded atoms, look at the shape and the measured angles, and work out how many lone pairs the central atom must have. Then decide which of these it is:${cand(FORMULA_POOL)}The candidates are kept out of the molecule list until you lock in. Press <b>Lock in my answer</b> when you are sure.`,
+          key: (u) => { const t = truthOf(LIB.find((x) => x.id === u.id)); return `${t.f} (${t.name}): ${t.AXE}, ${t.shape}`; } }],
+      experiments: () => M.EXPERIMENTS.map((x) => [x.id, x.name, x.mode || 'explore']), currentExp: () => st.expId,
+      setLevel: (lv, lock) => { if (lv) { st.teacher.lock = lock ? lv : ''; setMode(lv, true); } else st.teacher.lock = ''; refreshModeButtons(); },
+      apply: classApply, predict: classPredict, questions: classQuestions,
+      about: { unknowns: 'Two tasks. "Predict the shape" (Explore): each student gets one formula from BCl₃, SO₂, CF₄, PCl₃, SCl₂, PF₅, SF₄, ClF₃, KrF₂, SF₆, BrF₅, XeF₄, NO₃⁻, ClO₄⁻. The 3D model, electron count, shape and point-group chips, angle cards and tabs are hidden until the student locks in electron geometry, shape, lone pairs and smallest bond angle; that formula is taken out of the library list, and building it in Build mode is logged as a slip. "Identify the formula" (Investigate): one of BeCl₂, BF₃, SO₂, CH₄, NH₃, H₂O, PCl₅, SF₄, ClF₃, SF₆, BrF₅, XeF₄ (every shape is different, and SO₂ and H₂O are told apart by their angle). The shape is drawn with letters (X = central atom), neutral colors and no lone pairs, with model and measured angles; the name, formula, shape and point-group chips, electron count, sources and tabs are hidden and the candidates are taken out of the list until the student locks in.',
+        sabotage: 'This is a theory app, so there are no equipment faults to plant.' } });
   }
 
   // ---------------- experiments ----------------
@@ -2067,7 +2666,7 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     const x = M.EXPERIMENTS.find((e) => e.id === st.expId);
     if (x && x.tmSeries) { $('series').innerHTML = x.tmSeries.map(([m, l, cn]) => `<button data-tmgo="${m}|${l}|${cn}" class="${st.src === 'tm' && st.tm.m === m && st.tm.l === l && st.tm.cn === cn ? 'on' : ''}">${esc(tmFormula(m, l, cn))}</button>`).join(''); return; }
     const ids = (x && x.mols) || [];
-    $('series').innerHTML = ids.map((id) => { const m = libById(id); return m ? `<button data-go="${id}" class="${st.src === 'lib' && st.molId === id ? 'on' : ''}">${esc(m.f)}</button>` : ''; }).join('');
+    $('series').innerHTML = ids.filter((id) => !unkPoolHidden(id)).map((id) => { const m = libById(id); return m ? `<button data-go="${id}" class="${st.src === 'lib' && st.molId === id ? 'on' : ''}">${esc(m.f)}</button>` : ''; }).join('');
   }
 
   // ---------------- transition-metal complexes ----------------
@@ -2280,7 +2879,7 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     document.querySelectorAll('[data-setmode]').forEach((b) => (b.onclick = () => setMode(b.dataset.setmode)));
     $('experiment').onchange = (e) => loadExperiment(e.target.value);
     $('series').onclick = (e) => { const tb = e.target.closest('[data-tmgo]'); if (tb) { const [m, l, cn] = tb.dataset.tmgo.split('|'); st.src = 'tm'; Object.assign(st.tm, { m, l, cn: +cn, show: '' }); st.sel = 0; fullRefresh(); return; } const b = e.target.closest('[data-go]'); if (!b) return; st.src = 'lib'; st.molId = b.dataset.go; st.sel = 0; st.filter = 'all'; fullRefresh(); };
-    $('srcSeg').onclick = (e) => { const b = e.target.closest('[data-src]'); if (!b) return; st.src = b.dataset.src; if (st.src === 'build' && st.src === 'build') { const m = libById(st.molId); if (m && m.L.every((l) => M.LIG[l])) st.build = { A: m.A, L: m.L.slice(), q: m.q || 0 }; } st.sel = 0; fullRefresh(); };
+    $('srcSeg').onclick = (e) => { const b = e.target.closest('[data-src]'); if (!b) return; st.src = b.dataset.src; if (st.src === 'build' && st.src === 'build') { const m = st.molId !== 'UNK' && libById(st.molId); if (m && m.L.every((l) => M.LIG[l])) st.build = { A: m.A, L: m.L.slice(), q: m.q || 0 }; } st.sel = 0; fullRefresh(); };
     $('filter').onchange = (e) => { st.filter = e.target.value; fillMolecules(); st.molId = $('molecule').value || st.molId; st.sel = 0; refresh(); };
     $('molecule').onchange = (e) => { st.molId = e.target.value; st.sel = 0; refresh(); };
     $('central').onchange = (e) => { st.build.A = e.target.value; st.sel = 0; refresh(); };
@@ -2330,7 +2929,7 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     st.rot = mat(-14, 24); fillExperiments(); wire();
     const hash = location.hash.slice(1); if (hash) decodeSetup(hash);
     if (st.fromCode) { $('experiment').value = st.expId; const x = M.EXPERIMENTS.find((e) => e.id === st.expId); $('intro').textContent = x ? x.intro : ''; fullRefresh(); } else loadExperiment(st.expId);
-    refreshModeButtons(); requestAnimationFrame(frame);
+    refreshModeButtons(); classInit(); requestAnimationFrame(frame);
   }
   start();
 })();

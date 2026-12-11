@@ -1056,6 +1056,7 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
       const cO = ox ? (hs.sol.free[ox] || 0) : 1, cR = rd ? (hs.sol.free[rd] || 0) : 1; i0 *= Math.sqrt(Math.max(cO, 1e-6) * Math.max(cR, 1e-6));
       if (hc.couple === 'mno4') { i0 = 1e-6; aN = 0.5; }
     }
+    if (hc.i0x) i0 *= hc.i0x; // optional surface factor (class-mode fault: oxidized electrode); absent by default
     return { i0, aNa: aN, aNc: aN, iLa: iLa || 0, iLc: iLc || 0, est };
   };
 
@@ -1073,6 +1074,7 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     const t = cell.t, model = cell.model || 'edh';
     const L = E.halfState(cell.L, t, model), Rr = E.halfState(cell.R, t, model);
     const br = E.bridgeR(cell.bridge, t, model, L.sol, Rr.sol);
+    if (cell.bridgeX && isFinite(br.R)) br.R *= cell.bridgeX; // optional resistance factor (class-mode fault: dried-out bridge); absent by default
     // junction potential: phi(R soln) - phi(L soln)
     let Ej = 0;
     if (cell.junction !== false && br.sol && isFinite(br.R)) {
@@ -2008,6 +2010,495 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
 
 </script>
 <script>
+/* Chem Lab Playground class mode, shared by every app.
+ *
+ *   Per-student unknowns   the teacher makes a class code; each student types a name or ID; a seed made from both
+ *                          picks that student's unknown. The teacher's key rebuilds every answer from the same seed.
+ *   Predict first          students commit to numbers (and can sketch the graph) before the run; the app overlays it.
+ *   Check card             after a run, three short questions about that student's own data, to ask face to face.
+ *   Sabotage               the teacher secretly plants a lab fault; students find it from their data.
+ *   Lab log                procedure slips and runs are logged as they happen, with clock time and trial number.
+ *
+ * Offline and private: nothing is sent anywhere, and nothing is saved except the student's name and class code in
+ * this browser tab (sessionStorage, gone when the tab closes), so a reload keeps the same unknown.
+ *
+ * An app calls CLP.CLASS.init(spec) once. spec:
+ *   app, title, levels                 app key, display name, level keys in order
+ *   unknowns: [{ id, n, exp, level, intro, gen(r) -> u, brief(u) -> html for the student, key(u) -> text for the key }]
+ *        The ORDER of this list is part of the class code. Only ever add to the end.
+ *   sabotage: [{ id, n, fits(expId) -> bool, gen(r) -> p, what(p) -> teacher text, clue -> what it does to the data }]
+ *        Same rule: only add to the end.
+ *   experiments() -> [[id, name, level]]  for the unknown picker labels
+ *   setLevel(level, lock), apply(state)  the app reconfigures itself when a student joins or leaves
+ *   predict(info) -> { fields: [{ id, label, unit, choices? }], sketch: { x: [min, max, label], y: [min, max, label] } | null }
+ *   questions(run) -> [{ q, look }]     at least three; three are picked per run
+ */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  const CLASS = CLP.CLASS = {};
+
+  // ------------------------------------------------------------------ hashing, seeded random, codes
+  function h53(str, seed) { // cyrb53: fast, well-mixed 53-bit string hash
+    let h1 = 0xdeadbeef ^ (seed || 0), h2 = 0x41c6ce57 ^ (seed || 0);
+    for (let i = 0; i < str.length; i++) { const ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+  }
+  const h32 = (s, seed) => h53(String(s), seed) % 4294967296 >>> 0;
+  function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  CLASS.rng = seed => mulberry(h32(seed));
+  CLASS.hash = h32;
+  const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford: no I, L, O, U
+  function toB32(bytes) { let bits = 0, val = 0, out = ''; for (const b of bytes) { val = (val << 8) | b; bits += 8; while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; } val &= (1 << bits) - 1; } if (bits) out += B32[(val << (5 - bits)) & 31]; return out; }
+  function fromB32(s, n) { s = s.toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0').replace(/U/g, 'V'); let bits = 0, val = 0; const out = []; for (const ch of s) { const v = B32.indexOf(ch); if (v < 0) return null; val = (val << 5) | v; bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; val &= (1 << bits) - 1; } } return out.length >= n ? out.slice(0, n) : null; }
+  const norm = name => String(name || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const CONTROL = [0, 0.25, 1 / 3, 0.5];
+
+  // A class code packs the teacher's settings into 11 bytes = 18 characters.
+  //  b0 version(3) predict(2) check(1) announce(1) lock(1) · b1 level(2) sabMode(2) control(2) · b2 unknown index (0 = none)
+  //  b3-4 sabotage index or mask · b5-8 class key K = hash(class name + passphrase) · b9 app · b10 checksum
+  function packCode(o, app) {
+    const K = o.K >>> 0, b = [((1 & 7) << 5) | ((o.predict & 3) << 3) | ((o.check ? 1 : 0) << 2) | ((o.announce ? 1 : 0) << 1) | (o.lock ? 1 : 0),
+      ((o.level & 3) << 6) | ((o.sabMode & 3) << 4) | ((o.control & 3) << 2), o.unk & 255, (o.sab >>> 8) & 255, o.sab & 255,
+      K >>> 24, (K >>> 16) & 255, (K >>> 8) & 255, K & 255, h32(app) & 255];
+    b.push(h32(b.join(',')) & 255);
+    return toB32(b).replace(/(.{6})(?=.)/g, '$1-');
+  }
+  function unpackCode(code, app) {
+    const b = fromB32(String(code || ''), 11); if (!b) return { err: 'That code is too short. It has 18 letters and numbers.' };
+    if ((h32(b.slice(0, 10).join(',')) & 255) !== b[10]) return { err: 'That code has a typo. Check it letter by letter.' };
+    if ((b[0] >>> 5) !== 1) return { err: 'That code is from a newer version of this page.' };
+    if (b[9] !== (h32(app) & 255)) return { err: 'That code is for a different playground.' };
+    return { predict: (b[0] >>> 3) & 3, check: !!(b[0] & 4), announce: !!(b[0] & 2), lock: !!(b[0] & 1), level: b[1] >>> 6, sabMode: (b[1] >>> 4) & 3, control: (b[1] >>> 2) & 3, unk: b[2], sab: (b[3] << 8) | b[4], K: ((b[5] << 24) | (b[6] << 16) | (b[7] << 8) | b[8]) >>> 0 };
+  }
+  const classKey = (cls, pass) => h32(norm(cls) + '|' + String(pass || '').trim());
+  CLASS._pack = packCode; CLASS._unpack = unpackCode; CLASS._key = classKey; // for the validation script
+
+  // ------------------------------------------------------------------ init
+  CLASS.init = function (spec) {
+    const app = spec.app, levels = spec.levels || ['explore', 'honors', 'investigate', 'research'];
+    const SS = 'clp-class-' + app;
+    const C = { spec, joined: null, log: [], trial: 0, preds: {}, runs: [], checkRun: null, teacherOK: false, fault: null };
+
+    // a student's assignment, rebuilt from the code settings and the name: the same inputs always give the same lab
+    function assignment(set, name) {
+      const seed = h53(set.K + '|' + norm(name));
+      const r = p => mulberry(h32(seed + ':' + p));
+      const tag = toB32([(seed / 4294967296) & 255, (seed >>> 8) & 255, seed & 255]).slice(0, 4);
+      let unknown = null, sab = null;
+      if (set.unk) { const def = spec.unknowns[set.unk - 1]; if (def) unknown = { def, u: def.gen(r('unknown:' + def.id)) }; }
+      if (set.sabMode) {
+        let list = set.sabMode === 1 ? [spec.sabotage[set.sab]] : spec.sabotage.filter((s, i) => set.sab & (1 << i));
+        // random mode: when the unknown fixes the experiment, only draw faults that can show up in it (none fits: this student gets a working lab)
+        if (set.sabMode === 2 && unknown && unknown.def.exp) { list = list.filter(s => !s.fits || s.fits(unknown.def.exp)); }
+        const rr = r('sabotage');
+        if (list.length && list[0] && rr() >= CONTROL[set.control]) { const def = list[Math.floor(rr() * list.length) % list.length]; sab = { def, p: def.gen(r('sabotage:' + def.id)) }; }
+      }
+      return { name: String(name).trim(), tag, seed, unknown, sab, set };
+    }
+    C.assignment = assignment;
+
+    // ---------------------------------------------------------------- styles (injected so apps only add one script tag)
+    const css = document.createElement('style');
+    css.textContent = `
+.clp-cbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff7e6;border-bottom:1px solid #f0d9a8;padding:6px 18px;font-size:.88rem;color:#3b2f17}
+.clp-cbar b{font-weight:650}.clp-cbar .tag{font-family:ui-monospace,Consolas,monospace;background:#fff;border:1px solid #e8cf98;border-radius:6px;padding:1px 6px}
+.clp-cbar .sp{flex:1}.clp-cbar button{background:#fff;border:1px solid #e3c88f;border-radius:7px;padding:3px 10px;font-size:.84rem;cursor:pointer}
+.clp-cbar button.hot{background:#c2571a;color:#fff;border-color:#c2571a}
+.clp-cm h2{margin-top:0}.clp-cm h3{margin:14px 0 6px}.clp-cm .grid{display:grid;grid-template-columns:150px 1fr;gap:6px 10px;align-items:center;margin:6px 0}
+.clp-cm input[type=text],.clp-cm input[type=password],.clp-cm textarea{width:100%;border:1px solid #d9d3c6;border-radius:6px;padding:5px 7px;font:inherit;box-sizing:border-box}
+.clp-cm .code{font:600 1.35rem ui-monospace,Consolas,monospace;letter-spacing:.06em;background:#f6f3ec;border:1px dashed #b9b1a0;border-radius:8px;padding:8px 12px;display:inline-block;margin:4px 0}
+.clp-cm table{border-collapse:collapse;width:100%;font-size:.86rem}.clp-cm td,.clp-cm th{border-bottom:1px solid #eee7da;padding:4px 6px;text-align:left;vertical-align:top}
+.clp-cm .note{background:#f3f7f6;border-left:3px solid #0f6e6e;padding:6px 10px;font-size:.85rem;margin:8px 0}
+.clp-cm .warnbox{background:#fff4e5;border-left:3px solid #c2571a;padding:6px 10px;font-size:.85rem;margin:8px 0}
+.clp-cm .sabs label{display:block;font-size:.86rem;margin:2px 0}.clp-cm details{margin:8px 0}.clp-cm summary{cursor:pointer;font-weight:600}
+.clp-cm .btns{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.clp-cm .muted{color:#6b7280;font-size:.82rem}
+.clp-cm .ok{color:#15803d;font-weight:600}.clp-cm .bad{color:#b91c1c;font-weight:600}
+.clp-sketch{width:100%;height:260px;border:1px solid #d9d3c6;border-radius:8px;background:#fff;touch-action:none;cursor:crosshair;display:block}
+.clp-card{border:2px solid #14323a;border-radius:12px;padding:14px 18px;background:#fff}
+.clp-card .hd{display:flex;justify-content:space-between;gap:10px;font-size:.85rem;color:#444;border-bottom:1px solid #ddd;padding-bottom:6px;margin-bottom:8px}
+.clp-card ol{padding-left:22px;margin:8px 0}.clp-card li{margin:0 0 26px;font-size:1.02rem;line-height:1.4}
+.clp-card .look{display:block;font-size:.84rem;color:#0f6e6e;margin-top:4px}
+.clp-log{font-family:ui-monospace,Consolas,monospace;font-size:.8rem;max-height:340px;overflow:auto;background:#fbfaf6;border:1px solid #eee7da;border-radius:8px;padding:6px 8px}
+.clp-log div{padding:2px 0;border-bottom:1px dotted #eee}.clp-log .err{color:#b91c1c}.clp-log .warn{color:#b45309}.clp-log .pred{color:#6d28d9}
+.clp-toast{position:fixed;right:18px;bottom:18px;background:#14323a;color:#fff;padding:9px 14px;border-radius:10px;font-size:.88rem;z-index:2000;box-shadow:0 6px 20px rgba(0,0,0,.2);max-width:360px}
+@media print{body.clp-printing>*:not(#clpPrint){display:none!important}#clpPrint{display:block!important}#clpPrint .noprint{display:none}}
+#clpPrint{display:none}`;
+    document.head.appendChild(css);
+
+    // ---------------------------------------------------------------- modal (own one, so it works in every app)
+    function modal(html, wide) {
+      let m = document.getElementById('clpModal');
+      if (!m) {
+        m = document.createElement('div'); m.id = 'clpModal'; m.className = 'modal hidden';
+        m.innerHTML = '<div class="box clp-cm"><button class="x" id="clpModalX">×</button><div id="clpModalBody"></div></div>';
+        m.style.zIndex = 1500; document.body.appendChild(m);
+        m.addEventListener('click', e => { if (e.target === m) m.classList.add('hidden'); });
+        document.getElementById('clpModalX').onclick = () => m.classList.add('hidden');
+      }
+      m.querySelector('.box').style.maxWidth = wide ? '980px' : '';
+      document.getElementById('clpModalBody').innerHTML = html; m.classList.remove('hidden');
+      return document.getElementById('clpModalBody');
+    }
+    const close = () => { const m = document.getElementById('clpModal'); if (m) m.classList.add('hidden'); };
+    const $ = id => document.getElementById(id);
+    function toast(t) { const d = document.createElement('div'); d.className = 'clp-toast'; d.innerHTML = t; document.body.appendChild(d); setTimeout(() => d.remove(), 4200); }
+    function copy(text, el) { try { navigator.clipboard.writeText(text); } catch (e) { /* older browsers */ const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); } if (el) { const o = el.textContent; el.textContent = 'Copied'; setTimeout(() => el.textContent = o, 1200); } }
+    function printHTML(html) {
+      let p = $('clpPrint'); if (!p) { p = document.createElement('div'); p.id = 'clpPrint'; document.body.appendChild(p); }
+      p.innerHTML = `<div class="clp-cm">${html}</div>`; document.body.classList.add('clp-printing');
+      const done = () => { document.body.classList.remove('clp-printing'); window.removeEventListener('afterprint', done); };
+      window.addEventListener('afterprint', done); window.print(); setTimeout(done, 1500);
+    }
+    const clock = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+    // ---------------------------------------------------------------- lab log
+    C.log = [];
+    CLASS.log = C.logEvent = function (text, kind) {
+      C.log.push({ t: clock(), trial: C.trial + 1, text: String(text), kind: kind || 'info' });
+      if (kind === 'err' || kind === 'warn') { bar(); }
+      const L = $('clpLogBox'); if (L) L.innerHTML = logHTML();
+    };
+    const logHTML = () => C.log.length ? C.log.slice().reverse().map(e => `<div class="${e.kind}">${e.t} · trial ${e.trial} · ${esc(e.text)}</div>`).join('') : '<div class="muted">Nothing logged yet. Runs, predictions and procedure slips appear here as they happen.</div>';
+    const logText = () => C.log.map(e => `${e.t}\ttrial ${e.trial || '-'}\t${e.kind === 'info' ? '' : e.kind.toUpperCase() + ': '}${e.text}`).join('\n');
+    function showLog() {
+      modal(`<h2>Lab log</h2><p class="muted">Everything that happened in this lab, with the clock time and trial number. Slips (marked in red or orange) are logged the moment they happen, the way a real lab notebook should. Copy it into your report.</p><div class="clp-log" id="clpLogBox">${logHTML()}</div><div class="btns"><button id="clpLogCopy">Copy log</button></div>`);
+      $('clpLogCopy').onclick = e => copy(`${spec.title} lab log${C.joined ? ' · ' + C.joined.name + ' · sample ' + C.joined.tag : ''}\n` + logText(), e.target);
+    }
+
+    // ---------------------------------------------------------------- student bar
+    let barEl = null;
+    function bar() {
+      const J = C.joined;
+      if (!J) { if (barEl) { barEl.remove(); barEl = null; } return; }
+      if (!barEl) { barEl = document.createElement('div'); barEl.className = 'clp-cbar'; const top = document.querySelector('header.top'); top.parentNode.insertBefore(barEl, top.nextSibling); }
+      const slips = C.log.filter(e => e.kind === 'err' || e.kind === 'warn').length;
+      barEl.innerHTML = `<span>👤 <b>${esc(J.name)}</b> <span class="tag" title="Your sample tag. Your teacher's key shows the same tag next to your name.">${J.tag}</span></span>
+        <span>${J.unknown ? 'Unknown: <b>' + esc(J.unknown.def.n) + '</b>' : 'Class lab'}${J.set.predict ? ' · predict first' : ''}</span>
+        <span class="sp"></span>
+        <button id="clpTask">My task</button>
+        ${J.set.predict ? '<button id="clpPred">My prediction</button>' : ''}
+        ${J.set.check ? `<button id="clpCheck" class="${C.checkRun ? 'hot' : ''}" ${C.checkRun ? '' : 'disabled title="Finish a run first"'}>Check card</button>` : ''}
+        ${J.set.sabMode && J.set.announce ? '<button id="clpFault">Report a fault</button>' : ''}
+        <button id="clpLog">Lab log${slips ? ` (${slips} slip${slips > 1 ? 's' : ''})` : ''}</button>
+        <button id="clpTeach" title="For the teacher: show this student's answer">Teacher</button>`;
+      $('clpTask').onclick = showTask; if ($('clpPred')) $('clpPred').onclick = () => openPredict(null, null, true);
+      if ($('clpCheck')) $('clpCheck').onclick = () => showCheck(C.checkRun);
+      if ($('clpFault')) $('clpFault').onclick = showFault; $('clpLog').onclick = showLog; $('clpTeach').onclick = teacherPeek;
+    }
+    function showTask() {
+      const J = C.joined; if (!J) return; const U = J.unknown;
+      modal(`<h2>Your lab</h2><p><b>${esc(J.name)}</b>, sample <span class="code" style="font-size:1rem;padding:2px 8px">${J.tag}</span></p>
+        ${U ? `<h3>${esc(U.def.n)}</h3><p>${U.def.intro || ''}</p><div class="note">${U.def.brief(U.u)}</div><p class="muted">Your sample stays the same for this whole session, even if you reset or reload. It is made from your name, so your classmates almost certainly have different samples and copying their numbers won't work.</p>` : '<p>Your teacher has set up a class lab. Follow their instructions.</p>'}
+        ${J.set.predict ? `<p>🔒 <b>Predict first:</b> before ${J.set.predict === 2 ? 'every run' : 'your first run'}, you'll write down what you expect. Your prediction is drawn on top of your results.</p>` : ''}
+        ${J.set.check ? '<p>🗣 <b>Check card:</b> after a run you get three questions about your own data. Your teacher may ask you them in person.</p>' : ''}
+        ${J.set.sabMode && J.set.announce ? '<div class="warnbox"><b>Something in your lab may be faulty.</b> Real equipment fails: a probe reads wrong, a label is wrong, a seal leaks. Look at your data closely. If it doesn\'t make sense, use <b>Report a fault</b> to say what you think is wrong and what evidence you have. Your lab might also be fine.</div>' : ''}
+        <div class="btns"><button id="clpLeave">Leave class mode</button></div>`);
+      $('clpLeave').onclick = () => { if (confirmLeave()) { close(); } };
+    }
+    function confirmLeave() { leave(); return true; }
+
+    // ---------------------------------------------------------------- joining
+    function join(code, name, silent) {
+      const set = unpackCode(code, app); if (set.err) return set.err;
+      if (norm(name).length < 2) return 'Type your name or the ID your teacher asked for.';
+      const A = assignment(set, name); A.code = code;
+      if (C.lastName && norm(C.lastName) !== norm(A.name)) C.log = []; C.lastName = A.name; // a different student on the same computer starts a fresh log
+      C.joined = A; C.trial = 0; C.preds = {}; C.runs = []; C.checkRun = null; C.fault = null; C.teacherOK = false;
+      try { sessionStorage.setItem(SS, JSON.stringify({ code, name })); } catch (e) { /* private mode */ }
+      if (spec.setLevel) spec.setLevel(levels[set.level] || levels[0], set.lock);
+      if (spec.apply) spec.apply(A);
+      C.logEvent(`Joined class lab as ${A.name} (sample ${A.tag})${A.unknown ? '. Unknown: ' + A.unknown.def.n : ''}`);
+      bar(); if (!silent) showTask();
+      return null;
+    }
+    function leave() {
+      C.joined = null; try { sessionStorage.removeItem(SS); } catch (e) { }
+      if (spec.setLevel) spec.setLevel(null, false); if (spec.apply) spec.apply(null); bar();
+      if (/class=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+    }
+    function joinDialog(prefill) {
+      modal(`<h2>Join your class lab</h2><p class="muted">Your teacher gives you a class code (or a link with the code in it). You type your name or ID, and you get your own sample. Nothing is sent anywhere.</p>
+        <div class="grid"><span>Class code</span><input type="text" id="clpJCode" value="${esc(prefill || '')}" placeholder="XXXXXX-XXXXXX-XXXXXX" autocomplete="off" spellcheck="false">
+        <span>Your name or ID</span><input type="text" id="clpJName" placeholder="Type it exactly the way your teacher asked" autocomplete="off"></div>
+        <p class="muted">Type your name the same way every time, or you'll get a different sample. Capitals and spaces don't matter.</p>
+        <p id="clpJMsg" class="bad"></p><div class="btns"><button class="primary" id="clpJGo">Start my lab</button></div>`);
+      const go = () => { const err = join($('clpJCode').value, $('clpJName').value); if (err) $('clpJMsg').textContent = err; };
+      $('clpJGo').onclick = go; $('clpJName').onkeydown = e => { if (e.key === 'Enter') go(); };
+      setTimeout(() => (prefill ? $('clpJName') : $('clpJCode')).focus(), 30);
+    }
+    CLASS.join = join;
+
+    // ---------------------------------------------------------------- teacher unlock (class name + passphrase must rebuild K)
+    function unlockForm(id, after) {
+      return `<div class="grid"><span>Class name</span><input type="text" id="${id}C" autocomplete="off"><span>Passphrase</span><input type="password" id="${id}P" autocomplete="off"></div><p id="${id}M" class="bad"></p><div class="btns"><button class="primary" id="${id}Go">${after}</button></div>`;
+    }
+    function checkUnlock(id) { const J = C.joined; if (!J) return false; const ok = classKey($(id + 'C').value, $(id + 'P').value) === J.set.K; if (!ok) $(id + 'M').textContent = 'That class name and passphrase do not match this class code.'; else C.teacherOK = true; return ok; }
+    function teacherPeek() {
+      const J = C.joined; if (!J) return;
+      const show = () => {
+        const runs = C.runs.map(r => `<tr><td>${r.trial}</td><td>${esc(r.what || '')}</td><td>${esc(r.result || '')}</td></tr>`).join('');
+        modal(`<h2>Teacher view: ${esc(J.name)} <span class="code" style="font-size:1rem;padding:2px 8px">${J.tag}</span></h2>
+          ${J.unknown ? `<h3>Unknown</h3><p>${esc(J.unknown.def.n)}: <b>${esc(J.unknown.def.key(J.unknown.u))}</b></p>` : ''}
+          ${J.set.sabMode ? `<h3>Planted fault</h3><p>${J.sab ? `<b>${esc(J.sab.def.n)}</b>: ${esc(J.sab.def.what(J.sab.p))}<br><span class="muted">What it does to the data: ${esc(J.sab.def.clue)}</span>` : '<b>None</b> (control: this student\'s lab is working properly)'}</p>
+            <p>Student's report: ${C.fault ? `<b>${esc(C.fault.label)}</b>: “${esc(C.fault.why)}” <span class="${C.fault.id === (J.sab ? J.sab.def.id : 'none') ? 'ok' : 'bad'}">${C.fault.id === (J.sab ? J.sab.def.id : 'none') ? 'correct' : 'not the planted fault'}</span>` : '<span class="muted">not reported yet</span>'}</p>` : ''}
+          <h3>Runs</h3>${runs ? `<table><tr><th>Trial</th><th>Setup</th><th>Result</th></tr>${runs}</table>` : '<p class="muted">No finished runs yet.</p>'}
+          <p class="muted">Close this before the student sees it. Nothing here is saved.</p>`);
+      };
+      if (C.teacherOK) return show();
+      modal(`<h2>Teacher view</h2><p class="muted">Type the class name and passphrase you used to make the code. They are never stored in the code, so a student can't open this.</p>${unlockForm('clpU', 'Show the answer')}`);
+      $('clpUGo').onclick = () => { if (checkUnlock('clpU')) show(); };
+    }
+
+    // ---------------------------------------------------------------- predict first
+    function needPrediction(key) {
+      const J = C.joined; if (!J || !J.set.predict) return false;
+      if (J.set.predict === 1) return !Object.keys(C.preds).length && !C.runs.length;
+      return !(C.preds[key] && C.preds[key].trial === C.trial + 1);
+    }
+    // the app calls gate() before a run starts; proceed runs right away or after the prediction is saved
+    CLASS.gate = function (info, proceed) {
+      const key = (info && info.key) || 'run';
+      if (!needPrediction(key)) { proceed(); return true; }
+      openPredict(info, proceed, false); return false;
+    };
+    function openPredict(info, proceed, view) {
+      const J = C.joined; info = info || C.lastInfo || { key: 'run' }; C.lastInfo = info;
+      const key = info.key || 'run', old = C.preds[key];
+      const P = spec.predict ? spec.predict(info) : null;
+      if (!P) { if (proceed) proceed(); return; }
+      if (view && old) {
+        modal(`<h2>Your prediction</h2><p class="muted">Made at ${old.t} for trial ${old.trial}. It is drawn on the graph as a dashed purple line.</p><table>${P.fields.map(f => `<tr><td>${esc(f.label)}</td><td><b>${esc(old.v[f.id] == null ? '–' : old.v[f.id])}</b> ${esc(f.unit || '')}</td></tr>`).join('')}${old.why ? `<tr><td>Reasoning</td><td>${esc(old.why)}</td></tr>` : ''}</table>${old.cmp ? `<h3>How it compared</h3>${old.cmp}` : ''}`);
+        return;
+      }
+      const fieldsHTML = P.fields.map(f => `<span>${esc(f.label)}</span>${f.choices ? `<select id="clpPf_${f.id}"><option value="">choose…</option>${f.choices.map(c => `<option>${esc(c)}</option>`).join('')}</select>` : `<span><input type="number" step="any" id="clpPf_${f.id}" style="width:120px"> ${esc(f.unit || '')}</span>`}`).join('');
+      modal(`<h2>🔒 Predict first</h2><p class="muted">${esc(P.intro || 'Before you run it, write down what you expect. There is no penalty for being wrong: the point is to find out what you were thinking.')}</p>
+        <div class="grid">${fieldsHTML}<span>Why do you think so?</span><textarea id="clpPwhy" rows="2" placeholder="One sentence is enough"></textarea></div>
+        ${P.sketch ? `<h3>Sketch the graph you expect</h3><p class="muted">Draw with your mouse or finger. ${esc(P.sketch.hint || '')}</p><canvas class="clp-sketch" id="clpSk"></canvas><div class="btns"><button id="clpSkClear">Clear sketch</button></div>` : ''}
+        <p id="clpPmsg" class="bad"></p><div class="btns"><button class="primary" id="clpPgo">Lock in my prediction${proceed ? ' and run' : ''}</button></div>`);
+      let sk = null; if (P.sketch) sk = sketchPad($('clpSk'), P.sketch); if ($('clpSkClear')) $('clpSkClear').onclick = () => sk.clear();
+      $('clpPgo').onclick = () => {
+        const v = {}; let filled = 0;
+        for (const f of P.fields) { const el = $('clpPf_' + f.id); const x = f.choices ? el.value : (el.value === '' ? null : +el.value); v[f.id] = x === '' ? null : x; if (v[f.id] != null) filled++; }
+        if (!filled && !(sk && sk.pts.length > 3)) { $('clpPmsg').textContent = 'Fill in at least one prediction (or sketch the graph) first.'; return; }
+        const pr = { key, v, why: $('clpPwhy').value.trim(), sketch: sk ? sk.pts : null, sk: P.sketch, t: clock(), trial: C.trial + 1, fields: P.fields };
+        C.preds[key] = pr; C.logEvent(`Prediction locked for trial ${pr.trial}: ` + P.fields.filter(f => v[f.id] != null).map(f => `${f.label} ${v[f.id]}${f.unit ? ' ' + f.unit : ''}`).join('; ') + (pr.sketch ? (filled ? '; ' : '') + 'graph sketched' : ''), 'pred');
+        close(); if (proceed) proceed();
+      };
+    }
+    // freehand sketch on a grid with the app's axes; stored in data coordinates so the app can plot it with its own scale
+    function sketchPad(cv, sk) {
+      const dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 600, H = cv.clientHeight || 260; cv.width = W * dpr; cv.height = H * dpr;
+      const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const pad = { l: 52, r: 12, t: 12, b: 34 }, [x0, x1, xl] = sk.x, [y0, y1, yl] = sk.y;
+      const X = x => pad.l + (x - x0) / (x1 - x0) * (W - pad.l - pad.r), Y = y => H - pad.b - (y - y0) / (y1 - y0) * (H - pad.t - pad.b);
+      const iX = px => x0 + (px - pad.l) / (W - pad.l - pad.r) * (x1 - x0), iY = py => y0 + (H - pad.b - py) / (H - pad.t - pad.b) * (y1 - y0);
+      const S = { pts: [] };
+      function nice(span) { const raw = span / 6, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
+      function draw() {
+        c.clearRect(0, 0, W, H); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.strokeStyle = '#ece7dc'; c.fillStyle = '#666'; c.font = '11px Segoe UI, sans-serif'; c.lineWidth = 1;
+        const xs = nice(x1 - x0), ys = nice(y1 - y0); c.textAlign = 'center';
+        for (let x = Math.ceil(x0 / xs) * xs; x <= x1 + 1e-9; x += xs) { c.beginPath(); c.moveTo(X(x), pad.t); c.lineTo(X(x), H - pad.b); c.stroke(); c.fillText(+x.toPrecision(5), X(x), H - pad.b + 13); }
+        c.textAlign = 'right'; for (let y = Math.ceil(y0 / ys) * ys; y <= y1 + 1e-9; y += ys) { c.beginPath(); c.moveTo(pad.l, Y(y)); c.lineTo(W - pad.r, Y(y)); c.stroke(); c.fillText(+y.toPrecision(5), pad.l - 4, Y(y) + 4); }
+        c.strokeStyle = '#999'; c.strokeRect(pad.l, pad.t, W - pad.l - pad.r, H - pad.t - pad.b);
+        c.fillStyle = '#333'; c.textAlign = 'center'; c.font = '12px Segoe UI, sans-serif'; c.fillText(xl, (pad.l + W - pad.r) / 2, H - 4);
+        c.save(); c.translate(12, (pad.t + H - pad.b) / 2); c.rotate(-Math.PI / 2); c.fillText(yl, 0, 0); c.restore();
+        if (S.pts.length) { c.strokeStyle = '#6d28d9'; c.lineWidth = 2.5; c.beginPath(); S.pts.forEach((p, i) => i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1]))); c.stroke(); }
+      }
+      let down = false;
+      const at = e => { const r = cv.getBoundingClientRect(); return [Math.max(x0, Math.min(x1, iX(e.clientX - r.left))), Math.max(y0, Math.min(y1, iY(e.clientY - r.top)))]; };
+      cv.onpointerdown = e => { down = true; cv.setPointerCapture(e.pointerId); const p = at(e); S.pts = S.pts.filter(q => q[0] < p[0]); S.pts.push(p); draw(); };
+      cv.onpointermove = e => { if (!down) return; const p = at(e); const last = S.pts[S.pts.length - 1]; if (p[0] > last[0]) { S.pts.push(p); } else if (p[0] < last[0]) { S.pts = S.pts.filter(q => q[0] < p[0]); S.pts.push(p); } else last[1] = p[1]; draw(); };
+      cv.onpointerup = () => { down = false; };
+      S.clear = () => { S.pts = []; draw(); }; draw(); return S;
+    }
+    // the app adds this as a series on its own graph
+    CLASS.prediction = key => { const p = C.joined && C.preds[key || 'run']; return p || null; };
+    CLASS.sketch = key => { const p = CLASS.prediction(key); return p && p.sketch && p.sketch.length > 1 ? p.sketch : null; };
+
+    // ---------------------------------------------------------------- after a run
+    // run = { key, what, result, values: {fieldId: number}, facts: {...} } ; the app passes what the questions need
+    CLASS.runDone = function (run) {
+      const J = C.joined; if (!J) return;
+      run.trial = C.trial + 1; run.t = clock(); C.runs.push(run); C.checkRun = run;
+      const pr = C.preds[run.key || 'run'];
+      if (pr && pr.trial === run.trial) {
+        const rows = pr.fields.filter(f => pr.v[f.id] != null && run.values && run.values[f.id] != null).map(f => {
+          const a = run.values[f.id], p = pr.v[f.id]; const num = typeof a === 'number' && typeof p === 'number';
+          return `<tr><td>${esc(f.label)}</td><td>${esc(p)} ${esc(f.unit || '')}</td><td>${esc(num ? +a.toPrecision(4) : a)} ${esc(f.unit || '')}</td><td>${num ? (Math.abs(a - p) <= Math.max(Math.abs(a) * 0.05, f.tol || 0) ? '<span class="ok">close</span>' : `off by ${+(p - a).toPrecision(3)}`) : (String(a) === String(p) ? '<span class="ok">right</span>' : '<span class="bad">different</span>')}</td></tr>`;
+        });
+        if (rows.length) { pr.cmp = `<table><tr><th></th><th>Predicted</th><th>Measured</th><th></th></tr>${rows.join('')}</table>`; C.logEvent(`Trial ${run.trial} vs prediction: ` + pr.fields.filter(f => pr.v[f.id] != null && run.values && run.values[f.id] != null).map(f => `${f.label}: predicted ${pr.v[f.id]}, got ${typeof run.values[f.id] === 'number' ? +run.values[f.id].toPrecision(4) : run.values[f.id]}`).join('; '), 'pred'); }
+      }
+      C.logEvent(`Trial ${run.trial} finished: ${run.what || ''}${run.result ? ' → ' + run.result : ''}`);
+      C.trial++; bar();
+      if (J.set.check) toast(`Trial ${run.trial} saved. Your <b>check card</b> is ready.${pr && pr.cmp ? ' Your prediction is on the graph.' : ''}`);
+      else if (pr && pr.cmp) toast(`Trial ${run.trial} saved. Your prediction is on the graph (My prediction shows how close you were).`);
+    };
+    function cardHTML(run, notes) {
+      const J = C.joined, qs = (spec.questions ? spec.questions(run) : []).filter(Boolean);
+      const r = mulberry(h32(J.seed + ':card:' + run.trial));
+      const pick = qs.slice(); for (let i = pick.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pick[i], pick[j]] = [pick[j], pick[i]]; }
+      // keep the first question (always about the student's own headline number), shuffle the rest
+      const first = qs[0], chosen = [first].concat(pick.filter(q => q !== first)).slice(0, 3);
+      return `<div class="clp-card"><div class="hd"><span><b>${esc(spec.title)} check card</b> · ${esc(J.name)} · sample ${J.tag}</span><span>trial ${run.trial} · ${run.t}</span></div>
+        <div class="muted">${esc(run.what || '')}${run.result ? ' · result: ' + esc(run.result) : ''}</div>
+        <ol>${chosen.map(q => `<li>${q.q}${notes && q.look ? `<span class="look">Listen for: ${q.look}</span>` : ''}</li>`).join('')}</ol>
+        <div class="muted">Answer out loud, in your own words, using your own numbers.</div></div>`;
+    }
+    function showCheck(run) {
+      if (!run) return;
+      const body = modal(`<h2>Check card</h2><p class="muted">Your teacher may ask you these face to face. Be ready to explain using your own data.</p><div id="clpCardBox">${cardHTML(run, false)}</div>
+        <div class="btns"><button id="clpCardPrint">Print</button>${C.runs.length > 1 ? `<select id="clpCardRun" style="width:auto">${C.runs.map(x => `<option value="${x.trial}"${x === run ? ' selected' : ''}>Trial ${x.trial}</option>`).join('')}</select>` : ''}<button id="clpCardNotes">Teacher notes</button></div><div id="clpCardUnlock"></div>`);
+      void body;
+      $('clpCardPrint').onclick = () => printHTML($('clpCardBox').innerHTML);
+      if ($('clpCardRun')) $('clpCardRun').onchange = e => showCheck(C.runs.find(x => x.trial === +e.target.value));
+      $('clpCardNotes').onclick = () => {
+        if (C.teacherOK) { $('clpCardBox').innerHTML = cardHTML(run, true); return; }
+        $('clpCardUnlock').innerHTML = `<p class="muted">The notes say what a good answer includes. Type the class name and passphrase.</p>` + unlockForm('clpN', 'Show notes');
+        $('clpNGo').onclick = () => { if (checkUnlock('clpN')) { $('clpCardBox').innerHTML = cardHTML(run, true); $('clpCardUnlock').innerHTML = ''; } };
+      };
+    }
+
+    // ---------------------------------------------------------------- fault report (sabotage)
+    function showFault() {
+      const list = spec.sabotage.filter(s => !s.fits || s.fits(spec.currentExp ? spec.currentExp() : null));
+      modal(`<h2>Report a fault</h2><p class="muted">What do you think is wrong with your equipment or materials? Pick one and give your evidence from the data. You can change your answer.</p>
+        <div class="grid"><span>Fault</span><select id="clpFsel"><option value="">choose…</option>${list.map(s => `<option value="${s.id}">${esc(s.student || s.n)}</option>`).join('')}<option value="none">Nothing is wrong: my lab works properly</option></select>
+        <span>Evidence</span><textarea id="clpFwhy" rows="3" placeholder="Which numbers or which part of the graph tell you?"></textarea></div>
+        ${C.fault ? `<p class="muted">Your current report: ${esc(C.fault.label)} (${C.fault.t}).</p>` : ''}
+        <p id="clpFmsg" class="bad"></p><div class="btns"><button class="primary" id="clpFgo">Save my report</button></div>`);
+      $('clpFgo').onclick = () => {
+        const id = $('clpFsel').value, why = $('clpFwhy').value.trim(); if (!id) { $('clpFmsg').textContent = 'Pick a fault (or "nothing is wrong").'; return; } if (why.length < 8) { $('clpFmsg').textContent = 'Give your evidence in a sentence.'; return; }
+        const label = id === 'none' ? 'Nothing is wrong' : (spec.sabotage.find(s => s.id === id).student || spec.sabotage.find(s => s.id === id).n);
+        C.fault = { id, label, why, t: clock() }; C.logEvent(`Fault report: ${label}. Evidence: ${why}`); close(); toast('Report saved. Your teacher can check it.');
+      };
+    }
+
+    // ---------------------------------------------------------------- teacher setup and answer key
+    const T = { cls: '', pass: '', level: 0, lock: true, unk: 0, predict: 0, check: true, sabMode: 0, sab: 0, mask: 0, control: 1, announce: true };
+    function settingsFromT() { return { predict: +T.predict, check: T.check, announce: T.announce, lock: T.lock, level: +T.level, sabMode: +T.sabMode, control: +T.control, unk: +T.unk, sab: +T.sabMode === 1 ? +T.sab : +T.sabMode === 2 ? T.mask : 0, K: classKey(T.cls, T.pass) }; }
+    function linkFor(code) { return location.href.split('#')[0] + '#class=' + code; }
+    function aboutHTML() {
+      const a = spec.about || {};
+      return `<details><summary>About class mode (for teachers)</summary>
+        <p><b>How the unknowns work.</b> Your class name and passphrase are mixed into one number (the class key), which goes into the code. Each student's name, with capitals, spaces and accents ignored, is mixed with that key to make a seed, and the seed picks the unknown. The key view repeats the same steps, so it gets the same answers without storing anything. Two classes with different class names get different unknowns, even with the same passphrase.</p>
+        <p><b>What it protects against.</b> Copying a lab partner's numbers, a data table found online, or an AI answer: every student's sample is different and the right answer depends on their own measurements. The 4-letter sample tag on the student's screen matches the tag in your key, so you can tell if someone typed a different name.</p>
+        <p><b>Limits.</b> This is a single offline file, so a determined student with browser developer tools and some JavaScript can dig the value out. Your passphrase is never in the code, so the key view and the teacher notes stay locked, but a short passphrase could be guessed by a program. Names must be typed the same way each time.</p>
+        <p><b>Privacy.</b> Nothing leaves the computer. No accounts, no server, no analytics. The student's name and code are kept only in that browser tab (sessionStorage) until it closes, so a reload keeps the same sample. Your roster is used only to draw the key on your screen and is not saved.</p>
+        <p><b>Predict first.</b> Students commit to numbers, a reason and (where the app offers one) a sketch of the graph before the run. The sketch is drawn on top of their real graph and the numbers are compared when the run finishes. Both go into the lab log.</p>
+        <p><b>Check cards.</b> Three questions built from that student's own run (their numbers, their choices). The first is always about their headline result; the other two are picked by the seed, so neighbors get different cards. "Teacher notes" (unlocked with your class name and passphrase) say what a good answer includes.</p>
+        <p><b>Sabotage.</b> The fault is applied inside the model, so it shows up only in the data, never on the screen: the label, the slider and the drawing all look normal. ${a.sabotage || ''} Choose "everyone gets the same fault" and make one code per fault if you want to decide who gets which (for example a different code per lab group).</p>
+        <p><b>Lab log.</b> Every run, prediction and procedure slip is logged with the clock time and trial number as it happens, not reconstructed at the end.</p>
+        ${a.unknowns ? `<p><b>This app's unknowns.</b> ${a.unknowns}</p>` : ''}</details>`;
+    }
+    function openSetup(msg) {
+      const exps = spec.experiments ? spec.experiments() : [];
+      const expName = id => (exps.find(x => x[0] === id) || [id, id])[1];
+      const sab = spec.sabotage || [];
+      if (!sab.length) T.sabMode = 0;
+      const html = `<h2>Class mode</h2><p class="muted">Give every student their own unknown, make them predict first, generate face-to-face check cards, and plant lab faults. It all runs offline: nothing is sent or stored.</p>
+        ${msg ? `<div class="warnbox">${msg}</div>` : ''}
+        <h3>1. Your class</h3>
+        <div class="grid"><span>Class name</span><input type="text" id="cmCls" value="${esc(T.cls)}" placeholder="for example: Period 3 or Chem B" autocomplete="off">
+        <span>Passphrase</span><input type="password" id="cmPass" value="${esc(T.pass)}" placeholder="any word only you know" autocomplete="off"></div>
+        <p class="muted">You need both again to open the key. Neither is put in the code students get.</p>
+        <h3>2. What students do</h3>
+        <div class="grid"><span>Level</span><span><select id="cmLevel" style="width:auto">${levels.map((l, i) => `<option value="${i}"${+T.level === i ? ' selected' : ''}>${l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select> <label><input type="checkbox" id="cmLock"${T.lock ? ' checked' : ''}> lock it</label></span>
+        <span>Own unknown</span><select id="cmUnk"><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)} · ${esc(expName(u.exp))} (${u.level})</option>`).join('')}</select>
+        <span>Predict first</span><select id="cmPred"><option value="0"${+T.predict === 0 ? ' selected' : ''}>Off</option><option value="1"${+T.predict === 1 ? ' selected' : ''}>Before the first run</option><option value="2"${+T.predict === 2 ? ' selected' : ''}>Before every run</option></select>
+        <span>Check card</span><label><input type="checkbox" id="cmCheck"${T.check ? ' checked' : ''}> three questions about each student's own run</label></div>
+        <h3>3. Sabotage (optional)</h3>
+        ${sab.length ? '' : '<p class="muted">This playground is not a bench lab, so there are no equipment faults to plant.</p>'}
+        <div class="grid"${sab.length ? '' : ' style="display:none"'}><span>Planted fault</span><select id="cmSab"><option value="0"${+T.sabMode === 0 ? ' selected' : ''}>Off</option><option value="1"${+T.sabMode === 1 ? ' selected' : ''}>Everyone gets the same fault</option><option value="2"${+T.sabMode === 2 ? ' selected' : ''}>Each student gets one at random from a list</option></select></div>
+        <div id="cmSabBox"></div>
+        <div class="btns"><button class="primary" id="cmMake">Make the student code</button></div>
+        <div id="cmOut"></div>
+        <h3>Answer key</h3>
+        <p class="muted">Paste your roster (one name or ID per line, typed the way students will type it). Nothing is saved.</p>
+        <textarea id="cmRoster" rows="5" placeholder="Student A&#10;Student B&#10;12345"></textarea>
+        <div class="btns"><button id="cmKey">Show the key</button><span class="muted" style="align-self:center">or load the settings from a code you made earlier:</span><input type="text" id="cmLoad" placeholder="XXXXXX-XXXXXX-XXXXXX" style="width:220px"><button id="cmLoadGo">Load</button></div>
+        <div id="cmKeyOut"></div>
+        ${aboutHTML()}`;
+      modal(html, true);
+      const sabBox = () => {
+        const m = +$('cmSab').value; let h = '';
+        if (m === 1) h = `<div class="grid"><span>Fault</span><select id="cmSab1">${sab.map((s, i) => `<option value="${i}"${+T.sab === i ? ' selected' : ''}>${esc(s.n)}</option>`).join('')}</select></div>`;
+        if (m === 2) h = `<div class="sabs">${sab.map((s, i) => `<label><input type="checkbox" data-sab="${i}"${T.mask & (1 << i) ? ' checked' : ''}> <b>${esc(s.n)}</b> <span class="muted">${esc(s.clue)}</span></label>`).join('')}</div><div class="grid"><span>Working labs</span><select id="cmCtl" style="width:auto">${['none (everyone has a fault)', '1 in 4 students', '1 in 3 students', '1 in 2 students'].map((t, i) => `<option value="${i}"${+T.control === i ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
+        if (m) h += `<label class="muted"><input type="checkbox" id="cmAnn"${T.announce ? ' checked' : ''}> Tell students a fault may be planted (adds a "Report a fault" button)</label>`;
+        if (m === 1) h += `<p class="muted">${esc((sab[+T.sab] || sab[0] || {}).clue || '')}</p>`;
+        $('cmSabBox').innerHTML = h;
+        if ($('cmSab1')) $('cmSab1').onchange = e => { T.sab = +e.target.value; sabBox(); };
+      };
+      sabBox();
+      const read = () => {
+        T.cls = $('cmCls').value; T.pass = $('cmPass').value; T.level = +$('cmLevel').value; T.lock = $('cmLock').checked; T.unk = +$('cmUnk').value; T.predict = +$('cmPred').value; T.check = $('cmCheck').checked; T.sabMode = +$('cmSab').value;
+        if ($('cmSab1')) T.sab = +$('cmSab1').value; if (T.sabMode === 2) { T.mask = 0; document.querySelectorAll('[data-sab]').forEach(el => { if (el.checked) T.mask |= 1 << +el.dataset.sab; }); if ($('cmCtl')) T.control = +$('cmCtl').value; }
+        if ($('cmAnn')) T.announce = $('cmAnn').checked;
+      };
+      $('cmSab').onchange = () => { T.sabMode = +$('cmSab').value; sabBox(); };
+      const problems = () => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a passphrase of at least 4 characters.'; if (T.sabMode === 2 && !T.mask) return 'Tick at least one fault for the random list.'; if (!T.unk && !T.predict && !T.check && !T.sabMode) return 'Turn on at least one feature.'; return null; };
+      $('cmMake').onclick = () => {
+        read(); const p = problems(); if (p) { $('cmOut').innerHTML = `<p class="bad">${p}</p>`; return; }
+        const code = packCode(settingsFromT(), app), link = linkFor(code);
+        const U = T.unk ? spec.unknowns[T.unk - 1] : null;
+        const slip = `<h2>${esc(spec.title)}: class lab</h2><p>Open the ${esc(spec.title)} playground and click <b>Join class</b> (top right), or use the link. Type your name exactly as your teacher said.</p><p>Class code: <span class="code">${code}</span></p>${U ? `<p>Task: ${esc(U.n)}</p>` : ''}`;
+        $('cmOut').innerHTML = `<div class="note"><p style="margin:0 0 6px">Students type this code (or open the link), then their name:</p><span class="code">${code}</span>
+          <div class="btns"><button id="cmCopyCode">Copy code</button><button id="cmCopyLink">Copy link</button><button id="cmPrintSlip">Print a code slip</button><button id="cmTry">Try it as a student</button></div>
+          <p class="muted" style="margin:4px 0 0">The link opens this same file with the code filled in. It works from your website, an LMS or a USB copy, as long as students open the same playground.</p></div>`;
+        $('cmCopyCode').onclick = e => copy(code, e.target); $('cmCopyLink').onclick = e => copy(link, e.target);
+        $('cmPrintSlip').onclick = () => printHTML([0, 1, 2, 3].map(() => `<div style="border:1px dashed #999;padding:10px 14px;margin:0 0 12px">${slip}</div>`).join(''));
+        $('cmTry').onclick = () => joinDialog(code);
+      };
+      $('cmKey').onclick = () => {
+        read(); const p = problems(); if (p) { $('cmKeyOut').innerHTML = `<p class="bad">${p}</p>`; return; }
+        const set = settingsFromT(), names = $('cmRoster').value.split(/\n/).map(s => s.trim()).filter(Boolean);
+        if (!names.length) { $('cmKeyOut').innerHTML = '<p class="bad">Paste at least one name.</p>'; return; }
+        const rows = names.map(n => assignment(set, n));
+        const seen = {}; rows.forEach(r => { seen[norm(r.name)] = (seen[norm(r.name)] || 0) + 1; });
+        const code = packCode(set, app), U = set.unk ? spec.unknowns[set.unk - 1] : null;
+        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}</tr>${rows.map(r => `<tr><td>${esc(r.name)}${seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}</td>` : ''}${set.sabMode ? `<td>${r.sab ? `<b>${esc(r.sab.def.n)}</b>: ${esc(r.sab.def.what(r.sab.p))}` : 'none (working lab)'}</td>` : ''}</tr>`).join('')}</table>`;
+        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? 'Faults: ' + (set.sabMode === 1 ? esc(sab[set.sab].n) : sab.filter((s, i) => set.sab & (1 << i)).map(s => esc(s.n)).join(', ')) + '. ' : ''}Check the tag on the student's screen matches.</p>`;
+        $('cmKeyOut').innerHTML = head + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each fault does to the data</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}</td></tr>`).join('')}</table></details>` : ''}`;
+        $('cmKeyPrint').onclick = () => printHTML(head + table);
+        $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sab ? [r.sab.def.n, r.sab.def.what(r.sab.p)] : ['none', '']) : []))).map(l => l.join('\t')).join('\n'), e.target);
+      };
+      $('cmLoadGo').onclick = () => {
+        read(); const s = unpackCode($('cmLoad').value, app); if (s.err) { $('cmKeyOut').innerHTML = `<p class="bad">${s.err}</p>`; return; }
+        if (classKey(T.cls, T.pass) !== s.K) { $('cmKeyOut').innerHTML = '<p class="bad">Type the class name and passphrase you used for that code first (step 1). They must match.</p>'; return; }
+        Object.assign(T, { level: s.level, lock: s.lock, unk: s.unk, predict: s.predict, check: s.check, sabMode: s.sabMode, sab: s.sabMode === 1 ? s.sab : 0, mask: s.sabMode === 2 ? s.sab : 0, control: s.control, announce: s.announce });
+        const keepRoster = $('cmRoster').value; openSetup('Settings loaded from the code. Paste the roster and press Show the key.'); $('cmRoster').value = keepRoster;
+      };
+    }
+    CLASS.openSetup = openSetup;
+
+    // ---------------------------------------------------------------- header button and start-up
+    const tb = document.querySelector('.topbtns');
+    if (tb) { const b = document.createElement('button'); b.id = 'btnClass'; b.textContent = 'Join class'; b.title = 'Students: join your class lab with the code your teacher gave you'; b.onclick = () => C.joined ? showTask() : joinDialog(''); tb.insertBefore(b, tb.firstChild); }
+    // the app's own Teacher panel can call teacherSection() to add the class-mode entry
+    CLASS.teacherSection = () => `<h3>Class mode</h3><p class="hint">Per-student unknowns, predict first, face-to-face check cards and planted lab faults. Offline; nothing is stored or sent.</p><button class="primary" id="btnClassSetup">Set up class mode…</button>`;
+    CLASS.wireTeacherSection = () => { const b = document.getElementById('btnClassSetup'); if (b) b.onclick = () => openSetup(); };
+    CLASS.active = () => !!C.joined;
+    CLASS.state = () => C.joined;
+    CLASS.sab = id => (C.joined && C.joined.sab && (!id || C.joined.sab.def.id === id)) ? C.joined.sab : null;
+    CLASS.unknown = () => C.joined && C.joined.unknown;
+    CLASS.trial = () => C.trial + 1;
+    CLASS.showLog = showLog; // apps can open the lab log even without joining a class (solo use)
+    CLASS._C = C;
+
+    setTimeout(() => {
+      const m = location.hash.match(/class=([0-9A-Za-z-]+)/);
+      let saved = null; try { saved = JSON.parse(sessionStorage.getItem(SS) || 'null'); } catch (e) { }
+      if (saved && (!m || norm(m[1]) === norm(saved.code))) { if (join(saved.code, saved.name, true)) leave(); }
+      else if (m) joinDialog(m[1].toUpperCase());
+    }, 60);
+    return CLASS;
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
 /* Chem Lab Playground - Electrochemistry app.
    All numbers come from core/electrochem-model.js; this file wires controls, runs the clock and draws. */
 (function () {
@@ -2041,6 +2532,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   const lab = (sp) => (D.SP[sp] && D.SP[sp].label) || sp;
   const rateFor = (j) => j <= 1e-9 ? 0 : Math.max(0.4, Math.min(9, 1.3 * Math.log10(j / 1e-9)));
   const NA = 6.02214076e23;
+  const CH = (k, x, y) => { const h = window.EC_CLASS && window.EC_CLASS[k]; return h ? h(x, y) : x; }; // class-mode hooks (classmode.js); no-ops when it is absent
 
   // ---------------- half-cell definitions ----------------
   const DIV = ['cu', 'zn', 'ni', 'fe', 'co', 'cd', 'mg', 'mn', 'sn'];
@@ -2106,12 +2598,12 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     last = null;
   }
   function galCell() {
-    return { t: st.T, model: st.model, bridge: st.lifted ? 'none' : st.bridge, load: st.load, Rcustom: Math.pow(10, st.rcustom), stir: st.stir, junction: st.junction, L: sim.L, R: sim.R };
+    return CH('galCell', { t: st.T, model: st.model, bridge: st.lifted ? 'none' : st.bridge, load: st.load, Rcustom: Math.pow(10, st.rcustom), stir: st.stir, junction: st.junction, L: sim.L, R: sim.R });
   }
   function elCell() {
     const coat = Object.keys(sim.dep).sort((a, b) => sim.dep[b] - sim.dep[a])[0];
     const coatOn = coat && sim.dep[coat] / sim.areaC > 2e-5 ? coat : null;
-    return { totals: sim.totals, t: st.T, model: st.model, anode: st.anodeMat, cathode: st.cathodeMat, cathodeCoat: coatOn, areaA: sim.areaA, areaC: sim.areaC, gap: st.gap, stir: st.stir, mode: st.ps, Vapp: st.vapp, Iapp: st.iapp };
+    return CH('elCell', { totals: sim.totals, t: st.T, model: st.model, anode: st.anodeMat, cathode: st.cathodeMat, cathodeCoat: coatOn, areaA: sim.areaA, areaC: sim.areaC, gap: st.gap, stir: st.stir, mode: st.ps, Vapp: st.vapp, Iapp: st.iapp });
   }
 
   // ---------------- time step ----------------
@@ -2192,7 +2684,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     const h = sim.hist; const pt = { t: st.t };
     if (group() === 'gal') { const g = last; if (!g) return; Object.assign(pt, { E: g.Eoc, V: g.Vload, I: g.I, mL: sim.L.mass, mR: sim.R.mass, cL: mainConc(sim.L), cR: mainConc(sim.R) }); }
     else if (group() === 'el') { const r = last; if (!r) return; Object.assign(pt, { V: r.V, I: r.I, dep: Object.values(sim.dep).reduce((a, b) => a + b, 0), gas: Object.assign({}, sim.gas), anode: sim.anodeMass, pH: r.sol.pH, eff: effNow(r) }); }
-    if (h.length && pt.t - h[h.length - 1].t < Math.max(1, st.speed / 30)) return;
+    CH('rec', pt); if (h.length && pt.t - h[h.length - 1].t < Math.max(1, st.speed / 30)) return;
     h.push(pt); if (h.length > 900) h.splice(0, h.length - 900);
   }
   function mainConc(hc) { const cp = D.COUPLES[hc.couple]; const sp = cp.ion && hc.totals[cp.ion] != null ? cp.ion : Object.keys(cp.ox).find(k => D.SP[k] && D.SP[k].z && k !== 'H+') || Object.keys(hc.totals)[0]; return hc.totals[sp] || 0; }
@@ -2241,7 +2733,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
       const cat = Object.keys(b.ions).find(k => D.SP[k].z > 0), an = Object.keys(b.ions).find(k => D.SP[k].z < 0);
       v.bridgeName = b.name + ': ' + lab(cat) + ' → cathode, ' + lab(an) + ' → anode';
     } else v.bridgeName = b ? b.name : '';
-    return v;
+    return CH('galView', v, g);
   }
   function valOf(hc, slot) { const cp = D.COUPLES[hc.couple]; if (slot.k === 'c') { const sp = cp.kind === 'metal' ? cp.ion : hc.couple === 'she' ? 'H+' : cp.kind === 'insol' || hc.couple === 'cl2' ? 'Cl-' : Object.keys(cp.ox)[0]; return hc.totals[sp] || 0; } if (slot.k === 'c2') { const rd = hc.couple === 'mno4' ? 'Mn2+' : Object.keys(cp.red)[0]; return hc.totals[rd] || 0; } return (hc.totals['H+'] || 0) / 2; }
   function saltName(hc) { const cp = D.COUPLES[hc.couple]; const an = Object.keys(hc.totals).find(k => D.SP[k] && D.SP[k].z < 0); if (!an) return ''; const z = D.SP[cp.ion].z, za = Math.abs(D.SP[an].z); const ni = za / gcd(z, za), na = z / gcd(z, za); const m = mystery() && hc === sim.L ? 'X' : cp.metal; const anf = { 'SO4 2-': 'SO₄', 'NO3-': 'NO₃', 'Cl-': 'Cl' }[an] || an; return m + (ni > 1 ? sub(ni) : '') + (na > 1 ? (anf.length > 2 ? '(' + anf + ')' + sub(na) : anf + sub(na)) : anf); }
@@ -2287,7 +2779,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     if (thick > 0.001) v.cLines = v.cLines.slice(0, 2).concat([top + ' deposit ' + fmtg(sim.dep[top]) + ', ' + sig(thick, 3) + ' µm thick']);
     if (!v.anodeInert && sim.anodeM0) v.aLines = v.aLines.slice(0, 2).concat(['anode ' + fmtg(sim.anodeMass) + ' (−' + fmtg(sim.anodeM0 - sim.anodeMass) + ')' + (sim.mud > 1e-6 ? ', mud ' + fmtg(sim.mud) : '')]);
     v.solLabel = D.ELECTROLYTES[st.el].name + ' · ' + fmtC(Math.pow(10, st.elc)) + ' at start · pH ' + r.sol.pH.toFixed(1) + ' now';
-    return v;
+    return CH('elView', v, r);
   }
   function uni(pH) { const k = Math.max(0, Math.min(12, Math.round(pH - 1))); return D.UNIVERSAL[k]; }
   // pH right at each electrode: the H+ or OH- made there accumulates in the diffusion layer (excess = flux x delta / D)
@@ -2376,7 +2868,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
       heads[0] = 'Working-electrode surface'; caps[0] = (red ? redRxn(cpl) : oxRxn(cpl)) + ' · i = ' + sig((s.i || 0) * 1e6, 3) + ' µA at ' + fmtV(s.E || 0);
       specs[1] = null; specs[2] = null;
     }
-    return { specs, heads, caps };
+    return CH('zoom', { specs, heads, caps });
   }
   function cpName(hc) { const cp = D.COUPLES[hc.couple]; return cp.kind === 'metal' ? D.METALS[cp.metal].name : cp.kind === 'insol' ? 'Ag/AgCl' : 'platinum'; }
   function fmtMol(m) { return m >= 1e-3 ? (m * 1000).toFixed(2) + ' mmol' : m >= 1e-6 ? (m * 1e6).toFixed(2) + ' µmol' : m > 0 ? m.toExponential(1) + ' mol' : '0'; }
@@ -2407,7 +2899,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     cv: [['cv', 'Cyclic voltammogram'], ['rs', 'Peak current vs √(scan rate)'], ['surf', 'Surface concentrations during the scan']]
   };
   function buildChartPickers() {
-    const list = CHARTS[group()].filter(c => !c[2] || LV[c[2]] <= lvl());
+    const list = CH('charts', CHARTS[group()].filter(c => !c[2] || LV[c[2]] <= lvl()));
     for (const [id, key] of [['chartA', 'chartA'], ['chartB', 'chartB']]) {
       const sel = $(id); sel.innerHTML = list.map(c => `<option value="${c[0]}">${esc(c[1])}</option>`).join('');
       if (!list.find(c => c[0] === st[key])) st[key] = key === 'chartA' ? list[0][0] : (list[1] || list[0])[0];
@@ -2444,7 +2936,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
       if (which === 'rs') return rsChart(cv, H);
       if (which === 'surf') { const s = cvRun ? cvRun.snaps : []; o.series = [{ name: 'oxidized form at surface', points: s.map(q => [q.E, q.O[0]]), color: '#d9a400' }, { name: 'reduced form at surface', points: s.map(q => [q.E, q.R[0]]), color: '#2563eb' }]; o.xlabel = 'E (V vs SHE)'; o.ylabel = 'C / C bulk'; o.ymin = 0; }
     }
-    chart(cv, o);
+    chart(cv, CH('chart', o, which));
   }
   // leave headroom above the data so the legend (drawn inside the plot at the top) never sits on a curve
   function chart(cv, o) {
@@ -2552,6 +3044,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
       if (st.cvSeries.length > 2) { const pts = st.cvSeries.map(s => [Math.sqrt(s.v), -s.pk.ipc]); const fit = UI.linfit(pts); const Dfit = Math.pow(fit.m / (0.4463 * o.n * E.F * o.A * o.C * 1e-6 * Math.sqrt(o.n * E.F / (E.R * (st.T + 273.15)))), 2); h += `<div class="eqbox"><b>Randles-Ševčík analysis</b><br>slope = ${sig(fit.m * 1e6, 4)} µA/(V/s)^½, R² = ${fit.r2.toFixed(4)}<br>D from slope = ${Dfit.toExponential(2)} cm²/s (input ${o.D.toExponential(2)})</div>`; }
       el.innerHTML = h;
     } else el.innerHTML = '';
+    CH('cell', el);
   }
   function redRxnMaybe(cp, hs) { return mystery() && hs === last.L ? 'Xⁿ⁺ + ne⁻ → X' : redRxn(cp); }
   function oxRxnMaybe(cp, hs) { return mystery() && hs === last.L ? 'X → Xⁿ⁺ + ne⁻' : oxRxn(cp); }
@@ -2581,12 +3074,13 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
       }
       el.innerHTML = h;
     } else if (group() === 'cv') el.innerHTML = '<p>The potentiostat sweeps the working electrode past E°′. As the potential passes E°′ the oxidized form near the surface is reduced; the current peaks when the depleted layer grows faster than diffusion can refill it. On the way back the reduced form is reoxidized. The main view shows the concentration profiles that cause the peaks.</p>';
+    CH('why', el);
   }
   function renderTable() {
     const el = $('etable'); if (group() !== 'gal') { el.innerHTML = '<p class="hint">The table of standard reduction potentials is used for batteries and concentration cells. Electrolysis products are listed in the Why? tab.</p>'; return; }
     const list = LISTS[ctx.mode].slice().sort((a, b) => D.COUPLES[b].E0 - D.COUPLES[a].E0);
     let h = `<p class="hint">Standard reduction potentials, 25 °C (Standard Potentials in Aqueous Solution, IUPAC 1985). ${lvl() >= 2 ? 'Right column: E° at ' + st.T + ' °C from the standard entropies.' : ''} Click L or R to use a half-cell.</p><table class="etab"><tr><th>Half-reaction</th><th>E° (V)</th>${lvl() >= 2 ? '<th>E°(T)</th>' : ''}<th></th></tr>`;
-    for (const k of list) { const cp = D.COUPLES[k]; if (mystery() && k === st.L.couple) continue; h += `<tr class="${k === st.L.couple || k === st.R.couple ? 'sel' : ''}"><td>${esc(redRxn(cp))}</td><td>${cp.E0 >= 0 ? '+' : ''}${cp.E0.toFixed(3)}</td>${lvl() >= 2 ? `<td>${E.E0(cp, st.T).toFixed(4)}</td>` : ''}<td><button class="small" data-pick="L" data-c="${k}">L</button> <button class="small" data-pick="R" data-c="${k}">R</button></td></tr>`; }
+    for (const k of list) { const cp = D.COUPLES[k]; if (mystery() && k === st.L.couple && !CH('allE0', false)) continue; h += `<tr class="${k === st.L.couple || k === st.R.couple ? 'sel' : ''}"><td>${esc(redRxn(cp))}</td><td>${cp.E0 >= 0 ? '+' : ''}${cp.E0.toFixed(3)}</td>${lvl() >= 2 ? `<td>${E.E0(cp, st.T).toFixed(4)}</td>` : ''}<td><button class="small" data-pick="L" data-c="${k}">L</button> <button class="small" data-pick="R" data-c="${k}">R</button></td></tr>`; }
     el.innerHTML = h + '</table>';
     el.querySelectorAll('button[data-pick]').forEach(b => b.onclick = () => { const s = b.dataset.pick; if (mystery() && s === 'L') return; st[s].couple = b.dataset.c; st[s].anion = null; buildHalf(s); changed(); });
   }
@@ -2596,8 +3090,8 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     $('dataT').innerHTML = UI.table(cols, rows.map(r => cols.map(k => esc(typeof r[k] === 'number' ? sig(r[k], 4) : r[k]))));
   }
   function recordReading() {
-    if (group() === 'gal' && last) { const g = last; st.data.push({ time: fmtT(st.t), left: coupleLabel(st.L.couple, 'L') + ' ' + fmtC(mainConc(sim.L)), right: coupleLabel(st.R.couple, 'R') + ' ' + fmtC(mainConc(sim.R)), 'T (°C)': st.T, 'E (V)': +(Math.abs(g.Eoc) + meterNoise()).toFixed(4), 'V load (V)': +g.Vload.toFixed(4), 'I (A)': g.I, logQ: +g.logQ.toFixed(3), E: Math.abs(g.Eoc) }); }
-    else if (group() === 'el' && last) { const r = last; st.data.push({ time: fmtT(st.t), solution: D.ELECTROLYTES[st.el].name, 'V': +r.V.toFixed(3), 'I (A)': +r.I.toPrecision(4), 'charge (C)': +sim.q.toPrecision(4), 'deposit (g)': +Object.values(sim.dep).reduce((a, b) => a + b, 0).toPrecision(4), 'anode (g)': +sim.anodeMass.toPrecision(5), pH: +r.sol.pH.toFixed(2) }); }
+    if (group() === 'gal' && last) { const g = last; st.data.push(CH('row', { time: fmtT(st.t), left: coupleLabel(st.L.couple, 'L') + ' ' + fmtC(mainConc(sim.L)), right: coupleLabel(st.R.couple, 'R') + ' ' + fmtC(mainConc(sim.R)), 'T (°C)': st.T, 'E (V)': +(Math.abs(g.Eoc) + meterNoise()).toFixed(4), 'V load (V)': +g.Vload.toFixed(4), 'I (A)': g.I, logQ: +g.logQ.toFixed(3), E: Math.abs(g.Eoc) })); }
+    else if (group() === 'el' && last) { const r = last; st.data.push(CH('row', { time: fmtT(st.t), solution: D.ELECTROLYTES[st.el].name, 'V': +r.V.toFixed(3), 'I (A)': +r.I.toPrecision(4), 'charge (C)': +sim.q.toPrecision(4), 'deposit (g)': +Object.values(sim.dep).reduce((a, b) => a + b, 0).toPrecision(4), 'anode (g)': +sim.anodeMass.toPrecision(5), pH: +r.sol.pH.toFixed(2) })); }
     else if (group() === 'cv' && cvRun) { st.data.push({ 'v (V/s)': cvRun.o.v, 'Epc (V)': +cvRun.pk.Epc.toFixed(4), 'Epa (V)': +cvRun.pk.Epa.toFixed(4), 'ΔEp (mV)': +(cvRun.pk.dEp * 1000).toFixed(1), 'ipc (µA)': +(-cvRun.pk.ipc * 1e6).toFixed(3) }); }
     renderData(); UI.showTab(document.querySelector('.panel.right .tabs'), 'data');
   }
@@ -2680,9 +3174,9 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   }
   function elCellPreview() { const ions = D.ELECTROLYTES[st.el].ions, c = Math.pow(10, st.elc), totals = {}; for (const k in ions) totals[k] = ions[k] * c; return { totals, t: st.T, model: st.model, anode: st.anodeMat, cathode: st.cathodeMat, areaA: 10, areaC: 10, gap: st.gap, stir: st.stir }; }
   function buildAll() {
-    buildSelects(); syncControls(); buildExperimentList();
+    CH('build'); buildSelects(); syncControls(); buildExperimentList();
     if (group() === 'gal') { buildHalf('L'); buildHalf('R'); }
-    buildChartPickers(); buildSim(); refresh(true);
+    buildChartPickers(); CH('built'); buildSim(); refresh(true);
   }
   function changed() { st.running = false; buildSim(); syncControls(); refresh(true); }
   function refresh(full) {
@@ -2729,7 +3223,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
       if (group() === 'gal') { stepGal(rdt * st.speed); last = E.galvanic(galCell()); last.logQ = logQof(last); record(); if (sim.done || (sim.idle && st.t > 1)) { st.running = false; syncControls(); } sim.idle = false; }
       else if (group() === 'el') { stepEl(rdt * st.speed); last = E.electrolysis(elCell()); record(); if (sim.done) { st.running = false; syncControls(); } }
       else if (group() === 'cv' && cvRun) { cvIdx = Math.min(cvRun.snaps.length - 1, cvIdx + Math.max(1, Math.round(rdt * 60))); if (cvIdx >= cvRun.snaps.length - 1) { st.running = false; syncControls(); } }
-      $('clock').textContent = group() === 'cv' ? '' : fmtT(st.t);
+      $('clock').textContent = group() === 'cv' ? '' : fmtT(CH('t', st.t));
     }
     // draw
     const cv = $('rig');
@@ -2803,10 +3297,13 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     onTab: (t) => { zoomCache = null; renderPanels(); if (t === 'table') renderTable(); if (t === 'data') renderData(); },
     onTeacher: () => { if (mystery()) loadExperiment('mystery'); else refresh(true); },
     getSetup: () => ({ kind: st.kind, exp: st.exp, L: st.L, R: st.R, bridge: st.bridge, load: st.load, el: st.el, elc: st.elc, anodeMat: st.anodeMat, cathodeMat: st.cathodeMat, cathodeObj: st.cathodeObj, ps: st.ps, vapp: st.vapp, iapp: st.iapp, T: st.T }),
-    setSetup: (o) => { if (!o) return; Object.assign(st, o); buildAll(); }
+    setSetup: (o) => { if (!o) return; Object.assign(st, o); buildAll(); },
+    teacherWire: () => CH('teacherWire')
   });
   st.kind = 'galvanic'; buildExperimentList(); loadExperiment('daniell');
   requestAnimationFrame(tick);
+  // read-only handle for class mode (classmode.js)
+  window.EC_APP = { st, get sim() { return sim; }, get last() { return last; }, get ctx() { return ctx; }, group, lvl, curExp, loadExperiment, buildAll, refresh, renderPanels, renderCharts, timeUnit, fmtT, fmtV, fmtI, fmtg, fmtC, lab, metalOf, LISTS };
 
   function HOW() {
     return `<h2>How the predictions are made</h2>
@@ -3123,6 +3620,408 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   if (typeof document !== 'undefined') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install); else install(); }
   if (typeof module !== 'undefined' && module.exports) module.exports = CLP.STD;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* Chem Lab Playground - Electrochemistry class mode (core/classroom.js): per-student unknowns, predict first, check cards,
+   planted lab faults and a live lab log. Loaded after app.js. It talks to the app only through window.EC_APP (read-only
+   handle) and the window.EC_CLASS hooks that app.js calls; with this file absent every hook is a no-op.
+   A fault only changes what goes INTO the model (cell inputs) or what an instrument SHOWS (meter, ammeter, timer, balance).
+   Labels, sliders and drawings stay normal. */
+(function () {
+  'use strict';
+  const A = window.EC_APP, C = window.CLP;
+  if (!A || !C || !C.CLASS || !C.CLASS.init) return;
+  const D = C.ECD, E = C.ECHEM, UI = C.UI, LV = UI.LEVEL, EXP = window.EC_EXPERIMENTS, st = A.st;
+  const $ = id => document.getElementById(id), esc = UI.esc;
+  const CLX = () => C.CLASS;
+  const inClass = () => !!(CLX().active && CLX().active());
+  const J = () => (inClass() ? CLX().state() : null);
+  const sabMode = () => { const j = J(); return !!(j && j.set.sabMode); };
+  const sab = id => (inClass() ? CLX().sab(id) : null);
+  const expKey = () => (st.exp === 'custom' || !st.exp ? 'custom-' + st.kind : st.exp);
+  const kindOf = id => !id ? null : id.startsWith('custom-') ? id.slice(7) : (EXP.find(e => e.id === id) || {}).kind;
+  const isGal = id => ['galvanic', 'conc'].includes(kindOf(id)), isEl = id => ['electrolysis', 'plating'].includes(kindOf(id));
+  const unk = () => (inClass() ? CLX().unknown() : null);
+  const unkHere = id => { const u = unk(); return u && (!id || u.def.id === id) && expKey() === u.def.exp ? u : null; };
+  const slip = (t, k) => { if (inClass()) CLX().log(t, k || 'warn'); };
+  const S = { sample: 'unknown', stdC: 0.01, effTrial: 0 };   // class-mode UI state (left beaker choice in the concentration task)
+  const NEUT = '#9aa3ad', NEUT_AN = '#b6a9c4', NEUT_MET = ['#d6d8dc', '#80858e'], NEUT_TINT = '#cfe3f0';
+  const num = s => parseFloat(String(s).replace('−', '-'));
+  const f3 = x => (+x).toFixed(3);
+
+  // ---------------------------------------------------------------- the unknowns (ORDER IS PART OF THE CLASS CODE: only add to the end)
+  const UNK_METALS = ['mg', 'mn', 'zn', 'fe', 'ni', 'pb', 'ag'];   // E° at least 0.12 V apart, all with soluble nitrates
+  const PLATE = [ // mass per mole of electrons M/n: 29.3, 31.8, 56.2, 107.9 g/mol
+    { id: 'cu', el: 'cuso4', m: 'Cu', ion: 'Cu2+', an: 'SO4 2-', n: 2 }, { id: 'ni', el: 'niso4', m: 'Ni', ion: 'Ni2+', an: 'SO4 2-', n: 2 },
+    { id: 'cd', el: 'cdso4', m: 'Cd', ion: 'Cd2+', an: 'SO4 2-', n: 2 }, { id: 'ag', el: 'agno3', m: 'Ag', ion: 'Ag+', an: 'NO3-', n: 1 }];
+  const plateOf = u => PLATE.find(p => p.id === u.id);
+  const E0 = k => D.COUPLES[k].E0;
+  const sgn = x => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(3);
+  function halfCell(couple, c, anion) { const cp = D.COUPLES[couple], an = anion || 'SO4 2-', tot = {}; tot[cp.ion] = c; tot[an] = c * D.SP[cp.ion].z / Math.abs(D.SP[an].z); return { couple, totals: tot, V: 0.1, mass: 1, m0: 1, area: 16, ppt: {} }; }
+  const reading = (L, R) => E.galvanic({ t: 25, model: 'davies', bridge: 'kno3', load: 'meter', junction: true, L, R });
+  const CLASS_UNKNOWNS = [
+    { id: 'metal', n: 'Identify an unknown metal from its cell potential', exp: 'mystery', level: 'investigate',
+      intro: 'Your left half-cell is metal X in a 1 M solution of its nitrate. Measure the cell voltage against the 1 M copper half-cell, decide which electrode is the anode, and use the reduction potentials to name X.',
+      gen: r => ({ couple: UNK_METALS[Math.floor(r() * UNK_METALS.length) % UNK_METALS.length] }),
+      brief: () => `Metal X is one of these (standard reduction potentials, 25 °C):<table>${UNK_METALS.map(k => `<tr><td>${esc(D.METALS[D.COUPLES[k].metal].name)}</td><td>${esc(D.COUPLES[k].label)}</td><td>E° = ${sgn(E0(k))} V</td></tr>`).join('')}</table>
+        Measure with <b>only the voltmeter</b> connected, then press <b>● Record reading</b>. E°(Cu²⁺/Cu) = +0.342 V. If X is the anode, E°(X) = 0.342 V − E(cell); if X is the cathode, E°(X) = 0.342 V + E(cell). Real 1 M solutions read a few hundredths of a volt below the E° difference, so pick the closest metal.`,
+      key: u => { const g = reading(halfCell(u.couple, 1, 'NO3-'), halfCell('cu', 1)); return `${D.METALS[D.COUPLES[u.couple].metal].name} (E° ${sgn(E0(u.couple))} V). Voltmeter vs 1 M Cu²⁺ reads about ${f3(Math.abs(g.Eoc))} V; X is the ${g.Eoc >= 0 ? 'anode' : 'cathode'}.`; } },
+    { id: 'conc', n: 'Find an unknown Cu²⁺ concentration with a concentration cell', exp: 'custom-conc', level: 'explore',
+      intro: 'Both electrodes are copper. The left beaker holds copper(II) sulfate of unknown concentration; the right beaker is 1.00 M. The voltage tells you how much more dilute the left side is.',
+      gen: r => ({ c: +Math.pow(10, -3.7 + 2 * r()).toPrecision(3) }),
+      brief: () => `Your left beaker is copper(II) sulfate between 0.0002 and 0.02 mol/L. The right beaker is 1.00 mol/L. Measure with <b>only the voltmeter</b> connected and press <b>● Record reading</b>.
+        <br><br><b>Method:</b> switch the left beaker to <b>Standard</b> and record two or three standards of known concentration (for example 0.001, 0.01 and 0.1 mol/L). Graph the voltage against log[Cu²⁺], then switch back to your unknown, record it, and read its concentration off your line.
+        <br><b>Check:</b> the ideal Nernst equation, E = (0.0592 V ÷ 2) × log(1.00 ÷ [Cu²⁺]), gives the slope you should expect. Real ions in these solutions do not follow it exactly, which is why the standards matter.`,
+      key: u => { const g = reading(halfCell('cu', u.c), halfCell('cu', 1)), ideal = 1 / Math.pow(10, Math.abs(g.Eoc) / (0.05916 / 2)); return `[Cu²⁺] = ${u.c} mol/L (log ${Math.log10(u.c).toFixed(2)}). Reading about ${(Math.abs(g.Eoc) * 1000).toFixed(1)} mV; the ideal Nernst equation alone gives about ${ideal.toPrecision(2)} mol/L, a calibration line gives the true value.`; } },
+    { id: 'plate', n: 'Identify an unknown metal by electroplating (Faraday\'s law)', exp: 'custom-plating', level: 'investigate',
+      intro: 'Plate your unknown metal onto a steel key. From the current, the time and the mass gained, find the mass deposited per mole of electrons and identify the metal.',
+      gen: r => ({ id: PLATE[Math.floor(r() * PLATE.length) % PLATE.length].id }),
+      brief: () => `Your bath is a 0.5 mol/L solution of an unknown metal salt, with a bar of the same metal as the anode. It is one of these:<table><tr><th>Metal</th><th>Ion</th><th>M (g/mol)</th><th>M ÷ n (g per mol e⁻)</th></tr>${PLATE.map(p => { const m = D.METALS[p.m]; return `<tr><td>${esc(m.name)}</td><td>${esc(D.SP[p.ion].label)}</td><td>${m.M.toFixed(2)}</td><td>${(m.M / p.n).toFixed(1)}</td></tr>`; }).join('')}</table>
+        Set a current (0.10 A or less works best), run, stop, and press <b>● Record reading</b> to weigh the deposit. Then: charge Q = I × t (A × s = C); moles of electrons = Q ÷ 96 485 C/mol; mass per mole of electrons = deposit mass ÷ moles of electrons. Bubbles on the key mean some current is making hydrogen instead of metal.`,
+      key: u => { const p = plateOf(u), m = D.METALS[p.m]; return `${m.name} (${D.SP[p.ion].label}): ${(m.M / p.n).toFixed(1)} g per mole of electrons (M = ${m.M.toFixed(2)} g/mol, n = ${p.n}).`; } }
+  ];
+
+  // ---------------------------------------------------------------- planted faults (ORDER IS PART OF THE CLASS CODE: only add to the end)
+  const AGAR = k => { const b = D.BRIDGES[k]; return !!(b && b.ions && k !== 'paper'); };
+  const FAULTS = [
+    { id: 'vOffset', n: 'Voltmeter offset', student: 'The voltmeter reads wrong (offset)', fits: isGal,
+      gen: r => ({ d: Math.round((r() < 0.5 ? -1 : 1) * (0.015 + r() * 0.025) * 1000) / 1000 }), what: p => `every reading is ${p.d > 0 ? '+' : '−'}${Math.abs(p.d * 1000).toFixed(0)} mV off`,
+      clue: 'Same shift on every reading, even with nothing flowing: with the salt bridge lifted out the meter does not read 0.000 V, and two identical copper half-cells do not read 0 V. E° results are off by that amount.' },
+    { id: 'dryBridge', n: 'Salt bridge dried out', student: 'The salt bridge is not conducting well', fits: isGal,
+      gen: r => ({ x: Math.round(200 + r() * 300) }), what: p => `agar salt bridges have ${p.x}× their normal resistance (the porous cup and the paper strip are fine)`,
+      clue: 'With only the voltmeter the reading is nearly normal (a few mV low). With a bulb or resistor the voltage and current collapse far more than they should. Switching to the porous cup or the paper strip fixes it.' },
+    { id: 'dirty', n: 'Oxidized left electrode', student: 'The left electrode is dirty or oxidized', fits: isGal,
+      gen: r => ({ x: +Math.pow(10, -3 + r()).toPrecision(2) }), what: p => `electron transfer at the left electrode is ${Math.round(1 / p.x)}× slower than for a clean surface`,
+      clue: 'The voltmeter reading is normal. Under a load the voltage drops much more than expected and stirring does not help; a different salt bridge does not fix it either (that points to the electrode, not the bridge).' },
+    { id: 'weakSupply', n: 'Power supply weaker than its dial', student: 'The power supply does not give what it is set to', fits: isEl,
+      gen: r => ({ f: Math.round(85 + r() * 8) / 100 }), what: p => `delivers ${Math.round(p.f * 100)}% of the current (or voltage) it is set to`,
+      clue: 'The ammeter reads less than the dial. Using the dial current in Q = I·t gives too much charge, so the mass per mole of electrons comes out low. Using the ammeter reading gives the right answer.' },
+    { id: 'ammHigh', n: 'Ammeter reads high', student: 'The ammeter reads wrong', fits: isEl,
+      gen: r => ({ f: Math.round(106 + r() * 6) / 100 }), what: p => `the ammeter shows ${Math.round(p.f * 100 - 100)}% more current than really flows`,
+      clue: 'In set-current mode the ammeter disagrees with the dial. Charge from the ammeter reading is too high, so the mass per mole of electrons comes out low by the same percentage every run.' },
+    { id: 'wet', n: 'Cathode weighed wet', student: 'The deposit mass is too high (the cathode is still wet)', fits: isEl,
+      gen: r => ({ g: Math.round((0.03 + r() * 0.05) * 1000) / 1000 }), what: p => `${p.g.toFixed(3)} g of solution clings to the cathode at every weighing (readings recorded with the current off)`,
+      clue: 'Every weighing is too high by the same few hundredths of a gram: short runs are badly off, long runs only a little. The live mass-vs-time graph sits below the weighed values. The mass per mole of electrons comes out high.' },
+    { id: 'timer', n: 'Timer runs fast', student: 'The timer is wrong', fits: isEl,
+      gen: r => ({ f: Math.round(104 + r() * 5) / 100 }), what: p => `the clock shows ${Math.round(p.f * 100 - 100)}% more time than has passed`,
+      clue: 'All times are too long by the same percentage, so Q = I·t is too big and the mass per mole of electrons is low. Timing a run against a real clock shows it.' },
+    { id: 'warm', n: 'Room warmer than the thermometer says (harmless)', student: 'The temperature is not what the thermometer says', fits: id => isGal(id) || isEl(id),
+      gen: r => ({ d: Math.round(3 + r() * 2) }), what: p => `the cell is really ${p.d} °C warmer than the thermometer shows`,
+      clue: 'A trap: a few degrees changes the voltmeter reading by at most about 5 mV (far less than the gaps between candidate metals) and does not change Faraday\'s law at all. Currents under a load rise a little because warm solutions conduct better, but no class task depends on that. A student who blames it has not checked the size of the effect.' }
+  ];
+
+  // ---------------------------------------------------------------- what is hidden, and when
+  const blind = () => { const j = J(); return !!(j && j.set.predict && A.group() === 'gal' && !CLX().prediction(expKey())); };
+  function scrubPlate(s) { // remove the metal's identity from a text line (plating unknown)
+    const u = unkHere('plate'); if (!u || s == null) return s; const p = plateOf(u.u), m = D.METALS[p.m];
+    s = String(s).split(D.ELECTROLYTES[p.el].name).join('Unknown metal salt').split(D.SP[p.ion].label).join('Mⁿ⁺').split(D.SP[p.an].label).join('anion').split(m.name).join('metal M');
+    return s.replace(new RegExp('\\b' + p.m + '\\b', 'g'), 'M').replace(/\d?e⁻/g, 'ne⁻');
+  }
+  const wetG = () => { const w = sab('wet'); return w && !st.running && A.sim && totalDep() > 0 ? w.p.g : 0; };
+  const totalDep = () => Object.values((A.sim && A.sim.dep) || {}).reduce((a, b) => a + b, 0);
+  const tf = () => (sab('timer') ? sab('timer').p.f : 1), af = () => (sab('ammHigh') ? sab('ammHigh').p.f : 1), vd = () => (sab('vOffset') ? sab('vOffset').p.d : 0);
+  const relabel = (sp, lab, col) => (sp ? Object.assign({}, sp, { label: lab, col }) : sp);
+  function maskSpecs(specs, match) { // match(label) -> [newLabel, color] or null
+    const fix = sp => { if (!sp || !sp.label) return sp; const m = match(sp.label); return m ? relabel(sp, m[0], m[1]) : sp; };
+    for (const s of specs) {
+      if (!s) continue;
+      if (s.events) s.events = s.events.map(e => Object.assign({}, e, { ion: fix(e.ion), prod: fix(e.prod), by: fix(e.by) }));
+      if (s.spectators) s.spectators = s.spectators.map(fix);
+      if (s.inflow) s.inflow = fix(s.inflow);
+      if (s.transport) s.transport = Object.assign({}, s.transport, { cation: fix(s.transport.cation), anion: fix(s.transport.anion) });
+    }
+  }
+
+  const H = window.EC_CLASS = {
+    // ---- model inputs
+    galCell: cell => {
+      if (!inClass()) return cell;
+      const b = sab('dryBridge'); if (b && AGAR(st.bridge)) cell.bridgeX = b.p.x;
+      const d = sab('dirty'); if (d) cell.L = Object.assign({}, cell.L, { i0x: d.p.x });
+      const w = sab('warm'); if (w) cell.t = st.T + w.p.d;
+      return cell;
+    },
+    elCell: cell => {
+      if (!inClass()) return cell;
+      const s = sab('weakSupply'); if (s) { if (cell.mode === 'I') cell.Iapp *= s.p.f; else cell.Vapp *= s.p.f; }
+      const w = sab('warm'); if (w) cell.t = st.T + w.p.d;
+      return cell;
+    },
+    // ---- what the student sees
+    build: () => {
+      if (!inClass()) return;
+      const m = unkHere('metal'); if (m && st.L) { st.L.couple = m.u.couple; st.L.anion = 'NO3-'; st.L.c = 1; }
+      const c = unkHere('conc'); if (c && st.L) { st.L.couple = 'cu'; st.L.anion = null; if (S.sample === 'unknown') st.L.c = c.u.c; }
+      const p = unkHere('plate'); if (p) st.el = plateOf(p.u).el;
+    },
+    built: () => {
+      if (!inClass()) return;
+      const U = unkHere(); if (U) $('intro').textContent = U.def.intro;
+      if (unkHere('conc') && $('cL')) {
+        $('cL').outerHTML = `<select id="cL"><option value="unknown">Your unknown copper(II) sulfate</option><option value="standard">Standard copper(II) sulfate (set below)</option></select>`;
+        $('cL').value = S.sample;
+        $('cL').onchange = e => { if (S.sample === 'standard') S.stdC = st.L.c; S.sample = e.target.value; if (S.sample === 'standard') st.L.c = S.stdC; CLX().log(S.sample === 'standard' ? 'Left beaker: switched to a standard solution' : 'Left beaker: switched back to the unknown'); A.buildAll(); };
+        if (S.sample === 'unknown') { const r = $('rLc'); if (r) r.closest('.ctl').style.display = 'none'; const a = $('aL'); if (a) a.closest('.ctl').style.display = 'none'; }
+      }
+      const p = unkHere('plate');
+      if (p) {
+        const P = plateOf(p.u);
+        $('elec').innerHTML = `<option value="${P.el}">Unknown metal salt solution</option>`; $('elec').value = P.el;
+        const mats = [[P.m, 'Bar of the unknown metal M'], ['Pt', 'Platinum (inert)'], ['C', 'Graphite (inert)']];
+        if (!mats.some(x => x[0] === st.anodeMat)) mats.push([st.anodeMat, (D.METALS[st.anodeMat] || D.ALLOYS[st.anodeMat] || { name: st.anodeMat }).name]);
+        $('anodeMat').innerHTML = mats.map(x => `<option value="${x[0]}">${esc(x[1])}</option>`).join(''); $('anodeMat').value = st.anodeMat;
+      }
+    },
+    galView: (v, g) => {
+      if (!inClass()) return v;
+      if (blind()) { v.meterBig = '- - - V'; v.meterSmall = 'predict first: press Record reading'; return v; }
+      const d = vd(); if (d) v.meterBig = A.fmtV((/^0\.000 V$/.test(v.meterBig) ? 0 : num(v.meterBig)) + d);
+      if (unkHere('metal')) { v.L.tint = NEUT_TINT; v.L.alpha = 0.28; v.L.ions = v.L.ions.map(i => Object.assign({}, i, { col: i.z > 0 ? NEUT : NEUT_AN })); }
+      if (unkHere('conc') && S.sample === 'unknown') { v.L.desc = 'Cu²⁺ unknown concentration · ' + Math.round(A.sim.L.V * 1000) + ' mL'; v.L.ions = v.L.ions.map(i => Object.assign({}, i, { n: i.z > 0 ? 14 : 14 })); }
+      return v;
+    },
+    elView: (v, r) => {
+      if (!inClass()) return v;
+      if (sab('ammHigh')) v.meterSmall = A.fmtI(r.I * af());
+      if (unkHere('plate')) {
+        const P = plateOf(unkHere('plate').u);
+        v.solLabel = 'Unknown metal salt · ' + A.fmtC(Math.pow(10, st.elc)) + ' at start';
+        v.aLines = (v.aLines || []).map(scrubPlate).map(s => s.replace(/, [\d.]+ µm thick/, ''));
+        v.cLines = (v.cLines || []).map(scrubPlate);
+        v.tint = NEUT_TINT; v.alpha = 0.28; v.depCol = NEUT_MET; if (st.anodeMat === P.m) v.anodeCol = NEUT_MET;
+        v.ions = (v.ions || []).map(i => (i.key === P.ion || i.key === P.an) ? Object.assign({}, i, { col: i.z > 0 ? NEUT : NEUT_AN }) : i);
+      }
+      if (unkHere('plate') || sabMode()) v.cLines = (v.cLines || []).map(s => s.replace(/, [\d.]+ µm thick/, ''));
+      const w = wetG(); if (w) v.cLines = (v.cLines || []).map(s => s.replace(/deposit ([\d.]+) (g|mg|µg)/, (m0, x, u) => 'deposit ' + A.fmtg(+x / (u === 'g' ? 1 : u === 'mg' ? 1000 : 1e6) + w)));
+      return v;
+    },
+    zoom: z => {
+      if (!inClass()) return z;
+      const m = unkHere('metal');
+      if (m) { const ion = D.COUPLES[m.u.couple].ion, L = D.SP[ion].label; maskSpecs(z.specs, l => l === L ? ['Xⁿ⁺', NEUT] : l === 'NO₃⁻' ? ['NO₃⁻', D.SP['NO3-'].col] : null); }
+      const p = unkHere('plate');
+      if (p) {
+        const P = plateOf(p.u), Li = D.SP[P.ion].label, La = D.SP[P.an].label;
+        maskSpecs(z.specs, l => l === Li ? ['Mⁿ⁺', NEUT] : l === La ? ['anion', NEUT_AN] : null);
+        for (const s of z.specs) if (s && s.mode === 'electrode') { if (s.side === 'cathode') s.deposit = NEUT_MET; if (s.side === 'anode' && st.anodeMat === P.m) s.substrate = NEUT_MET; }
+        z.heads = z.heads.map(scrubPlate); z.caps = z.caps.map(scrubPlate);
+      }
+      return z;
+    },
+    charts: list => {
+      if (!inClass()) return list;
+      const drop = new Set();
+      if (unkHere('conc')) ['conc', 'nernst'].forEach(x => drop.add(x));
+      if (unkHere('metal')) drop.add('nernst');
+      if (unkHere('plate')) ['tafel', 'iv'].forEach(x => drop.add(x));
+      if (sabMode()) ['nernst', 'polar', 'tafel', 'iv'].forEach(x => drop.add(x));
+      const out = list.filter(c => !drop.has(c[0])); return out.length ? out : list;
+    },
+    chart: (o, which) => {
+      if (!inClass()) return o;
+      const timeCharts = ['vt', 'mass', 'conc', 'amounts', 'eff'];
+      if (blind() && timeCharts.includes(which)) { o.series = [{ name: 'meter not connected yet', points: [] }]; o.ymin = 0; o.ymax = 1; }
+      if (tf() !== 1 && timeCharts.includes(which)) o.series.forEach(s => { s.points = s.points.map(p => [p[0] * tf(), p[1]]); });
+      const pk = CLX().sketch(expKey());
+      if (pk && ((A.group() === 'gal' && which === 'vt') || (A.group() === 'el' && which === 'amounts'))) {
+        const tu = A.timeUnit(), gram = /^g /.test(o.ylabel || '');
+        o.series.push({ name: 'your prediction', points: pk.map(p => [p[0] * 60 / tu.s, gram ? p[1] / 1000 : p[1]]), color: '#6d28d9', dash: [7, 5], width: 2 });
+        if (o.ymax != null) o.ymax = Math.max(o.ymax, ...pk.map(p => (gram ? p[1] / 1000 : p[1]) * 1.1));
+      }
+      return o;
+    },
+    cell: el => {
+      if (!inClass()) return;
+      if (blind()) { el.innerHTML = '<p class="hint">The voltmeter is not connected yet. Press <b>● Record reading</b>: you will be asked for your prediction first.</p>'; return; }
+      const g = A.last, rmCells = new Set(), rmBoxes = [];
+      const set = (label, val) => el.querySelectorAll('.cellgrid > div').forEach(d => { const s = d.querySelector('small'); if (s && s.textContent === label) d.querySelector('b').textContent = val; });
+      if (A.group() === 'gal' && g) {
+        const d = vd(); if (d) { const b = el.querySelector('.bignum'); if (b) b.textContent = A.fmtV((g.open ? 0 : g.Vload) + d); }
+        if (unkHere('conc') && S.sample === 'unknown') { rmCells.add('Q now'); rmBoxes.push('Nernst equation', 'Half-cells'); }
+        if (sabMode()) { ['Open-circuit E', 'ΔG (now)', 'Internal resistance', 'Bridge resistance', 'Junction potential', 'Overpotentials', 'Ionic strength L / R'].forEach(x => rmCells.add(x)); rmBoxes.push('Nernst equation', 'Half-cells', 'Faraday'); }
+      }
+      if (A.group() === 'el' && g) {
+        const b = el.querySelector('.bignum'); if (b && af() !== 1) b.textContent = A.fmtI(g.I * af());
+        if (tf() !== 1) set('Time', A.fmtT(st.t * tf()));
+        const plate = unkHere('plate');
+        if (plate || sabMode()) { ['Charge passed', 'Anode potential', 'Cathode potential', 'Reversible voltage', 'Decomposition voltage', 'Solution resistance', 'Conductivity'].forEach(x => rmCells.add(x)); rmBoxes.push('Faraday', 'Coating thickness'); }
+        if (plate) { rmCells.add('pH (bulk)'); }
+        el.querySelectorAll('.cellgrid > div').forEach(dv => { const s = dv.querySelector('small'); if (!s || !/ deposited$/.test(s.textContent)) return; if (plate) s.textContent = scrubPlate(s.textContent); const w = wetG(); if (w) { const k = Object.keys(A.sim.dep)[0]; dv.querySelector('b').textContent = A.fmtg(A.sim.dep[k] + w); } });
+      }
+      el.querySelectorAll('.cellgrid > div').forEach(dv => { const s = dv.querySelector('small'); if (s && rmCells.has(s.textContent)) dv.remove(); });
+      if (sabMode()) el.querySelectorAll('.predictrow').forEach(x => x.remove()); // its Check compares with the true voltage
+      el.querySelectorAll('.eqbox').forEach(bx => { const t = (bx.querySelector('b') || {}).textContent || ''; if (rmBoxes.some(x => t.startsWith(x))) bx.remove(); });
+      if (unkHere('plate')) el.querySelectorAll('.note').forEach(n => { n.textContent = scrubPlate(n.textContent); });
+    },
+    why: el => {
+      if (!inClass()) return;
+      if (blind()) { el.innerHTML = '<p class="hint">Make your prediction first (press ● Record reading).</p>'; return; }
+      if (sabMode()) { el.innerHTML = '<p class="hint">In this class lab the voltage breakdown is hidden: something in the equipment may be faulty, and this view would show it directly. Work from your meter readings, as in a real lab.</p>'; return; }
+      if (A.lvl() >= 1 && (unkHere('metal') || unkHere('conc') || unkHere('plate'))) el.innerHTML = '<p class="hint">The breakdown into E° values and concentration terms is hidden while you work on your unknown: it would give the answer away. It comes back when you leave class mode.</p>';
+    },
+    allE0: () => !!unkHere('metal'),
+    rec: pt => {
+      if (!inClass()) return pt;
+      if (A.group() === 'gal') { const d = vd(); if (d) { pt.V += d; pt.E = (pt.E < 0 ? -1 : 1) * (Math.abs(pt.E) + d); } }
+      else if (A.group() === 'el') { if (af() !== 1) pt.I *= af(); }
+      return pt;
+    },
+    row: row => {
+      if (!inClass()) return row;
+      if (A.group() === 'gal') {
+        const d = vd(); if (d) { row['E (V)'] = +(row['E (V)'] + d).toFixed(4); row['V load (V)'] = +(row['V load (V)'] + d).toFixed(4); row.E += d; }
+        if (unkHere('conc')) { if (S.sample === 'unknown') { row.left = 'Cu²⁺ unknown'; row.logQ = ''; } else row.left = 'Cu²⁺ standard ' + A.fmtC(st.L.c); }
+      } else if (A.group() === 'el') {
+        if (tf() !== 1) row.time = A.fmtT(st.t * tf());
+        if (af() !== 1) row['I (A)'] = +(row['I (A)'] * af()).toPrecision(4);
+        const w = wetG(); if (w) row['deposit (g)'] = +(row['deposit (g)'] + w).toPrecision(4);
+        if (unkHere('plate')) { row.solution = 'unknown metal salt'; row.pH = ''; }
+        if (unkHere('plate') || sabMode()) row['charge (C)'] = '';
+      }
+      return row;
+    },
+    t: t => (inClass() ? t * tf() : t),
+    teacherWire: () => {
+      const mb = $('modalBody'); if (!mb || !CLX().teacherSection) return;
+      mb.insertAdjacentHTML('beforeend', CLX().teacherSection()); CLX().wireTeacherSection();
+      if (inClass()) mb.querySelectorAll('h3').forEach(h => { if (h.textContent === 'Mystery metal' && h.nextElementSibling) h.nextElementSibling.textContent = 'Class mode is on: each student\'s unknown comes from the class code, not from the data set number. Use the class-mode key.'; });
+    }
+  };
+
+  // ---------------------------------------------------------------- runs: predict first, the lab log, the check card
+  const loadName = () => (D.LOADS[st.load] || {}).name || st.load;
+  const halfName = s => { const h = st[s]; if (s === 'L' && unkHere('metal')) return 'metal X (1 M)'; if (s === 'L' && unkHere('conc')) return S.sample === 'unknown' ? 'Cu²⁺ unknown' : 'Cu²⁺ standard ' + A.fmtC(h.c); return D.COUPLES[h.couple].label + ' ' + A.fmtC(h.c); };
+  function slipsAtRecord() {
+    if (!inClass()) return; const g = A.last;
+    if (A.group() === 'gal' && g) {
+      if (st.lifted || st.bridge === 'none') slip('Reading taken with no salt bridge: the circuit is open, so no voltage can be measured.');
+      else if (st.load !== 'meter' && (unkHere('metal') || unkHere('conc'))) slip(`Reading taken with the ${loadName().toLowerCase()} connected: current flows, so the meter reads less than the cell's full voltage.`);
+      if (unkHere('metal')) { if (st.R.couple !== 'cu') slip('Reference half-cell is not copper: use that half-cell\'s E° in the calculation.', 'info'); else if (Math.abs(Math.log10(st.R.c)) > 0.05) slip(`Copper solution is ${A.fmtC(st.R.c)}, not 1 M, so the reading is not a standard cell potential.`); }
+      if (unkHere('conc') && (st.R.couple !== 'cu' || Math.abs(Math.log10(st.R.c)) > 0.01)) slip('The right beaker is no longer 1.00 M copper(II) sulfate: the equation in your task assumes it is.');
+      if (st.T !== 25) slip(`Temperature is ${st.T} °C: tabulated E° values are for 25 °C.`, 'info');
+      if (st.bridge === 'kcl' && [st.L.couple, st.R.couple].includes('ag')) slip('KCl salt bridge with a silver half-cell: silver chloride precipitates in the bridge.');
+    }
+    if (A.group() === 'el' && g) {
+      if (totalDep() <= 0) slip('Weighed before anything had plated.');
+      else if (st.t < 300) slip(`Short run (${Math.round(st.t)} s): the deposit is small, so weighing errors matter more.`);
+      if (st.running) slip('Weighed while the current was still on: stop the run before taking the cathode out.', 'info');
+    }
+  }
+  function slipsAtRun() {
+    if (!inClass() || A.group() !== 'el') return;
+    const am = D.METALS[st.anodeMat]; if (am && am.inert && unkHere('plate')) slip('Inert anode: metal ions are used up from the bath and oxygen forms at the anode instead of the anode dissolving.');
+    if (unkHere('plate') && st.ps === 'I' && st.iapp > 0.15) slip(`Current set to ${st.iapp.toFixed(2)} A: at high current some of the charge may make hydrogen instead of metal.`, 'info');
+    if (unkHere('plate') && st.ps !== 'I') slip('Running at a set voltage: the current can drift, so record the ammeter reading more than once.', 'info');
+  }
+  const effNow = () => { const r = A.last; if (!r || !r.cathode || r.I < 1e-6) return 1; return r.cathode.filter(x => x.kind === 'deposit').reduce((a, x) => a + Math.max(0, x.frac), 0); };
+  setInterval(() => { // slips that happen during a run, logged the moment they appear
+    if (!inClass() || !st.running || A.group() !== 'el') return;
+    const tr = CLX().trial(); if (S.effTrial === tr) return;
+    const e = effNow(); if (e < 0.98 && totalDep() > 0) { S.effTrial = tr; slip(`Bubbles on the cathode: only ${(e * 100).toFixed(0)}% of the current is depositing metal; the rest makes hydrogen. Lower the current.`); }
+  }, 1000);
+  function runSummary() {
+    const row = st.data[st.data.length - 1], g = A.last; if (!row || !g) return null;
+    const key = expKey(), U = unkHere();
+    if (A.group() === 'gal') {
+      const V = row['V load (V)'], anode = g.cathodeRight ? 'left beaker' : 'right beaker';
+      return { key, kind: 'gal', what: `${halfName('L')} | ${halfName('R')}, ${loadName()}`, result: `${V.toFixed(3)} V`, values: { V, anode },
+        facts: { V, anode, load: st.load, loadName: loadName(), bridge: (D.BRIDGES[st.bridge] || {}).name, open: !!g.open || st.lifted || st.bridge === 'none', T: st.T, task: U ? U.def.id : null, sample: S.sample, Rc: st.R.c, Rcu: st.R.couple === 'cu', I: g.I, n: g.n } };
+    }
+    if (A.group() === 'el') {
+      const mg = row['deposit (g)'] * 1000, e = effNow(), I = row['I (A)'], t = st.t * tf();
+      return { key, kind: 'el', what: `${unkHere('plate') ? 'unknown metal salt' : row.solution}, ${A.fmtI(I)} for ${A.fmtT(t)}`, result: `deposit ${mg.toFixed(1)} mg`,
+        values: { mass: +mg.toFixed(1), bubbles: e > 0.98 ? 'none' : e > 0.8 ? 'a little' : 'a lot' },
+        facts: { mg, I, t, set: st.ps === 'I' ? st.iapp : null, eff: e, inert: !!(D.METALS[st.anodeMat] && D.METALS[st.anodeMat].inert), task: U ? U.def.id : null } };
+    }
+    return null;
+  }
+  function predictSpec() {
+    const g = A.group(); if (g === 'cv') return null;
+    if (g === 'gal') {
+      const small = st.kind === 'conc';
+      return { intro: 'Before you connect the voltmeter, decide what it will show.', fields: [
+        { id: 'V', label: 'Voltmeter reading', unit: 'V', tol: small ? 0.005 : 0.03 },
+        { id: 'anode', label: 'The anode (−) will be the', choices: ['left beaker', 'right beaker'] }],
+        sketch: { x: [0, 60, 'time (min)'], y: [0, small ? 0.2 : 3, 'cell voltage (V)'], hint: 'Show the voltage at the start and how it changes if the cell runs for an hour.' } };
+    }
+    return { intro: 'Before you switch on, decide what will happen at the cathode.', fields: [
+      { id: 'mass', label: 'Metal deposited when you stop', unit: 'mg', tol: 5 },
+      { id: 'bubbles', label: 'Gas bubbles on the cathode', choices: ['none', 'a little', 'a lot'] }],
+      sketch: { x: [0, 60, 'time (min)'], y: [0, 400, 'metal deposited (mg)'], hint: 'Show how the deposited mass grows during the run.' } };
+  }
+  function checkQuestions(run) {
+    const f = run.facts || {}, q = [];
+    if (run.kind === 'gal') {
+      if (f.task === 'metal') q.push({ q: `Your meter read ${f3(f.V)} V and the anode was the ${f.anode}. Walk me through how you turned that into E° of metal X and which metal you chose.`, look: 'Anode = the half-cell with the lower E°. If X is the anode, E°(X) = 0.342 V − E; if X is the cathode, E°(X) = 0.342 V + E. Picks the closest table value.' });
+      else if (f.task === 'conc') q.push({ q: `Your reading was ${(f.V * 1000).toFixed(1)} mV${f.sample === 'standard' ? ' for a standard' : ' for your unknown'}. How do you get from that number to a concentration?`, look: 'E = (0.0592/2)·log(1.00/c) → c = 1.00 × 10^(−2E/0.0592); or read it off a calibration line of E vs log c made from standards (better: corrects for non-ideal behavior).' });
+      else q.push({ q: `Your meter read ${f3(f.V)} V. Which half-reaction is happening at the ${f.anode}, and how does the E° table predict that?`, look: 'The half-cell with the lower reduction potential is oxidized (anode); E(cell) ≈ E°(cathode) − E°(anode), adjusted for concentrations.' });
+      q.push(f.load === 'meter'
+        ? { q: 'You measured with only the voltmeter. If you connected the bulb instead, would the reading go up or down? Why?', look: 'Down: current flows, and voltage is lost pushing it through the salt bridge and solutions (I·R) and at the electrodes (overpotential).' }
+        : { q: `You measured with the ${esc(f.loadName.toLowerCase())} connected. Why is that reading lower than the cell's full voltage?`, look: 'Current flows: voltage is used up by the internal resistance (mostly the salt bridge) and the electrode overpotentials. Only a voltmeter (almost no current) reads the full voltage.' });
+      q.push({ q: 'What happens to the reading if you lift the salt bridge out, and why?', look: 'Drops to zero: ions can no longer move between the beakers, charge builds up and the circuit is open.' });
+      if (f.task === 'conc') q.push({ q: 'Which side is the anode in your cell, and what happens to the copper electrode there as the cell runs?', look: 'The dilute (unknown) side is the anode: Cu dissolves to Cu²⁺, so the dilute side gets more concentrated and the voltage falls toward 0.' });
+      else q.push({ q: 'If the copper solution were 10 times more dilute, would the reading go up or down, and by roughly how much?', look: f.anode === 'left beaker' ? 'Copper is the cathode, so less Cu²⁺ lowers E by about 0.0592/2 ≈ 0.03 V.' : 'Copper is the anode, so less Cu²⁺ raises E by about 0.03 V.' });
+      if (f.T !== 25) q.push({ q: `You worked at ${f.T} °C. Does that matter for comparing with the E° table? How much?`, look: 'E° values are for 25 °C; a few degrees changes the voltage by about a millivolt (Nernst slope and ΔS°), small compared with the gaps in the table.' });
+      if (f.task) q.push({ q: 'Nobody else has your exact sample. What would you do to be more sure of your answer?', look: 'Repeat the reading, check the meter reads 0 with identical half-cells, use only the voltmeter, 1 M reference; for concentration, a calibration line with standards.' });
+    } else {
+      q.push({ q: `You deposited ${f.mg.toFixed(1)} mg at about ${A.fmtI(f.I)} for ${A.fmtT(f.t)}. Show me how you get the mass per mole of electrons${f.task === 'plate' ? ' and which metal it points to' : ''}.`, look: 'Q = I × t (in A and s); mol e⁻ = Q / 96 485; mass ÷ mol e⁻ = M/n; compare with the table (and with n for the ion).' });
+      q.push({ q: 'If some of the current made hydrogen bubbles instead of metal, would your answer come out too high or too low? Why?', look: 'Too low: less metal for the same charge.' });
+      q.push({ q: 'If you weighed the cathode while it was still wet, which way would your answer be off?', look: 'Too high: extra mass counted as metal.' });
+      q.push({ q: 'You plated for a set time. If you doubled the current and plated for half the time, would you get the same mass? Why?', look: 'Yes: the same charge (I × t) moves the same moles of electrons (as long as no hydrogen forms at the higher current).' });
+      q.push(f.inert ? { q: 'You used an inert anode. What happens at the anode instead, and what happens to the bath over time?', look: 'Water is oxidized (O₂ and H⁺); metal ions are used up, so the bath gets more dilute and acidic.' } : { q: 'Why does the bath concentration stay about the same when the anode is the same metal?', look: 'The anode dissolves at the same rate the metal plates out: one ion in for each ion out.' });
+      if (f.set != null && Math.abs(f.I - f.set) > 0.002) q.push({ q: `The dial said ${f.set.toFixed(2)} A but the ammeter showed ${A.fmtI(f.I)}. Which did you use, and why?`, look: 'Either can be wrong; a careful student notices the disagreement, uses the instrument they trust and reports it.' });
+    }
+    return q;
+  }
+
+  // wrap the Run and Record buttons: predict-first gate, slips, then the check card after a reading
+  const recOrig = $('record').onclick, runOrig = $('run').onclick;
+  $('record').onclick = () => {
+    if (!inClass()) return recOrig();
+    const go = () => { slipsAtRecord(); recOrig(); const rs = runSummary(); if (rs) CLX().runDone(rs); A.renderPanels(); A.renderCharts(); };
+    if (A.group() === 'gal') CLX().gate({ key: expKey() }, go); else go();
+  };
+  $('run').onclick = () => {
+    if (!inClass() || A.group() !== 'el' || st.running) return runOrig();
+    CLX().gate({ key: expKey() }, () => { slipsAtRun(); runOrig(); });
+  };
+  $('reset').addEventListener('click', () => { if (inClass() && A.group() === 'el') CLX().log('Reset: the clock and the deposit start again from zero.'); });
+  $('liftBridge').addEventListener('click', () => { if (inClass()) CLX().log(st.lifted ? 'Salt bridge lifted out.' : 'Salt bridge put back.'); });
+
+  function classApply(Aj) {
+    const rec = $('record');
+    if (Aj) { if (rec.dataset.min) { rec.dataset.cmMin = rec.dataset.min; rec.removeAttribute('data-min'); } }
+    else if (rec.dataset.cmMin) { rec.dataset.min = rec.dataset.cmMin; delete rec.dataset.cmMin; }
+    S.sample = 'unknown'; S.effTrial = 0;
+    const U = Aj && Aj.unknown;
+    if (!U) { if (st.exp === 'custom' || !A.curExp()) A.buildAll(); else A.loadExperiment(st.exp); return; }
+    const ctx = A.ctx; if (LV[U.def.level] > A.lvl()) { const lk = ctx.teacher.lockMode; ctx.teacher.lockMode = false; ctx.setMode(U.def.level, true); ctx.teacher.lockMode = lk; }
+    if (U.def.id === 'metal') { st.kind = 'galvanic'; A.loadExperiment('mystery'); return; }
+    if (U.def.id === 'conc') {
+      st.kind = 'conc'; st.exp = 'custom';
+      const half = c => ({ couple: 'cu', c, c2: 0.1, c3: 0.5, anion: null, V: 100, area: 16 });
+      Object.assign(st, { L: half(U.u.c), R: half(1), bridge: 'kno3', load: 'meter', lifted: false, lift: 0, running: false, speed: 3600 });
+      A.loadExperiment('custom'); return;
+    }
+    if (U.def.id === 'plate') {
+      const P = plateOf(U.u); st.kind = 'plating'; st.exp = 'custom';
+      Object.assign(st, { el: P.el, elc: Math.log10(0.5), anodeMat: P.m, cathodeMat: 'Fe', cathodeObj: 'key', ps: 'I', iapp: 0.1, vapp: 4, indicator: 'none', running: false, speed: 600 });
+      A.loadExperiment('custom');
+    }
+  }
+
+  CLX().init({
+    app: 'electrochem', title: 'Electrochemistry', levels: ['explore', 'investigate', 'research'], unknowns: CLASS_UNKNOWNS, sabotage: FAULTS,
+    experiments: () => EXP.map(e => [e.id, e.name, e.min || 'explore']).concat([['custom-galvanic', 'Build your own battery', 'explore'], ['custom-conc', 'Concentration cell (class unknown)', 'explore'], ['custom-electrolysis', 'Build your own electrolysis', 'explore'], ['custom-plating', 'Plating (class unknown)', 'investigate']]),
+    currentExp: expKey,
+    setLevel: (lv, lock) => { const ctx = A.ctx; if (lv) { ctx.teacher.lockMode = false; ctx.setMode(lv, true); ctx.teacher.lockMode = !!lock; } else ctx.teacher.lockMode = false; },
+    apply: classApply, predict: predictSpec, questions: checkQuestions,
+    about: {
+      unknowns: 'Unknown metal (Investigate): metal X is one of Mg, Mn, Zn, Fe, Ni, Pb, Ag (E° at least 0.12 V apart), as a 1 M nitrate against 1 M Cu²⁺/Cu; silver makes X the cathode. The name, the solution and particle colors, the X row in the E° table being missing, the Nernst graph and the Why? breakdown are hidden or neutral. Unknown concentration (Explore): left beaker CuSO₄ between 0.0002 and 0.02 mol/L against 1.00 M; the concentration, Q, the half-cell Nernst lines, the concentration graph and the particle count on that side are hidden. Students can switch the left beaker to standards of known concentration to make a calibration line, which matters because the model uses activities: the ideal Nernst equation alone gives a concentration that is off by a factor of up to about 10 at these concentrations (the key gives both). Unknown plating metal (Investigate): Cu, Ni, Cd or Ag from a 0.5 mol/L bath with an anode of the same metal; students find the mass per mole of electrons (29.3, 31.8, 56.2, 107.9 g/mol). Names, colors, ion labels, the Faraday box, the charge passed, coating thickness, electrode potentials and pH are hidden; the charge on the zoomed-in ion particles (2+ or 1+) still shows.',
+      sabotage: 'In this app the faults are: a voltmeter offset, a dried-out agar salt bridge (high resistance, shows under load), an oxidized left electrode (slow electron transfer, shows under load), a power supply that delivers less than its dial, an ammeter that reads high, a cathode weighed wet, a timer that runs fast, and a room a few degrees warmer than the thermometer (a harmless trap: about a millivolt). In sabotage mode the app hides its "X-ray" views for everyone: open-circuit E, internal and bridge resistance, overpotentials, junction potential, charge passed, electrode potentials, the Faraday and Nernst boxes, the Why? voltage breakdown, and the Nernst, polarization, current-voltage and Tafel graphs.' }
+  });
+})();
 
 </script>
 </body>
