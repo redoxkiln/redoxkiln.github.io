@@ -58,6 +58,11 @@ BLOCKED_EXTENSIONS = {
 }
 BLOCKED_NAMES = {".ds_store", "thumbs.db", "desktop.ini", "icon\r"}
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".svg"}
+# Raster images: their compressed bytes are not text, so private-term matching
+# inside them only finds chance byte runs. Metadata is still checked (see scan_file).
+RASTER_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".ico"}
+# Embedded images (data:image/...;base64,...) inside text files, blanked before matching.
+DATA_IMAGE_RE = re.compile(r"data:image/[A-Za-z0-9.+-]+;base64,[A-Za-z0-9+/=]+")
 # The scrub tool's own files describe the patterns, so built-in checks would
 # flag them. They are still checked against the private terms.
 SELF_FILES = {"tools/scrub.py", "tools/scrub-allow.txt", "tools/scrub-terms.example.txt"}
@@ -368,8 +373,11 @@ class Scanner(object):
                 self.add("BLOCK", path, "hidden image metadata: " + ", ".join(problems),
                          "fix with: python tools/scrub.py strip " + path)
 
+        if ext in RASTER_IMAGE_EXTENSIONS:
+            return  # no private-term matching inside image data
         text = as_text(data)
         if text is not None:
+            text = DATA_IMAGE_RE.sub("data:image;base64,[image data]", text)
             lines = text.splitlines()
             self.scan_lines(lines, path, builtins=real not in SELF_FILES)
             if base.lower().startswith("readme"):
