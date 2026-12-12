@@ -201,6 +201,12 @@ details.lablog summary { cursor: pointer; font-weight: 600; }
   .modes .lvlinfo{padding:6px 10px}
   .topbtns{order:2;gap:6px}
   .topbtns button{font-size:.8rem;padding:5px 8px}
+  /* one row of header buttons instead of two: the divider goes and the buttons share the row */
+  .top .topbtns{flex:1 1 100%;flex-wrap:wrap;justify-content:flex-start;gap:5px;margin-left:0}
+  .top .topbtns>*{flex:0 1 auto;min-width:0}
+  .top .topbtns button{font-size:.76rem;padding:6px 7px;white-space:nowrap}
+  .top .topbtns .sh-sep{display:none}
+  .top .topbtns #btnClass{margin-left:auto}
 }
 
 /* ---------- narrow screens: one column, and bars that wrap instead of overflowing ---------- */
@@ -224,16 +230,22 @@ html.touch canvas{touch-action:pan-y pinch-zoom}
 html.touch canvas.touch-drag{touch-action:none}
 html.touch canvas.touch-zoom{touch-action:pan-y}
 
-/* ---------- phone, upright: keep the bench in view while you change controls ---------- */
+/* ---------- phone, upright: keep the bench in view while you change controls ----------
+   Only the bench itself stays at the top. The stage box opens up (display:contents) so the run bar, graphs and
+   readouts flow with the page: nothing scrolls inside its own little window, and a finger on the bench scrolls the page. */
 .pinbtn{display:none}
 @media (max-width:700px) and (orientation:portrait){
   .pinbtn{display:inline-block}
-  body.pin-bench .layout>.stage,body.pin-bench .klayout>.stage{order:-1;position:sticky!important;top:0;z-index:30;
-    max-height:56vh;max-height:56dvh;height:auto!important;min-height:0!important;overflow-y:auto;overscroll-behavior:contain;
-    background:var(--bg,#f4f1ea);box-shadow:0 6px 14px -8px rgba(0,0,0,.45);padding-bottom:6px;align-self:start}
-  body.pin-bench .stage>.mbench{order:-1;min-height:0!important;height:36vh;height:36dvh;flex:0 0 auto}
-  body.pin-bench .stage .mbench-first{order:-1}
-  body.pin-bench .stage>.mbench.mbench-multi{height:auto}
+  body.pin-bench .layout,body.pin-bench .klayout{display:flex!important;flex-direction:column;align-items:stretch}
+  body.pin-bench .layout>*,body.pin-bench .klayout>*{min-width:0}
+  body.pin-bench .layout>.stage,body.pin-bench .klayout>.stage{display:contents!important}
+  body.pin-bench .layout>.stage>*,body.pin-bench .klayout>.stage>*{order:-1;flex:0 0 auto!important}
+  body.pin-bench .stage>.mbench{order:-2!important;position:sticky!important;top:0;z-index:30;min-height:0!important;height:38vh;height:38dvh;
+    box-shadow:0 8px 14px -10px rgba(0,0,0,.55)}
+  /* a bench made of two boxes (rig + close-up, diagram + 3D view): pin the main one, the other flows below */
+  body.pin-bench .stage>.mbench.mbench-multi{display:contents!important;height:auto}
+  body.pin-bench .stage>.mbench.mbench-multi>*{order:-1;flex:0 0 auto;min-width:0}
+  body.pin-bench .stage>.mbench.mbench-multi>.mbench-first{order:-2!important;position:sticky!important;top:0;z-index:30;max-height:40vh;max-height:40dvh;min-height:0!important;overflow:hidden;box-shadow:0 8px 14px -10px rgba(0,0,0,.55)}
   body:not(.pin-bench) .layout>.stage,body:not(.pin-bench) .klayout>.stage{order:-1}
 }
 
@@ -241,7 +253,9 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
 @media (max-height:500px) and (orientation:landscape){
   .layout,.klayout{grid-template-columns:minmax(250px,40%) minmax(0,1fr)!important;height:auto!important}
   .layout>.panel.left,.klayout>.panel.left{max-height:none!important}
-  .layout>.stage,.klayout>.stage{position:sticky!important;top:0;align-self:start;max-height:100vh;max-height:100dvh;height:auto!important;min-height:0!important;overflow-y:auto}
+  .layout>.stage,.klayout>.stage{position:sticky!important;top:0;align-self:start;max-height:100vh;max-height:100dvh;height:auto!important;min-height:0!important;overflow-y:auto;overscroll-behavior-y:auto}
+  /* nothing in the side window gets squeezed to nothing: graphs keep their own height and the window scrolls */
+  .layout>.stage>*,.klayout>.stage>*{flex-shrink:0!important}
   .top{padding:4px 10px;row-gap:4px}.modes button{padding:3px 12px}.modes button small{display:none}.topbtns button{padding:3px 10px}
   .layout>.stage>.mbench,.klayout>.stage>.mbench{order:-1}
   .layout>.stage>.mbench.mbench-multi{height:auto}.layout>.stage .mbench-first{order:-1}
@@ -250,6 +264,76 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
 }
 /* pop-ups (Teacher, About, level guide) must sit above the pinned bench (z-index 30) */
 .modal{z-index:1200}
+
+/* ---------- touch: tap targets in the header and the small text links ---------- */
+html.touch .top button,html.touch .modes button{min-height:34px}
+html.touch .panel input[type=number],html.touch .panel input[type=text]{min-height:34px}
+html.touch .sh-goal-more,html.touch .sh-hintmore,html.touch .sh-thinkbtn{padding:6px 0!important;min-height:32px!important}
+html.touch .clpT-hint button{min-height:36px}
+
+/* ---------- phones: only the bench keeps every finger move ----------
+   Graphs and close-ups that also turn or drag (touch-action:none) used to stop the page from scrolling when a
+   finger landed on them, so a page full of graphs could not be pushed back up. Off the bench they now let an
+   up/down slide scroll the page; a sideways slide, a tap or a press still goes to the picture. */
+@media (max-width:900px),(max-height:500px){
+  html.touch canvas.touch-drag:not(.mbench canvas){touch-action:pan-y pinch-zoom}
+}
+/* a two-box bench (rig + close-up) has no box of its own while pinned, so its Expand button would float loose */
+@media (max-width:700px) and (orientation:portrait){ body.pin-bench .stage>.mbench.mbench-multi>.sh-exp{display:none!important} }
+
+/* the "take the tour" note is smaller on a sideways phone and sits over the controls, not the Run bar */
+@media (max-height:500px) and (orientation:landscape){
+  .clpT-hint{right:auto!important;left:8px!important;bottom:8px!important;max-width:min(300px,38vw)!important;padding:6px 8px!important;font-size:12px!important;gap:6px!important}
+}
+@media (max-width:700px) and (orientation:portrait){ .clpT-hint{left:8px!important;right:8px!important;bottom:8px!important;max-width:none!important} }
+
+/* ================= Phone mode (html.clp-phone upright, html.clp-phone-side sideways, html.clp-big both) ================= */
+/* big controls: 44 px is the smallest target phone makers recommend; 16 px in fields stops the phone zooming in */
+html.clp-big :is(.layout,.klayout,.modal,#clpModal,.clp-cbar) :is(button,select):not(.sh-exp):not(.sh-goal-more):not(.sh-hintmore):not(.sh-thinkbtn){min-height:44px;font-size:max(15px,1em)}
+html.clp-big :is(.layout,.klayout,.modal,#clpModal) :is(input[type=number],input[type=text],input[type=search],textarea){min-height:44px;font-size:16px}
+html.clp-big :is(.layout,.klayout,.modal,#clpModal) select{font-size:16px}
+html.clp-big :is(.layout,.klayout,.modal,#clpModal) :is(input[type=checkbox],input[type=radio]){width:22px;height:22px;flex:0 0 auto}
+html.clp-big :is(.layout,.klayout,.modal,#clpModal) input[type=range]{min-height:40px}
+html.clp-big :is(.sh-goal-more,.sh-hintmore,.sh-thinkbtn){min-height:40px!important;font-size:15px!important}
+html.clp-big .top .topbtns button,html.clp-big .modes button{min-height:40px}
+html.clp-big :is(.layout,.klayout) .panel{font-size:15px}
+html.clp-big .sh-goal-lead{font-size:17px}
+html.clp-big .sh-goal-q{font-size:16px}
+
+/* upright: bench on top, run bar under it, one panel at a time below, chosen from the bar at the bottom */
+.clp-pbar{display:none}
+html.clp-phone .clp-pbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:1100;background:#14323a;padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:6px;box-shadow:0 -6px 18px rgba(0,0,0,.25)}
+html.clp-phone .clp-pbar button{flex:1;min-height:50px;border:0;border-radius:10px;background:transparent;color:#cfe3e2;font:600 15px/1.1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+html.clp-phone .clp-pbar button span{font-size:17px;line-height:1}
+html.clp-phone .clp-pbar button.on{background:#fff;color:#14323a}
+html.clp-phone body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+html.clp-phone .clpT-hint{bottom:calc(72px + env(safe-area-inset-bottom))!important}
+html.clp-phone.sh-maxing .clp-pbar{display:none}
+/* which panel shows: the others move off screen at full width (never display:none, so their pictures keep a real size) */
+html.clp-phone[data-ptab=setup] :is(.layout,.klayout)>.panel.right,
+html.clp-phone[data-ptab=closer] :is(.layout,.klayout)>.panel.left,
+html.clp-phone[data-ptab=results] :is(.layout,.klayout)>.panel.left,
+html.clp-phone[data-ptab=results] :is(.layout,.klayout)>.panel.right{position:absolute!important;left:-10000px!important;top:0!important;width:calc(100vw - 24px)!important;visibility:hidden!important;pointer-events:none!important}
+html.clp-phone:is([data-ptab=setup],[data-ptab=closer]) :is(.layout,.klayout)>.stage>:not(.mbench):not(.toolbar):not(.sh-zone){position:absolute!important;left:-10000px!important;top:0!important;width:calc(100vw - 24px)!important;visibility:hidden!important;pointer-events:none!important}
+html.clp-phone[data-ptab=results] :is(.layout,.klayout)>.stage{min-height:60vh}
+/* the zone numbers are the bar's job now */
+html.clp-phone :is(.layout,.klayout) .sh-zone{display:none}
+/* the run bar is one sideways-scrolling strip that stays right under the pinned bench */
+html.clp-phone :is(.layout,.klayout)>.stage>.toolbar{flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;align-items:center;gap:6px;padding:6px 8px!important;row-gap:0}
+html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*{flex:0 0 auto!important;white-space:nowrap}
+html.clp-phone :is(.layout,.klayout)>.stage>.toolbar::-webkit-scrollbar{display:none}
+html.clp-phone body.pin-bench :is(.layout,.klayout)>.stage>.toolbar{position:sticky;top:var(--clp-bh,38dvh);z-index:29;box-shadow:0 8px 12px -10px rgba(0,0,0,.45)}
+html.clp-phone body.pin-bench .stage>.mbench{box-shadow:none}
+html.clp-phone:is([data-ptab=setup],[data-ptab=closer]) :is(.layout,.klayout)>.stage>.mbench-multi>:not(.mbench-first):not(.sh-exp){position:absolute!important;left:-10000px!important;top:0!important;width:calc(100vw - 24px)!important;visibility:hidden!important;pointer-events:none!important}
+/* phone mode: a bigger bench (44% of the screen; picture-first apps ask for more with <meta name="clp-phone-bench" content="54">) */
+html.clp-phone body .stage>.mbench:not(.mbench-multi){height:var(--clp-bench,44dvh)!important;min-height:0!important}
+html.clp-phone body .stage>.mbench.mbench-multi>.mbench-first{max-height:var(--clp-bench,44dvh);min-height:0!important;height:var(--clp-bench,44dvh)}
+/* phone mode: "Big view" sits at the start of the run strip, so no button covers the picture */
+html.clp-phone .stage .mbench>.sh-exp,html.clp-phone .stage .mbench-first>.sh-exp{display:none!important}
+.clp-pexp{display:none}
+html.clp-phone .clp-pexp{display:inline-flex;align-items:center;gap:4px;font-weight:700}
+html.sh-maxing body .stage>.mbench.mbench-multi.sh-max{display:block!important}
+html.sh-maxing body .stage .mbench.sh-max>.sh-exp,html.sh-maxing body.pin-bench .stage>.mbench.mbench-multi.sh-max>.sh-exp,html.sh-maxing body .stage .mbench-first.sh-max>.sh-exp{display:inline-flex!important}
 
 </style>
 <style>
@@ -554,7 +638,25 @@ html.clp-shell .panel.left li{font-size:.9rem;line-height:1.45;margin-bottom:4px
   html.sh-stack main>:not(.panel){grid-column:2!important;grid-row:1!important}
   html.sh-stack main>.panel.right{grid-column:2!important;grid-row:2!important;max-height:none!important;height:auto!important}
 }
-@media (max-width:820px){.sh-exp,.sh-winbtns{display:none!important}}
+@media (max-width:820px){.sh-winbtns{display:none!important}}
+/* phones: Expand opens a picture over the whole screen; turned sideways it gets close to its full design size */
+@media (max-width:820px),(max-height:500px){
+  .sh-max{inset:0!important;border-radius:0!important;padding:46px 6px 6px!important}
+  html.sh-maxing,html.sh-maxing body{overflow:hidden!important}
+  .sh-max>.sh-maxbar{border-radius:0!important;flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;padding:6px 8px!important;gap:6px}
+  .sh-max>.sh-maxbar>*{flex:0 0 auto}
+  html.sh-maxing .sh-max>.sh-exp{position:fixed!important;top:6px!important;right:8px!important;height:36px;font-size:.9rem!important;z-index:893}
+  .panel.right .sh-exp,.panel.left .sh-exp{display:none!important}
+}
+@media (max-width:820px),(max-height:500px){
+  /* on a phone the Expand button is a small icon, so it covers less of the picture */
+  .sh-jump,.sh-winbtns{display:none!important}
+  html.clp-shell .sh-exp{width:32px;height:32px!important;padding:0!important;justify-content:center;font-size:1rem!important;opacity:.8;top:6px;right:6px}
+  html.clp-shell .sh-exp span{display:none!important}
+  html.sh-maxing .sh-max>.sh-exp{width:auto;padding:0 12px!important}
+  html.sh-maxing .sh-max>.sh-exp span{display:inline!important}
+}
+.sh-rot{position:absolute;top:12px;left:10px;right:130px;font-size:.8rem;font-weight:600;color:#14323a;line-height:1.3}
 
 .sh-max{padding-top:50px!important}
 .sh-max>.sh-exp{top:11px!important;right:14px!important}
@@ -599,6 +701,56 @@ html.sh-maxing .sh-max:has(>.sh-maxbar){border-radius:14px 14px 0 0!important}
 html.clp-shell .panel .lbl{font-size:.78rem}
 html.clp-shell .toolbar button{white-space:nowrap}
 html.clp-shell .stage>.foot{font-size:.8rem}
+/* a pinned phone bench (sticky, fixed height) still opens full screen */
+html.sh-maxing body .stage>.mbench.sh-max,html.sh-maxing body .stage .mbench-first.sh-max{position:fixed!important;height:auto!important;max-height:none!important;overflow:auto!important}
+
+</style>
+<style>
+/* Where am I / go to bar and the experiment chooser (core/nav.js), shared by every playground. */
+.clp-nav{display:flex;align-items:stretch;gap:8px;padding:8px 12px;background:#e9f3f2;border-bottom:1px solid #cfe3e2;font-family:inherit}
+.clp-nav button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid #b9d6d4;background:#fff;color:#14323a;min-height:44px}
+.clp-nav button:disabled{opacity:.4;cursor:default}
+.clp-nav-prev,.clp-nav-next{flex:0 0 auto;padding:0 14px;font-weight:700;font-size:1rem}
+.clp-nav-now{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:4px 14px;text-align:left}
+.clp-nav-now:hover,.clp-nav-all:hover,.clp-nav-prev:hover:not(:disabled),.clp-nav-next:hover:not(:disabled){border-color:var(--acc,#0f6e6e)}
+.clp-nav-where{font-size:.8rem;color:#4b6b6f;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.clp-nav-title{font-size:1.05rem;color:#14323a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.clp-nav-all{flex:0 0 auto;padding:0 14px;font-weight:700;background:#14323a!important;color:#fff!important;border-color:#14323a!important}
+/* the chooser */
+.clp-nav-sheet{position:fixed;inset:0;z-index:1300;background:rgba(15,30,40,.5);display:flex;justify-content:center;align-items:flex-start;padding:40px 12px}
+.clp-nav-box{background:#fffdf8;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.35);width:min(680px,100%);max-height:calc(100dvh - 80px);display:flex;flex-direction:column;overflow:hidden}
+.clp-nav-head{position:relative;padding:16px 20px 12px;border-bottom:1px solid #e2ddd2}
+.clp-nav-head b{display:block;font-size:1.3rem;color:#14323a}
+.clp-nav-head small{display:block;font-size:.95rem;color:#4b5563;margin-top:2px;padding-right:90px}
+.clp-nav-x{position:absolute;top:14px;right:14px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #d6d0c4;background:#fff;font:inherit;font-weight:700;cursor:pointer}
+.clp-nav-list{overflow:auto;padding:6px 14px 18px;overscroll-behavior:contain}
+.clp-nav-list h3{margin:16px 6px 6px;font-size:.85rem;letter-spacing:.08em;text-transform:uppercase;color:var(--acc,#0f6e6e)}
+.clp-nav-row{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;margin:4px 0;padding:8px 12px;border-radius:12px;border:1px solid #e2ddd2;background:#fff;font:inherit;font-size:1.05rem;text-align:left;color:#1d2430;cursor:pointer}
+.clp-nav-row:hover{border-color:var(--acc,#0f6e6e);background:#f3faf9}
+.clp-nav-row.here{border:2px solid var(--acc,#0f6e6e);background:#e9f3f2}
+.clp-nav-n{flex:0 0 30px;height:30px;border-radius:50%;background:#e9f3f2;color:#14323a;font-weight:800;display:grid;place-items:center;font-size:.9rem}
+.clp-nav-row.here .clp-nav-n{background:var(--acc,#0f6e6e);color:#fff}
+.clp-nav-t{flex:1;line-height:1.3}
+.clp-nav-you{flex:0 0 auto;font-size:.8rem;font-weight:800;color:var(--acc,#0f6e6e);text-transform:uppercase;letter-spacing:.05em}
+/* "Now showing" note after a switch */
+.clp-nav-toast{position:fixed;left:50%;top:14px;transform:translate(-50%,-30px);opacity:0;pointer-events:none;z-index:1250;background:#14323a;color:#fff;border-radius:14px;padding:10px 18px;box-shadow:0 10px 30px rgba(0,0,0,.3);transition:opacity .25s,transform .25s;max-width:min(560px,92vw);text-align:center}
+.clp-nav-toast.on{opacity:1;transform:translate(-50%,0)}
+.clp-nav-toast small{display:block;font-size:.8rem;color:#9fd6cf;font-weight:700;letter-spacing:.04em}
+.clp-nav-toast b{display:block;font-size:1.1rem;line-height:1.3}
+.sh-goal.clp-nav-flash{animation:clpNavFlash 1.6s ease-out}
+@keyframes clpNavFlash{0%{box-shadow:0 0 0 4px rgba(15,110,110,.55)}100%{box-shadow:0 0 0 0 rgba(15,110,110,0)}}
+/* phones */
+@media (max-width:700px){
+  .clp-nav{padding:6px 8px;gap:6px}
+  .clp-nav-prev span,.clp-nav-next span,.clp-nav-all{display:none}
+  .clp-nav-prev,.clp-nav-next{padding:0 12px;font-size:1.3rem}
+  .clp-nav-sheet{padding:0;align-items:stretch}
+  .clp-nav-box{border-radius:0;max-height:none;height:100dvh;width:100%}
+  .clp-nav-row{font-size:1.08rem;min-height:58px}
+}
+html.clp-phone .clp-pbar button[data-t=nav]{font-size:14px}
+@media print{.clp-nav,.clp-nav-sheet,.clp-nav-toast{display:none!important}}
+body:has(.clp-nav-sheet) .clpT-hint{display:none!important}
 
 </style>
 <script>
@@ -609,12 +761,37 @@ html.clp-shell .stage>.foot{font-size:.8rem}
    - Two-finger pinch on a 3D view or a zoomable plot sends the same "wheel" zoom a mouse uses.
    - Canvases the app rotates or drags (pointer handlers) get touch-action:none so the page doesn't scroll instead.
    - Phone held upright: a "Pin bench" button keeps the bench on screen while you scroll the controls. */
+var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below in a browser
 (function () {
   if (typeof window === 'undefined' || typeof document === 'undefined') return; // model checks load core/ in Node
   try {
     const real = window.devicePixelRatio || 1;
     if (real > 2) Object.defineProperty(window, 'devicePixelRatio', { get: () => 2, configurable: true });
   } catch (e) { /* some browsers don't allow this; the app still works at full resolution */ }
+
+  // Phones: benches drawn for a desktop-sized box shrink to ~55% on a phone, and their labels end up 4-7 px tall.
+  // Text drawn on a canvas never shows smaller than the floor (css px) on a phone; measureText grows the same way,
+  // so label boxes drawn around the text grow with it. Desktops and tablets are untouched.
+  try {
+    // Opt-in per app, after checking its bench for labels that collide when they grow: <meta name="clp-text-floor" content="8.5">
+    let FLOOR = null; const phone = () => Math.min(screen.width, screen.height, innerWidth || 1e9) <= 500;
+    const floor = () => { if (FLOOR === null) { const m = document.querySelector('meta[name="clp-text-floor"]'); FLOOR = m ? (+m.content || 8.5) : 0; } return FLOOR; };
+    const P = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype;
+    if (P && phone()) {
+      const ratio = new WeakMap(); // canvas -> [css px per buffer px, time measured]
+      const css = c => { const t = performance.now(), r = ratio.get(c); if (r && r[0] && t - r[1] < 400) return r[0];
+        const w = c.clientWidth, v = w && c.width ? w / c.width : 0; ratio.set(c, [v, t]); return v; };
+      const grow = f => function () {
+        const font = this.font, m = /(\d+(?:\.\d+)?)px/.exec(font);
+        const c = this.canvas; if (!m || !c || !c.isConnected) return f.apply(this, arguments);
+        const T = this.getTransform(), k = css(c) * Math.hypot(T.a, T.b), eff = +m[1] * k;
+        const F = floor(); if (!F || !k || eff >= F || eff < 1.5) return f.apply(this, arguments);
+        this.font = font.replace(m[0], (+m[1] * F / eff).toFixed(2) + 'px');
+        try { return f.apply(this, arguments); } finally { this.font = font; }
+      };
+      ['fillText', 'strokeText', 'measureText'].forEach(n => { const f = P[n]; P[n] = grow(f); });
+    }
+  } catch (e) { /* drawing still works at the app's own sizes */ }
 
   const touch = ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0;
   if (touch) document.documentElement.classList.add('touch');
@@ -685,7 +862,8 @@ html.clp-shell .stage>.foot{font-size:.8rem}
     b.title = 'Keep the bench on screen while you scroll the controls';
     const set = on => {
       document.body.classList.toggle('pin-bench', on); b.classList.toggle('on', on);
-      b.textContent = on ? 'Lab stays on screen ✓' : 'Keep the lab on screen';
+      b.textContent = on ? '📌 Pinned' : '📌 Pin lab';
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
       try { localStorage.setItem(PIN_KEY, on ? '1' : '0'); } catch (e) {}
       setTimeout(() => window.dispatchEvent(new Event('resize')), 30);
     };
@@ -695,8 +873,116 @@ html.clp-shell .stage>.foot{font-size:.8rem}
     set(saved == null ? true : saved === '1');
   }
 
+  // ------------------------------------------------------------------ Phone mode
+  // Every playground, on a phone, automatically:
+  //  - big controls (44 px) and readable text (small text is raised to 13.5 px, body copy to 15 px)
+  //  - upright: the bench pinned on top, the run bar under it, and ONE panel at a time below,
+  //    picked from a bar along the bottom: Set up · Results · Look closer
+  //  - turned sideways: the bench opens full screen (close to its desktop size); upright again closes it
+  // An app needs no extra code. Optional: <meta name="clp-phone-start" content="results"> picks the first tab.
+  const PH = {
+    up: matchMedia('(max-width: 700px) and (orientation: portrait)'),
+    side: matchMedia('(max-height: 500px) and (orientation: landscape)'),
+    TAB_KEY: 'clp-ptab', auto: false, optOut: false
+  };
+  const htm = document.documentElement;
+  function phoneLayout() { return document.querySelector('.layout, .klayout'); }
+  function zoneOf(el) {
+    if (!el || !el.closest) return null;
+    if (el.closest('.layout > .panel.right, .klayout > .panel.right')) return 'closer';
+    if (el.closest('.layout > .panel.left, .klayout > .panel.left')) return 'setup';
+    if (el.closest('.layout > .stage, .klayout > .stage')) return 'results';
+    return null;
+  }
+  function setTab(t, scroll) {
+    htm.dataset.ptab = t;
+    try { sessionStorage.setItem(PH.TAB_KEY, t); } catch (e) { }
+    document.querySelectorAll('.clp-pbar button').forEach(b => { const on = b.dataset.t === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    if (scroll) { // land at the top of the new panel, just under the pinned bench
+      const first = t === 'setup' ? document.querySelector('.layout > .panel.left, .klayout > .panel.left') : t === 'closer' ? document.querySelector('.layout > .panel.right, .klayout > .panel.right') : null;
+      if (first) { const bench = document.querySelector('.stage .mbench, .stage .mbench-first'), bh = bench && document.body.classList.contains('pin-bench') ? bench.getBoundingClientRect().height : 0;
+        const y = first.getBoundingClientRect().top + scrollY - bh - 8; if (y < scrollY) scrollTo({ top: Math.max(0, y) }); }
+    }
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 30); // graphs that were hidden draw at their real size
+  }
+  function phoneBar() {
+    if (document.querySelector('.clp-pbar') || !phoneLayout() || !document.querySelector('.layout > .panel.left, .klayout > .panel.left')) return;
+    const bar = document.createElement('nav'); bar.className = 'clp-pbar'; bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', 'Show');
+    const hasRight = !!document.querySelector('.layout > .panel.right, .klayout > .panel.right');
+    [['setup', 'Set up', '⚙'], ['results', 'Results', '▶'], hasRight && ['closer', 'Look closer', '🔍']].filter(Boolean).forEach(([t, w, i]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.t = t; b.setAttribute('role', 'tab');
+      b.innerHTML = `<span aria-hidden="true">${i}</span>${w}`; b.onclick = () => setTab(t, true); bar.appendChild(b);
+    });
+    document.body.appendChild(bar);
+    let t = null; try { t = sessionStorage.getItem(PH.TAB_KEY); } catch (e) { }
+    setTab(t || meta('clp-phone-start') || 'setup');
+    // buttons elsewhere that open something in another panel (class strip "Lab log", Notebook links) switch to it
+    document.addEventListener('click', e => {
+      if (!htm.classList.contains('clp-phone') || htm.dataset.ptab === 'all') return;
+      const b = e.target.closest && e.target.closest('#clpLog, [data-open-notebook]');
+      if (b) setTimeout(() => setTab('closer', true), 0);
+    }, true);
+  }
+  function bigViewButton() {
+    const tb = document.querySelector('.layout > .stage > .toolbar, .klayout > .stage > .toolbar');
+    if (!tb || tb.querySelector('.clp-pexp') || !document.querySelector('.stage > .mbench:not(.mbench-multi)')) return; // two-box benches (rig + close-up) stay as they are
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'clp-pexp'; b.innerHTML = '⤢ Big view';
+    b.title = 'Open the picture full screen (turn the phone sideways for the biggest view)';
+    b.onclick = () => { const x = document.querySelector('.stage > .mbench:not(.mbench-multi) > .sh-exp'); if (x) x.click(); };
+    tb.prepend(b);
+  }
+  // small text, raised once per style: a rule per element kind, so text the app redraws later keeps the size
+  const BIG = { sheet: null, done: new Set(), MIN: 13.5, BODY: 15 };
+  function selOf(e) {
+    const own = e.tagName.toLowerCase() + [...e.classList].filter(c => !/^(on|hidden|active|sel|open|hot)$/.test(c)).map(c => '.' + CSS.escape(c)).join('');
+    if (e.classList.length || !e.parentElement) return own;
+    const p = e.parentElement; return p.tagName.toLowerCase() + [...p.classList].map(c => '.' + CSS.escape(c)).join('') + ' > ' + own;
+  }
+  function raiseText() {
+    if (!htm.classList.contains('clp-big')) return;
+    if (!BIG.sheet) { const st = document.createElement('style'); st.id = 'clpBigText'; document.head.appendChild(st); BIG.sheet = st; }
+    const add = [];
+    document.querySelectorAll('.layout *, .klayout *, .modal .box *, #clpModal *, .clp-cbar *').forEach(e => {
+      if (/^(CANVAS|SVG|svg|OPTION|SCRIPT|STYLE|INPUT)$/.test(e.tagName) || e.closest('.mbench, svg, .sh-maxbar') || !e.offsetParent) return;
+      if (![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().length > 1) && !/^(BUTTON|SELECT|LABEL)$/.test(e.tagName)) return;
+      const fs = parseFloat(getComputedStyle(e).fontSize); if (!(fs < BIG.MIN)) return;
+      const sel = selOf(e); if (BIG.done.has(sel)) return; BIG.done.add(sel);
+      const to = /^(P|LI)$/.test(e.tagName) ? BIG.BODY : BIG.MIN;
+      add.push(`html.clp-big ${sel}{font-size:${to}px!important;line-height:1.35!important}`);
+    });
+    if (add.length) BIG.sheet.textContent += add.join('\n') + '\n';
+  }
+  let rtimer = 0;
+  function raiseSoon() { if (rtimer || !htm.classList.contains('clp-big')) return; rtimer = setTimeout(() => { rtimer = 0; raiseText(); }, 1200); }
+  function expandBench(on) {
+    const open = document.querySelector('.sh-max');
+    if (on && !open) { const b = document.querySelector('.stage > .mbench:not(.mbench-multi) > .sh-exp'); if (b) { b.click(); PH.auto = true; } }
+    if (!on && open && PH.auto) { const x = open.querySelector(':scope > .sh-exp'); PH.auto = false; if (x) x.click(); }
+  }
+  function phoneMode() {
+    const up = PH.up.matches, side = PH.side.matches && touch;
+    const wasSide = htm.classList.contains('clp-phone-side');
+    htm.classList.toggle('clp-phone', up); htm.classList.toggle('clp-phone-side', side); htm.classList.toggle('clp-big', up || side);
+    if (up) { phoneBar(); bigViewButton(); }
+    const bh = +meta('clp-phone-bench'); if (bh > 20 && bh < 80) htm.style.setProperty('--clp-bench', bh + 'dvh');
+    if (up || side) raiseSoon();
+    // sideways = the experiment fills the screen; back upright = back to the page (only if we opened it)
+    if (side && !wasSide && !PH.optOut) setTimeout(() => expandBench(true), 400);
+    if (!side && wasSide) setTimeout(() => expandBench(false), 300);
+  }
+  // closing the big view by hand while sideways means "I want the controls": stop opening it this visit
+  document.addEventListener('click', e => { if (PH.auto && e.target.closest && e.target.closest('.sh-max > .sh-exp') && htm.classList.contains('clp-phone-side')) { PH.auto = false; PH.optOut = true; } }, true);
+  CLP_PHONE = { setTab, zoneOf, raise: raiseText };
+
   function init() {
     mark(); pinButton();
+    phoneMode(); PH.up.addEventListener('change', phoneMode); PH.side.addEventListener('change', phoneMode);
+    // the run bar sticks right under the pinned bench, whatever height the bench ends up
+    const bench = () => document.querySelector('.stage > .mbench:not(.mbench-multi), .stage .mbench-first');
+    const setBH = () => { const b = bench(); if (b) htm.style.setProperty('--clp-bh', Math.round(b.getBoundingClientRect().height) + 'px'); };
+    if (window.ResizeObserver) setTimeout(() => { const b = bench(); if (b) new ResizeObserver(setBH).observe(b); setBH(); }, 900);
+    setTimeout(() => { if (htm.classList.contains('clp-big')) raiseText(); }, 900);
+    new MutationObserver(raiseSoon).observe(document.body, { childList: true, subtree: true });
     setTimeout(mark, 800); // some apps build their canvases after load
     if (touch) {
       document.addEventListener('touchstart', onStart, { passive: true, capture: true });
@@ -867,8 +1153,9 @@ html.clp-shell .stage>.foot{font-size:.8rem}
     T.stop(); hint(false);
     document.querySelectorAll('.modal:not(.hidden) .x, #modalX, #clpModalX').forEach(x => { if (vis(x)) x.click(); });
     // phones: the pinned bench would cover the controls the tour points at, so unpin it while the tour runs (audit HUB-2)
-    saved = { y: scrollY, pin: document.body.classList.contains('pin-bench') };
+    saved = { y: scrollY, pin: document.body.classList.contains('pin-bench'), ptab: document.documentElement.dataset.ptab };
     if (saved.pin) document.body.classList.remove('pin-bench');
+    if (saved.ptab) document.documentElement.dataset.ptab = 'all'; // phone mode: every panel shows while the tour points at it
     steps = (CLP.TOUR_STEPS || STEPS).map(s => ({ ...s, el: s.find ? s.find() : null })).filter(s => !s.find || s.el);
     shade = document.createElement('div'); shade.className = 'clpT-shade';
     spot = document.createElement('div'); spot.className = 'clpT-spot';
@@ -883,7 +1170,7 @@ html.clp-shell .stage>.foot{font-size:.8rem}
   T.stop = function () {
     [shade, spot, card].forEach(e => e && e.remove()); shade = spot = card = null;
     if (onKey) { removeEventListener('keydown', onKey, true); removeEventListener('resize', onMove); removeEventListener('scroll', onMove, true); onKey = null; }
-    if (saved) { if (saved.pin) document.body.classList.add('pin-bench'); scrollTo(0, saved.y); saved = null; }
+    if (saved) { if (saved.pin) document.body.classList.add('pin-bench'); if (saved.ptab) document.documentElement.dataset.ptab = saved.ptab; scrollTo(0, saved.y); saved = null; }
   };
 
   // ---------- one-time hint ----------
@@ -6807,6 +7094,9 @@ molar mass = ${st.solid.m.toFixed(3)} g ÷ (mmol acid ÷ 1000)</div></div>`;
     // a sticky or positioned parent would keep the big window under the dimmed backdrop: lift the whole path
     $$('.sh-maxpath').forEach(x => x.classList.remove('sh-maxpath'));
     if (on) for (let a = w.parentElement; a && a !== document.body; a = a.parentElement) a.classList.add('sh-maxpath');
+    // phones: a note that sideways gives the biggest picture (the bench then redraws near its full design size)
+    $$('.sh-rot').forEach(x => x.parentNode.removeChild(x));
+    if (on && !wide() && matchMedia('(orientation: portrait)').matches) { const r = el('div', 'sh-rot', '↻ Turn your phone sideways for a bigger picture'); w.appendChild(r); }
     if (on) { placeBar(w); [250, 600, 1000].forEach((t, i) => setTimeout(() => fitMax(w, i), t)); }
     else { w.style.removeProperty('padding-bottom'); w.style.removeProperty('bottom'); if (T) { T.el.style.left = T.el.style.right = T.el.style.bottom = ''; } }
     $$('.sh-exp,.sh-wb[data-act=max]', w).forEach(b => { b.innerHTML = on ? '✕<span> Close (Esc)</span>' : '⤢<span> Expand</span>'; b.title = on ? 'Back to normal size (Esc)' : 'Open this larger'; });
@@ -6827,7 +7117,7 @@ molar mass = ${st.solid.m.toFixed(3)} g ÷ (mmol acid ÷ 1000)</div></div>`;
     const c = cs[0]; if (!c) return;
     const r = c.getBoundingClientRect(), wr = w.getBoundingClientRect(); const over = r.bottom - bottom;
     if (over <= 4) return;
-    if (pass < 2) { // first narrow the window: most pictures keep their shape and get shorter
+    if (pass < 2 && wide()) { // first narrow the window: most pictures keep their shape and get shorter
       const keep = Math.max(220, r.height - over), width = Math.max(420, Math.floor(wr.width * keep / r.height));
       const side = Math.max(14, Math.floor((innerWidth - width) / 2));
       w.style.setProperty('left', side + 'px', 'important'); w.style.setProperty('right', side + 'px', 'important');
@@ -6902,7 +7192,16 @@ molar mass = ${st.solid.m.toFixed(3)} g ÷ (mmol acid ÷ 1000)</div></div>`;
       let on = false; try { on = localStorage.getItem('clp-stack') === '1'; } catch (e) { }
       setStack(on);
     }
-    addEventListener('resize', () => { if (!wide() && $('.sh-max')) maxWin($('.sh-max'), false); stackable(); });
+    // a big window stays open when a phone turns sideways (that is when it gets bigger); it is re-fitted instead
+    addEventListener('resize', () => {
+      const m = $('.sh-max');
+      if (m && !wide() && m.closest('.panel.right')) maxWin(m, false);
+      else if (m && !S.fitting) {
+        S.fitting = 1;
+        setTimeout(() => { S.fitting = 0; if (!m.classList.contains('sh-max')) return; $$('.sh-rot', m).forEach(x => x.style.display = matchMedia('(orientation: portrait)').matches ? '' : 'none'); placeBar(m); fitMax(m, 2); }, 350);
+      }
+      stackable();
+    });
     setTimeout(stackable, 500); setInterval(stackable, 2000);
     jumper();
   }
@@ -7033,6 +7332,116 @@ CLP.SHELL.init({
     }
   }
 });
+
+</script>
+<script>
+/* Where am I / go to: one navigation bar shared by every playground (desktop and phone).
+   - Under the header: the section you are in, the experiment's name, "N of M", Previous and Next.
+   - "All experiments" opens a big chooser: sections as headings, each experiment a large row, "You are here" marked.
+   - Switching experiments (from here or from the app's own menu) shows a short "Now showing" note.
+   - Phones: the chooser is also on the bottom bar ("Experiments").
+   It drives the app's own experiment menu (a <select>), so the app needs no new code.
+   Per app (optional): <meta name="clp-nav-select" content="#rxn"> when the menu is not #experiment;
+   <meta name="clp-nav" content="off"> to leave an app out. */
+(function () {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const meta = n => { const m = $(`meta[name="${n}"]`); return m ? m.content : ''; };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const N = { sel: null, bar: null, sheet: null, toastT: 0, last: null };
+
+  function findSelect() {
+    if (meta('clp-nav') === 'off') return null;
+    const want = meta('clp-nav-select');
+    const s = want ? $(want) : ($('#experiment') || $('#rxn') || $('#scenario'));
+    return s && s.tagName === 'SELECT' ? s : null;
+  }
+  // the experiments this level offers, in menu order, with their section (the menu's group)
+  function items() {
+    const s = N.sel; if (!s) return [];
+    return [...s.options].filter(o => !o.hidden && !o.disabled && o.style.display !== 'none' && !(o.parentElement && o.parentElement.tagName === 'OPTGROUP' && (o.parentElement.hidden || o.parentElement.disabled)))
+      .map(o => ({ o, value: o.value, title: o.textContent.trim(), group: o.parentElement && o.parentElement.tagName === 'OPTGROUP' ? o.parentElement.label.trim() : '' }));
+  }
+  const useful = g => g && !/^(explore|honors|investigate|research|all|experiments?)$/i.test(g);
+  function current() { const L = items(); const i = L.findIndex(x => x.value === N.sel.value); return { L, i, it: L[i] }; }
+  function go(value) {
+    if (!N.sel || value == null || value === N.sel.value) return;
+    N.sel.value = value;
+    N.sel.dispatchEvent(new Event('input', { bubbles: true }));
+    N.sel.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  function step(d) { const { L, i } = current(); const j = i + d; if (j >= 0 && j < L.length) go(L[j].value); }
+
+  function build() {
+    const top = $('header.top') || $('.top'); if (!top) return;
+    const bar = document.createElement('nav'); bar.className = 'clp-nav'; bar.setAttribute('aria-label', 'Experiments');
+    bar.innerHTML = `<button type="button" class="clp-nav-prev" title="Previous experiment">‹<span> Previous</span></button>
+      <button type="button" class="clp-nav-now" aria-haspopup="dialog" title="See every experiment in this playground"><span class="clp-nav-where"></span><b class="clp-nav-title"></b></button>
+      <button type="button" class="clp-nav-all" aria-haspopup="dialog">☰<span> All experiments</span></button>
+      <button type="button" class="clp-nav-next" title="Next experiment"><span>Next </span>›</button>`;
+    top.after(bar); N.bar = bar;
+    $('.clp-nav-prev', bar).onclick = () => step(-1);
+    $('.clp-nav-next', bar).onclick = () => step(1);
+    $('.clp-nav-now', bar).onclick = $('.clp-nav-all', bar).onclick = () => openSheet();
+  }
+  function refresh() {
+    if (!N.bar) return;
+    const { L, i, it } = current();
+    const groups = [...new Set(L.map(x => x.group).filter(useful))];
+    $('.clp-nav-where', N.bar).textContent = (it && useful(it.group) && groups.length > 1 ? it.group + ' · ' : '') + (i >= 0 ? `Experiment ${i + 1} of ${L.length}` : `${L.length} experiments`);
+    $('.clp-nav-title', N.bar).textContent = it ? it.title : (N.sel.options[N.sel.selectedIndex] || {}).text || '';
+    $('.clp-nav-prev', N.bar).disabled = i <= 0;
+    $('.clp-nav-next', N.bar).disabled = i < 0 || i >= L.length - 1;
+  }
+  function toast(it) {
+    let t = $('.clp-nav-toast'); if (!t) { t = document.createElement('div'); t.className = 'clp-nav-toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.innerHTML = `<small>Now showing${useful(it.group) ? ' · ' + esc(it.group) : ''}</small><b>${esc(it.title)}</b>`;
+    t.classList.add('on'); clearTimeout(N.toastT); N.toastT = setTimeout(() => t.classList.remove('on'), 2600);
+    const g = $('.sh-goal'); if (g) { g.classList.remove('clp-nav-flash'); void g.offsetWidth; g.classList.add('clp-nav-flash'); }
+  }
+  function onChange() {
+    const { it } = current(); refresh();
+    if (it && N.last !== null && it.value !== N.last) toast(it);
+    N.last = it ? it.value : N.sel.value;
+  }
+
+  function openSheet() {
+    closeSheet();
+    const { L, it } = current();
+    const groups = []; L.forEach(x => { const g = useful(x.group) ? x.group : ''; let G = groups.find(y => y.g === g); if (!G) groups.push(G = { g, list: [] }); G.list.push(x); });
+    const sh = document.createElement('div'); sh.className = 'clp-nav-sheet'; sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true'); sh.setAttribute('aria-label', 'Choose an experiment');
+    let n = 0;
+    sh.innerHTML = `<div class="clp-nav-box"><div class="clp-nav-head"><b>Choose an experiment</b><small>${L.length} in this playground${groups.length > 1 ? `, in ${groups.length} sections` : ''}. Tap one to open it.</small><button type="button" class="clp-nav-x" aria-label="Close">✕ Close</button></div>
+      <div class="clp-nav-list">${groups.map(G => `${G.g ? `<h3>${esc(G.g)}</h3>` : ''}${G.list.map(x => { n++; const here = it && x.value === it.value; return `<button type="button" class="clp-nav-row${here ? ' here' : ''}" data-v="${esc(x.value)}"><span class="clp-nav-n">${n}</span><span class="clp-nav-t">${esc(x.title)}</span>${here ? '<span class="clp-nav-you">You are here</span>' : ''}</button>`; }).join('')}`).join('')}</div></div>`;
+    document.body.appendChild(sh); N.sheet = sh;
+    sh.addEventListener('click', e => {
+      if (e.target === sh || e.target.closest('.clp-nav-x')) return closeSheet();
+      const r = e.target.closest('.clp-nav-row'); if (r) { closeSheet(); go(r.dataset.v); scrollTo({ top: 0 }); }
+    });
+    const here = $('.clp-nav-row.here', sh); if (here) here.scrollIntoView({ block: 'center' });
+    ($('.clp-nav-row.here', sh) || $('.clp-nav-x', sh)).focus({ preventScroll: true });
+  }
+  function closeSheet() { if (N.sheet) { N.sheet.remove(); N.sheet = null; } }
+  addEventListener('keydown', e => { if (N.sheet && e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); closeSheet(); } }, true);
+
+  function phoneButton() { // phones: the chooser is one tap away on the bottom bar
+    const pb = $('.clp-pbar'); if (!pb || $('.clp-pbar [data-t=nav]')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.t = 'nav'; b.innerHTML = '<span aria-hidden="true">☰</span>Experiments';
+    b.onclick = () => openSheet(); pb.appendChild(b);
+  }
+
+  function init() {
+    N.sel = findSelect(); if (!N.sel) return;
+    build(); refresh(); N.last = N.sel.value;
+    N.sel.addEventListener('change', () => setTimeout(onChange, 0));
+    // the app may rebuild its menu (a new level offers more experiments): keep the bar in step
+    new MutationObserver(() => setTimeout(refresh, 0)).observe(N.sel, { childList: true, subtree: true, attributes: true });
+    setInterval(() => { if (N.sel && N.last !== N.sel.value) onChange(); }, 700); // apps that set the menu without a change event
+    phoneButton(); setTimeout(phoneButton, 600); setTimeout(phoneButton, 1500);
+  }
+  window.CLP_NAV = { open: () => openSheet(), close: closeSheet, step };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(init, 0)); else setTimeout(init, 0);
+})();
 
 </script>
 </body>

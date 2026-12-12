@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="clp-phone-bench" content="54">
 <meta name="clp-app" content="element-origins">
 <title>Element Origins: Where the Elements Came From · Chem Lab Playground</title>
 <style>
@@ -153,6 +154,12 @@ body[data-mode=investigate] [data-min=research]{display:none!important}
   .modes .lvlinfo{padding:6px 10px}
   .topbtns{order:2;gap:6px}
   .topbtns button{font-size:.8rem;padding:5px 8px}
+  /* one row of header buttons instead of two: the divider goes and the buttons share the row */
+  .top .topbtns{flex:1 1 100%;flex-wrap:wrap;justify-content:flex-start;gap:5px;margin-left:0}
+  .top .topbtns>*{flex:0 1 auto;min-width:0}
+  .top .topbtns button{font-size:.76rem;padding:6px 7px;white-space:nowrap}
+  .top .topbtns .sh-sep{display:none}
+  .top .topbtns #btnClass{margin-left:auto}
 }
 
 /* ---------- narrow screens: one column, and bars that wrap instead of overflowing ---------- */
@@ -176,16 +183,22 @@ html.touch canvas{touch-action:pan-y pinch-zoom}
 html.touch canvas.touch-drag{touch-action:none}
 html.touch canvas.touch-zoom{touch-action:pan-y}
 
-/* ---------- phone, upright: keep the bench in view while you change controls ---------- */
+/* ---------- phone, upright: keep the bench in view while you change controls ----------
+   Only the bench itself stays at the top. The stage box opens up (display:contents) so the run bar, graphs and
+   readouts flow with the page: nothing scrolls inside its own little window, and a finger on the bench scrolls the page. */
 .pinbtn{display:none}
 @media (max-width:700px) and (orientation:portrait){
   .pinbtn{display:inline-block}
-  body.pin-bench .layout>.stage,body.pin-bench .klayout>.stage{order:-1;position:sticky!important;top:0;z-index:30;
-    max-height:56vh;max-height:56dvh;height:auto!important;min-height:0!important;overflow-y:auto;overscroll-behavior:contain;
-    background:var(--bg,#f4f1ea);box-shadow:0 6px 14px -8px rgba(0,0,0,.45);padding-bottom:6px;align-self:start}
-  body.pin-bench .stage>.mbench{order:-1;min-height:0!important;height:36vh;height:36dvh;flex:0 0 auto}
-  body.pin-bench .stage .mbench-first{order:-1}
-  body.pin-bench .stage>.mbench.mbench-multi{height:auto}
+  body.pin-bench .layout,body.pin-bench .klayout{display:flex!important;flex-direction:column;align-items:stretch}
+  body.pin-bench .layout>*,body.pin-bench .klayout>*{min-width:0}
+  body.pin-bench .layout>.stage,body.pin-bench .klayout>.stage{display:contents!important}
+  body.pin-bench .layout>.stage>*,body.pin-bench .klayout>.stage>*{order:-1;flex:0 0 auto!important}
+  body.pin-bench .stage>.mbench{order:-2!important;position:sticky!important;top:0;z-index:30;min-height:0!important;height:38vh;height:38dvh;
+    box-shadow:0 8px 14px -10px rgba(0,0,0,.55)}
+  /* a bench made of two boxes (rig + close-up, diagram + 3D view): pin the main one, the other flows below */
+  body.pin-bench .stage>.mbench.mbench-multi{display:contents!important;height:auto}
+  body.pin-bench .stage>.mbench.mbench-multi>*{order:-1;flex:0 0 auto;min-width:0}
+  body.pin-bench .stage>.mbench.mbench-multi>.mbench-first{order:-2!important;position:sticky!important;top:0;z-index:30;max-height:40vh;max-height:40dvh;min-height:0!important;overflow:hidden;box-shadow:0 8px 14px -10px rgba(0,0,0,.55)}
   body:not(.pin-bench) .layout>.stage,body:not(.pin-bench) .klayout>.stage{order:-1}
 }
 
@@ -193,7 +206,9 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
 @media (max-height:500px) and (orientation:landscape){
   .layout,.klayout{grid-template-columns:minmax(250px,40%) minmax(0,1fr)!important;height:auto!important}
   .layout>.panel.left,.klayout>.panel.left{max-height:none!important}
-  .layout>.stage,.klayout>.stage{position:sticky!important;top:0;align-self:start;max-height:100vh;max-height:100dvh;height:auto!important;min-height:0!important;overflow-y:auto}
+  .layout>.stage,.klayout>.stage{position:sticky!important;top:0;align-self:start;max-height:100vh;max-height:100dvh;height:auto!important;min-height:0!important;overflow-y:auto;overscroll-behavior-y:auto}
+  /* nothing in the side window gets squeezed to nothing: graphs keep their own height and the window scrolls */
+  .layout>.stage>*,.klayout>.stage>*{flex-shrink:0!important}
   .top{padding:4px 10px;row-gap:4px}.modes button{padding:3px 12px}.modes button small{display:none}.topbtns button{padding:3px 10px}
   .layout>.stage>.mbench,.klayout>.stage>.mbench{order:-1}
   .layout>.stage>.mbench.mbench-multi{height:auto}.layout>.stage .mbench-first{order:-1}
@@ -202,6 +217,336 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
 }
 /* pop-ups (Teacher, About, level guide) must sit above the pinned bench (z-index 30) */
 .modal{z-index:1200}
+
+/* ---------- touch: tap targets in the header and the small text links ---------- */
+html.touch .top button,html.touch .modes button{min-height:34px}
+html.touch .panel input[type=number],html.touch .panel input[type=text]{min-height:34px}
+html.touch .sh-goal-more,html.touch .sh-hintmore,html.touch .sh-thinkbtn{padding:6px 0!important;min-height:32px!important}
+html.touch .clpT-hint button{min-height:36px}
+
+/* ---------- phones: only the bench keeps every finger move ----------
+   Graphs and close-ups that also turn or drag (touch-action:none) used to stop the page from scrolling when a
+   finger landed on them, so a page full of graphs could not be pushed back up. Off the bench they now let an
+   up/down slide scroll the page; a sideways slide, a tap or a press still goes to the picture. */
+@media (max-width:900px),(max-height:500px){
+  html.touch canvas.touch-drag:not(.mbench canvas){touch-action:pan-y pinch-zoom}
+}
+/* a two-box bench (rig + close-up) has no box of its own while pinned, so its Expand button would float loose */
+@media (max-width:700px) and (orientation:portrait){ body.pin-bench .stage>.mbench.mbench-multi>.sh-exp{display:none!important} }
+
+/* the "take the tour" note is smaller on a sideways phone and sits over the controls, not the Run bar */
+@media (max-height:500px) and (orientation:landscape){
+  .clpT-hint{right:auto!important;left:8px!important;bottom:8px!important;max-width:min(300px,38vw)!important;padding:6px 8px!important;font-size:12px!important;gap:6px!important}
+}
+@media (max-width:700px) and (orientation:portrait){ .clpT-hint{left:8px!important;right:8px!important;bottom:8px!important;max-width:none!important} }
+
+/* ================= Phone mode (html.clp-phone upright, html.clp-phone-side sideways, html.clp-big both) ================= */
+/* big controls: 44 px is the smallest target phone makers recommend; 16 px in fields stops the phone zooming in */
+html.clp-big :is(.layout,.klayout,.modal,#clpModal,.clp-cbar) :is(button,select):not(.sh-exp):not(.sh-goal-more):not(.sh-hintmore):not(.sh-thinkbtn){min-height:44px;font-size:max(15px,1em)}
+html.clp-big :is(.layout,.klayout,.modal,#clpModal) :is(input[type=number],input[type=text],input[type=search],textarea){min-height:44px;font-size:16px}
+html.clp-big :is(.layout,.klayout,.modal,#clpModal) select{font-size:16px}
+html.clp-big :is(.layout,.klayout,.modal,#clpModal) :is(input[type=checkbox],input[type=radio]){width:22px;height:22px;flex:0 0 auto}
+html.clp-big :is(.layout,.klayout,.modal,#clpModal) input[type=range]{min-height:40px}
+html.clp-big :is(.sh-goal-more,.sh-hintmore,.sh-thinkbtn){min-height:40px!important;font-size:15px!important}
+html.clp-big .top .topbtns button,html.clp-big .modes button{min-height:40px}
+html.clp-big :is(.layout,.klayout) .panel{font-size:15px}
+html.clp-big .sh-goal-lead{font-size:17px}
+html.clp-big .sh-goal-q{font-size:16px}
+
+/* upright: bench on top, run bar under it, one panel at a time below, chosen from the bar at the bottom */
+.clp-pbar{display:none}
+html.clp-phone .clp-pbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:1100;background:#14323a;padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:6px;box-shadow:0 -6px 18px rgba(0,0,0,.25)}
+html.clp-phone .clp-pbar button{flex:1;min-height:50px;border:0;border-radius:10px;background:transparent;color:#cfe3e2;font:600 15px/1.1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+html.clp-phone .clp-pbar button span{font-size:17px;line-height:1}
+html.clp-phone .clp-pbar button.on{background:#fff;color:#14323a}
+html.clp-phone body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+html.clp-phone .clpT-hint{bottom:calc(72px + env(safe-area-inset-bottom))!important}
+html.clp-phone.sh-maxing .clp-pbar{display:none}
+/* which panel shows: the others move off screen at full width (never display:none, so their pictures keep a real size) */
+html.clp-phone[data-ptab=setup] :is(.layout,.klayout)>.panel.right,
+html.clp-phone[data-ptab=closer] :is(.layout,.klayout)>.panel.left,
+html.clp-phone[data-ptab=results] :is(.layout,.klayout)>.panel.left,
+html.clp-phone[data-ptab=results] :is(.layout,.klayout)>.panel.right{position:absolute!important;left:-10000px!important;top:0!important;width:calc(100vw - 24px)!important;visibility:hidden!important;pointer-events:none!important}
+html.clp-phone:is([data-ptab=setup],[data-ptab=closer]) :is(.layout,.klayout)>.stage>:not(.mbench):not(.toolbar):not(.sh-zone){position:absolute!important;left:-10000px!important;top:0!important;width:calc(100vw - 24px)!important;visibility:hidden!important;pointer-events:none!important}
+html.clp-phone[data-ptab=results] :is(.layout,.klayout)>.stage{min-height:60vh}
+/* the zone numbers are the bar's job now */
+html.clp-phone :is(.layout,.klayout) .sh-zone{display:none}
+/* the run bar is one sideways-scrolling strip that stays right under the pinned bench */
+html.clp-phone :is(.layout,.klayout)>.stage>.toolbar{flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;align-items:center;gap:6px;padding:6px 8px!important;row-gap:0}
+html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*{flex:0 0 auto!important;white-space:nowrap}
+html.clp-phone :is(.layout,.klayout)>.stage>.toolbar::-webkit-scrollbar{display:none}
+html.clp-phone body.pin-bench :is(.layout,.klayout)>.stage>.toolbar{position:sticky;top:var(--clp-bh,38dvh);z-index:29;box-shadow:0 8px 12px -10px rgba(0,0,0,.45)}
+html.clp-phone body.pin-bench .stage>.mbench{box-shadow:none}
+html.clp-phone:is([data-ptab=setup],[data-ptab=closer]) :is(.layout,.klayout)>.stage>.mbench-multi>:not(.mbench-first):not(.sh-exp){position:absolute!important;left:-10000px!important;top:0!important;width:calc(100vw - 24px)!important;visibility:hidden!important;pointer-events:none!important}
+/* phone mode: a bigger bench (44% of the screen; picture-first apps ask for more with <meta name="clp-phone-bench" content="54">) */
+html.clp-phone body .stage>.mbench:not(.mbench-multi){height:var(--clp-bench,44dvh)!important;min-height:0!important}
+html.clp-phone body .stage>.mbench.mbench-multi>.mbench-first{max-height:var(--clp-bench,44dvh);min-height:0!important;height:var(--clp-bench,44dvh)}
+/* phone mode: "Big view" sits at the start of the run strip, so no button covers the picture */
+html.clp-phone .stage .mbench>.sh-exp,html.clp-phone .stage .mbench-first>.sh-exp{display:none!important}
+.clp-pexp{display:none}
+html.clp-phone .clp-pexp{display:inline-flex;align-items:center;gap:4px;font-weight:700}
+html.sh-maxing body .stage>.mbench.mbench-multi.sh-max{display:block!important}
+html.sh-maxing body .stage .mbench.sh-max>.sh-exp,html.sh-maxing body.pin-bench .stage>.mbench.mbench-multi.sh-max>.sh-exp,html.sh-maxing body .stage .mbench-first.sh-max>.sh-exp{display:inline-flex!important}
+
+</style>
+<style>
+/* Shared page shell for every playground: one header order, three named zones, fixed tab order,
+   Notebook tab, Teacher drawer, class strip and Help menu.
+   Loaded after the app's own style sheet and core/mobile.css. Opt-in: the page links this file and core/shell.js. */
+
+/* ---------- header ---------- */
+html.clp-shell .top .brand small{opacity:.8}
+html.clp-shell .top .brand .crumb{display:block;font-size:.74rem;opacity:.7;font-weight:400}
+html.clp-shell .modes .lvlinfo{display:none}
+html.clp-shell .topbtns{align-items:center}
+html.clp-shell .topbtns .sh-sep{width:1px;height:28px;background:#3b5a62;margin:0 4px}
+html.clp-shell .topbtns #btnClass{background:#fff;color:#14323a;border-color:#fff;font-weight:600}
+html.clp-shell .topbtns #btnTeacher{background:#e9f3f2;color:#14323a;border-color:#e9f3f2;font-weight:600}
+html.clp-shell .topbtns .sh-stash{display:none}
+.sh-help{position:relative}
+.sh-help>button::after{content:" ▾";font-size:.75em}
+.sh-menu{position:absolute;right:0;top:calc(100% + 6px);background:#fff;color:#1d2430;border:1px solid #e2ddd2;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);min-width:230px;padding:6px;z-index:60}
+.sh-menu button{display:block;width:100%;text-align:left;background:#fff!important;color:#1d2430!important;border:0!important;border-radius:7px;padding:8px 10px!important;font-size:.92rem}
+.sh-menu button:hover{background:#e9f3f2!important}
+.sh-menu small{display:block;color:#6b7280;font-size:.8rem}
+.sh-menu{max-width:calc(100vw - 16px)}
+.sh-menu hr{border:0;border-top:1px solid #eee8dc;margin:4px 0}
+
+/* ---------- zones: nothing scrolls inside itself on a desktop; the page scrolls ---------- */
+@media (min-width:821px){
+  html.clp-shell .panel.left,html.clp-shell .panel.right{max-height:none;overflow:visible}
+  html.clp-shell .layout{align-items:start}
+}
+.sh-zone{font-size:.8rem;font-weight:800;letter-spacing:.09em;color:var(--acc,#0f6e6e);text-transform:uppercase;margin:0 0 8px}
+.toolbar>.sh-zone{margin:0 4px 0 0}
+
+/* ---------- controls that grow with the level ---------- */
+.sh-tier.sh-tucked{display:none!important}
+.sh-tier:not(.sh-tucked)>span:first-child::before,.sh-tier:not(.sh-tucked)>.lbl::before,label.chk.sh-tier:not(.sh-tucked)::before{content:"•";color:var(--acc2,#c2571a);margin-right:4px}
+.sh-more{border-top:1px solid var(--line,#e2ddd2);padding-top:10px;margin-top:6px}
+.sh-morebtn{width:100%;background:var(--soft,#e9f3f2)!important;border-color:transparent!important;color:#14323a;font-weight:600}
+.sh-morenote{font-size:.78rem;color:var(--muted,#6b7280);margin:6px 2px 0;line-height:1.35}
+
+/* ---------- run bar ---------- */
+html.clp-shell .toolbar .go,html.clp-shell .toolbar #runBtns .go{background:var(--acc,#0f6e6e);color:#fff;border-color:var(--acc,#0f6e6e);font-weight:700}
+.sh-speedlbl{font-size:.8rem;color:var(--muted,#6b7280);margin-left:4px}
+html.clp-shell .toolbar>.sh-reset{order:99}
+
+/* ---------- Look closer tabs ---------- */
+html.clp-shell .panel.right .tabs{flex-wrap:wrap}
+html.clp-shell .panel.right .tabs button{flex:1 0 auto;white-space:nowrap}
+.tabs .sh-div{flex:0 0 100%;height:0;overflow:hidden;font-size:0} /* app-specific tabs start a second row */
+.sh-scene{display:flex;align-items:center;gap:8px;font-size:.84rem;color:var(--muted,#6b7280);margin:0 0 8px}
+.sh-scene select{flex:1;width:auto}
+.sh-note{font-size:.84rem;color:var(--muted,#6b7280);margin:0 0 8px;line-height:1.35}
+.sh-log{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.sh-log div{background:#fff;border:1px solid var(--line,#e2ddd2);border-radius:8px;padding:6px 9px;font-size:.84rem;line-height:1.35}
+.sh-log div i{font-style:normal;color:var(--muted,#6b7280);font-size:.78rem;display:block}
+.sh-log .warn{background:#fff7ed;border-color:#fed7aa}.sh-log .err{background:#fef2f2;border-color:#fecaca}
+.sh-log .pred{background:#faf7ff;border-color:#ddd6fe}
+.sh-log .empty{color:var(--muted,#6b7280);background:transparent;border-style:dashed}
+
+/* Notebook mode: only the zone label, the tab row and the notebook show in the right panel */
+.sh-nbpane{display:none}
+.panel.sh-nbmode>*:not(.sh-zone):not(.tabs):not(.sh-nbpane){display:none!important}
+.panel.sh-nbmode>.sh-nbpane{display:block!important}
+.tabs .sh-div~button{flex:0 1 auto;font-size:.84rem}
+
+/* ---------- Teacher drawer (the app's own dialog, docked on the right) ---------- */
+.modal.sh-drawer{background:rgba(20,50,58,.12);justify-content:flex-end;align-items:stretch}
+.modal.sh-drawer .box{width:520px;max-width:100vw;max-height:none;height:100%;border-radius:0;padding:0;display:flex;flex-direction:column;box-shadow:-12px 0 32px rgba(20,50,58,.2);animation:shIn .18s ease-out}
+@keyframes shIn{from{transform:translateX(40px);opacity:.4}to{transform:none;opacity:1}}
+.modal.sh-drawer .box>.x,.modal.sh-drawer .sh-dhead .x{position:absolute;top:12px;right:14px;z-index:2}
+.sh-dhead{position:relative}
+.modal.sh-drawer .box>div:not(.sh-dhead):not(.sh-dtabs):not(.sh-dbody){padding:0;display:flex;flex-direction:column;min-height:0;flex:1}
+.modal.sh-drawer .sh-dhead,.modal.sh-drawer .sh-dtabs{flex:0 0 auto}
+.modal.sh-drawer .sh-dtabs{flex-direction:row}
+.sh-dhead{padding:16px 22px 4px}
+.sh-dhead h2{margin:0;font-size:1.35rem;color:#14323a}
+.sh-dhead p{margin:4px 0 0;font-size:.82rem;color:#6b7280}
+.sh-dtabs{display:flex;gap:2px;padding:6px 16px 0;border-bottom:1px solid #e2ddd2;flex-wrap:wrap}
+.sh-dtabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;padding:9px 10px;font-size:.9rem;color:#374151}
+.sh-dtabs button.on{border-bottom-color:var(--acc,#0f6e6e);color:var(--acc,#0f6e6e);font-weight:700}
+.sh-dbody{padding:14px 22px 22px;overflow:auto;flex:1}
+.sh-dbody h3:first-child{margin-top:0}
+.sh-dpane.hidden{display:none}
+/* class-mode dialogs (setup, join, task, prediction) dock on the right too, so every side panel opens the same way */
+html.clp-shell #clpModal{background:rgba(20,50,58,.12);justify-content:flex-end;align-items:stretch}
+html.clp-shell #clpModal .box{width:560px;max-width:100vw!important;max-height:none;height:100%;border-radius:0;box-shadow:-12px 0 32px rgba(20,50,58,.25);animation:shIn .18s ease-out}
+
+/* ---------- class strip (restyles classroom.js's bar) ---------- */
+html.clp-shell .clp-cbar{background:#5b21b6;color:#fff;border-bottom:0}
+html.clp-shell .clp-cbar .tag{background:#7c3aed;color:#fff;border-color:#a78bfa}
+html.clp-shell .clp-cbar button{background:transparent;color:#fff;border-color:#c4b5fd}
+html.clp-shell .clp-cbar button.hot{background:#fff;color:#5b21b6}
+html.clp-shell .clp-cbar button:disabled{opacity:.55}
+
+@media (max-width:820px){
+  .toolbar>.sh-zone,.sh-speedlbl{display:none}
+  .modal.sh-drawer .box,html.clp-shell #clpModal .box{width:100vw}
+  .sh-help .sh-menu{right:auto;left:0}
+}
+
+/* the tour hint waits while a side panel is open */
+body:has(.modal:not(.hidden)) .clpT-hint{display:none}
+
+/* ---- Readable text: one line to scan, the rest one tap away ---- */
+html.clp-shell .intro.sh-src{display:none!important}
+.sh-goal{background:#fff;border:1px solid var(--line,#e2ddd2);border-left:4px solid var(--acc,#0f6e6e);border-radius:10px;padding:10px 12px 10px 12px;margin:4px 0 12px;box-shadow:0 1px 2px rgba(20,40,50,.05)}
+.sh-goal-lead{font-size:1rem;font-weight:600;line-height:1.4;color:var(--ink,#1d2430)}
+.sh-goal-q{display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:.95rem;line-height:1.4;color:#14323a}
+.sh-goal-q>span{flex:0 0 20px;height:20px;border-radius:50%;background:var(--acc,#0f6e6e);color:#fff;font-weight:800;font-size:.78rem;display:grid;place-items:center;margin-top:1px}
+.sh-goal-more{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;margin:8px 0 0;min-height:0!important;color:var(--acc,#0f6e6e)!important;font-weight:600;font-size:.84rem;cursor:pointer}
+.sh-goal-more::before{content:"▸";display:inline-block;margin-right:5px;transition:transform .15s}
+.sh-goal.open .sh-goal-more::before{transform:rotate(90deg)}
+.sh-goal-rest{display:none;margin-top:6px;font-size:.9rem;line-height:1.5;color:#374151}
+.sh-goal.open .sh-goal-rest{display:block}
+html.clp-shell .panel.left .hint{font-size:.86rem;line-height:1.45;color:#4b5563}
+html.clp-shell .panel.left li{font-size:.9rem;line-height:1.45;margin-bottom:4px}
+.foot.sh-clamp:not(.sh-full),.hint.sh-clamp:not(.sh-full){display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.hint.sh-clamp:not(.sh-full):hover{color:#1f2937}
+.sh-thinkc:not(.sh-open) li:nth-child(n+2){display:none}
+.sh-thinkbtn{background:none!important;border:0!important;box-shadow:none!important;padding:0 0 0 2px!important;min-height:0!important;margin:-2px 0 10px;color:var(--acc,#0f6e6e)!important;font-weight:600;font-size:.84rem;cursor:pointer;text-align:left}
+.sh-thinkbtn:hover,.sh-goal-more:hover{text-decoration:underline}
+.sh-goal-think{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line,#e2ddd2)}
+.sh-goal-k{font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#6b7280);margin-bottom:4px}
+.sh-goal-think ul{margin:0;padding-left:18px}
+.sh-goal-think .sh-thinkbtn{margin:2px 0 0}
+.sh-goal-more{margin-top:10px!important}
+
+/* ---- Bigger windows (desktop and tablet only; phones scroll the normal stack) ---- */
+.sh-exp{position:absolute;top:8px;right:8px;z-index:6;display:inline-flex;align-items:center;gap:2px;height:28px;padding:0 8px!important;min-height:0!important;border-radius:8px!important;
+  background:rgba(255,255,255,.92)!important;border:1px solid var(--line,#e2ddd2)!important;color:#14323a!important;font-size:.82rem!important;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12);cursor:pointer;opacity:.85}
+.sh-exp:hover{opacity:1}
+.sh-exp span{display:none}
+.sh-exp:hover span,.sh-max>.sh-exp span{display:inline}
+.sh-zonerow{display:flex;align-items:center;gap:6px}
+.sh-winbtns{margin-left:auto;display:inline-flex;gap:4px;text-transform:none;letter-spacing:0}
+.sh-wb{height:26px;white-space:nowrap;min-height:0!important;padding:0 8px!important;font-size:.8rem!important;font-weight:600;border-radius:7px!important;background:var(--soft,#e9f3f2)!important;border:1px solid transparent!important;color:#14323a!important;cursor:pointer}
+.sh-wb:hover{border-color:var(--acc,#0f6e6e)!important}
+
+.sh-max{position:fixed!important;inset:14px!important;z-index:890!important;width:auto!important;height:auto!important;max-width:none!important;max-height:none!important;margin:0!important;
+  overflow:auto!important;background:var(--panel,#fffdf8)!important;border-radius:14px!important;box-shadow:0 0 0 100vmax rgba(15,30,40,.55),0 20px 60px rgba(0,0,0,.35)!important;padding:14px!important}
+.sh-max .sh-exp{top:12px;right:12px;opacity:1}
+@media (min-width:821px){
+  html.sh-stack main:has(>.panel.left){grid-template-columns:minmax(290px,340px) minmax(0,1fr)!important;grid-template-areas:none!important;height:auto!important}
+  html.sh-stack main>.panel.left{grid-column:1!important;grid-row:1/span 2!important;align-self:start}
+  html.sh-stack main>:not(.panel){grid-column:2!important;grid-row:1!important}
+  html.sh-stack main>.panel.right{grid-column:2!important;grid-row:2!important;max-height:none!important;height:auto!important}
+}
+@media (max-width:820px){.sh-winbtns{display:none!important}}
+/* phones: Expand opens a picture over the whole screen; turned sideways it gets close to its full design size */
+@media (max-width:820px),(max-height:500px){
+  .sh-max{inset:0!important;border-radius:0!important;padding:46px 6px 6px!important}
+  html.sh-maxing,html.sh-maxing body{overflow:hidden!important}
+  .sh-max>.sh-maxbar{border-radius:0!important;flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;padding:6px 8px!important;gap:6px}
+  .sh-max>.sh-maxbar>*{flex:0 0 auto}
+  html.sh-maxing .sh-max>.sh-exp{position:fixed!important;top:6px!important;right:8px!important;height:36px;font-size:.9rem!important;z-index:893}
+  .panel.right .sh-exp,.panel.left .sh-exp{display:none!important}
+}
+@media (max-width:820px),(max-height:500px){
+  /* on a phone the Expand button is a small icon, so it covers less of the picture */
+  .sh-jump,.sh-winbtns{display:none!important}
+  html.clp-shell .sh-exp{width:32px;height:32px!important;padding:0!important;justify-content:center;font-size:1rem!important;opacity:.8;top:6px;right:6px}
+  html.clp-shell .sh-exp span{display:none!important}
+  html.sh-maxing .sh-max>.sh-exp{width:auto;padding:0 12px!important}
+  html.sh-maxing .sh-max>.sh-exp span{display:inline!important}
+}
+.sh-rot{position:absolute;top:12px;left:10px;right:130px;font-size:.8rem;font-weight:600;color:#14323a;line-height:1.3}
+
+.sh-max{padding-top:50px!important}
+.sh-max>.sh-exp{top:11px!important;right:14px!important}
+.sh-max.panel.right .sh-zonerow{position:absolute;top:12px;left:16px;right:14px;margin:0}
+.sh-fit{margin-left:auto!important;margin-right:auto!important}
+html.sh-maxing .clpT-hint{display:none!important}
+
+.sh-maxpath{z-index:891!important;transform:none!important;filter:none!important;contain:none!important}
+
+/* ---- audit fixes (Dec 11) ---- */
+/* Teacher drawer: on wide screens the page moves aside and stays usable; on smaller ones it is an overlay */
+.sh-dsub-narrow{display:none}
+@media (min-width:1100px){
+  .modal.sh-drawer{background:transparent;pointer-events:none}
+  .modal.sh-drawer .box{pointer-events:auto;width:min(520px,38vw)}
+  body.sh-drawer-open>main,body.sh-drawer-open>.layout,body.sh-drawer-open>.klayout{margin-right:min(520px,38vw);transition:margin-right .18s}
+}
+@media (max-width:1099px){ .sh-dsub-wide{display:none} .sh-dsub-narrow{display:block} }
+@media (max-width:820px){ .sh-dhead p{display:none} }
+/* hints that fold to two lines say so */
+.sh-hintmore{display:block;background:none!important;border:0!important;box-shadow:none!important;padding:0!important;margin:-2px 0 8px;min-height:0!important;color:var(--acc,#0f6e6e)!important;font-weight:600;font-size:.82rem;cursor:pointer;text-align:left}
+.sh-hintmore:hover{text-decoration:underline}
+/* hidden settings changed at a higher level */
+.sh-more.sh-moved .sh-morebtn{background:#fff7ed!important;border-color:#fdba74!important}
+.sh-more.sh-moved .sh-morenote{color:#9a3412}
+/* expand buttons: always labelled, and none show through an open big window */
+.sh-exp span{display:inline!important}
+html.sh-maxing .sh-exp{display:none!important}
+html.sh-maxing .sh-max>.sh-exp,html.sh-maxing .sh-max .sh-wb{display:inline-flex!important}
+.sh-max>.sh-exp{top:11px!important;right:14px!important}
+.sh-max>.sh-maxbar{position:fixed!important;margin:0!important;border-radius:0 0 14px 14px!important;z-index:892;border-top:1px solid var(--line,#e2ddd2)!important;box-shadow:0 -4px 14px rgba(0,0,0,.08);background:var(--panel,#fffdf8)}
+/* the chip that points to what is below the screen */
+.sh-jump{position:fixed;left:50%;bottom:14px;transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;z-index:70;background:#14323a!important;color:#fff!important;border:0!important;border-radius:999px!important;padding:9px 16px!important;font-weight:700;font-size:.9rem;box-shadow:0 6px 20px rgba(0,0,0,.25);transition:opacity .2s,transform .2s;cursor:pointer}
+.sh-jump.on{opacity:1;transform:translateX(-50%);pointer-events:auto}
+/* level sub-labels and the crumb give way on narrow screens; where shown they are readable */
+html.clp-shell .modes button small{font-size:.72rem}
+@media (max-width:1099px){ html.clp-shell .modes button small,html.clp-shell .top .brand .crumb{display:none} }
+.sh-exp.sh-exp-edge{top:-13px!important}
+.sh-exp-room{padding-top:38px!important}
+html.sh-maxing .sh-max:has(>.sh-maxbar){border-radius:14px 14px 0 0!important}
+/* readable small labels; run-bar buttons keep their words on one line */
+html.clp-shell .panel .lbl{font-size:.78rem}
+html.clp-shell .toolbar button{white-space:nowrap}
+html.clp-shell .stage>.foot{font-size:.8rem}
+/* a pinned phone bench (sticky, fixed height) still opens full screen */
+html.sh-maxing body .stage>.mbench.sh-max,html.sh-maxing body .stage .mbench-first.sh-max{position:fixed!important;height:auto!important;max-height:none!important;overflow:auto!important}
+
+</style>
+<style>
+/* Where am I / go to bar and the experiment chooser (core/nav.js), shared by every playground. */
+.clp-nav{display:flex;align-items:stretch;gap:8px;padding:8px 12px;background:#e9f3f2;border-bottom:1px solid #cfe3e2;font-family:inherit}
+.clp-nav button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid #b9d6d4;background:#fff;color:#14323a;min-height:44px}
+.clp-nav button:disabled{opacity:.4;cursor:default}
+.clp-nav-prev,.clp-nav-next{flex:0 0 auto;padding:0 14px;font-weight:700;font-size:1rem}
+.clp-nav-now{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:4px 14px;text-align:left}
+.clp-nav-now:hover,.clp-nav-all:hover,.clp-nav-prev:hover:not(:disabled),.clp-nav-next:hover:not(:disabled){border-color:var(--acc,#0f6e6e)}
+.clp-nav-where{font-size:.8rem;color:#4b6b6f;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.clp-nav-title{font-size:1.05rem;color:#14323a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.clp-nav-all{flex:0 0 auto;padding:0 14px;font-weight:700;background:#14323a!important;color:#fff!important;border-color:#14323a!important}
+/* the chooser */
+.clp-nav-sheet{position:fixed;inset:0;z-index:1300;background:rgba(15,30,40,.5);display:flex;justify-content:center;align-items:flex-start;padding:40px 12px}
+.clp-nav-box{background:#fffdf8;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.35);width:min(680px,100%);max-height:calc(100dvh - 80px);display:flex;flex-direction:column;overflow:hidden}
+.clp-nav-head{position:relative;padding:16px 20px 12px;border-bottom:1px solid #e2ddd2}
+.clp-nav-head b{display:block;font-size:1.3rem;color:#14323a}
+.clp-nav-head small{display:block;font-size:.95rem;color:#4b5563;margin-top:2px;padding-right:90px}
+.clp-nav-x{position:absolute;top:14px;right:14px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #d6d0c4;background:#fff;font:inherit;font-weight:700;cursor:pointer}
+.clp-nav-list{overflow:auto;padding:6px 14px 18px;overscroll-behavior:contain}
+.clp-nav-list h3{margin:16px 6px 6px;font-size:.85rem;letter-spacing:.08em;text-transform:uppercase;color:var(--acc,#0f6e6e)}
+.clp-nav-row{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;margin:4px 0;padding:8px 12px;border-radius:12px;border:1px solid #e2ddd2;background:#fff;font:inherit;font-size:1.05rem;text-align:left;color:#1d2430;cursor:pointer}
+.clp-nav-row:hover{border-color:var(--acc,#0f6e6e);background:#f3faf9}
+.clp-nav-row.here{border:2px solid var(--acc,#0f6e6e);background:#e9f3f2}
+.clp-nav-n{flex:0 0 30px;height:30px;border-radius:50%;background:#e9f3f2;color:#14323a;font-weight:800;display:grid;place-items:center;font-size:.9rem}
+.clp-nav-row.here .clp-nav-n{background:var(--acc,#0f6e6e);color:#fff}
+.clp-nav-t{flex:1;line-height:1.3}
+.clp-nav-you{flex:0 0 auto;font-size:.8rem;font-weight:800;color:var(--acc,#0f6e6e);text-transform:uppercase;letter-spacing:.05em}
+/* "Now showing" note after a switch */
+.clp-nav-toast{position:fixed;left:50%;top:14px;transform:translate(-50%,-30px);opacity:0;pointer-events:none;z-index:1250;background:#14323a;color:#fff;border-radius:14px;padding:10px 18px;box-shadow:0 10px 30px rgba(0,0,0,.3);transition:opacity .25s,transform .25s;max-width:min(560px,92vw);text-align:center}
+.clp-nav-toast.on{opacity:1;transform:translate(-50%,0)}
+.clp-nav-toast small{display:block;font-size:.8rem;color:#9fd6cf;font-weight:700;letter-spacing:.04em}
+.clp-nav-toast b{display:block;font-size:1.1rem;line-height:1.3}
+.sh-goal.clp-nav-flash{animation:clpNavFlash 1.6s ease-out}
+@keyframes clpNavFlash{0%{box-shadow:0 0 0 4px rgba(15,110,110,.55)}100%{box-shadow:0 0 0 0 rgba(15,110,110,0)}}
+/* phones */
+@media (max-width:700px){
+  .clp-nav{padding:6px 8px;gap:6px}
+  .clp-nav-prev span,.clp-nav-next span,.clp-nav-all{display:none}
+  .clp-nav-prev,.clp-nav-next{padding:0 12px;font-size:1.3rem}
+  .clp-nav-sheet{padding:0;align-items:stretch}
+  .clp-nav-box{border-radius:0;max-height:none;height:100dvh;width:100%}
+  .clp-nav-row{font-size:1.08rem;min-height:58px}
+}
+html.clp-phone .clp-pbar button[data-t=nav]{font-size:14px}
+@media print{.clp-nav,.clp-nav-sheet,.clp-nav-toast{display:none!important}}
+body:has(.clp-nav-sheet) .clpT-hint{display:none!important}
 
 </style>
 <meta name="clp-touch-drag" content="#main, #plot, #bubble">
@@ -1970,12 +2315,37 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
    - Two-finger pinch on a 3D view or a zoomable plot sends the same "wheel" zoom a mouse uses.
    - Canvases the app rotates or drags (pointer handlers) get touch-action:none so the page doesn't scroll instead.
    - Phone held upright: a "Pin bench" button keeps the bench on screen while you scroll the controls. */
+var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below in a browser
 (function () {
   if (typeof window === 'undefined' || typeof document === 'undefined') return; // model checks load core/ in Node
   try {
     const real = window.devicePixelRatio || 1;
     if (real > 2) Object.defineProperty(window, 'devicePixelRatio', { get: () => 2, configurable: true });
   } catch (e) { /* some browsers don't allow this; the app still works at full resolution */ }
+
+  // Phones: benches drawn for a desktop-sized box shrink to ~55% on a phone, and their labels end up 4-7 px tall.
+  // Text drawn on a canvas never shows smaller than the floor (css px) on a phone; measureText grows the same way,
+  // so label boxes drawn around the text grow with it. Desktops and tablets are untouched.
+  try {
+    // Opt-in per app, after checking its bench for labels that collide when they grow: <meta name="clp-text-floor" content="8.5">
+    let FLOOR = null; const phone = () => Math.min(screen.width, screen.height, innerWidth || 1e9) <= 500;
+    const floor = () => { if (FLOOR === null) { const m = document.querySelector('meta[name="clp-text-floor"]'); FLOOR = m ? (+m.content || 8.5) : 0; } return FLOOR; };
+    const P = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype;
+    if (P && phone()) {
+      const ratio = new WeakMap(); // canvas -> [css px per buffer px, time measured]
+      const css = c => { const t = performance.now(), r = ratio.get(c); if (r && r[0] && t - r[1] < 400) return r[0];
+        const w = c.clientWidth, v = w && c.width ? w / c.width : 0; ratio.set(c, [v, t]); return v; };
+      const grow = f => function () {
+        const font = this.font, m = /(\d+(?:\.\d+)?)px/.exec(font);
+        const c = this.canvas; if (!m || !c || !c.isConnected) return f.apply(this, arguments);
+        const T = this.getTransform(), k = css(c) * Math.hypot(T.a, T.b), eff = +m[1] * k;
+        const F = floor(); if (!F || !k || eff >= F || eff < 1.5) return f.apply(this, arguments);
+        this.font = font.replace(m[0], (+m[1] * F / eff).toFixed(2) + 'px');
+        try { return f.apply(this, arguments); } finally { this.font = font; }
+      };
+      ['fillText', 'strokeText', 'measureText'].forEach(n => { const f = P[n]; P[n] = grow(f); });
+    }
+  } catch (e) { /* drawing still works at the app's own sizes */ }
 
   const touch = ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0;
   if (touch) document.documentElement.classList.add('touch');
@@ -2046,7 +2416,8 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     b.title = 'Keep the bench on screen while you scroll the controls';
     const set = on => {
       document.body.classList.toggle('pin-bench', on); b.classList.toggle('on', on);
-      b.textContent = on ? 'Lab stays on screen ✓' : 'Keep the lab on screen';
+      b.textContent = on ? '📌 Pinned' : '📌 Pin lab';
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
       try { localStorage.setItem(PIN_KEY, on ? '1' : '0'); } catch (e) {}
       setTimeout(() => window.dispatchEvent(new Event('resize')), 30);
     };
@@ -2056,8 +2427,116 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
     set(saved == null ? true : saved === '1');
   }
 
+  // ------------------------------------------------------------------ Phone mode
+  // Every playground, on a phone, automatically:
+  //  - big controls (44 px) and readable text (small text is raised to 13.5 px, body copy to 15 px)
+  //  - upright: the bench pinned on top, the run bar under it, and ONE panel at a time below,
+  //    picked from a bar along the bottom: Set up · Results · Look closer
+  //  - turned sideways: the bench opens full screen (close to its desktop size); upright again closes it
+  // An app needs no extra code. Optional: <meta name="clp-phone-start" content="results"> picks the first tab.
+  const PH = {
+    up: matchMedia('(max-width: 700px) and (orientation: portrait)'),
+    side: matchMedia('(max-height: 500px) and (orientation: landscape)'),
+    TAB_KEY: 'clp-ptab', auto: false, optOut: false
+  };
+  const htm = document.documentElement;
+  function phoneLayout() { return document.querySelector('.layout, .klayout'); }
+  function zoneOf(el) {
+    if (!el || !el.closest) return null;
+    if (el.closest('.layout > .panel.right, .klayout > .panel.right')) return 'closer';
+    if (el.closest('.layout > .panel.left, .klayout > .panel.left')) return 'setup';
+    if (el.closest('.layout > .stage, .klayout > .stage')) return 'results';
+    return null;
+  }
+  function setTab(t, scroll) {
+    htm.dataset.ptab = t;
+    try { sessionStorage.setItem(PH.TAB_KEY, t); } catch (e) { }
+    document.querySelectorAll('.clp-pbar button').forEach(b => { const on = b.dataset.t === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    if (scroll) { // land at the top of the new panel, just under the pinned bench
+      const first = t === 'setup' ? document.querySelector('.layout > .panel.left, .klayout > .panel.left') : t === 'closer' ? document.querySelector('.layout > .panel.right, .klayout > .panel.right') : null;
+      if (first) { const bench = document.querySelector('.stage .mbench, .stage .mbench-first'), bh = bench && document.body.classList.contains('pin-bench') ? bench.getBoundingClientRect().height : 0;
+        const y = first.getBoundingClientRect().top + scrollY - bh - 8; if (y < scrollY) scrollTo({ top: Math.max(0, y) }); }
+    }
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 30); // graphs that were hidden draw at their real size
+  }
+  function phoneBar() {
+    if (document.querySelector('.clp-pbar') || !phoneLayout() || !document.querySelector('.layout > .panel.left, .klayout > .panel.left')) return;
+    const bar = document.createElement('nav'); bar.className = 'clp-pbar'; bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', 'Show');
+    const hasRight = !!document.querySelector('.layout > .panel.right, .klayout > .panel.right');
+    [['setup', 'Set up', '⚙'], ['results', 'Results', '▶'], hasRight && ['closer', 'Look closer', '🔍']].filter(Boolean).forEach(([t, w, i]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.t = t; b.setAttribute('role', 'tab');
+      b.innerHTML = `<span aria-hidden="true">${i}</span>${w}`; b.onclick = () => setTab(t, true); bar.appendChild(b);
+    });
+    document.body.appendChild(bar);
+    let t = null; try { t = sessionStorage.getItem(PH.TAB_KEY); } catch (e) { }
+    setTab(t || meta('clp-phone-start') || 'setup');
+    // buttons elsewhere that open something in another panel (class strip "Lab log", Notebook links) switch to it
+    document.addEventListener('click', e => {
+      if (!htm.classList.contains('clp-phone') || htm.dataset.ptab === 'all') return;
+      const b = e.target.closest && e.target.closest('#clpLog, [data-open-notebook]');
+      if (b) setTimeout(() => setTab('closer', true), 0);
+    }, true);
+  }
+  function bigViewButton() {
+    const tb = document.querySelector('.layout > .stage > .toolbar, .klayout > .stage > .toolbar');
+    if (!tb || tb.querySelector('.clp-pexp') || !document.querySelector('.stage > .mbench:not(.mbench-multi)')) return; // two-box benches (rig + close-up) stay as they are
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'clp-pexp'; b.innerHTML = '⤢ Big view';
+    b.title = 'Open the picture full screen (turn the phone sideways for the biggest view)';
+    b.onclick = () => { const x = document.querySelector('.stage > .mbench:not(.mbench-multi) > .sh-exp'); if (x) x.click(); };
+    tb.prepend(b);
+  }
+  // small text, raised once per style: a rule per element kind, so text the app redraws later keeps the size
+  const BIG = { sheet: null, done: new Set(), MIN: 13.5, BODY: 15 };
+  function selOf(e) {
+    const own = e.tagName.toLowerCase() + [...e.classList].filter(c => !/^(on|hidden|active|sel|open|hot)$/.test(c)).map(c => '.' + CSS.escape(c)).join('');
+    if (e.classList.length || !e.parentElement) return own;
+    const p = e.parentElement; return p.tagName.toLowerCase() + [...p.classList].map(c => '.' + CSS.escape(c)).join('') + ' > ' + own;
+  }
+  function raiseText() {
+    if (!htm.classList.contains('clp-big')) return;
+    if (!BIG.sheet) { const st = document.createElement('style'); st.id = 'clpBigText'; document.head.appendChild(st); BIG.sheet = st; }
+    const add = [];
+    document.querySelectorAll('.layout *, .klayout *, .modal .box *, #clpModal *, .clp-cbar *').forEach(e => {
+      if (/^(CANVAS|SVG|svg|OPTION|SCRIPT|STYLE|INPUT)$/.test(e.tagName) || e.closest('.mbench, svg, .sh-maxbar') || !e.offsetParent) return;
+      if (![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().length > 1) && !/^(BUTTON|SELECT|LABEL)$/.test(e.tagName)) return;
+      const fs = parseFloat(getComputedStyle(e).fontSize); if (!(fs < BIG.MIN)) return;
+      const sel = selOf(e); if (BIG.done.has(sel)) return; BIG.done.add(sel);
+      const to = /^(P|LI)$/.test(e.tagName) ? BIG.BODY : BIG.MIN;
+      add.push(`html.clp-big ${sel}{font-size:${to}px!important;line-height:1.35!important}`);
+    });
+    if (add.length) BIG.sheet.textContent += add.join('\n') + '\n';
+  }
+  let rtimer = 0;
+  function raiseSoon() { if (rtimer || !htm.classList.contains('clp-big')) return; rtimer = setTimeout(() => { rtimer = 0; raiseText(); }, 1200); }
+  function expandBench(on) {
+    const open = document.querySelector('.sh-max');
+    if (on && !open) { const b = document.querySelector('.stage > .mbench:not(.mbench-multi) > .sh-exp'); if (b) { b.click(); PH.auto = true; } }
+    if (!on && open && PH.auto) { const x = open.querySelector(':scope > .sh-exp'); PH.auto = false; if (x) x.click(); }
+  }
+  function phoneMode() {
+    const up = PH.up.matches, side = PH.side.matches && touch;
+    const wasSide = htm.classList.contains('clp-phone-side');
+    htm.classList.toggle('clp-phone', up); htm.classList.toggle('clp-phone-side', side); htm.classList.toggle('clp-big', up || side);
+    if (up) { phoneBar(); bigViewButton(); }
+    const bh = +meta('clp-phone-bench'); if (bh > 20 && bh < 80) htm.style.setProperty('--clp-bench', bh + 'dvh');
+    if (up || side) raiseSoon();
+    // sideways = the experiment fills the screen; back upright = back to the page (only if we opened it)
+    if (side && !wasSide && !PH.optOut) setTimeout(() => expandBench(true), 400);
+    if (!side && wasSide) setTimeout(() => expandBench(false), 300);
+  }
+  // closing the big view by hand while sideways means "I want the controls": stop opening it this visit
+  document.addEventListener('click', e => { if (PH.auto && e.target.closest && e.target.closest('.sh-max > .sh-exp') && htm.classList.contains('clp-phone-side')) { PH.auto = false; PH.optOut = true; } }, true);
+  CLP_PHONE = { setTab, zoneOf, raise: raiseText };
+
   function init() {
     mark(); pinButton();
+    phoneMode(); PH.up.addEventListener('change', phoneMode); PH.side.addEventListener('change', phoneMode);
+    // the run bar sticks right under the pinned bench, whatever height the bench ends up
+    const bench = () => document.querySelector('.stage > .mbench:not(.mbench-multi), .stage .mbench-first');
+    const setBH = () => { const b = bench(); if (b) htm.style.setProperty('--clp-bh', Math.round(b.getBoundingClientRect().height) + 'px'); };
+    if (window.ResizeObserver) setTimeout(() => { const b = bench(); if (b) new ResizeObserver(setBH).observe(b); setBH(); }, 900);
+    setTimeout(() => { if (htm.classList.contains('clp-big')) raiseText(); }, 900);
+    new MutationObserver(raiseSoon).observe(document.body, { childList: true, subtree: true });
     setTimeout(mark, 800); // some apps build their canvases after load
     if (touch) {
       document.addEventListener('touchstart', onStart, { passive: true, capture: true });
@@ -2072,6 +2551,209 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
+
+</script>
+<script>
+/* Chem Lab Playground guided tour (CLP.TOUR).
+   Adds a "Take the tour" item to the Help menu (or a Tour button beside
+   Teacher in apps without the shell). The tour spotlights the controls this
+   app actually has (steps whose control is missing are skipped), with
+   per-app wording keyed by <meta name="clp-app">. Nothing is stored except a
+   "tour hint already shown" flag in localStorage. No network. Full guide: guide.html beside the apps. */
+(function (G) {
+  const CLP = G.CLP = G.CLP || {};
+  // the guide ships beside the apps (site and offline package); the web copy is a fallback for a file saved on its own
+  const GUIDE = 'guide.html', GUIDE_WEB = 'https://redoxkiln.github.io/playground/guide.html';
+  const SEEN = 'clp-tour-hint';
+  const T = CLP.TOUR = {};
+
+  const css = `
+.clpT-shade{position:fixed;inset:0;z-index:99990;background:transparent}
+.clpT-spot{position:fixed;z-index:99991;border-radius:10px;box-shadow:0 0 0 3px #f2b84b,0 0 0 9999px rgba(10,22,28,.55);pointer-events:none;transition:all .2s ease}
+.clpT-card{position:fixed;z-index:99992;max-width:340px;background:#fffdf8;color:#1d2430;border:1px solid #e2ddd2;border-radius:12px;padding:14px 16px 12px;box-shadow:0 10px 30px rgba(0,0,0,.25);font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
+.clpT-card h4{margin:0 0 6px;font-size:15px;color:#14323a}
+.clpT-card p{margin:0 0 8px}
+.clpT-card a{color:#0f6e6e;font-weight:600}
+.clpT-row{display:flex;align-items:center;gap:6px;margin-top:6px}
+.clpT-row .n{color:#6b7280;font-size:12px;margin-right:auto}
+.clpT-row button{font:inherit;font-size:13px;padding:5px 12px;border-radius:8px;border:1px solid #cfc8b8;background:#fff;color:#1d2430;cursor:pointer}
+.clpT-row button.skip{border-color:transparent;color:#6b7280;padding:5px 6px}
+.clpT-row button.go{background:#0f6e6e;border-color:#0f6e6e;color:#fff}
+.clpT-hint{position:fixed;z-index:99989;right:14px;bottom:14px;background:#14323a;color:#fff;border-radius:10px;padding:10px 12px;font:13px/1.4 "Segoe UI",system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);display:flex;gap:10px;align-items:center;max-width:320px}
+.clpT-hint button{font:inherit;border:0;border-radius:7px;padding:5px 10px;cursor:pointer}
+.clpT-hint .go{background:#f2b84b;color:#14323a;font-weight:600}
+.clpT-hint .x{background:transparent;color:#fff;opacity:.75;padding:4px 6px}
+@media (max-width:640px){.clpT-card{max-width:none}}
+@media print{.clpT-shade,.clpT-spot,.clpT-card,.clpT-hint{display:none!important}}`;
+
+  // ---------- finding controls ----------
+  const vis = (el) => { if (!el) return false; const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
+  const label = (el) => (el.textContent || '').replace(/\s+/g, ' ').trim();
+  function btn(re, scope) {
+    const root = scope ? document.querySelector(scope) : document;
+    if (!root) return null;
+    return [...root.querySelectorAll('button, a[role=button], .tabs a')].find(b => vis(b) && !b.closest('.clpT-card,.clpT-hint') && re.test(label(b))) || null;
+  }
+  const header = () => document.querySelector('header.top') || document.querySelector('header');
+  function inHeader(re) { const h = header(); if (!h) return null; return [...h.querySelectorAll('button,a')].find(b => vis(b) && re.test(label(b))) || null; }
+  function levels() { const m = document.querySelector('header .modes') || (document.querySelector('[data-setmode]') || {}).parentElement; return vis(m) ? m : null; }
+  function picker() {
+    const side = document.querySelector('aside') || document.querySelector('.panel.left') || document.body;
+    const s = [...side.querySelectorAll('select')].find(x => vis(x) && x.options.length > 2);
+    return s || null;
+  }
+  function sidebar() { const a = document.querySelector('aside.panel.left, aside.left, aside'); return vis(a) ? a : null; }
+  const viewRe = /^(Close-up|Particles|Particle box|Zoom in|Molecule|Lab bench|Bench)$/;
+  function views() { return btn(viewRe); }
+  function classBar() { const p = document.getElementById('clpPred') || document.getElementById('clpTask'); return p && vis(p) ? p.parentElement : null; }
+
+  // ---------- steps ----------
+  const APP = (document.querySelector('meta[name="clp-app"]') || {}).content || (location.pathname.split('/').pop() || '').replace(/\.html$|index\.html$/, '');
+  const THEORY = /^(lewis|vsepr|symmetry|molecular-orbitals|molecular-vibrations|polarity|intermolecular-forces|xenochem-lab)$/.test(APP);
+  const touch = () => matchMedia('(hover: none)').matches || innerWidth <= 640;
+  const byId = (id) => { const e = document.getElementById(id); return vis(e) ? e : null; };
+  const tabRow = () => { const t = document.querySelector('.panel.right .tabs') || (btn(/^Why\?$/) || {}).parentElement; return vis(t) ? t : null; };
+  const help = () => byId('btnHelp');
+  const hasErrorsTab = () => { try { return !!(CLP.ERRORS && CLP.ERRORS.list && CLP.ERRORS.list().length); } catch (e) { return false; } };
+
+  // per-app overrides: replace a generic step's finder/text, or add steps (see audit HUB-4)
+  const PER = {
+    'lewis': { pick: { title: 'Pick a molecule', text: 'Pick a practice set or Free draw, then a molecule from the library, or build your own.' },
+      run: { find: () => btn(/^✓\s*Check/) || btn(/^⎯ Bond$/), title: 'Draw it, then check it', text: 'Draw bonds, lone pairs and charges with the tools, then press Check. You are allowed to get it wrong: the checker counts electrons, octets and formal charges.' } },
+    'symmetry': { pick: { title: 'Pick a molecule', text: 'Pick an activity, then a molecule from the list.' },
+      run: { find: () => { const o = document.getElementById('ops'); return vis(o) ? o : null; }, title: 'Watch the symmetry operations', text: 'Press an operation (E, C₂, σᵥ…) to watch it act on the molecule.' },
+      reset: { title: 'Reset view', text: 'Reset view turns the molecule back to its starting position. Nothing else changes.' } },
+    'vsepr': { pick: { title: 'Pick a molecule', text: 'Pick a molecule from the library, build your own, or try a metal complex.' },
+      run: { title: 'Watch it settle', text: 'Start the electron domains at random and watch them push apart until they settle into the shape.' },
+      reset: { title: 'Reset view', text: 'Reset view turns the molecule back to its starting position. Nothing else changes.' } },
+    'molecular-orbitals': { pick: { title: 'Pick a molecule', text: 'Pick a molecule from the library or build a diatomic, and choose the MO diagram or the Walsh diagram.' },
+      run: { title: 'Fill the electrons', text: 'Add the electrons one at a time, lowest level first, and watch the bond order change.' },
+      reset: { find: () => byId('btnGeomReset'), title: 'Reset to measured', text: 'Puts the bond length back to the measured value.' } },
+    'molecular-vibrations': { pick: { title: 'Pick a molecule', text: 'Pick a molecule, or the spring lab with real diatomics.' },
+      run: { find: () => btn(/^ν\S*/), title: 'Pick a vibration', text: 'Pick a vibration to watch it. Pause freezes the motion; All modes at once shows how molecules really move.' },
+      reset: { title: 'Reset view', text: 'Reset view turns the molecule back to its starting position. Nothing else changes.' } },
+    'polarity': { pick: { title: 'Pick a molecule', text: 'Pick a molecule and see its bond dipoles add up.' },
+      reset: { title: 'Reset orientation', text: 'Turns the molecule back to its starting orientation.' },
+      teacher: { text: 'Keep students on one level, hide measured values and copy a link to this exact setup. (Class mode is not in this playground yet.)' } },
+    'spectroscopy': { run: { title: 'Record a point', text: 'Record point saves the current reading to the calibration table. Measure unknown reads your unknown against it.' } },
+    'gas-laws': { run: { find: () => btn(/^(❚❚|⏸)\s*Pause|^●\s*Record point/), title: 'Always running', text: 'This bench runs all the time. Pause freezes it; Record point saves a reading to your graph and table.' } },
+    'solubility': { run: { find: () => btn(/^(❚❚|⏸)\s*Pause|^✎\s*Record/), title: 'Always running', text: 'This bench runs all the time. Pause freezes it; Record saves each beaker to the notebook.' } },
+    'intermolecular-forces': { run: { find: () => btn(/^(❚❚|⏸)\s*Pause/), title: 'Always running', text: 'The particles move all the time. Pause freezes them so you can look at one contact.' } },
+    'extraction': { run: { find: () => byId('shake') || byId('addAq'), title: 'Run the funnel', text: 'Add a water layer and an organic layer, shake, then drain the bottom layer or pour off the top. Overfill it and it spills, just like a real funnel.' } },
+    'atomic-structure': { pick: { title: 'Choose an activity', text: 'Pick an activity, then add or remove protons, neutrons and electrons, or run a flame test, a gas tube or a spectrometer.' } },
+    'xenochem-lab': { extra: [
+      { find: () => byId('steps'), title: 'Six steps', text: 'Atom, Periodic Table, Lewis, Shapes, Polarity & IMFs and the First Contact capstone. Each step unlocks when you finish the one before.' },
+      { find: () => btn(/^\+\s*proton/), title: 'Build the atom', text: 'Add protons and electrons one at a time and watch where each electron goes. Predict the magic number before the table shows it.' },
+      { find: () => byId('btnUniverse'), title: 'Pick a universe', text: 'Choose or load a universe. Earth is the real rules; the others change how many electrons fit in an orbital or how many orbitals a sublevel has.' },
+      { find: () => byId('btnModel'), title: 'How this universe is modeled', text: 'The rules behind this universe and what the model leaves out.' } ] }
+  };
+  const P = PER[APP] || {};
+  const pick = (k, base) => Object.assign({}, base, P[k] || {});
+
+  const STEPS = [
+    { title: 'Welcome to the playground', text: THEORY ? 'Nothing here is a fixed script. Pick any molecule and look at it every way the tool offers; the results come from models built on published data. This tour takes about a minute.' : 'Nothing here is a fixed script. Pick any chemicals, amounts and conditions, and the results come from models built on published data. This tour points out the main controls. It takes about a minute.' },
+    { find: levels, title: 'Pick a level', text: () => 'Explore is intro high school; Honors (in some tools), Investigate (AP, IB, general chemistry) and Research (undergraduate) each add tools and data.' + (touch() ? '' : ' Hover a level to see which courses it fits.') },
+    { find: () => inHeader(/^\?$/), title: 'Which level should I use?', text: 'A table of courses and what students see at each level, with a link to the teacher pack.' },
+    pick('pick', { find: picker, title: 'Choose an experiment', text: 'Start from a ready-made experiment, then change anything in this panel: chemicals, amounts, temperature, equipment. You are allowed to do it wrong; mistakes play out in the data and are written to the log.' }),
+    pick('run', { find: () => btn(/^(▶|⏩)|^(Run|Heat|Develop|Fill electrons|Watch it settle|Record point)/), title: 'Run it', text: 'Start the run. Many tools have speed buttons beside it, and a button to finish the whole experiment at once.' }),
+    pick('reset', { find: () => btn(/^↺|^(Reset|Restart|New trial|Reset view|Start over)/), title: 'Start again', text: 'Reset the experiment. In class mode your own sample stays the same, even after a reset or reload.' }),
+    { find: views, title: 'Every view at once', text: 'Switch between the lab bench, a particle close-up and other views. The graphs and numbers update together.' },
+    { find: () => btn(/^Why\?$/), title: 'Why?', text: 'Explains what is happening right now, at the level you picked.' },
+    { find: () => { const r = tabRow(); return r && [...r.querySelectorAll('button')].some(b => /^(Data|Notebook|Math)$/.test(label(b))) ? r : null; }, title: 'Data, math and notebook', text: 'Math shows the worked calculation, Data every reading (copy it or save a CSV), and Notebook what you recorded plus the lab log.' },
+    ...((P.extra) || []),
+    { find: help, title: 'Help', text: () => APP === 'xenochem-lab' ? 'Replay this tour from here.' : 'Replay this tour, read how the model works and how well it matches published data, see the standards for each level, and open the full how-to guide.' },
+    { find: () => inHeader(/^Standards$/), title: 'Standards', text: 'The NGSS, AP Chemistry (fall 2024 topic numbers) and IB Chemistry tags for each level, and how teachers use this tool.' },
+    { find: () => inHeader(/^(Model accuracy|How it works)$/), title: 'How good is the model?', text: 'Model accuracy compares the model with published values, test by test. How it works (where present) explains the model and its limits.' },
+    { find: () => APP === 'xenochem-lab' ? null : inHeader(/Xenochem/), title: 'Xenochem', text: 'Switch to an invented universe with different rules for the atom, then run its elements through this same playground. Everything alien is labeled ALIEN · NOT REAL; Back to Earth ends it.' },
+    { find: () => inHeader(/^Join class$/), title: 'Students: join your class', text: 'If your teacher gave you a class code or link, start here. Type your name (or the number your teacher gave you) the same way every time and you get your own sample.' },
+    { find: classBar, title: 'Your class lab', text: 'My task shows your sample and job. Make your prediction before you run (if asked), open the Check card after a run, report a fault if your data look wrong, and keep the Lab log.' },
+    pick('teacher', { find: () => document.getElementById('btnTeacher'), title: 'Teachers', text: () => 'Opens the Teacher panel: Class lab (own unknowns, predict first, check cards' + (hasErrorsTab() ? ', planted errors' : '') + ')' + (hasErrorsTab() ? ', Lab errors' : '') + ', Settings and sharing (keep students on one level, hide answers, share this exact setup) and, in some tools, Levels.' }),
+    { title: 'That is the tour', html: () => `<p>Replay it any time from ${vis(document.getElementById('btnTour')) ? 'the <b>Tour</b> button' : '<b>Help</b> → <b>Take the tour</b>'}.</p><p>The full guide covers class mode step by step, lab errors, sharing, Xenochem and phones: <a href="${GUIDE}" target="_blank" rel="noopener">How to use Chem Lab Playground</a> <span style="color:#6b7280;font-size:12px">(<a href="${GUIDE_WEB}" target="_blank" rel="noopener">online copy</a>)</span>.</p>` }
+  ];
+
+  // ---------- running ----------
+  let shade, spot, card, steps = [], i = 0, onKey, onMove, saved = null;
+  const txt = (s) => typeof s.text === 'function' ? s.text() : s.text;
+  function size() { const narrow = innerWidth <= 640; return { narrow, cw: narrow ? innerWidth - 16 : Math.min(340, innerWidth - 16) }; }
+  function place() {
+    if (!card) return;
+    const s = steps[i]; const el = s.el; const { narrow, cw } = size();
+    card.style.width = cw + 'px';
+    if (el && vis(el)) {
+      const r = el.getBoundingClientRect(), pad = 5;
+      Object.assign(spot.style, { display: 'block', left: (r.left - pad) + 'px', top: (r.top - pad) + 'px', width: (r.width + 2 * pad) + 'px', height: (r.height + 2 * pad) + 'px' });
+      const ch = card.offsetHeight;
+      let top = r.bottom + 12, left = Math.min(Math.max(8, r.left), innerWidth - cw - 8);
+      if (narrow) top = (r.top + r.bottom) / 2 > innerHeight / 2 ? 8 : innerHeight - ch - 8;
+      else if (top + ch > innerHeight - 8) top = Math.max(8, r.top - ch - 12);
+      card.style.left = left + 'px'; card.style.top = top + 'px';
+    } else {
+      Object.assign(spot.style, { display: 'block', left: '50%', top: '50%', width: '0px', height: '0px' });
+      card.style.left = Math.max(8, (innerWidth - cw) / 2) + 'px';
+      card.style.top = Math.max(8, innerHeight / 2 - card.offsetHeight / 2) + 'px';
+    }
+  }
+  function show(k) {
+    i = Math.max(0, Math.min(steps.length - 1, k));
+    const s = steps[i];
+    if (s.el && s.el.scrollIntoView) { const r = s.el.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) s.el.scrollIntoView({ block: 'center' }); }
+    const last = i === steps.length - 1;
+    card.innerHTML = `<h4>${s.title}</h4>${s.html ? s.html() : `<p>${txt(s)}</p>`}<div class="clpT-row"><span class="n">${i + 1} of ${steps.length}</span>${last ? '' : '<button data-t="end" class="skip" title="Close the tour (Esc)">Skip tour</button>'}${i ? '<button data-t="back">Back</button>' : ''}<button data-t="${last ? 'end' : 'next'}" class="go">${last ? 'Done' : 'Next'}</button></div>`;
+    card.querySelectorAll('button').forEach(b => b.onclick = () => b.dataset.t === 'back' ? show(i - 1) : b.dataset.t === 'next' ? show(i + 1) : T.stop());
+    requestAnimationFrame(place);
+    const go = card.querySelector('.go'); if (go) go.focus({ preventScroll: true });
+  }
+  T.start = function () {
+    T.stop(); hint(false);
+    document.querySelectorAll('.modal:not(.hidden) .x, #modalX, #clpModalX').forEach(x => { if (vis(x)) x.click(); });
+    // phones: the pinned bench would cover the controls the tour points at, so unpin it while the tour runs (audit HUB-2)
+    saved = { y: scrollY, pin: document.body.classList.contains('pin-bench'), ptab: document.documentElement.dataset.ptab };
+    if (saved.pin) document.body.classList.remove('pin-bench');
+    if (saved.ptab) document.documentElement.dataset.ptab = 'all'; // phone mode: every panel shows while the tour points at it
+    steps = (CLP.TOUR_STEPS || STEPS).map(s => ({ ...s, el: s.find ? s.find() : null })).filter(s => !s.find || s.el);
+    shade = document.createElement('div'); shade.className = 'clpT-shade';
+    spot = document.createElement('div'); spot.className = 'clpT-spot';
+    card = document.createElement('div'); card.className = 'clpT-card'; card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', 'Guided tour');
+    document.body.append(shade, spot, card);
+    onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); T.stop(); } else if (e.key === 'ArrowRight') show(i + 1); else if (e.key === 'ArrowLeft') show(i - 1); };
+    onMove = () => place();
+    addEventListener('keydown', onKey, true); addEventListener('resize', onMove); addEventListener('scroll', onMove, true);
+    show(0);
+  };
+  T.current = () => (card && steps[i] ? steps[i].el : null); // used by the tour test
+  T.stop = function () {
+    [shade, spot, card].forEach(e => e && e.remove()); shade = spot = card = null;
+    if (onKey) { removeEventListener('keydown', onKey, true); removeEventListener('resize', onMove); removeEventListener('scroll', onMove, true); onKey = null; }
+    if (saved) { if (saved.pin) document.body.classList.add('pin-bench'); if (saved.ptab) document.documentElement.dataset.ptab = saved.ptab; scrollTo(0, saved.y); saved = null; }
+  };
+
+  // ---------- one-time hint ----------
+  let hintEl;
+  function hint(on) {
+    if (!on) { if (hintEl) { hintEl.remove(); hintEl = null; } try { localStorage.setItem(SEEN, '1'); } catch (e) { } return; }
+    hintEl = document.createElement('div'); hintEl.className = 'clpT-hint';
+    hintEl.innerHTML = '<span>New here? A one-minute tour shows what every button does.</span><button class="go">Take the tour</button><button class="x" title="No thanks">✕</button>';
+    hintEl.querySelector('.go').onclick = () => T.start();
+    hintEl.querySelector('.x').onclick = () => hint(false);
+    document.body.appendChild(hintEl);
+    setTimeout(() => { if (hintEl) hint(false); }, 15000);
+  }
+
+  function mount() {
+    const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+    const tb = document.getElementById('btnTeacher');
+    if (tb && !document.getElementById('btnTour')) {
+      const b = document.createElement('button'); b.id = 'btnTour'; b.textContent = 'Tour'; b.title = 'A one-minute tour of this tool\'s controls';
+      if (tb.className) b.className = tb.className;
+      b.onclick = () => T.start(); tb.parentNode.insertBefore(b, tb);
+    }
+    let seen = true; try { seen = !!localStorage.getItem(SEEN); } catch (e) { }
+    const inClass = () => /class=/.test(location.hash) || !!document.getElementById('clpPred') || !!(CLP.CLASS && CLP.CLASS.active && CLP.CLASS.active());
+    if (!seen && !inClass()) setTimeout(() => { if (!inClass() && !document.querySelector('.clpT-card')) hint(true); }, 2500);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(mount, 300));
+  else setTimeout(mount, 300);
+})(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
 <script>
@@ -3789,5 +4471,630 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
 
 </script>
 <script>CLP.ORIG.APP.start();</script>
+<script>
+/* Chem Lab Playground shared page shell (CLP.SHELL).
+   Same header order, same three zones, same tab order, a Notebook tab, a Teacher drawer, a Help menu,
+   Escape to close, in every playground (Help also opens the tour from core/tour.js). It rearranges the app's existing
+   elements and calls the app's own buttons, so the models and handlers are untouched.
+   Use: link core/shell.css after the app's style sheets, load this file last, then
+   CLP.SHELL.init({ app, tabs, scene, levels, help, teacher }). Every key is optional. */
+(function (G) {
+  'use strict';
+  const CLP = G.CLP = G.CLP || {};
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  const visible = e => !!e && getComputedStyle(e).display !== 'none' && !e.classList.contains('hidden');
+  const S = { cfg: {}, menu: null };
+
+  // ------------------------------------------------------------------ header
+  function header() {
+    const top = $('header.top'); if (!top) return;
+    const brand = $('.brand', top);
+    if (brand && !brand.dataset.sh) {
+      brand.dataset.sh = '1'; brand.title = 'All playgrounds';
+      const d = $('div', brand), b = d && $('b', d), sm = d && $('small', d);
+      if (b && sm) d.innerHTML = `<span class="crumb">Chem Lab Playground ›</span><b>${sm.innerHTML}</b>`;
+    }
+    const tb = $('.topbtns', top); if (!tb) return;
+    if (S.sorting) return; S.sorting = true;
+    let stash = $('.sh-stash', tb); if (!stash) stash = el('span', 'sh-stash');
+    let help = $('.sh-help', tb); if (!help) help = helpMenu();
+    let sep = $('.sh-sep', tb); if (!sep) sep = el('span', 'sh-sep');
+    const pin = $('.pinbtn', tb), xeno = $('#btnXeno', tb) || $('.xl-btn', tb), cls = $('#btnClass', tb), tch = $('#btnTeacher', tb);
+    // Model accuracy and Standards live in Help; their buttons stay (hidden) so their own handlers still work
+    [$('#btnAccuracy', tb), $('.clpstd-btn', tb), $('#btnHow', tb), $('#btnSources', tb), $('#btnTour', top)].forEach(b => b && stash.appendChild(b));
+    const known = new Set([pin, xeno, cls, tch, help, sep, stash].filter(Boolean));
+    const others = Array.from(tb.children).filter(c => !known.has(c));
+    [pin, xeno, ...others, help, sep, cls, tch, stash].filter(Boolean).forEach(c => tb.appendChild(c));
+    S.sorting = false;
+  }
+  function helpMenu() {
+    const w = el('span', 'sh-help'), b = el('button', '', 'Help'); b.type = 'button'; b.id = 'btnHelp';
+    b.setAttribute('aria-haspopup', 'true'); b.setAttribute('aria-expanded', 'false');
+    b.onclick = e => { e.stopPropagation(); S.menu ? closeMenu() : openMenu(w, b); };
+    w.appendChild(b); return w;
+  }
+  function helpItems() {
+    const c = S.cfg, out = [];
+    if (CLP.TOUR && CLP.TOUR.start) out.push({ t: 'Take the tour', s: 'One minute: what every button does', f: () => CLP.TOUR.start() });
+    out.push({ t: 'How to use the playgrounds', s: 'The full guide: class mode, lab errors, sharing, phones', f: () => window.open('guide.html', '_blank', 'noopener') });
+    const how = $('#howLink') || $('#btnHow');
+    if (how) out.push({ t: 'How it works', s: 'The model and its data, for teachers', f: () => how.click() });
+    const acc = $('#btnAccuracy'); if (acc) out.push({ t: 'Model accuracy', s: 'Checks against published data', f: () => acc.click() });
+    const std = $('.clpstd-btn'); if (std) out.push({ t: 'Standards', s: 'NGSS, AP and IB for each level', f: () => std.click() });
+    const lv = $('#levelInfo'); if (lv) out.push({ t: 'Which level should I use?', s: 'Courses and what each level adds', f: () => lv.click() });
+    const src = $('#btnSources'); if (src) out.push({ t: 'Sources', f: () => src.click() });
+    (c.help || []).forEach(h => out.push(h));
+    return out;
+  }
+  function openMenu(w, b) {
+    const m = el('div', 'sh-menu'); m.setAttribute('role', 'menu');
+    helpItems().forEach((it, i) => {
+      if (it.sep) { m.appendChild(el('hr')); return; }
+      const x = el('button', '', `${esc(it.t)}${it.s ? `<small>${esc(it.s)}</small>` : ''}`); x.type = 'button'; x.setAttribute('role', 'menuitem');
+      x.onclick = () => { closeMenu(); it.f(); }; m.appendChild(x);
+    });
+    w.appendChild(m); S.menu = m; b.setAttribute('aria-expanded', 'true'); const f = $('button', m); if (f) f.focus();
+    // keep the whole menu on screen: phones, zoomed laptops, a header that wraps
+    const mw = Math.min(m.offsetWidth, innerWidth - 16), br = b.getBoundingClientRect(), wr = w.getBoundingClientRect();
+    const left = Math.max(8, Math.min(br.right - mw, innerWidth - mw - 8));
+    m.style.right = 'auto'; m.style.left = (left - wr.left) + 'px';
+  }
+  function closeMenu() { if (!S.menu) return; S.menu.remove(); S.menu = null; const b = $('#btnHelp'); if (b) b.setAttribute('aria-expanded', 'false'); }
+
+  // ------------------------------------------------------------------ zones and run bar
+  function zones() {
+    const L = $('.panel.left'), R = $('.panel.right'), T = $('.stage .toolbar');
+    if (L && !$('.sh-zone', L)) L.prepend(el('div', 'sh-zone', '1 · Set up'));
+    if (T && !$('.sh-zone', T)) T.prepend(el('span', 'sh-zone', '2 · Run'));
+    if (R && !$('.sh-zone', R)) R.prepend(el('div', 'sh-zone', '3 · Look closer'));
+    if (T) {
+      const rs = $('#reset', T) || $$('button', T).find(b => /^\s*(↺|⟲)|^\s*(Reset|Restart|Start over)\b/.test(b.textContent));
+      if (rs && rs.parentElement === T) { rs.classList.add('sh-reset'); T.appendChild(rs); }
+      const sp = $('#speedSeg', T); if (sp && !$('.sh-speedlbl', T)) sp.before(el('span', 'sh-speedlbl', 'Speed'));
+    }
+  }
+
+  // ------------------------------------------------------------------ Look closer: fixed tab order, Notebook, scene picker
+  function tabs() {
+    const c = S.cfg.tabs || {}, bar = $('.panel.right .tabs'); if (!bar) return;
+    if (c.notebookTab) c.notebook = false; // the app has its own notebook tab
+    const btn = id => $(`button[data-tab="${id}"]`, bar);
+    Object.entries(c.rename || {}).forEach(([id, name]) => { const b = btn(id); if (b) b.textContent = name; });
+    const R = bar.closest('.panel') || bar.parentNode;
+    if (c.notebook !== false && !btn('notebook')) {
+      const nb = el('button', 'sh-nbbtn', 'Notebook'); nb.dataset.tab = 'notebook'; nb.type = 'button'; nb.title = 'Your runs and slips with the clock time';
+      bar.appendChild(nb);
+      // not "tab-…": several apps hide every [id^=tab-] when they switch tabs
+      const pane = el('div', 'sh-nbpane'); pane.id = 'sh-notebook'; bar.parentNode.appendChild(pane);
+      S.nb = { nb, pane, R, bar };
+      // Notebook mode hides the app's own panes with one class, so it works whatever the app calls its panes
+      nb.onclick = () => { $$('button', bar).forEach(x => { if (x.classList.contains('on') !== (x === nb)) x.classList.toggle('on', x === nb); }); pane.classList.remove('hidden'); R.classList.add('sh-nbmode'); notebook(true); mo.takeRecords(); };
+      bar.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b !== nb) leaveNb(); }, true);
+      // the app can switch tabs by itself (a new experiment, a run): then the Notebook steps aside
+      const leaveNb = () => { if (R.classList.contains('sh-nbmode')) R.classList.remove('sh-nbmode'); if (nb.classList.contains('on')) nb.classList.remove('on'); };
+      const mo = new MutationObserver(() => {
+        if (nb.textContent !== 'Notebook') nb.textContent = 'Notebook'; // some apps relabel every tab button from their own list
+        if (R.classList.contains('sh-nbmode') && $$('button', bar).some(x => x !== nb && x.classList.contains('on'))) leaveNb();
+        mo.takeRecords();
+      });
+      mo.observe(bar, { attributes: true, attributeFilter: ['class'], subtree: true, childList: true, characterData: true });
+    }
+    if (c.notebookTab) { // the app's own notebook tab keeps the shared name, with its count
+      const b = btn(c.notebookTab), want = (c.rename || {})[c.notebookTab];
+      if (b && want) { const fix = () => { const m = b.textContent.match(/\((\d+)\)\s*$/); const t = want + (m ? ` (${m[1]})` : ''); if (b.textContent !== t) b.textContent = t; mo2.takeRecords(); }; const mo2 = new MutationObserver(fix); mo2.observe(b, { childList: true, characterData: true, subtree: true }); fix(); }
+    }
+    const order = (c.order || []).concat(c.notebook === false ? [] : ['notebook']).filter((v, i, a) => a.indexOf(v) === i);
+    const extras = c.extras || [];
+    const placed = new Set();
+    const put = id => { const b = btn(id); if (b && !placed.has(b)) { bar.appendChild(b); placed.add(b); } };
+    order.forEach(put);
+    const rest = $$('button[data-tab]', bar).filter(b => !placed.has(b) && !extras.includes(b.dataset.tab));
+    rest.forEach(b => { bar.appendChild(b); placed.add(b); });
+    if (extras.some(id => btn(id))) { let d = $('.sh-div', bar); if (!d) { d = el('span', 'sh-div', '·'); d.setAttribute('aria-hidden', 'true'); } bar.appendChild(d); extras.forEach(put); }
+  }
+  let nbKey = '';
+  const nbLog = () => { const C = CLP.CLASS && CLP.CLASS._C; if (!C) return { log: [], cls: false }; return C.joined ? { log: C.log || [], cls: true } : { log: C.solo || [], cls: false }; };
+  function notebook(force) {
+    const pane = $('#sh-notebook'); if (!pane || (!force && !pane.closest('.sh-nbmode'))) return;
+    const { log, cls } = nbLog(); const key = (cls ? 'c' : 's') + log.length;
+    if (!force && key === nbKey) return; nbKey = key;
+    const rows = log.length ? log.slice().reverse().map(e => `<div class="${esc(e.kind)}"><i>${esc(e.t)}${cls ? ' · trial ' + esc(e.trial) : ''}${e.kind === 'warn' || e.kind === 'err' ? ' · slip' : ''}</i>${esc(e.text)}</div>`).join('')
+      : '<div class="empty">Nothing yet. Runs and slips show up here as they happen.</div>';
+    pane.innerHTML = `<p class="sh-note">Your runs appear here, newest first. Copy them before you close the page.</p>
+      <div class="sh-log">${rows}</div><div class="btns" style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" id="shLogCopy"${log.length ? '' : ' disabled'}>Copy notebook</button></div>`;
+    const cp = $('#shLogCopy'); if (cp) cp.onclick = () => {
+      const t = log.map(e => `${e.t}${cls ? '\ttrial ' + e.trial : ''}\t${e.kind === 'info' ? '' : e.kind.toUpperCase() + ': '}${e.text}`).join('\n');
+      const title = (document.title || '').split('·')[0].trim();
+      try { navigator.clipboard.writeText(`${title} notebook\n${t}`); } catch (e) { /* no clipboard */ }
+      cp.textContent = 'Copied'; setTimeout(() => cp.textContent = 'Copy notebook', 1200);
+    };
+  }
+  function scene() {
+    const c = S.cfg.scene; if (!c) return; const seg = $(c.seg); if (!seg || seg.dataset.sh) return; seg.dataset.sh = '1';
+    const wrap = el('label', 'sh-scene', `${esc(c.label || 'Scene')}`), sel = el('select'); sel.setAttribute('aria-label', c.label || 'Scene');
+    wrap.appendChild(sel); seg.after(wrap); seg.style.display = 'none';
+    const sync = () => {
+      const bs = $$('button', seg).filter(b => b.style.display !== 'none' && getComputedStyle(b).display !== 'none');
+      sel.innerHTML = bs.map(b => `<option value="${esc(b.dataset[c.key || 'zoom'])}">${esc(b.textContent)}</option>`).join('');
+      const on = $('button.on', seg); if (on) sel.value = on.dataset[c.key || 'zoom'];
+    };
+    // the seg is hidden, so read each button's level rule with the seg briefly shown
+    let mo = null;
+    const syncAll = () => { seg.style.display = ''; sync(); seg.style.display = 'none'; if (mo) mo.takeRecords(); };
+    sel.onchange = () => { const b = $$('button', seg).find(x => x.dataset[c.key || 'zoom'] === sel.value); if (b) b.click(); };
+    mo = new MutationObserver(syncAll); mo.observe(seg, { subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+    new MutationObserver(syncAll).observe(document.body, { attributes: true, attributeFilter: ['data-mode'] });
+    syncAll();
+  }
+
+
+  // ------------------------------------------------------------------ controls that grow with the level
+  // cfg.levels = { honors: [selectors], investigate: [...], research: [...] }: each control first appears at that level.
+  // Lower levels tuck them away (their values still apply) behind one "Show all controls" switch at the foot of Set up.
+  const RANK = { explore: 0, honors: 1, investigate: 2, research: 3 };
+  function levels() {
+    const c = S.cfg.levels; if (!c) return; const L = $('.panel.left'); if (!L) return;
+    const box = el('div', 'sh-more'); box.innerHTML = '<button type="button" class="sh-morebtn" aria-expanded="false"></button><p class="sh-morenote"></p>'; L.appendChild(box);
+    const btn = $('.sh-morebtn', box), note = $('.sh-morenote', box);
+    const here = () => { const m = document.body.dataset.mode || 'explore'; const have = $$('header [data-setmode]').map(b => b.dataset.setmode); return { m, rank: RANK[m] ?? 3, have }; };
+    let busy = false;
+    const apply = () => {
+      if (busy) return; busy = true;
+      const { m, rank, have } = here(); let n = 0;
+      $$('.sh-tier', L).forEach(e => e.classList.remove('sh-tier', 'sh-tucked'));
+      Object.entries(c).forEach(([lv, sels]) => {
+        // a level this app doesn't have (Honors in a three-level app) counts as the next level up
+        let r = RANK[lv]; while (r < 3 && !have.includes(Object.keys(RANK)[r])) r++;
+        if (rank >= r) return;
+        sels.forEach(q => $$(q, L).forEach(x => {
+          const t = x.closest('.row,.selrow,label.chk,.numrow,section') || x; if (t === L || !L.contains(t)) return;
+          if (!t.classList.contains('sh-tier')) { t.classList.add('sh-tier'); if (getComputedStyle(t).display !== 'none' || t.classList.contains('sh-tucked')) n++; }
+          t.classList.toggle('sh-tucked', !S.all);
+        }));
+      });
+      // a setting changed at a higher level still counts when it is tucked away: say so, so a wrong answer has a visible cause
+      let moved = 0; if (!S.all) $$('.sh-tier.sh-tucked', L).forEach(t => $$('input,select', t).forEach(x => { const v = x.type === 'checkbox' || x.type === 'radio' ? String(x.checked) : x.value; if (x.dataset.shBase != null && x.dataset.shBase !== v) moved++; }));
+      box.classList.toggle('sh-moved', moved > 0);
+      box.style.display = n ? '' : 'none';
+      btn.textContent = S.all ? 'Show only the main controls' : `Show all controls (${n} more)`;
+      btn.setAttribute('aria-expanded', S.all ? 'true' : 'false');
+      const name = { explore: 'Explore', honors: 'Honors', investigate: 'Investigate' }[m] || m;
+      note.textContent = S.all ? 'Extra controls have a dot. Hidden or not, their settings still count.' : moved ? `${moved} hidden setting${moved > 1 ? 's were' : ' was'} changed at a higher level and still count${moved > 1 ? '' : 's'}. Show all controls to see ${moved > 1 ? 'them' : 'it'}.` : `${name} keeps it simple. Higher levels add more controls.`;
+      busy = false; if (mo) mo.takeRecords();
+    };
+    btn.onclick = () => { S.all = !S.all; try { sessionStorage.setItem('clp-all-controls', S.all ? '1' : '0'); } catch (e) { } apply(); };
+    try { S.all = sessionStorage.getItem('clp-all-controls') === '1'; } catch (e) { S.all = false; }
+    // the settings each experiment starts with; a hidden control that differs from these is flagged
+    const base = () => { $$('.sh-tier input,.sh-tier select', L).forEach(x => x.dataset.shBase = x.type === 'checkbox' || x.type === 'radio' ? String(x.checked) : x.value); apply(); };
+    const ex = $('select', L); if (ex) ex.addEventListener('change', () => setTimeout(base, 300));
+    L.addEventListener('change', () => setTimeout(apply, 0));
+    setTimeout(base, 400);
+    const mo = new MutationObserver(apply); mo.observe(L, { childList: true, subtree: true });
+    new MutationObserver(apply).observe(document.body, { attributes: true, attributeFilter: ['data-mode'] });
+    apply();
+  }
+
+  // ------------------------------------------------------------------ Readable text
+  // A quick reader sees one line: what to do and the question. The rest is one tap away.
+  const SPLIT = /(?<=[.?!])\s+(?=[A-Z0-9"“(])/;
+  const plain = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent.trim(); };
+  let detailsOpen = false;
+  function goalCard(intro) {
+    const card = el('div', 'sh-goal'); intro.after(card); intro.classList.add('sh-src');
+    const draw = () => {
+      let html = intro.innerHTML.trim(), think = [];
+      // "Think about:" questions written into the intro become their own short list
+      const tm = html.match(/(?:<br\s*\/?>\s*)*<b>\s*Think about:?\s*<\/b>/i);
+      if (tm) { think = html.slice(tm.index + tm[0].length).split(/<br\s*\/?>/i).map(x => x.replace(/^\s*[•·-]\s*/, '').trim()).filter(x => plain(x)); html = html.slice(0, tm.index).trim(); }
+      const off = !html || intro.hidden || intro.style.display === 'none' || intro.classList.contains('hidden');
+      card.style.display = off ? 'none' : ''; if (off) return;
+      const parts = html.split(SPLIT).filter(x => plain(x));
+      const q = parts.map((x, i) => /\?["”)]?$/.test(plain(x)) && i > 0 ? i : -1).filter(i => i >= 0);
+      const lead = parts[0], ask = q.map(i => parts[i]).join(' ');
+      const rest = parts.filter((x, i) => i > 0 && !q.includes(i)).join(' ');
+      card.innerHTML = `<div class="sh-goal-lead">${lead}</div>` + (ask ? `<div class="sh-goal-q"><span aria-hidden="true">?</span><div>${ask}</div></div>` : '') +
+        (think.length ? `<div class="sh-goal-think"><div class="sh-goal-k">Think about</div><ul class="${think.length > 1 ? 'sh-thinkc' : ''}">${think.map(x => `<li>${x}</li>`).join('')}</ul>${think.length > 1 ? `<button type="button" class="sh-thinkbtn sh-inbtn">+ ${think.length - 1} more question${think.length > 2 ? 's' : ''}</button>` : ''}</div>` : '') +
+        (rest ? `<button type="button" class="sh-goal-more" aria-expanded="${detailsOpen}">More about this</button><div class="sh-goal-rest">${rest}</div>` : '');
+      const ib = $('.sh-inbtn', card);
+      if (ib) ib.onclick = () => { const u = $('ul', card); u.classList.toggle('sh-open'); ib.textContent = u.classList.contains('sh-open') ? 'Show fewer questions' : `+ ${think.length - 1} more question${think.length > 2 ? 's' : ''}`; };
+      card.classList.toggle('open', detailsOpen);
+      const b = $('.sh-goal-more', card);
+      if (b) b.onclick = () => { detailsOpen = !detailsOpen; try { localStorage.setItem('clp-details', detailsOpen ? '1' : '0'); } catch (e) { }
+        $$('.sh-goal').forEach(c => { c.classList.toggle('open', detailsOpen); const m = $('.sh-goal-more', c); if (m) m.setAttribute('aria-expanded', detailsOpen); }); };
+    };
+    new MutationObserver(draw).observe(intro, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style', 'hidden'] });
+    draw();
+  }
+  function readable() {
+    const L = $('.panel.left'); if (!L) return;
+    try { detailsOpen = localStorage.getItem('clp-details') === '1'; } catch (e) { }
+    $$('.intro', L).forEach(goalCard);
+    // "Think about" lists: the first question shows, the rest open with one tap
+    const boxes = new Set($$('#think,.think', L));
+    $$('b,strong,h3,h4,.lbl,.sec,div,p', L).forEach(h => { if (/^\s*think about\s*$/i.test(h.textContent) && h.parentElement) boxes.add(h.parentElement); });
+    // keep the innermost box that holds the list (a heading's section and the list itself can both match)
+    const thinks = [...boxes].filter(b => b !== L && !b.closest('.sh-goal') && ![...boxes].some(o => o !== b && b.contains(o))).map(b => { const t = el('button', 'sh-thinkbtn'); t.type = 'button'; b.after(t); t.onclick = () => { b.classList.toggle('sh-open'); sync(); }; return [b, t]; });
+    const sync = () => {
+      thinks.forEach(([b, t]) => {
+        const n = $$('li', b).length; const on = n > 1 && visible(b); b.classList.toggle('sh-thinkc', n > 1);
+        const txt = b.classList.contains('sh-open') ? 'Show fewer questions' : `+ ${n - 1} more question${n > 2 ? 's' : ''}`;
+        if (t.textContent !== txt) t.textContent = txt;
+        if (t.style.display !== (on ? '' : 'none')) t.style.display = on ? '' : 'none';
+      });
+      // long hints show two lines; tap to read all
+      // long hints, long footnotes under the bench, and long notes in the Teacher panel fold to two lines
+      const st = S.stage, dr = $('.sh-dbody');
+      [...$$('.hint', L), ...(st ? $$(':scope>.foot', st) : []), ...(dr ? $$('.hint', dr) : [])].forEach(h => {
+        const long = h.textContent.trim().length > (h.closest('.sh-dbody') ? 140 : 150); if (h.classList.contains('sh-clamp') !== long) h.classList.toggle('sh-clamp', long);
+        let m = h.nextElementSibling; if (m && !m.classList.contains('sh-hintmore')) m = null;
+        if (long && !m) { m = el('button', 'sh-hintmore'); m.type = 'button'; h.after(m); m.onclick = () => { h.classList.toggle('sh-full'); sync(); }; }
+        if (!long && m) m.remove();
+        if (m) { const t = h.classList.contains('sh-full') ? 'Show less' : 'Read more'; if (m.textContent !== t) m.textContent = t; const d = visible(h) ? '' : 'none'; if (m.style.display !== d) m.style.display = d; }
+      });
+    };
+    S.hintSync = sync; setInterval(sync, 1500);
+    document.addEventListener('click', e => { const h = e.target.closest('.hint.sh-clamp,.foot.sh-clamp'); if (h && !e.target.closest('a,button,input,select,label')) { h.classList.toggle('sh-full'); sync(); } });
+    let t0 = 0; const mo = new MutationObserver(() => { clearTimeout(t0); t0 = setTimeout(() => { sync(); mo.takeRecords(); }, 60); });
+    mo.observe(L, { childList: true, subtree: true, characterData: true });
+    sync();
+  }
+
+  // ------------------------------------------------------------------ Bigger windows
+  // Any picture can open large (Esc or the same button closes it), and the side panel can move under the bench.
+  const wide = () => matchMedia('(min-width: 821px)').matches;
+  const nudge = () => { dispatchEvent(new Event('resize')); setTimeout(() => dispatchEvent(new Event('resize')), 60); setTimeout(() => dispatchEvent(new Event('resize')), 300); };
+  function maxWin(w, on) {
+    const cur = $('.sh-max');
+    if (cur && cur !== w) maxWin(cur, false);
+    on = on == null ? !w.classList.contains('sh-max') : on;
+    w.classList.toggle('sh-max', on); document.documentElement.classList.toggle('sh-maxing', on);
+    w.style.removeProperty('left'); w.style.removeProperty('right'); w.style.removeProperty('bottom'); w._extra = 0;
+    $$('.sh-fith').forEach(x => { x.classList.remove('sh-fith'); x.style.removeProperty('height'); });
+    // the run bar comes along into a big picture, so Run, Pause and Reset stay in reach
+    const T = S.tb; if (on && T && !w.closest('.panel.right') && !w.contains(T.el)) { T.home = T.el.parentNode; T.next = T.el.nextSibling; w.appendChild(T.el); T.el.classList.add('sh-maxbar'); }
+    if (!on && T && T.home && T.el.classList.contains('sh-maxbar')) { T.el.classList.remove('sh-maxbar'); T.home.insertBefore(T.el, T.next); T.home = null; }
+    // a sticky or positioned parent would keep the big window under the dimmed backdrop: lift the whole path
+    $$('.sh-maxpath').forEach(x => x.classList.remove('sh-maxpath'));
+    if (on) for (let a = w.parentElement; a && a !== document.body; a = a.parentElement) a.classList.add('sh-maxpath');
+    // phones: a note that sideways gives the biggest picture (the bench then redraws near its full design size)
+    $$('.sh-rot').forEach(x => x.parentNode.removeChild(x));
+    if (on && !wide() && matchMedia('(orientation: portrait)').matches) { const r = el('div', 'sh-rot', '↻ Turn your phone sideways for a bigger picture'); w.appendChild(r); }
+    if (on) { placeBar(w); [250, 600, 1000].forEach((t, i) => setTimeout(() => fitMax(w, i), t)); }
+    else { w.style.removeProperty('padding-bottom'); w.style.removeProperty('bottom'); if (T) { T.el.style.left = T.el.style.right = T.el.style.bottom = ''; } }
+    $$('.sh-exp,.sh-wb[data-act=max]', w).forEach(b => { b.innerHTML = on ? '✕<span> Close (Esc)</span>' : '⤢<span> Expand</span>'; b.title = on ? 'Back to normal size (Esc)' : 'Open this larger'; });
+    nudge();
+  }
+  // a tall picture that runs past the bottom of the screen gets narrower (and so shorter) until it fits
+  // the run bar sits along the bottom of the big window, the same width, and the picture stops above it
+  function placeBar(w) {
+    const bar = $(':scope>.sh-maxbar', w); if (!bar) return;
+    const cs = getComputedStyle(w); bar.style.left = cs.left; bar.style.right = cs.right; bar.style.bottom = '14px';
+    // the window ends where the bar starts, so nothing in the picture hides behind it
+    w.style.setProperty('bottom', (14 + bar.offsetHeight + (w._extra || 0)) + 'px', 'important');
+  }
+  function fitMax(w, pass) {
+    if (!w.classList.contains('sh-max')) return;
+    const bottom = w.getBoundingClientRect().bottom - 2;
+    const cs = $$('canvas,svg', w).filter(c => !c.closest('.sh-maxbar') && c.getBoundingClientRect().height > 160).sort((x, y) => y.getBoundingClientRect().height - x.getBoundingClientRect().height);
+    const c = cs[0]; if (!c) return;
+    const r = c.getBoundingClientRect(), wr = w.getBoundingClientRect(); const over = r.bottom - bottom;
+    if (over <= 4) return;
+    if (pass < 2 && wide()) { // first narrow the window: most pictures keep their shape and get shorter
+      const keep = Math.max(220, r.height - over), width = Math.max(420, Math.floor(wr.width * keep / r.height));
+      const side = Math.max(14, Math.floor((innerWidth - width) / 2));
+      w.style.setProperty('left', side + 'px', 'important'); w.style.setProperty('right', side + 'px', 'important');
+    } else if (c.parentElement === w) { // the picture fills its window: make the window shorter
+      w._extra = (w._extra || 0) + over; w.style.setProperty('bottom', (parseFloat(getComputedStyle(w).bottom) + over) + 'px', 'important');
+    } else { // a picture that takes its height from its box: give it the height that fits
+      const box = c.parentElement;
+      box.classList.add('sh-fith'); box.style.setProperty('height', Math.max(200, box.getBoundingClientRect().height - over) + 'px', 'important');
+      c.classList.add('sh-fith'); c.style.setProperty('height', '100%', 'important');
+    }
+    placeBar(w); nudge();
+  }
+  function setStack(on) {
+    S.stack = on; document.documentElement.classList.toggle('sh-stack', on);
+    try { localStorage.setItem('clp-stack', on ? '1' : '0'); } catch (e) { }
+    const b = $('.sh-wb[data-act=stack]'); if (b) { b.innerHTML = on ? '⇱<span> Back to the side</span>' : '⇩<span> Under the bench</span>'; b.title = on ? 'Put this panel back beside the bench' : 'Move this panel under the bench, where it gets more room'; }
+    nudge(); setTimeout(stackable, 350);
+  }
+  // "Under the bench" only shows where the panel really is beside the bench
+  function stackable() {
+    const b = $('.sh-wb[data-act=stack]'), R = $('.panel.right'), st = S.stage; if (!b || !R || !st) return;
+    const beside = R.getBoundingClientRect().top < st.getBoundingClientRect().bottom - 10;
+    const d = S.stack || beside ? '' : 'none'; if (b.style.display !== d) b.style.display = d;
+  }
+  // a chip that says where the graphs and the Look closer panel went when they are below the screen
+  function jumper() {
+    const R = $('.panel.right'), st = S.stage; if (!st) return;
+    const j = el('button', 'sh-jump'); j.type = 'button'; document.body.appendChild(j);
+    const targets = () => [...$$('.chartwrap,.chartcard,.specwrap,.kchart,.plotbar', st), R].filter(x => x && visible(x));
+    const check = () => {
+      if (!wide() || $('.sh-max') || document.body.classList.contains('sh-drawer-open')) { j.classList.remove('on'); return; }
+      const below = targets().find(x => x.getBoundingClientRect().top > innerHeight - 60);
+      const bench = $('.mbench', st) || st, br = bench.getBoundingClientRect();
+      if (below && scrollY < 40) { j.dataset.go = 'down'; j.textContent = below === R ? '↓ Look closer: tabs and notebook' : '↓ See the graphs'; j._t = below; j.classList.add('on'); }
+      else if (br.bottom < 60) { j.dataset.go = 'up'; j.textContent = '↑ Back to the bench'; j._t = st; j.classList.add('on'); }
+      else j.classList.remove('on');
+    };
+    j.onclick = () => { const t = j._t; if (!t) return; scrollTo({ top: Math.max(0, t.getBoundingClientRect().top + scrollY - (j.dataset.go === 'up' ? 64 : 70)), behavior: 'smooth' }); };
+    addEventListener('scroll', check, { passive: true }); addEventListener('resize', check); setInterval(check, 1000); check();
+  }
+  // the Expand button must not sit on text or controls: lift it onto the frame's edge, or make room above
+  function dodge(w, b) {
+    const br = b.getBoundingClientRect(); if (!br.width) return;
+    const hit = $$('*', w).some(x => { if (x === b || b.contains(x) || x.contains(b) || /^(CANVAS|svg|g|path|line|circle|rect|text|tspan|polyline|polygon|defs|stop|linearGradient|radialGradient|ellipse|use|marker|clipPath|mask|pattern|image|foreignObject)$/i.test(x.tagName)) return false;
+      if (!x.offsetParent && getComputedStyle(x).position !== 'fixed') return false;
+      const own = [...x.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) || /^(BUTTON|SELECT|INPUT|LABEL)$/.test(x.tagName); if (!own) return false;
+      const r = x.getBoundingClientRect(); return r.right > br.left && r.left < br.right && r.bottom > br.top && r.top < br.bottom; });
+    if (!hit) return;
+    if (getComputedStyle(w).overflow === 'visible') b.classList.add('sh-exp-edge'); else w.classList.add('sh-exp-room');
+  }
+  function windows() {
+    const L = $('.panel.left'), R = $('.panel.right'); if (!L) return; const main = L.parentElement;
+    const stage = [...main.children].find(e => e !== L && e !== R && !e.classList.contains('sh-zone')); S.stage = stage;
+    const tbEl = stage && $(':scope>.toolbar', stage); if (tbEl) S.tb = { el: tbEl };
+    const addExp = w => {
+      if (!w || w.querySelector(':scope > .sh-exp')) return;
+      if (getComputedStyle(w).position === 'static') w.style.position = 'relative';
+      const b = el('button', 'sh-exp', '⤢<span> Expand</span>'); b.type = 'button'; b.title = 'Open this larger';
+      b.onclick = e => { e.stopPropagation(); maxWin(w); }; w.appendChild(b);
+      setTimeout(() => dodge(w, b), 900);
+    };
+    if (stage) {
+      const bench = $('.mbench', stage); addExp(bench);
+      [...stage.children].forEach(c => { if (c === bench || c.contains(bench) || c.classList.contains('toolbar') || c.classList.contains('sh-zone')) return; if (c.querySelector('canvas,svg')) addExp(c); });
+    }
+    if (R) {
+      const z = $(':scope > .sh-zone', R) || R.firstElementChild; const box = el('span', 'sh-winbtns');
+      box.innerHTML = '<button type="button" class="sh-wb" data-act="stack"></button><button type="button" class="sh-wb" data-act="max" title="Open this larger">⤢<span> Expand</span></button>';
+      z.appendChild(box); z.classList.add('sh-zonerow');
+      $('[data-act=stack]', box).onclick = () => setStack(!S.stack);
+      $('[data-act=max]', box).onclick = () => maxWin(R);
+      let on = false; try { on = localStorage.getItem('clp-stack') === '1'; } catch (e) { }
+      setStack(on);
+    }
+    // a big window stays open when a phone turns sideways (that is when it gets bigger); it is re-fitted instead
+    addEventListener('resize', () => {
+      const m = $('.sh-max');
+      if (m && !wide() && m.closest('.panel.right')) maxWin(m, false);
+      else if (m && !S.fitting) {
+        S.fitting = 1;
+        setTimeout(() => { S.fitting = 0; if (!m.classList.contains('sh-max')) return; $$('.sh-rot', m).forEach(x => x.style.display = matchMedia('(orientation: portrait)').matches ? '' : 'none'); placeBar(m); fitMax(m, 2); }, 350);
+      }
+      stackable();
+    });
+    setTimeout(stackable, 500); setInterval(stackable, 2000);
+    jumper();
+  }
+
+  // ------------------------------------------------------------------ Teacher drawer
+  const TABS = [['class', 'Class lab'], ['errors', 'Lab errors'], ['share', 'Settings and sharing'], ['levels', 'Levels'], ['log', 'Lab log']]; // 'log' only takes a heading marked data-shtab="log"
+  function whichTab(h) {
+    const t = (h || '').toLowerCase();
+    if (/lab error|sabotage|fault/.test(t)) return 'errors';
+    if (/class mode|class lab|challenge|unknown|mystery/.test(t)) return 'class';
+    if (/level|standard|course/.test(t)) return 'levels';
+    return 'share';
+  }
+  function drawer() {
+    const c = S.cfg.teacher || {}, M = $(c.modal || '#modal'), B = $(c.body || '#modalBody');
+    if (!M || !B) { // some apps make their dialog the first time it opens
+      const tb = $('#btnTeacher'); if (tb && !S.waitDrawer) { S.waitDrawer = true; tb.addEventListener('click', () => setTimeout(() => { if (!S.drawerOn && $(c.modal || '#modal')) drawer(); }, 0)); }
+      return;
+    }
+    S.drawerOn = true;
+    // classList.remove writes the attribute even when the class is absent, which would wake the observer again
+    const undock = () => { if (M.classList.contains('sh-drawer')) M.classList.remove('sh-drawer'); if (document.body.classList.contains('sh-drawer-open')) { document.body.classList.remove('sh-drawer-open'); nudge(); } };
+    const isTeacher = () => { const h = $('h2', B); return h && /^\s*teacher( controls)?\s*$/i.test(h.textContent); };
+    const split = () => {
+      if (B.dataset.shDone === '1' && $('.sh-dtabs', B)) return;
+      if (!isTeacher()) { undock(); return; }
+      // some apps wrap the dialog's content in one element: split inside it
+      let Rt = B; while (Rt.children.length === 1 && !$(':scope>h2,:scope>h3', Rt) && Rt.firstElementChild.children.length) Rt = Rt.firstElementChild;
+      const closeBtns = $$(':scope>button.x', Rt);
+      const kids = Array.from(Rt.childNodes).filter(n => !closeBtns.includes(n)); const panes = {}; TABS.forEach(([id]) => panes[id] = el('div', 'sh-dpane')); let cur = 'share';
+      // a wrapper that holds its own headings (Atom Builder's #tExtra holds the class section) is opened up:
+      // its parts go to their own tabs, and the empty wrapper stays so the app can still find it by id
+      const place = n => {
+        if (n.nodeType === 1 && /^H[23]$/.test(n.tagName)) { if (n.tagName === 'H2' && /^\s*teacher( controls)?\s*$/i.test(n.textContent)) { n.remove(); cur = 'share'; return; } cur = (n.dataset && n.dataset.shtab && panes[n.dataset.shtab]) ? n.dataset.shtab : whichTab(n.textContent); }
+        if (n.nodeType === 1 && !/^H[23]$/.test(n.tagName) && n.querySelector('h2,h3')) { const inner = Array.from(n.childNodes); panes[cur].appendChild(n); inner.forEach(place); return; }
+        panes[cur].appendChild(n);
+      };
+      kids.forEach(place);
+      const std = $('.clpstd-btn');
+      if (std) { const b = el('button', '', 'Show NGSS, AP and IB tags for every level'); b.type = 'button'; b.onclick = () => std.click(); panes.levels.prepend(b); }
+      // the printable teacher pack for this playground, where there is one
+      const PACKS = ['calorimetry', 'chromatography', 'colligative', 'distillation', 'electrochem', 'extraction', 'gas-laws', 'intermolecular-forces', 'kinetics', 'molecular-orbitals', 'molecular-vibrations', 'spectroscopy', 'symmetry', 'vsepr', 'equilibrium'];
+      const app = S.cfg.app, built = !/\/apps\//.test(location.pathname);
+      if (built && PACKS.includes(app) && !$('a[href*="teacher-pack"]', Rt)) {
+        const f = (app === 'equilibrium' ? 'titration' : app) + '-teacher-pack.html';
+        const pk = el('p', 'hint', `<a href="${f}" target="_blank" rel="noopener"><b>Teacher pack</b></a>: worksheets and answer keys for each level, ready to print.`);
+        panes.levels.prepend(pk);
+      }
+      // a short Levels tab (one button, no table) joins Settings and sharing
+      if (!$('h2,h3,table', panes.levels)) { while (panes.levels.firstChild) panes.share.appendChild(panes.levels.firstChild); }
+      const have = TABS.filter(([id]) => panes[id].childNodes.length);
+      const active = have.some(([id]) => id === S.dtab) ? S.dtab : have[0][0];
+      const head = el('div', 'sh-dhead', '<h2>Teacher</h2><p class="sh-dsub-wide">Changes apply at once. The lab stays usable beside this panel. Esc closes it.</p><p class="sh-dsub-narrow">Changes apply at once. Esc or ✕ closes this panel.</p>'); closeBtns.forEach(x => head.appendChild(x));
+      const tabsEl = el('div', 'sh-dtabs'), body = el('div', 'sh-dbody');
+      tabsEl.setAttribute('role', 'tablist');
+      have.forEach(([id, name]) => {
+        const b = el('button', id === active ? 'on' : '', (c.tabNames && c.tabNames[id]) || name); b.type = 'button'; b.setAttribute('role', 'tab');
+        b.onclick = () => { S.dtab = id; $$('button', tabsEl).forEach(x => x.classList.toggle('on', x === b)); $$('.sh-dpane', body).forEach(p => p.classList.toggle('hidden', p.dataset.id !== id)); };
+        tabsEl.appendChild(b); panes[id].dataset.id = id; panes[id].classList.toggle('hidden', id !== active); body.appendChild(panes[id]);
+      });
+      Rt.append(head, tabsEl, body); B.dataset.shDone = '1'; if (S.hintSync) setTimeout(S.hintSync, 0);
+      M.classList.add('sh-drawer'); document.body.classList.add('sh-drawer-open'); nudge();
+      obs.takeRecords();
+    };
+    const obs = new MutationObserver(() => { if ($('.sh-dtabs', B)) return; B.dataset.shDone = ''; split(); });
+    obs.observe(B, { childList: true, subtree: true });
+    new MutationObserver(() => { if (M.classList.contains('hidden') && M.classList.contains('sh-drawer')) undock(); }).observe(M, { attributes: true, attributeFilter: ['class'] });
+    M.addEventListener('click', e => { if (e.target === M) M.classList.add('hidden'); });
+    if (!M.classList.contains('hidden')) split();
+  }
+
+  // ------------------------------------------------------------------ Escape closes the top-most layer
+  function onKey(e) {
+    if (e.key !== 'Escape') return;
+    if ($('.sh-max') && !$('.clpT-card') && !S.menu) { maxWin($('.sh-max'), false); e.stopPropagation(); return; }
+    if ($('.clpT-card')) return; // the tour closes itself
+    if (S.menu) { closeMenu(); const b = $('#btnHelp'); if (b) b.focus(); return; }
+    if ($('.clpstd-ov')) return; // the standards panel closes itself
+    // one layer per key press: stop here so other Escape handlers don't close the layer underneath too
+    const cm = $('#clpModal'); if (cm && !cm.classList.contains('hidden')) { cm.classList.add('hidden'); e.stopPropagation(); return; }
+    const m = $((S.cfg.teacher || {}).modal || '#modal'); if (m && !m.classList.contains('hidden')) { m.classList.add('hidden'); e.stopPropagation(); return; }
+  }
+
+  // ------------------------------------------------------------------ start
+  function init(cfg) {
+    S.cfg = cfg || {};
+    document.documentElement.classList.add('clp-shell');
+    const go = () => {
+      header(); zones(); tabs(); scene(); drawer(); levels(); readable(); windows();
+      const tb = $('header.top .topbtns');
+      if (tb) { const mo = new MutationObserver(() => { header(); mo.takeRecords(); }); mo.observe(tb, { childList: true }); }
+      addEventListener('keydown', onKey, true); // capture: runs before the page's own Escape handlers
+      // the class strip's Lab log opens the Notebook tab, so the log lives in one place
+      document.addEventListener('click', e => {
+        if (!(e.target.closest && e.target.closest('#clpLog')) || !S.nb) return; // apps with their own notebook tab keep the class log dialog
+        e.preventDefault(); e.stopImmediatePropagation(); S.nb.nb.click();
+        const y = S.nb.R.getBoundingClientRect().top + scrollY - 70; if (y > scrollY + innerHeight * 0.4 || y < scrollY) scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+      }, true);
+      document.addEventListener('click', e => { if (S.menu && !e.target.closest('.sh-help')) closeMenu(); });
+      setInterval(() => notebook(false), 800);
+      // the "New here?" tour hint steps aside after a while, or once the lab is in use
+      const hideHint = () => $$('.clpT-hint').forEach(h => h.remove());
+      setTimeout(hideHint, 15000); document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.toolbar')) hideHint(); }, true);
+    };
+    // other core layers (standards, class mode, Xenochem, phone) add their header buttons on load
+    if (document.readyState === 'complete') setTimeout(go, 0); else addEventListener('load', () => setTimeout(go, 0));
+  }
+  CLP.SHELL = { init, notebook: () => notebook(true) };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* Element Origins in the shared page shell (core/shell.js). */
+CLP.SHELL.init({
+  app: 'element-origins',
+  tabs: { order: ['zoom', 'eq', 'why', 'data', 'nb'], notebookTab: 'nb' }
+});
+
+</script>
+<script>
+/* Where am I / go to: one navigation bar shared by every playground (desktop and phone).
+   - Under the header: the section you are in, the experiment's name, "N of M", Previous and Next.
+   - "All experiments" opens a big chooser: sections as headings, each experiment a large row, "You are here" marked.
+   - Switching experiments (from here or from the app's own menu) shows a short "Now showing" note.
+   - Phones: the chooser is also on the bottom bar ("Experiments").
+   It drives the app's own experiment menu (a <select>), so the app needs no new code.
+   Per app (optional): <meta name="clp-nav-select" content="#rxn"> when the menu is not #experiment;
+   <meta name="clp-nav" content="off"> to leave an app out. */
+(function () {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const meta = n => { const m = $(`meta[name="${n}"]`); return m ? m.content : ''; };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const N = { sel: null, bar: null, sheet: null, toastT: 0, last: null };
+
+  function findSelect() {
+    if (meta('clp-nav') === 'off') return null;
+    const want = meta('clp-nav-select');
+    const s = want ? $(want) : ($('#experiment') || $('#rxn') || $('#scenario'));
+    return s && s.tagName === 'SELECT' ? s : null;
+  }
+  // the experiments this level offers, in menu order, with their section (the menu's group)
+  function items() {
+    const s = N.sel; if (!s) return [];
+    return [...s.options].filter(o => !o.hidden && !o.disabled && o.style.display !== 'none' && !(o.parentElement && o.parentElement.tagName === 'OPTGROUP' && (o.parentElement.hidden || o.parentElement.disabled)))
+      .map(o => ({ o, value: o.value, title: o.textContent.trim(), group: o.parentElement && o.parentElement.tagName === 'OPTGROUP' ? o.parentElement.label.trim() : '' }));
+  }
+  const useful = g => g && !/^(explore|honors|investigate|research|all|experiments?)$/i.test(g);
+  function current() { const L = items(); const i = L.findIndex(x => x.value === N.sel.value); return { L, i, it: L[i] }; }
+  function go(value) {
+    if (!N.sel || value == null || value === N.sel.value) return;
+    N.sel.value = value;
+    N.sel.dispatchEvent(new Event('input', { bubbles: true }));
+    N.sel.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  function step(d) { const { L, i } = current(); const j = i + d; if (j >= 0 && j < L.length) go(L[j].value); }
+
+  function build() {
+    const top = $('header.top') || $('.top'); if (!top) return;
+    const bar = document.createElement('nav'); bar.className = 'clp-nav'; bar.setAttribute('aria-label', 'Experiments');
+    bar.innerHTML = `<button type="button" class="clp-nav-prev" title="Previous experiment">‹<span> Previous</span></button>
+      <button type="button" class="clp-nav-now" aria-haspopup="dialog" title="See every experiment in this playground"><span class="clp-nav-where"></span><b class="clp-nav-title"></b></button>
+      <button type="button" class="clp-nav-all" aria-haspopup="dialog">☰<span> All experiments</span></button>
+      <button type="button" class="clp-nav-next" title="Next experiment"><span>Next </span>›</button>`;
+    top.after(bar); N.bar = bar;
+    $('.clp-nav-prev', bar).onclick = () => step(-1);
+    $('.clp-nav-next', bar).onclick = () => step(1);
+    $('.clp-nav-now', bar).onclick = $('.clp-nav-all', bar).onclick = () => openSheet();
+  }
+  function refresh() {
+    if (!N.bar) return;
+    const { L, i, it } = current();
+    const groups = [...new Set(L.map(x => x.group).filter(useful))];
+    $('.clp-nav-where', N.bar).textContent = (it && useful(it.group) && groups.length > 1 ? it.group + ' · ' : '') + (i >= 0 ? `Experiment ${i + 1} of ${L.length}` : `${L.length} experiments`);
+    $('.clp-nav-title', N.bar).textContent = it ? it.title : (N.sel.options[N.sel.selectedIndex] || {}).text || '';
+    $('.clp-nav-prev', N.bar).disabled = i <= 0;
+    $('.clp-nav-next', N.bar).disabled = i < 0 || i >= L.length - 1;
+  }
+  function toast(it) {
+    let t = $('.clp-nav-toast'); if (!t) { t = document.createElement('div'); t.className = 'clp-nav-toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.innerHTML = `<small>Now showing${useful(it.group) ? ' · ' + esc(it.group) : ''}</small><b>${esc(it.title)}</b>`;
+    t.classList.add('on'); clearTimeout(N.toastT); N.toastT = setTimeout(() => t.classList.remove('on'), 2600);
+    const g = $('.sh-goal'); if (g) { g.classList.remove('clp-nav-flash'); void g.offsetWidth; g.classList.add('clp-nav-flash'); }
+  }
+  function onChange() {
+    const { it } = current(); refresh();
+    if (it && N.last !== null && it.value !== N.last) toast(it);
+    N.last = it ? it.value : N.sel.value;
+  }
+
+  function openSheet() {
+    closeSheet();
+    const { L, it } = current();
+    const groups = []; L.forEach(x => { const g = useful(x.group) ? x.group : ''; let G = groups.find(y => y.g === g); if (!G) groups.push(G = { g, list: [] }); G.list.push(x); });
+    const sh = document.createElement('div'); sh.className = 'clp-nav-sheet'; sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true'); sh.setAttribute('aria-label', 'Choose an experiment');
+    let n = 0;
+    sh.innerHTML = `<div class="clp-nav-box"><div class="clp-nav-head"><b>Choose an experiment</b><small>${L.length} in this playground${groups.length > 1 ? `, in ${groups.length} sections` : ''}. Tap one to open it.</small><button type="button" class="clp-nav-x" aria-label="Close">✕ Close</button></div>
+      <div class="clp-nav-list">${groups.map(G => `${G.g ? `<h3>${esc(G.g)}</h3>` : ''}${G.list.map(x => { n++; const here = it && x.value === it.value; return `<button type="button" class="clp-nav-row${here ? ' here' : ''}" data-v="${esc(x.value)}"><span class="clp-nav-n">${n}</span><span class="clp-nav-t">${esc(x.title)}</span>${here ? '<span class="clp-nav-you">You are here</span>' : ''}</button>`; }).join('')}`).join('')}</div></div>`;
+    document.body.appendChild(sh); N.sheet = sh;
+    sh.addEventListener('click', e => {
+      if (e.target === sh || e.target.closest('.clp-nav-x')) return closeSheet();
+      const r = e.target.closest('.clp-nav-row'); if (r) { closeSheet(); go(r.dataset.v); scrollTo({ top: 0 }); }
+    });
+    const here = $('.clp-nav-row.here', sh); if (here) here.scrollIntoView({ block: 'center' });
+    ($('.clp-nav-row.here', sh) || $('.clp-nav-x', sh)).focus({ preventScroll: true });
+  }
+  function closeSheet() { if (N.sheet) { N.sheet.remove(); N.sheet = null; } }
+  addEventListener('keydown', e => { if (N.sheet && e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); closeSheet(); } }, true);
+
+  function phoneButton() { // phones: the chooser is one tap away on the bottom bar
+    const pb = $('.clp-pbar'); if (!pb || $('.clp-pbar [data-t=nav]')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.t = 'nav'; b.innerHTML = '<span aria-hidden="true">☰</span>Experiments';
+    b.onclick = () => openSheet(); pb.appendChild(b);
+  }
+
+  function init() {
+    N.sel = findSelect(); if (!N.sel) return;
+    build(); refresh(); N.last = N.sel.value;
+    N.sel.addEventListener('change', () => setTimeout(onChange, 0));
+    // the app may rebuild its menu (a new level offers more experiments): keep the bar in step
+    new MutationObserver(() => setTimeout(refresh, 0)).observe(N.sel, { childList: true, subtree: true, attributes: true });
+    setInterval(() => { if (N.sel && N.last !== N.sel.value) onChange(); }, 700); // apps that set the menu without a change event
+    phoneButton(); setTimeout(phoneButton, 600); setTimeout(phoneButton, 1500);
+  }
+  window.CLP_NAV = { open: () => openSheet(), close: closeSheet, step };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(init, 0)); else setTimeout(init, 0);
+})();
+
+</script>
 </body>
 </html>
