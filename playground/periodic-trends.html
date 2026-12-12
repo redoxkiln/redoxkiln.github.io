@@ -4167,7 +4167,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   const P = () => A.APP;
   const W_ = {}; A.WS.ideas = W_;
   const el = Z => M.el(Z);
-  const ST = { pop: 0, tr: null, ta: -0.6, p: [1, 1, 1], pull: 0, pulling: false, ghost: false, popZ: 0 };
+  const ST = { pop: 0, tr: null, ta: -0.6, p: [1, 1, 1], pull: 0, pulling: false, ghost: false, popZ: 0, whatIf: false, block: 0, blockI: -1 };
   const COL = { pro: '#e4572e', core: '#3b82f6', same: '#f59e0b', you: '#facc15', ink: '#0f172a', mute: '#64748b' };
   // lowest excited state of the 2p atoms (NIST ASD levels, eV): spins no longer all parallel / an orbital doubly filled
   const EXC = { 6: 1.264, 7: 2.384, 8: 4.190 };
@@ -4189,7 +4189,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 
   W_.init = function (S, e) {
     const s = S.setup; ST.pop = 0; ST.pull = 0; ST.pulling = false; ST.tr = null; ST.ghost = false;
-    if (s.view === 'repel') ST.p = (s.p || [1, 1, 1]).slice();
+    if (s.view === 'repel') { ST.p = (s.p || [1, 1, 1]).slice(); ST.whatIf = false; ST.block = 0; }
     if (s.view === 'zeff') { s.per = s.per || 2; s.Z = s.Z || (s.per === 2 ? 3 : 11); }
     if (s.view === 'beb') s.pair = s.pair || 'be';
     if (s.view === 'shield') s.Z = s.Z || 11;
@@ -4199,7 +4199,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     h += X.section('Big idea', X.sel('Show', 'iView', [['zeff', 'What is effective nuclear charge?'], ['shield', 'What is shielding?'], ['repel', 'What is electron–electron repulsion?'], ['beb', 'Why is B easier to ionize than Be?']], s.view));
     if (s.view === 'zeff') h += X.section('Period', X.segBtns('iPer', [[2, 'Li to Ne'], [3, 'Na to Ar']], s.per) + X.chk('iGhost', ST.ghost, 'What if there were no inner electrons?') + '<p class="hint">Use + and − above the atom to add a proton (and an electron). Each new electron joins the same outer shell.</p>');
     if (s.view === 'shield') h += X.section('Atom', X.sel('Element', 'iZ', X.elementOptions(20, z => z >= 3), s.Z) + '<p class="hint">Drag the yellow electron in and out. Watch what is inside its circle.</p>');
-    if (s.view === 'repel') h += X.section('Fill the 2p orbitals', '<p class="hint">Click an orbital box (or a lobe) to add an electron. Click a full box to empty it.</p>' + X.segBtns('iPre', [['N', 'Nitrogen'], ['O', 'Oxygen'], ['clr', 'Empty']], ''));
+    if (s.view === 'repel') h += X.section('Fill the 2p orbitals', '<p class="hint">Click an orbital box (or a lobe) to add an electron. Each orbital gets one electron before any orbital gets a second (Hund\'s rule). Use − Remove to take one away.</p>' + X.segBtns('iPre', [['N', 'Nitrogen'], ['O', 'Oxygen'], ['clr', 'Empty']], '') + X.chk('iWhatIf', ST.whatIf, 'What if: let me break the rule (pair up early)', 'investigate'));
     if (s.view === 'beb') h += X.section('Compare', X.segBtns('iPair', [['be', 'Be vs B'], ['mg', 'Mg vs Al']], s.pair));
     return h;
   };
@@ -4210,12 +4210,14 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     X.bindChk('iGhost', v => { ST.ghost = v; if (v) X.logEvent('What if: inner electrons removed. The outer electron feels almost every proton.'); });
     X.bindSel('iZ', v => { s.Z = +v; ST.tr = null; });
     X.bindSeg('iPre', v => { ST.p = v === 'N' ? [1, 1, 1] : v === 'O' ? [2, 1, 1] : [0, 0, 0]; logRepel(); });
+    X.bindChk('iWhatIf', v => { ST.whatIf = v; if (!v && !hundOK()) { const n = ST.p.reduce((a, b) => a + b, 0); ST.p = hundFill(n); } X.logEvent(v ? 'What-if mode: electrons may pair before every orbital has one (not how real atoms fill).' : 'Back to the real filling rule.'); });
     X.bindSeg('iPair', v => { s.pair = v; ST.pull = 0; ST.pulling = false; });
   };
   W_.buttons = function (S, e) {
     const s = S.setup, X = P(); const L = [];
     if (s.view === 'zeff') { L.push({ label: '+ Add a proton and an electron', cls: 'primary', fn: () => step(S, 1) }); L.push({ label: '− Take one away', fn: () => step(S, -1) }); }
     if (s.view === 'beb') L.push({ label: ST.pull ? '↺ Put them back' : '⇢ Pull off the outer electron', cls: 'primary', fn: () => { if (ST.pull) { ST.pull = 0; ST.pulling = false; } else { ST.pulling = true; const [a, b] = pairOf(s); X.logEvent(`Pulled the outer electron: ${el(a).sym} ${X.U.E(M.IE(a), 4)}, ${el(b).sym} ${X.U.E(M.IE(b), 4)}. ${el(b).sym} is easier even with one more proton.`); } } });
+    if (s.view === 'repel') { L.push({ label: '− Remove an electron', fn: () => removeOne() }); }
     L.push({ label: '✎ Record', fn: () => rec(S) });
     return L;
   };
@@ -4232,7 +4234,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     if (s.view === 'repel') { const n = ST.p.reduce((a, b) => a + b, 0); X.record({ arrangement: ST.p.map(v => ['empty', '↑', '↑↓'][v]).join(' '), element: el(4 + n).sym, pairs: ST.p.filter(v => v === 2).length, 'real arrangement?': hundOK() ? 'yes' : 'no' }); return; }
     if (s.view === 'beb') { const [a, b] = pairOf(s); const fa = pen(a), fb = pen(b); X.record({ pair: `${el(a).sym}/${el(b).sym}`, [`${el(a).sym} inside core %`]: D.sig(fa.f * 100, 2), [`${el(b).sym} inside core %`]: D.sig(fb.f * 100, 2), [`IE ${el(a).sym}`]: X.U.E(M.IE(a), 4), [`IE ${el(b).sym}`]: X.U.E(M.IE(b), 4) }); }
   }
-  W_.anim = function (S, e, dt) { ST.pop = Math.max(0, ST.pop - dt * 1.6); if (ST.pulling) ST.pull = Math.min(1, ST.pull + dt * 0.6); };
+  W_.anim = function (S, e, dt) { ST.block = Math.max(0, ST.block - dt); ST.pop = Math.max(0, ST.pop - dt * 1.6); if (ST.pulling) ST.pull = Math.min(1, ST.pull + dt * 0.6); };
 
   // ---------------------------------------------------------------- shared pieces
   function felt(Z) { // Slater: inner electrons (n−1 shell 0.85, deeper 1.00), same shell 0.35 (1s: 0.30)
@@ -4317,7 +4319,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     if (pr > 20) D.arrow(c, ex - Math.cos(ST.ta) * 10, ey - Math.sin(ST.ta) * 10, ex - Math.cos(ST.ta) * (10 + len), ey - Math.sin(ST.ta) * (10 + len), '#fde047', 1.5 + Math.min(6, fz * 0.5), 9 + Math.min(6, fz * 0.4));
     D.sphere(c, ex, ey, 8, COL.you, { glow: 0.7 }); hits.push({ x: ex, y: ey, r: 22, cursor: 'grab', id: 'you', tip: 'Drag me in and out' });
     D.text(c, `${el(Z).name}: drag the yellow electron`, 14, 24, { size: 14, bold: true, color: '#f8fafc' });
-    D.text(c, 'dots = where the other electrons might be right now', 14, H - 28, { size: 10.5, color: '#94a3b8' }); D.text(c, 'distance squeezed so the small inner shells show', 14, H - 12, { size: 10.5, color: '#94a3b8' });
+    D.text(c, 'Each dot is one real electron at one moment.', 14, H - 44, { size: 11, bold: true, color: '#e2e8f0' }); D.text(c, `${el(Z).sym} has ${Z} electrons: yours + ${Z - 1} dots.`, 14, H - 28, { size: 11, bold: true, color: '#e2e8f0' }); D.text(c, 'They keep moving. Distance squeezed so inner shells show.', 14, H - 12, { size: 10.5, color: '#94a3b8' });
     S._shieldMap = { cx, cy, unpx, rMax };
     // right side: the count
     const bx = vw + 22, bw = W - bx - 14; let y = 30;
@@ -4343,10 +4345,18 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   W_.onUp = function (S, e, h, p, d) {
     const X = P(), s = S.setup;
     if (s.view === 'shield' && h && h.id === 'you' && d.moved) { const st = shieldState(S); X.logEvent(`${el(s.Z).sym}: at ${Math.round(ST.tr * 52.918)} pm, ${D.sig(st.avg, 3)} electrons inside on average → feels +${D.sig(s.Z - st.avg, 2)}`); }
-    if (s.view === 'repel' && h && h.id === 'box' && !d.moved) { ST.p[h.i] = (ST.p[h.i] + 1) % 3; logRepel(); }
+    if (s.view === 'repel' && h && h.id === 'box' && !d.moved) addTo(h.i);
   };
 
   // ---- 3. electron–electron repulsion: three rooms
+  const hundFill = n => [0, 1, 2].map(i => Math.min(2, (n > i ? 1 : 0) + (n > i + 3 ? 1 : 0)));
+  function addTo(i) {
+    const X = P(); if (ST.whatIf && X.lvOK('investigate')) { ST.p[i] = (ST.p[i] + 1) % 3; logRepel(); return; }
+    if (ST.p[i] === 2) { ST.block = 1.6; ST.blockI = i; X.logEvent('That orbital is full: two electrons at most (opposite spins).', 'warn'); return; }
+    if (ST.p[i] === 1 && ST.p.some(v => v === 0)) { ST.block = 1.8; ST.blockI = i; X.logEvent('Tried to pair an electron while a 2p orbital was still empty. Real atoms fill each orbital with one electron first (Hund\'s rule).', 'warn'); return; }
+    ST.p[i]++; logRepel();
+  }
+  function removeOne() { const n = ST.p.reduce((a, b) => a + b, 0); if (!n) return; if (ST.whatIf && P().lvOK('investigate')) { const i = ST.p.map((v, k) => v ? k : -1).filter(k => k >= 0).pop(); ST.p[i]--; } else ST.p = hundFill(n - 1); logRepel(); }
   const hundOK = () => { const n = ST.p.reduce((a, b) => a + b, 0); const pairs = ST.p.filter(v => v === 2).length; return pairs === Math.max(0, n - 3); };
   function repelView(S, c, W, H, L) {
     const X = P(); const n = ST.p.reduce((a, b) => a + b, 0), Z = 4 + n; const hits = []; const pairs = ST.p.filter(v => v === 2).length;
@@ -4361,13 +4371,14 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     dirs.forEach(([dx, dy], i) => { const m = Math.hypot(dx, dy), ux = dx / m, uy = dy / m, sc = i === 2 ? 0.75 : 1; const pos = []; for (let k = 0; k < ST.p[i]; k++) { const s1 = Math.sin(S.t * (1.3 + k * 0.7 + i * 0.2) + k * 2.1 + i); const lobe = s1 >= 0 ? 1 : -1; const d = (0.25 + 0.75 * Math.abs(s1)) * Lb * 0.85 * sc * lobe; const w = Math.sin(S.t * 2.3 + k * 4 + i) * Lb * 0.12 * sc; pos.push([cx + ux * d - uy * w, cy + uy * d + ux * w]); }
       if (pos.length === 2) { const dd = Math.hypot(pos[0][0] - pos[1][0], pos[0][1] - pos[1][1]); const close = dd < Lb * 0.6; c.save(); c.strokeStyle = close ? 'rgba(248,113,113,.95)' : 'rgba(248,113,113,.35)'; c.lineWidth = close ? 2.2 : 1.2; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(pos[0][0], pos[0][1]); c.lineTo(pos[1][0], pos[1][1]); c.stroke(); c.restore(); if (close) { const mx = (pos[0][0] + pos[1][0]) / 2, my = (pos[0][1] + pos[1][1]) / 2; D.text(c, 'push!', mx, my - 8, { size: 11, bold: true, color: '#fecaca', align: 'center', halo: 3, haloColor: 'rgba(9,17,29,.8)' }); } }
       pos.forEach(([x, y], k) => { D.sphere(c, x, y, 6, cols[i], { glow: 0.4 }); D.text(c, k ? '↓' : '↑', x, y + 4, { size: 10, bold: true, color: '#0b1220', align: 'center' }); if (i === leaves && k === ST.p[i] - 1 && n) { c.strokeStyle = '#fde047'; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, 10, 0, Math.PI * 2); c.stroke(); } }); });
-    D.text(c, `${el(Z).name}: 1s² 2s² 2p${sup(n)}`, 14, 24, { size: 15, bold: true, color: '#f8fafc' }); D.text(c, 'clouds = the three 2p orbitals (the tilted one points out of the screen)', 14, H - 82, { size: 10.5, color: '#94a3b8' });
+    D.text(c, `${el(Z).name}: 1s² 2s² 2p${sup(n)}`, 14, 24, { size: 15, bold: true, color: '#f8fafc' }); D.text(c, 'Clouds = the three 2p orbitals (where a 2p electron can be).', 14, H - 96, { size: 10.5, color: '#94a3b8' }); D.text(c, `Each ball = one real 2p electron (${n} of its ${Z} electrons).`, 14, H - 82, { size: 10.5, color: '#94a3b8' });
     if (n) D.text(c, '◯ yellow ring = the electron that leaves first', 14, 44, { size: 11, color: '#fde68a' });
     // orbital boxes
     const bw = 54, by = H - 56; const bx0 = cx - 2 * bw; D.text(c, '2s', bx0 - 8, by + 26, { size: 12, bold: true, color: COL.mute, align: 'right' });
     D.rr(c, bx0, by, bw - 6, 38, 5); c.fillStyle = '#f1f5f9'; c.fill(); c.strokeStyle = '#94a3b8'; c.stroke(); D.text(c, '↑↓', bx0 + (bw - 6) / 2, by + 26, { size: 18, align: 'center', color: COL.mute });
     D.text(c, '2p', bx0 + bw + 2, by - 6, { size: 12, bold: true, color: COL.mute });
     ST.p.forEach((v, i) => { const x = bx0 + bw * (i + 1) + 6; D.rr(c, x, by, bw - 6, 38, 5); c.fillStyle = D.rgba(cols[i], v ? 0.25 : 0.06); c.fill(); c.strokeStyle = cols[i]; c.lineWidth = 1.6; c.stroke(); D.text(c, ['', '↑', '↑↓'][v], x + (bw - 6) / 2, by + 26, { size: 20, bold: true, align: 'center', color: v === 2 ? '#dc2626' : COL.ink }); hits.push({ x, y: by, w: bw - 6, h: 38, id: 'box', i, tip: v === 2 ? 'Click to empty' : 'Click to add an electron' }); });
+    if (ST.block > 0 && ST.blockI >= 0) { const a = Math.min(1, ST.block); const x = bx0 + bw * (ST.blockI + 1) + 6; c.save(); c.globalAlpha = a; c.strokeStyle = '#dc2626'; c.lineWidth = 3; D.rr(c, x - 2, by - 2, bw - 2, 42, 6); c.stroke(); const msg = ST.p[ST.blockI] === 2 ? 'Full: an orbital holds two electrons at most' : 'Not yet: every 2p orbital gets one electron before any gets two'; c.font = `600 12.5px ${D.FONT}`; const tw = c.measureText(msg).width + 20; const mx = Math.max(6, Math.min(vw - tw - 6, cx - tw / 2)), my = by - 40; D.rr(c, mx, my, tw, 26, 6); c.fillStyle = 'rgba(127,29,29,.95)'; c.fill(); D.text(c, msg, mx + 10, my + 17, { size: 12.5, bold: true, color: '#fff' }); c.restore(); }
     // right panel
     const rx = vw + 22, rw = W - rx - 14; let y = 30;
     D.text(c, 'Same room or own room?', rx, y, { size: 16, bold: true }); y += 22;
@@ -4377,7 +4388,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     A.wrap(c, ok ? (pairs ? `${pairs} pair${pairs > 1 ? 's' : ''} had to share. The paired electron is pushed by its partner, so it is the easiest one to pull off.` : 'Every electron has its own orbital: no pairs, no extra push.') : `Pairing up while an orbital is still empty costs extra energy. ${EXC[Z] ? `The real atom's state like this is ${EXC[Z]} eV higher (NIST).` : ''}`, rx + 12, y + 22, rw - 24, 15, { size: 12, color: '#334155' });
     y += 86;
     // IE1 B..Ne bars
-    const zs = [5, 6, 7, 8, 9, 10]; const gh = Math.max(70, H - y - 40); const vmax = M.IE(10) * 1.08; const sw = rw / zs.length;
+    const zs = [5, 6, 7, 8, 9, 10]; const gh = Math.max(70, H - y - 54); const vmax = M.IE(10) * 1.08; const sw = rw / zs.length;
     D.text(c, `Energy to pull off the easiest electron (measured, ${X.U.eu})`, rx, y + 4, { size: 12, bold: true }); y += 14;
     zs.forEach((z, i) => { const v = M.IE(z), hh = v / vmax * gh, x = rx + i * sw; c.fillStyle = z === Z ? '#b45309' : z === 8 ? '#fca5a5' : '#cbd5e1'; D.rr(c, x + 5, y + gh - hh, sw - 10, hh, 3); c.fill(); D.text(c, D.sig(X.U.Ev(v), 3), x + sw / 2, y + gh - hh - 4, { size: 10, align: 'center', color: COL.mute }); D.text(c, el(z).sym, x + sw / 2, y + gh + 14, { size: 12, bold: true, align: 'center', color: z === Z ? COL.ink : COL.mute }); hits.push({ x, y, w: sw, h: gh + 16, tip: `${el(z).name} (2p${sup(z - 4)}): ${X.U.E(v, 4)}` }); });
     if (Z === 8 || Z === 7) D.text(c, 'O dips below N: its 4th 2p electron had to pair', rx + rw, y + gh + 30, { size: 11, color: '#b91c1c', align: 'right' });
@@ -4391,6 +4402,13 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     const rc = n === 2 ? 1.5 / (Z - 0.3) : 5 / (2 * (Z - 4.15)); // mean radius of the core (1s, or 2p for period 3), Slater charges
     return { k, n, l, z, rc, f: TM.fracInside(n, l, z, rc), inv: inv(n, l, z) };
   }
+  // caption for every dot-cloud picture: the dots are snapshots of ONE electron, not many electrons
+  function dotNote(c, x, y, w, N) {
+    const t = `Each dot is one snapshot of where the electron might be, not a separate electron. ${N} snapshots build up its electron cloud (probability).`;
+    c.save(); c.font = `bold 11px ${D.FONT}`; const words = t.split(' '); const lines = []; let line = ''; words.forEach(wd => { const tst = line ? line + ' ' + wd : wd; if (c.measureText(tst).width > w - 16 && line) { lines.push(line); line = wd; } else line = tst; }); if (line) lines.push(line);
+    c.fillStyle = 'rgba(15,23,42,.82)'; D.rr(c, x, y, w, lines.length * 14 + 10, 7); c.fill(); c.strokeStyle = 'rgba(253,230,138,.55)'; c.lineWidth = 1; c.stroke();
+    lines.forEach((ln, i) => D.text(c, ln, x + 8, y + 17 + i * 14, { size: 11, bold: true, color: '#fde68a' })); c.restore();
+  }
   function bebView(S, c, W, H, L) {
     const X = P(), s = S.setup; const [za, zb] = pairOf(s); const hits = []; const pw = (W - 30) / 2, ph = H - 150;
     const both = [za, zb].map(z => pen(z)); const rMax = Math.max(...both.map(b => b.inv.r99));
@@ -4403,8 +4421,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       for (let i = 0; i < N; i++) { const ph0 = rnd(), sp = 0.01 + rnd() * 0.02, a = rnd() * 6.283 + S.t * (rnd() - 0.5) * 0.3; const r = b.inv(0.002 + 0.996 * tri(ph0 + S.t * sp)); const isIn = r < b.rc; if (isIn) nin++; const pr = px(r);
         let x = cx + pr * Math.cos(a), y = cy + pr * Math.sin(a); x += fly;
         if (isIn) D.sphere(c, x, y, 3.2, '#fb923c', { rim: false, glow: 0.4 }); else { c.fillStyle = 'rgba(94,234,212,.55)'; c.fillRect(x - 1, y - 1, 2.2, 2.2); } }
-      c.restore();
-      D.text(c, `${el(Z).name}: outer electron is ${b.k}`, x0 + 12, 32, { size: 15, bold: true, color: '#f8fafc' }); D.text(c, `${Z} protons`, x0 + 12, 50, { size: 11.5, color: '#cbd5e1' });
+      c.restore(); dotNote(c, x0 + 8, 74, pw - 16, N);
+      D.text(c, `${el(Z).name}: outer electron is ${b.k}`, x0 + 12, 32, { size: 15, bold: true, color: '#f8fafc' }); D.text(c, `${Z} protons, ${Z} electrons. The cloud shows only 1:`, x0 + 12, 50, { size: 11.5, color: '#cbd5e1' }); D.text(c, `the outer ${b.k} electron.`, x0 + 12, 65, { size: 11.5, color: '#cbd5e1' });
       D.text(c, 'blue circle = the inner (core) electrons', x0 + 12, ph - 20, { size: 10.5, color: '#93c5fd' }); D.text(c, 'orange dots = moments it is inside the core', x0 + 12, ph - 4, { size: 10.5, color: '#fdba74' });
       // bars
       const by = ph + 26; const fmax = Math.max(...both.map(q => q.f)) * 1.1; const iemax = Math.max(M.IE(za), M.IE(zb)) * 1.1; const bwid = pw - 150;
@@ -4412,7 +4430,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       const v = M.IE(Z) * Math.min(1, ST.pull * 1.4); D.text(c, 'energy to pull it off', x0 + 4, by + 28, { size: 12, color: '#334155' }); c.fillStyle = '#b45309'; D.rr(c, x0 + 140, by + 16, Math.max(3, bwid * v / iemax), 15, 3); c.fill(); D.text(c, ST.pull ? X.U.E(M.IE(Z), 4) : 'press Pull', x0 + 146 + bwid * v / iemax, by + 28, { size: 12, bold: true, color: ST.pull ? COL.ink : COL.mute });
     });
     const [ba, bb] = both; A.wrap(c, `${el(za).sym}'s outer ${ba.k} electron dives inside the core about ${D.sig(ba.f / bb.f, 2)}× as often as ${el(zb).sym}'s ${bb.k} electron. Inside, nothing blocks the nucleus, so the ${ba.k} electron is held tighter. The ${bb.k} electron stays farther out, partly behind the ${ba.k[0]}s pair, so it is easier to remove, even though ${el(zb).sym} has one more proton.`, 14, H - 64, W - 28, 16, { size: 12.5, color: '#1e293b' });
-    D.text(c, 'dots = where the electron might be found over time (not a path). Distance squeezed so the core shows.', 14, H - 8, { size: 10.5, color: COL.mute });
+    D.text(c, 'Distance squeezed so the core shows. The dots are not a path.', 14, H - 8, { size: 10.5, color: COL.mute });
     return hits;
   }
 
