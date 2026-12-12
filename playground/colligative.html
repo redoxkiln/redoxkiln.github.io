@@ -837,6 +837,20 @@ body:has(.clp-nav-sheet) .clpT-hint{display:none!important}
 var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below in a browser
 (function () {
   if (typeof window === 'undefined' || typeof document === 'undefined') return; // model checks load core/ in Node
+  // While a phone lays out (pin, tabs, turning sideways) a canvas can be measured at 0 or less for a frame.
+  // Drawing then asks for a negative gradient radius or image size and throws; clamp instead, so the next frame draws normally.
+  try {
+    const C2 = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype;
+    if (C2 && !C2.__clpSafe) {
+      C2.__clpSafe = 1;
+      const rg = C2.createRadialGradient, cid = C2.createImageData;
+      C2.createRadialGradient = function (x0, y0, r0, x1, y1, r1) { return rg.call(this, x0, y0, r0 > 0 ? r0 : 0, x1, y1, r1 > 0 ? r1 : 0); };
+      const arc = C2.arc, ell = C2.ellipse;
+      C2.arc = function (x, y, r, a0, a1, ccw) { return arc.call(this, x, y, r > 0 ? r : 0, a0, a1, ccw); };
+      if (ell) C2.ellipse = function (x, y, rx, ry, rot, a0, a1, ccw) { return ell.call(this, x, y, rx > 0 ? rx : 0, ry > 0 ? ry : 0, rot, a0, a1, ccw); };
+      C2.createImageData = function (a, b) { if (typeof a === 'number') { a = a >= 1 && isFinite(a) ? Math.min(a, 8192) : 1; b = b >= 1 && isFinite(b) ? Math.min(b, 8192) : 1; return cid.call(this, a, b); } return cid.apply(this, arguments); };
+    }
+  } catch (e) {}
   try {
     const real = window.devicePixelRatio || 1;
     if (real > 2) Object.defineProperty(window, 'devicePixelRatio', { get: () => 2, configurable: true });
@@ -7703,7 +7717,9 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       const side = Math.max(14, Math.floor((innerWidth - width) / 2));
       w.style.setProperty('left', side + 'px', 'important'); w.style.setProperty('right', side + 'px', 'important');
     } else if (c.parentElement === w) { // the picture fills its window: make the window shorter
-      w._extra = (w._extra || 0) + over; w.style.setProperty('bottom', (parseFloat(getComputedStyle(w).bottom) + over) + 'px', 'important');
+      const b0 = parseFloat(getComputedStyle(w).bottom) || 0;
+      if (b0 + over > innerHeight * 0.35) { w.style.setProperty('overflow-y', 'auto', 'important'); return; } // a tall picture on a short screen: keep the window big and let it scroll
+      w._extra = (w._extra || 0) + over; w.style.setProperty('bottom', (b0 + over) + 'px', 'important');
     } else { // a picture that takes its height from its box: give it the height that fits
       const box = c.parentElement;
       box.classList.add('sh-fith'); box.style.setProperty('height', Math.max(200, box.getBoundingClientRect().height - over) + 'px', 'important');

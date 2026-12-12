@@ -2322,6 +2322,20 @@ body:has(.clp-nav-sheet) .clpT-hint{display:none!important}
 var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below in a browser
 (function () {
   if (typeof window === 'undefined' || typeof document === 'undefined') return; // model checks load core/ in Node
+  // While a phone lays out (pin, tabs, turning sideways) a canvas can be measured at 0 or less for a frame.
+  // Drawing then asks for a negative gradient radius or image size and throws; clamp instead, so the next frame draws normally.
+  try {
+    const C2 = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype;
+    if (C2 && !C2.__clpSafe) {
+      C2.__clpSafe = 1;
+      const rg = C2.createRadialGradient, cid = C2.createImageData;
+      C2.createRadialGradient = function (x0, y0, r0, x1, y1, r1) { return rg.call(this, x0, y0, r0 > 0 ? r0 : 0, x1, y1, r1 > 0 ? r1 : 0); };
+      const arc = C2.arc, ell = C2.ellipse;
+      C2.arc = function (x, y, r, a0, a1, ccw) { return arc.call(this, x, y, r > 0 ? r : 0, a0, a1, ccw); };
+      if (ell) C2.ellipse = function (x, y, rx, ry, rot, a0, a1, ccw) { return ell.call(this, x, y, rx > 0 ? rx : 0, ry > 0 ? ry : 0, rot, a0, a1, ccw); };
+      C2.createImageData = function (a, b) { if (typeof a === 'number') { a = a >= 1 && isFinite(a) ? Math.min(a, 8192) : 1; b = b >= 1 && isFinite(b) ? Math.min(b, 8192) : 1; return cid.call(this, a, b); } return cid.apply(this, arguments); };
+    }
+  } catch (e) {}
   try {
     const real = window.devicePixelRatio || 1;
     if (real > 2) Object.defineProperty(window, 'devicePixelRatio', { get: () => 2, configurable: true });
@@ -4251,6 +4265,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   // ---------------------------------------------------------------- bench
   W_.bench = function (S, e, c, W, H, L) {
     const s = S.setup; c.fillStyle = '#fbfaf7'; c.fillRect(0, 0, W, H);
+    if (W < 160 || H < 160) return []; // mid-resize: too small to draw (radii would go negative)
     return ({ zeff: zeffView, shield: shieldView, repel: repelView, beb: bebView }[s.view] || zeffView)(S, c, W, H, L) || [];
   };
 
@@ -4305,14 +4320,14 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   const curveCache = {};
   function shieldView(S, c, W, H, L) {
     const X = P(), s = S.setup, st = shieldState(S), Z = s.Z; const hits = [];
-    const vw = Math.min(H, W * 0.5), cx = vw / 2, cy = H / 2, R = vw / 2 - 18; D.viewport(c, 0, 0, vw, H, cx, cy);
+    const vw = Math.min(H, W * 0.5), cx = vw / 2, cy = H / 2, R = Math.max(8, vw / 2 - 18); D.viewport(c, 0, 0, vw, H, cx, cy);
     const rMax = st.fv.r99 * 1.05; const px = r => Math.sqrt(Math.min(r, rMax) / rMax) * R; const unpx = p => (p / R) ** 2 * rMax;
     // shell guide rings at mean radii (faint)
     nucleus(c, cx, cy, Z, 6);
     let inside = 0; seed = 11 + Z;
     st.shells.forEach(sh => { const f = inv(sh.n, sh.l, sh.z); for (let i = 0; i < sh.cnt; i++) { const ph = rnd(), sp = 0.05 + rnd() * 0.07, a0 = rnd() * 6.283, w = (rnd() - 0.5) * 0.9; const u = 0.01 + 0.98 * tri(ph + S.t * sp); const r = f(u); const a = a0 + S.t * w; const isIn = r < ST.tr; if (isIn) inside++;
       const core = sh.n < st.nOut; const col = core ? COL.core : COL.same; c.globalAlpha = isIn ? 1 : 0.35; D.sphere(c, cx + px(r) * Math.cos(a), cy + px(r) * Math.sin(a), isIn ? 4 : 3.2, col, { rim: false, glow: isIn ? 0.2 : 0 }); c.globalAlpha = 1; } });
-    const pr = px(ST.tr), ex = cx + pr * Math.cos(ST.ta), ey = cy + pr * Math.sin(ST.ta);
+    const pr = Math.max(0, px(ST.tr)), ex = cx + pr * Math.cos(ST.ta), ey = cy + pr * Math.sin(ST.ta);
     c.save(); c.strokeStyle = 'rgba(250,204,21,.75)'; c.setLineDash([6, 5]); c.lineWidth = 1.5; c.beginPath(); c.arc(cx, cy, pr, 0, Math.PI * 2); c.stroke(); c.restore();
     c.fillStyle = 'rgba(250,204,21,.06)'; c.beginPath(); c.arc(cx, cy, pr, 0, Math.PI * 2); c.fill();
     const fz = Z - st.avg; const len = Math.min(Math.max(pr - 12, 8), 14 + fz * 5);
@@ -4378,7 +4393,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     D.rr(c, bx0, by, bw - 6, 38, 5); c.fillStyle = '#f1f5f9'; c.fill(); c.strokeStyle = '#94a3b8'; c.stroke(); D.text(c, '↑↓', bx0 + (bw - 6) / 2, by + 26, { size: 18, align: 'center', color: COL.mute });
     D.text(c, '2p', bx0 + bw + 2, by - 6, { size: 12, bold: true, color: COL.mute });
     ST.p.forEach((v, i) => { const x = bx0 + bw * (i + 1) + 6; D.rr(c, x, by, bw - 6, 38, 5); c.fillStyle = D.rgba(cols[i], v ? 0.25 : 0.06); c.fill(); c.strokeStyle = cols[i]; c.lineWidth = 1.6; c.stroke(); D.text(c, ['', '↑', '↑↓'][v], x + (bw - 6) / 2, by + 26, { size: 20, bold: true, align: 'center', color: v === 2 ? '#dc2626' : COL.ink }); hits.push({ x, y: by, w: bw - 6, h: 38, id: 'box', i, tip: v === 2 ? 'Click to empty' : 'Click to add an electron' }); });
-    if (ST.block > 0 && ST.blockI >= 0) { const a = Math.min(1, ST.block); const x = bx0 + bw * (ST.blockI + 1) + 6; c.save(); c.globalAlpha = a; c.strokeStyle = '#dc2626'; c.lineWidth = 3; D.rr(c, x - 2, by - 2, bw - 2, 42, 6); c.stroke(); const msg = ST.p[ST.blockI] === 2 ? 'Full: an orbital holds two electrons at most' : 'Not yet: every 2p orbital gets one electron before any gets two'; c.font = `600 12.5px ${D.FONT}`; const tw = c.measureText(msg).width + 20; const mx = Math.max(6, Math.min(vw - tw - 6, cx - tw / 2)), my = by - 40; D.rr(c, mx, my, tw, 26, 6); c.fillStyle = 'rgba(127,29,29,.95)'; c.fill(); D.text(c, msg, mx + 10, my + 17, { size: 12.5, bold: true, color: '#fff' }); c.restore(); }
+    if (ST.block > 0 && ST.blockI >= 0) { const a = Math.min(1, ST.block); const x = bx0 + bw * (ST.blockI + 1) + 6; c.save(); c.globalAlpha = a; c.strokeStyle = '#dc2626'; c.lineWidth = 3; D.rr(c, x - 2, by - 2, bw - 2, 42, 6); c.stroke(); const msg = ST.p[ST.blockI] === 2 ? 'Full: two electrons per orbital at most' : 'Not yet: each 2p orbital needs one electron first'; c.font = `600 12.5px ${D.FONT}`; const tw = c.measureText(msg).width + 20; const mx = Math.max(6, Math.min(vw - tw - 6, cx - tw / 2)), my = 54; D.rr(c, mx, my, tw, 26, 6); c.fillStyle = 'rgba(127,29,29,.95)'; c.fill(); D.text(c, msg, mx + 10, my + 17, { size: 12.5, bold: true, color: '#fff' }); c.restore(); }
     // right panel
     const rx = vw + 22, rw = W - rx - 14; let y = 30;
     D.text(c, 'Same room or own room?', rx, y, { size: 16, bold: true }); y += 22;
@@ -4413,7 +4428,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     const X = P(), s = S.setup; const [za, zb] = pairOf(s); const hits = []; const pw = (W - 30) / 2, ph = H - 150;
     const both = [za, zb].map(z => pen(z)); const rMax = Math.max(...both.map(b => b.inv.r99));
     [za, zb].forEach((Z, j) => {
-      const b = both[j], x0 = 10 + j * (pw + 10), cx = x0 + pw / 2, cy = 10 + ph / 2, R = Math.min(pw, ph) / 2 - 14; c.save(); D.rr(c, x0, 10, pw, ph, 10); c.clip(); D.viewport(c, x0, 10, pw, ph, cx, cy);
+      const b = both[j], x0 = 10 + j * (pw + 10), cx = x0 + pw / 2, cy = 10 + ph / 2, R = Math.max(8, Math.min(pw, ph) / 2 - 14); c.save(); D.rr(c, x0, 10, pw, ph, 10); c.clip(); D.viewport(c, x0, 10, pw, ph, cx, cy);
       const px = r => Math.sqrt(Math.min(r, rMax) / rMax) * R; const fly = ST.pull * ST.pull * (pw * 0.7);
       const rc = px(b.rc); const g = c.createRadialGradient(cx, cy, 0, cx, cy, rc); g.addColorStop(0, 'rgba(59,130,246,.55)'); g.addColorStop(1, 'rgba(59,130,246,.15)'); c.fillStyle = g; c.beginPath(); c.arc(cx, cy, rc, 0, Math.PI * 2); c.fill(); c.strokeStyle = 'rgba(147,197,253,.8)'; c.setLineDash([3, 3]); c.stroke(); c.setLineDash([]);
       nucleus(c, cx, cy, Z, 4);
@@ -6061,7 +6076,9 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       const side = Math.max(14, Math.floor((innerWidth - width) / 2));
       w.style.setProperty('left', side + 'px', 'important'); w.style.setProperty('right', side + 'px', 'important');
     } else if (c.parentElement === w) { // the picture fills its window: make the window shorter
-      w._extra = (w._extra || 0) + over; w.style.setProperty('bottom', (parseFloat(getComputedStyle(w).bottom) + over) + 'px', 'important');
+      const b0 = parseFloat(getComputedStyle(w).bottom) || 0;
+      if (b0 + over > innerHeight * 0.35) { w.style.setProperty('overflow-y', 'auto', 'important'); return; } // a tall picture on a short screen: keep the window big and let it scroll
+      w._extra = (w._extra || 0) + over; w.style.setProperty('bottom', (b0 + over) + 'px', 'important');
     } else { // a picture that takes its height from its box: give it the height that fits
       const box = c.parentElement;
       box.classList.add('sh-fith'); box.style.setProperty('height', Math.max(200, box.getBoundingClientRect().height - over) + 'px', 'important');
