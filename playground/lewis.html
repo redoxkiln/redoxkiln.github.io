@@ -963,7 +963,7 @@ html.clp-shell .stage>.foot{font-size:.8rem}
       <label class="chk" data-min="honors"><input type="checkbox" id="optFC" checked> Formal charges</label>
       <label class="chk"><input type="checkbox" id="optLive" checked> Tell me what's wrong as I draw</label>
       <label class="chk"><input type="checkbox" id="optPaper"> Paper look (black ink, no rings)</label>
-      <label class="chk" data-min="investigate"><input type="checkbox" id="optDip"> Bond dipoles (arrow toward the δ− atom) and the net dipole</label>
+      <label class="chk"><input type="checkbox" id="optDip"> Bond dipoles (arrow toward the δ− atom) and the net dipole</label>
     </section>
     <section data-min="investigate">
       <label class="lbl">Expanded octets: which drawing counts as best?</label>
@@ -3026,7 +3026,7 @@ html.clp-shell .stage>.foot{font-size:.8rem}
     { id: 'rules', lv: 'research', t: 'Write your own rules', sp: 'SCNm', start: 'answer', intro: 'Every ranking here comes from a penalty score with adjustable weights (Model parameters). Change them and the app re-scores all 165 textbook structures live: how many does your rule set still get right?' },
     { id: 'paper', lv: 'explore', t: 'Never trust a Lewis structure: paper vs real shape', sp: 'Et2O', start: 'skeleton', intro: 'Diethyl ether starts the way you would draw it on paper: every angle 90° or 180°, so C–O–C is a straight line. Finish it and press Check. Is the O really straight? It has two lone pairs. Press Snap: real shape to snap it into its real bent shape, then open the Real shape tab to turn it in 3-D.' },
     { id: 'bigger', lv: 'explore', t: 'Bigger molecules, drawn like on paper', sp: 'propanol', start: 'skeleton', intro: 'Pick any molecule under Bigger molecules. Complete it, press Check, then Snap: square for a neat paper drawing and Snap: real shape for the angles it really has.' },
-    { id: 'cancel', lv: 'investigate', t: 'Do the bond dipoles really cancel?', sp: 'CH2Cl2', start: 'skeleton', dip: true, intro: 'Drawn as a flat plus sign, CH₂Cl₂ looks like its two C–Cl dipoles point opposite ways and cancel. Do they? Press Snap: real shape, then open the Real shape tab: in 3-D they add up (1.60 D measured), so CH₂Cl₂ is polar. Then try CHCl₃, water, CO₂, CCl₄ and the three dichlorobenzenes.' },
+    { id: 'cancel', lv: 'explore', t: 'Do the bond dipoles really cancel?', sp: 'CH2Cl2', start: 'skeleton', dip: true, intro: 'Drawn as a flat plus sign, CH₂Cl₂ looks like its two C–Cl dipoles point opposite ways and cancel. Do they? Press Snap: real shape, then open the Real shape tab: in 3-D they add up (1.60 D measured), so CH₂Cl₂ is polar. Then try CHCl₃, water, CO₂, CCl₄ and the three dichlorobenzenes.' },
     { id: 'practice', lv: 'explore', t: 'Practice set', practice: true, intro: 'A set of species picked for your level. Draw each one and press Check. Your first-try score and every slip are logged with the time.' }
   ];
   // species pools for practice sets, by level (ids from the library)
@@ -4001,7 +4001,7 @@ html.clp-shell .stage>.foot{font-size:.8rem}
     if (!keep) loadSpecies(x.sp || st.spId, x.start || (lvl() === 0 ? 'skeleton' : st.start === 'answer' ? 'skeleton' : st.start));
     if (x.id === 'rules') setTab('weights');
     if (x.id === 'lengths') setTab('hybrid');
-    if (x.dip != null && lvl() >= 2) { st.opt.dip = x.dip; const cb = $('optDip'); if (cb) cb.checked = x.dip; draw(); }
+    if (x.dip != null) { st.opt.dip = x.dip; const cb = $('optDip'); if (cb) cb.checked = x.dip; draw(); }
     if (x.tab) setTab(x.tab);
   }
   function setSrc(src) { st.lastCheck = null;
@@ -4396,7 +4396,7 @@ html.clp-shell .stage>.foot{font-size:.8rem}
   let shapeCache = { key: '', E: null };
   function shapeKey(S) { return JSON.stringify([S.atoms.map(a => [a.el, a.lp || 0, a.rad || 0]), S.bonds.map(b => [b.a, b.b, b.o])]); }
   function shapeOf() { const k = shapeKey(st.S); if (shapeCache.key !== k) shapeCache = { key: k, E: SH.embed(st.S) }; return shapeCache.E; }
-  const dipOn = () => st.opt.dip && lvl() >= 2;
+  const dipOn = () => !!st.opt.dip;
   function dipFlat() { return SH.dipoles(st.S, SH.flatX(st.S), lvl() >= 3 ? 'bond' : 'malone'); }
   function dipBench() { // flat-drawing arrows, plus what the real molecule does, for the bench label
     const d = dipFlat(); try { d.real = SH.dipoles(st.S, shapeOf().X, lvl() >= 3 ? 'bond' : 'malone'); } catch (e) { d.real = null; }
@@ -4436,7 +4436,7 @@ html.clp-shell .stage>.foot{font-size:.8rem}
     const S = st.S;
     if (S.atoms.length < 2 || !S.bonds.length) { b.innerHTML = `<p class="hint">Draw at least one bond. This tab shows your drawing as a real 3-D molecule.</p>`; return; }
     const E = shapeOf(); const A = analysis(); const C = SH.centers(S); const ang = SH.angles(S, E);
-    let h = `<div class="shapehead"><b>Your drawing in 3-D</b><span class="sp"></span><label class="chk mini"><input type="checkbox" id="shLP" ${st.shapeLP ? 'checked' : ''}> lone pairs</label>${lvl() >= 2 ? `<label class="chk mini"><input type="checkbox" id="shDip" ${st.shapeDip ? 'checked' : ''}> dipoles</label>` : ''}</div>`;
+    let h = `<div class="shapehead"><b>Your drawing in 3-D</b><span class="sp"></span><label class="chk mini"><input type="checkbox" id="shLP" ${st.shapeLP ? 'checked' : ''}> lone pairs</label>${true ? `<label class="chk mini"><input type="checkbox" id="shDip" ${st.shapeDip ? 'checked' : ''}> dipoles</label>` : ''}</div>`;
     h += `<canvas id="shapecv" class="shapecv" title="Drag to turn the molecule"></canvas><p class="hint">Drag to turn it. Shape from electron-domain repulsion (VSEPR): bonds and lone pairs spread out around each atom.${A.issues.some(x => x.sev === 'err') ? ' Your drawing is not finished yet; this is the shape of what is drawn.' : ''}</p>`;
     // the "never trust a Lewis structure" lesson: biggest gap between the drawn and the real angle
     const heavyC = C.filter(c => S.atoms[c.i].el !== 'H');
@@ -4455,7 +4455,7 @@ html.clp-shell .stage>.foot{font-size:.8rem}
       });
       h += `<table class="atab"><tr><th>Atom</th><th class="n">Bonded</th><th class="n">Lone</th><th>Shape</th><th class="n">Drawn</th><th class="n">Real</th></tr>${rows.join('')}</table>`;
     }
-    if (lvl() >= 2) {
+    {
       const how = lvl() >= 3 ? 'bond' : 'malone'; const dF = SH.dipoles(S, SH.flatX(S), how), d3 = SH.dipoles(S, E.X, how); const mu = measuredMu(); if (mu != null) d3.cancel = mu < 0.1;
       const pol = x => x.cancel ? 'cancel' : 'add up';
       let v;
@@ -4463,11 +4463,11 @@ html.clp-shell .stage>.foot{font-size:.8rem}
       else if (!dF.cancel && d3.cancel) v = `Your drawing makes it look polar, but in 3-D the bond dipoles <b>cancel</b>: the molecule is nonpolar.`;
       else if (dF.cancel && d3.cancel) v = `The bond dipoles cancel on paper and in 3-D: the molecule is nonpolar${d3.total > 0.2 ? ' even though its bonds are polar' : ''}.`;
       else v = `The bond dipoles ${pol(dF)} on paper and in 3-D: polar either way, but the sizes differ.`;
-      h += `<h3 style="margin:12px 0 4px">Do the dipoles cancel?</h3><p>${v}</p><table class="atab"><tr><th></th><th class="n">Net dipole</th></tr>
+      h += `<h3 style="margin:12px 0 4px">Do the dipoles cancel?</h3><p>${v}</p>${lvl() === 0 ? (mu != null ? `<p>Measured dipole: <b>${mu.toFixed(2)} D</b> (gas). ${mu < 0.1 ? 'Zero: nonpolar.' : 'Not zero: polar.'}</p>` : '') : `<table class="atab"><tr><th></th><th class="n">Net dipole</th></tr>
         <tr><td>Your flat drawing</td><td class="n">${dF.net.toFixed(2)} D${dF.cancel ? ' (≈ 0)' : ''}</td></tr>
         <tr><td>Real 3-D shape (${d3.model === 'bond' ? 'fitted bond moments' : 'Δχ rule'})</td><td class="n"><b>${d3.net.toFixed(2)} D</b>${d3.cancel ? ' (≈ 0)' : ''}</td></tr>
         ${mu != null ? `<tr><td>Measured (gas, NIST CCCBDB / NSRDS-NBS 10)</td><td class="n"><b>${mu.toFixed(2)} D</b></td></tr>` : ''}</table>
-        <p class="hint">${lvl() >= 3 ? 'Bond moments are fitted to measured dipoles in the polarity playground; lone pairs and induction are folded into them, so molecules like NF₃ (0.24 D measured) come out too large. ' : 'Δχ rule (Malone 1933): each bond dipole in debye ≈ the electronegativity difference. A rule of thumb: good for direction and for "cancel or not", rough for size. '}"Good enough to cancel" on paper is not the same as cancelling in 3-D: only symmetry in 3-D makes dipoles cancel exactly.</p>`;
+        <p class="hint">${lvl() >= 3 ? 'Bond moments are fitted to measured dipoles in the polarity playground; lone pairs and induction are folded into them, so molecules like NF₃ (0.24 D measured) come out too large. ' : 'Δχ rule (Malone 1933): each bond dipole in debye ≈ the electronegativity difference. A rule of thumb: good for direction and for "cancel or not", rough for size. '}"Good enough to cancel" on paper is not the same as cancelling in 3-D: only symmetry in 3-D makes dipoles cancel exactly.</p>`}`;
     }
     b.innerHTML = h;
     const lp = $('shLP'); if (lp) lp.onchange = e => { st.shapeLP = e.target.checked; drawShape(); };
@@ -4484,8 +4484,8 @@ html.clp-shell .stage>.foot{font-size:.8rem}
   function angName(a) { return `${atomName(st.S, a.j)}–${atomName(st.S, a.i)}–${atomName(st.S, a.k)}`; }
   function drawShape() {
     const cv = $('shapecv'); if (!cv || st.S.atoms.length < 2) return; const { c, W, H } = D.fitCanvas(cv);
-    const E = shapeOf(); const dip = lvl() >= 2 && st.shapeDip && st.opt.dip !== null ? SH.dipoles(st.S, E.X, lvl() >= 3 ? 'bond' : 'malone') : null;
-    D.shape3D(c, W, H, st.S, E, st.view3, { lp: st.shapeLP, dip: lvl() >= 2 && st.shapeDip ? dip : null });
+    const E = shapeOf(); const dip = st.shapeDip && st.opt.dip !== null ? SH.dipoles(st.S, E.X, lvl() >= 3 ? 'bond' : 'malone') : null;
+    D.shape3D(c, W, H, st.S, E, st.view3, { lp: st.shapeLP, dip: st.shapeDip ? dip : null });
   }
   function renderTab() {
     const b = $('tabBody'); if (!b) return;
@@ -4766,7 +4766,7 @@ html.clp-shell .stage>.foot{font-size:.8rem}
 <li><b>Bond lengths</b>: bond order from the measured length, log-interpolated between single, double and triple lengths from Pyykkö covalent radii (Pauling's ln n rule); weights fitted so the blended bond orders match. Measured lengths from NIST CCCBDB R22.</li>
 <li><b>Published</b>: valence-bond weights for ozone (Hiberty &amp; Leforestier 1978) and benzene (Benker et al. 2005), NRT weights for formamide (Glendening &amp; Weinhold 2021; NBO manual example).</li></ul>
 <h3>Curved arrows</h3><p>An arrow starts on a lone pair, an unpaired electron or a π bond (the 2nd or 3rd line of a multiple bond) and ends on a bond (new π bond) or an atom (new lone pair). σ bonds and atoms never move. If one arrow leaves a period-2 atom with 10 electrons, the app waits for the second arrow; you can also force it and the slip is logged.</p>
-<h3>Real shapes (Snap and the Real shape tab)</h3><p>A Lewis structure lists bonds and electron pairs; it is not a picture of the molecule. The shape comes from electron domains (each bond, lone pair or unpaired electron around an atom) pushing apart in 3D (VSEPR). The app builds each centre from its ideal shape (linear, trigonal, tetrahedral, trigonal bipyramid, octahedron), runs chains zig-zag, then relaxes all domains with a repulsion energy ∝ 1/d³ in which lone pairs push harder than bonds (weights: lone pair 1.42, single 1, double 1.12, triple 1.2). Angles match measured gas values to about ${L.ACC && L.ACC.shape ? L.ACC.shape.angMAE.toFixed(1) : '1.5'}° on average (see Model accuracy). VSEPR itself misses some molecules: H₂S and PH₃ are near 92–93°, not 103–106°, and the C–O–C angle in ethers opens to about 112° because the CH₃ groups bump. Rings are relaxed from the drawing, so strained rings are rough.</p><p><b>Snap: square</b> redraws with right angles and straight chains, the way students draw on paper. <b>Snap: real shape</b> picks the view of the 3D model that keeps the most bonds in the page, then marks bonds pointing toward you as wedges and away as dashes. It is one good view, not the only one.</p><h3>Bond dipoles</h3><p>Each polar bond gets an arrow toward the more electronegative atom (δ−). Investigate level: the bond dipole is proportional to the electronegativity difference (Δχ, Pauling, 1 D per unit). Research level: bond moments fitted to measured molecular dipoles (the same fit as the Polarity playground). C–H bonds are treated as nonpolar, as in most chemistry books: no arrow, and zero in the Δχ rule (the fitted moments keep their small real share, about 0.3 D). The net dipole is the vector sum. A flat drawing can fool the sum: CH₂Cl₂ drawn as a plus sign seems to cancel, but it is polar (1.6 D). So the label under the drawing always reports the real molecule, using the measured dipole when there is one, and the net arrow is drawn only when the drawing agrees with it. The app sums three ways: the flat drawing as drawn, the real 3D shape, and the measured value (NIST CCCBDB, gas) where there is one. Bond-dipole sums ignore lone-pair dipoles and induction, so the 3D sum can be off by 0.5 D or more (NH₃, SF₄); the cancel-or-not verdict is what to trust (right for ${L.ACC && L.ACC.shape ? L.ACC.shape.dip.filter(r => r.cancel3 === !!r.should).length + ' of ' + L.ACC.shape.dip.length : 'all'} test molecules). Molecules that can twist about single bonds are shown in one measured conformer: chains zig-zag (anti), bonds with lone pairs on both ends twist about 110° (H₂O₂), and O–C–C–O sits gauche (ethylene glycol). Ions use the Δχ rule at every level.</p>
+<h3>Real shapes (Snap and the Real shape tab)</h3><p>A Lewis structure lists bonds and electron pairs; it is not a picture of the molecule. The shape comes from electron domains (each bond, lone pair or unpaired electron around an atom) pushing apart in 3D (VSEPR). The app builds each centre from its ideal shape (linear, trigonal, tetrahedral, trigonal bipyramid, octahedron), runs chains zig-zag, then relaxes all domains with a repulsion energy ∝ 1/d³ in which lone pairs push harder than bonds (weights: lone pair 1.42, single 1, double 1.12, triple 1.2). Angles match measured gas values to about ${L.ACC && L.ACC.shape ? L.ACC.shape.angMAE.toFixed(1) : '1.5'}° on average (see Model accuracy). VSEPR itself misses some molecules: H₂S and PH₃ are near 92–93°, not 103–106°, and the C–O–C angle in ethers opens to about 112° because the CH₃ groups bump. Rings are relaxed from the drawing, so strained rings are rough.</p><p><b>Snap: square</b> redraws with right angles and straight chains, the way students draw on paper. <b>Snap: real shape</b> picks the view of the 3D model that keeps the most bonds in the page, then marks bonds pointing toward you as wedges and away as dashes. It is one good view, not the only one.</p><h3>Bond dipoles</h3><p>Each polar bond gets an arrow toward the more electronegative atom (δ−). Explore, Honors and Investigate: the bond dipole is proportional to the electronegativity difference (Δχ, Pauling, 1 D per unit). Research level: bond moments fitted to measured molecular dipoles (the same fit as the Polarity playground). C–H bonds are treated as nonpolar, as in most chemistry books: no arrow, and zero in the Δχ rule (the fitted moments keep their small real share, about 0.3 D). The net dipole is the vector sum. A flat drawing can fool the sum: CH₂Cl₂ drawn as a plus sign seems to cancel, but it is polar (1.6 D). So the label under the drawing always reports the real molecule, using the measured dipole when there is one, and the net arrow is drawn only when the drawing agrees with it. The app sums three ways: the flat drawing as drawn, the real 3D shape, and the measured value (NIST CCCBDB, gas) where there is one. Bond-dipole sums ignore lone-pair dipoles and induction, so the 3D sum can be off by 0.5 D or more (NH₃, SF₄); the cancel-or-not verdict is what to trust (right for ${L.ACC && L.ACC.shape ? L.ACC.shape.dip.filter(r => r.cancel3 === !!r.should).length + ' of ' + L.ACC.shape.dip.length : 'all'} test molecules). Molecules that can twist about single bonds are shown in one measured conformer: chains zig-zag (anti), bonds with lone pairs on both ends twist about 110° (H₂O₂), and O–C–C–O sits gauche (ethylene glycol). Ions use the Δχ rule at every level.</p>
 <h3>What it can't do</h3><p>Lewis structures can't show O₂'s two unpaired electrons, diborane's three-centre bonds, or the diradical character of ozone; the app says so where it matters. Transition-metal complexes are not included. Bond-length data are gas-phase values; ions have no gas-phase entries.</p>
 <h3>Class mode</h3><p>Teacher button → Set up class mode. Each student gets a practice set seeded from the class code and their name (nobody else gets the same set), can be asked to predict the electron count and number of resonance structures first, and gets a check card about their own drawings. Show answer is turned off. Nothing is stored or sent.</p>
 <p class="hint">Made with Claude. Code PolyForm Noncommercial 1.0.0; text and data CC BY-NC-SA 4.0.</p>`);
