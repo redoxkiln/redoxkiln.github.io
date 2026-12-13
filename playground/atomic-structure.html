@@ -2105,8 +2105,8 @@ html #clpModal .box.clp-cm h2,html #clpModal .box.clp-cm h3,html #clpModal .box.
     }
     function joinDialog(prefill) {
       modal(`<h2>Join your class lab</h2><p class="muted">Your teacher gives you a class code (or a link with the code in it). You type your name or ID, and you get your own sample. Nothing is sent anywhere.</p>
-        <div class="grid"><span>Class code</span><input type="text" id="clpJCode" aria-label="Class code" value="${esc(prefill || '')}" placeholder="XXXXXX-XXXXXX-XXXXXX" autocomplete="off" spellcheck="false">
-        <span>Your name</span><input type="text" id="clpJName" aria-label="Your name" placeholder="Type it the way your teacher asked" autocomplete="off"></div>
+        <div class="grid"><span>Class code</span><input type="text" id="clpJCode" aria-label="Class code" value="${esc(prefill || '')}" placeholder="Code from your teacher" autocomplete="off" spellcheck="false">
+        <span>Your name</span><input type="text" id="clpJName" aria-label="Your name" placeholder="Name or ID" autocomplete="off"></div>
         <p class="muted">Spell it the same every time. A different spelling gives a different sample. Capitals and spaces don't matter.</p>
         <p id="clpJMsg" class="bad"></p><div class="btns"><button class="primary" id="clpJGo">Start my lab</button></div>`);
       const go = () => { const err = join($('clpJCode').value, $('clpJName').value); if (err) $('clpJMsg').textContent = err; };
@@ -3519,9 +3519,10 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 @media (prefers-reduced-motion:reduce){.clpS-pulse{animation:none}}
 .clpS-who{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .clpS-who .clpS-tile{flex-direction:column;align-items:flex-start;gap:4px;padding:12px}
-.clpS-me{float:right;font-size:14px;color:#4b5563}
-.clpS-me button,.clpS-coach .me{font:inherit;font-size:14px;min-height:24px;background:none;border:0;padding:0;color:#0f6e6e;text-decoration:underline;cursor:pointer}
-.clpS-coach .me{color:#cbd5d8;margin-top:6px;display:block}
+.clpS-back{display:inline-flex;align-items:center;gap:4px;margin:0 0 8px;font:inherit;font-size:14px;font-weight:600;min-height:40px;padding:6px 12px;border-radius:9px;border:1px solid #0f6e6e;background:#fff;color:#0f6e6e;cursor:pointer}
+.clpS-back:hover,.clpS-back:focus-visible{background:#f3faf9}
+.clpS-coach .me{font:inherit;font-size:14px;min-height:36px;border:1px solid rgba(255,255,255,.45);border-radius:9px;padding:4px 12px;background:transparent;color:#fff;cursor:pointer}
+.clpS-coach .me{margin-top:8px;display:inline-block}
 .clpS-coach .opts{display:grid;gap:6px;margin-bottom:8px}
 .clpS-coach .opts button{text-align:left;background:rgba(255,255,255,.08)}
 .clpS-coach .opts button:hover,.clpS-coach .opts button:focus-visible{background:rgba(242,184,75,.25);outline:none}
@@ -3566,9 +3567,9 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   }
 
   // ---------- coach bubble ----------
-  let coach = null, target = null, offTarget = null, timer = null;
+  let coach = null, target = null, offTarget = null, timer = null, offExp = null;
   function unpulse() { if (target) target.classList.remove('clpS-pulse'); if (offTarget) offTarget(); target = offTarget = null; clearTimeout(timer); }
-  function closeCoach() { unpulse(); if (coach) coach.remove(); coach = null; removeEventListener('resize', place); removeEventListener('scroll', place, true); }
+  function closeCoach() { unpulse(); if (offExp) offExp(); offExp = null; if (coach) coach.remove(); coach = null; removeEventListener('resize', place); removeEventListener('scroll', place, true); }
   function bottomInset() {   // a bar pinned to the bottom of the screen (the phone navigation bar) must stay uncovered
     const was = coach.style.display; coach.style.display = 'none';
     let e = document.elementFromPoint(innerWidth / 2, innerHeight - 4), h = 0;
@@ -3595,7 +3596,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   }
   function step(p, phase) {
     if (!coach) return;
-    let h; const me = p._role ? `<button class="me" data-a="who">${{ student: 'Not a student?', teacher: 'Not a teacher?', new: 'Not new here?', play: 'Not just playing?' }[p._role]} Change</button>` : '';
+    let h; const me = p._role ? `<button class="me" data-a="who">← Back to “Who are you?”</button>` : '';
     if (phase === 'ask') h = `<h4>Challenge: guess first</h4><p>${esc(p._ask.q)}</p><div class="opts">${p._ask.o.map((o, i) => `<button data-g="${i}">${esc(o)}</button>`).join('')}</div><div class="row"><button class="x" data-a="x" title="Close (Esc)">Close</button></div>${me}`;
     else if (phase === 'do') h = `<h4>${esc(p.title)}</h4><p>${p.do}</p><div class="row"><button class="wait" data-a="what">What happened?</button><button class="x" data-a="x" title="Close (Esc)">Close</button></div>${p._ask ? '' : me}`;
     else if (phase === 'watch') h = `<h4>${esc(p.title)}</h4><p>${p.watch}</p><div class="row"><button class="pri" data-a="what">What happened?</button><button class="x" data-a="x" title="Close (Esc)">Close</button></div>`;
@@ -3623,6 +3624,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     if (p._role && !p._hello) p._hello = hello(true);
     coach = document.createElement('div'); coach.className = 'clpS-coach'; coach.setAttribute('role', 'status'); coach.setAttribute('aria-live', 'polite');
     document.body.appendChild(coach);
+    const es = expOption(p);   // the coach belongs to its experiment: picking another one closes it
+    if (es) { const f = () => { if (es.value !== p.exp) closeCoach(); }; es.addEventListener('change', f); offExp = () => es.removeEventListener('change', f); }
     addEventListener('resize', place); addEventListener('scroll', place, true);
     step(p, p._ask ? 'ask' : 'do');
     setTimeout(() => {   // the experiment needs a moment to draw its controls
@@ -3660,8 +3663,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   function hello(short) {
     if (ls.get(HELLO)) return '';
     ls.set(HELLO, '1');
-    if (short) return `<p class="clpS-free"><b>Free forever.</b> No account, no tracking, no AI. Works offline. Just don't sell it. · <button type="button" class="clpS-more">More</button></p>`;
-    return `<p class="clpS-free"><b>Free forever.</b> No account, no email, no tracking, no AI. Runs on your device and works offline. Settings stay on this device. Use it, share it, change it, make it your own. Just don't sell it. <span class="lic">(PolyForm Noncommercial · CC BY-NC-SA)</span> · <button type="button" class="clpS-more">More</button></p>`;
+    if (short) return `<p class="clpS-free"><b>Free forever.</b> No account, no tracking, no AI. Works offline. Just don't sell it. · <button type="button" class="clpS-more">What this means</button></p>`;
+    return `<p class="clpS-free"><b>Free forever.</b> No account, no email, no tracking, no AI. Runs on your device and works offline. Settings stay on this device. Use it, share it, change it, make it your own. Just don't sell it. <span class="lic">(PolyForm Noncommercial · CC BY-NC-SA)</span> · <button type="button" class="clpS-more">What this means</button></p>`;
   }
   function moreLinks(root) { root.querySelectorAll('.clpS-more').forEach(b => b.onclick = () => { if (CLP.SHELL && CLP.SHELL.about) CLP.SHELL.about(); }); }
   function card(title, sub, body, foot) {
@@ -3673,14 +3676,14 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     document.body.appendChild(wrap); moreLinks(wrap);
     const t = wrap.querySelector('[data-a=tour]'); if (t) t.onclick = () => { done(); closeCard(); ls.set('clp-tour-hint', '1'); if (CLP.TOUR && CLP.TOUR.start) CLP.TOUR.start(); };
     wrap.querySelector('[data-a=x]').onclick = () => { done(); closeCard(); };
-    const w = wrap.querySelector('.clpS-me button'); if (w) w.onclick = () => S.ask();
+    const w = wrap.querySelector('.clpS-back'); if (w) w.onclick = () => S.ask();
     wrap.addEventListener('click', e => { if (e.target === wrap) { done(); closeCard(); } });
     const h = document.querySelector('.clpT-hint'); if (h) h.remove(); ls.set('clp-tour-hint', '1');
     setTimeout(() => { const c = wrap && wrap.querySelector('.clpS-card'); if (c) { c.tabIndex = -1; c.style.outline = 'none'; c.focus({ preventScroll: true }); } });   // focus the dialog, not a choice: nothing looks picked already
     return wrap;
   }
   function done() { if (wrap && wrap.querySelector('#clpSoff').checked) ls.set(OFF, '1'); }
-  const meLine = r => `<span class="clpS-me">${ROLES[r][0]} ${ROLES[r][1]} · <button type="button">change</button></span>`;
+  const meLine = r => `<button type="button" class="clpS-back" title="You picked ${ROLES[r][1]}">← Back to “Who are you?”</button>`;
   const tile = (ic, b, h, t, extra) => `<button class="clpS-tile" ${extra || ''}><span class="ic" aria-hidden="true">${ic}</span><span><b>${b}</b><span class="h">${h}</span></span>${t ? `<span class="t">${t}</span>` : ''}</button>`;
   const as = (p, role, more) => Object.assign({}, p, { _role: role }, more || {});
 
@@ -9110,6 +9113,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   function helpItems() {
     const c = S.cfg, out = [];
     if (CLP.START && CLP.START.open && document.getElementById('btnStart')) out.push({ t: 'Try this first', s: 'A 30-second starter, picked for you', f: () => CLP.START.open(true) });
+    if (CLP.START && CLP.START.ask && document.getElementById('btnStart')) out.push({ t: 'Who are you? Pick again', s: 'Student, teacher, new here or just messing around', f: () => CLP.START.ask() });
     if (CLP.TOUR && CLP.TOUR.start) out.push({ t: 'Take the tour', s: 'One minute: what every button does', f: () => CLP.TOUR.start() });
     out.push({ t: 'How to use the playgrounds', s: 'The full guide: class mode, lab errors, sharing, phones', f: () => window.open('guide.html', '_blank', 'noopener') });
     const how = $('#howLink') || $('#btnHow');
@@ -9688,11 +9692,21 @@ CLP.SHELL.init({
     $('.clp-nav-next', bar).onclick = () => step(1);
     $('.clp-nav-now', bar).onclick = $('.clp-nav-all', bar).onclick = () => openSheet();
   }
+  // menus that number their experiments ("5. The flowchart") after an unnumbered "Free exploration" use those numbers, so the count matches the list
+  function where(L, i, it) {
+    const num = x => { const m = /^(\d+)\.\s/.exec(x.title); return m ? +m[1] : 0; };
+    const nums = L.map(num).filter(Boolean);
+    if (nums.length >= L.length - 2 && nums.length > 1 && new Set(nums).size === nums.length) {
+      const max = Math.max(...nums);
+      return it && num(it) ? `Experiment ${num(it)} of ${max}` : `${max} experiments`;
+    }
+    return i >= 0 ? `Experiment ${i + 1} of ${L.length}` : `${L.length} experiments`;
+  }
   function refresh() {
     if (!N.bar) return;
     const { L, i, it } = current();
     const groups = [...new Set(L.map(x => x.group).filter(useful))];
-    $('.clp-nav-where', N.bar).textContent = (it && useful(it.group) && groups.length > 1 ? it.group + ' · ' : '') + (i >= 0 ? `Experiment ${i + 1} of ${L.length}` : `${L.length} experiments`);
+    $('.clp-nav-where', N.bar).textContent = (it && useful(it.group) && groups.length > 1 ? it.group + ' · ' : '') + where(L, i, it);
     $('.clp-nav-title', N.bar).textContent = it ? it.title : (N.sel.options[N.sel.selectedIndex] || {}).text || '';
     $('.clp-nav-prev', N.bar).disabled = i <= 0;
     $('.clp-nav-next', N.bar).disabled = i < 0 || i >= L.length - 1;
