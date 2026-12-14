@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Bio Playground - Bunnies and Wolves</title>
+<meta name="claude:search" content="An interactive population and natural selection simulation set in a snowy northern forest. Snowshoe hares change coat color with the seasons while wolves, lynx, owls and foxes hunt them; change the snow season and watch the winter-brown gene spread. Four levels add willow, lynx and moose, with a live population graph and a real fur-trade data comparison. Similar to a predator-prey or bunnies-and-wolves evolution sim.">
+<style>
+:root{--page:#f4f6f9;--panel:#fff;--flat:#f1f4f8;--line:#d9e0e8;--ink:#172033;--muted:#475467;--acc:#0f766e;--acc-ink:#0b5d57;--acc-soft:#e7f5f3;--navy:#0B1020;--ok:#15803d;--warn:#b45309;--bad:#c2410c;
+ --hare:#b7791f;--wolf:#2563eb;--lynx:#a21caf;--moose:#7c2d12;--willow:#15803d;--allele:#334155}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--page);color:var(--ink);font-family:Verdana,Geneva,Tahoma,"DejaVu Sans",sans-serif;font-size:16px;line-height:1.45}
+button,select,input{font-family:inherit;font-size:1rem}
+.top{background:var(--navy);color:#fff;display:flex;align-items:center;gap:10px;padding:8px 12px;position:sticky;top:0;z-index:20;flex-wrap:nowrap}
+.top h1{font-size:1rem;margin:0;white-space:nowrap;font-weight:700}
+.top .biome{font-size:.875rem;color:#cfd8ea;white-space:nowrap}
+.lv{display:flex;gap:4px;margin-left:auto;background:#1a2340;border-radius:10px;padding:3px}
+.lv button{background:transparent;color:#dbe4f3;border:0;border-radius:8px;min-height:44px;min-width:44px;padding:0 10px;font-size:.875rem;cursor:pointer}
+.lv button.on{background:var(--acc);color:#fff;font-weight:700}
+.lv button .nm{margin-left:4px}
+.helpbtn{background:transparent;color:#fff;border:1.5px solid #5b6b8c;border-radius:10px;min-height:44px;min-width:44px;padding:0 10px;cursor:pointer;font-size:.875rem}
+main{max-width:1280px;margin:0 auto;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgba(16,24,40,.06);padding:12px}
+.scenewrap{position:relative;border-radius:12px;overflow:hidden;background:#dfe9f1}
+#scene{display:block;width:100%;height:auto;touch-action:manipulation;cursor:pointer}
+.hud{position:absolute;left:8px;top:8px;background:rgba(255,255,255,.92);border-radius:10px;padding:4px 10px;font-size:.875rem;color:var(--ink);pointer-events:none}
+.hud b{font-weight:700}
+.scale{position:absolute;right:8px;top:8px;background:rgba(255,255,255,.92);border-radius:10px;padding:4px 10px;font-size:.875rem;pointer-events:none;max-width:55%;text-align:right}
+.overlay{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:14px;background:linear-gradient(to top,rgba(11,16,32,.55),rgba(11,16,32,0) 65%)}
+.overlay[hidden],[hidden]{display:none!important}
+.overlay .box{background:#fff;border-radius:14px;padding:14px 16px;max-width:520px;width:100%;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.overlay h2{margin:0 0 6px;font-size:1.25rem}
+.overlay p{margin:0 0 10px}
+.primary{background:var(--acc);color:#fff;border:0;border-radius:12px;min-height:48px;padding:0 18px;font-weight:700;cursor:pointer}
+.primary:hover{background:var(--acc-ink)}
+.sec{background:#fff;color:var(--acc-ink);border:1.5px solid var(--acc);border-radius:12px;min-height:44px;padding:0 14px;cursor:pointer;font-weight:700}
+.sec[aria-pressed=true]{background:var(--acc);color:#fff}
+.quiet{background:none;border:0;color:var(--acc-ink);text-decoration:underline;cursor:pointer;min-height:44px;padding:0 6px}
+:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+.season{margin-top:8px}
+#seasonCv{display:block;width:100%;height:58px}
+.runbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.runbar label{font-size:.875rem;color:var(--muted)}
+.runbar select{min-height:44px;border:1.5px solid var(--acc);border-radius:12px;padding:0 8px;background:#fff;color:var(--ink)}
+.news{margin-top:10px;background:var(--flat);border-left:4px solid var(--acc);border-radius:10px;padding:8px 12px;min-height:44px}
+.news s{color:var(--muted)}
+.side{display:flex;flex-direction:column;gap:12px}
+.side h3,.card h3{margin:0 0 8px;font-size:1rem}
+.ctl{margin:10px 0}
+.ctl .lab{display:flex;justify-content:space-between;gap:8px;font-size:.875rem;color:var(--muted)}
+.ctl .lab b{color:var(--ink);font-size:.9375rem}
+input[type=range]{width:100%;height:44px;accent-color:var(--acc)}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;border-top:1px solid var(--line)}
+.tog:first-of-type{border-top:0}
+.tog .nm{display:flex;align-items:center;gap:8px}
+.sw{position:relative;width:52px;height:30px;border-radius:30px;border:1.5px solid var(--acc);background:#fff;cursor:pointer;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:var(--acc);transition:left .15s}
+.sw[aria-checked=true]{background:var(--acc)}
+.sw[aria-checked=true]::after{left:25px;background:#fff}
+.sw[disabled]{opacity:.4;cursor:not-allowed}
+.roster{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:.875rem;background:#fff}
+.chip .n{font-weight:700}
+.chip.off{opacity:.55}
+.icon{width:16px;height:16px;flex:none}
+.hint{font-size:.875rem;color:var(--muted);margin:4px 0 0}
+#graphCv{display:block;width:100%;height:auto}
+.gtools{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.follow{display:none}
+.follow.show{display:block}
+.follow dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0;font-size:.9375rem}
+.follow dt{color:var(--muted)}
+.follow dd{margin:0}
+.tally{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:.875rem}
+.tally span:nth-child(even){text-align:right;font-weight:700}
+dialog{border:0;border-radius:14px;max-width:680px;width:calc(100% - 24px);padding:0;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(11,16,32,.5)}
+.dlg{padding:16px 18px;max-height:80vh;overflow:auto}
+.dlg h2{margin:0 0 8px;font-size:1.25rem}
+.dlg h3{margin:14px 0 6px;font-size:1rem}
+.dlg table{border-collapse:collapse;width:100%;font-size:.875rem}
+.dlg td,.dlg th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}
+.dlgfoot{display:flex;justify-content:flex-end;padding:10px 18px;border-top:1px solid var(--line)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.free{background:#fff7d6;border:2px solid #b45309;border-radius:10px;padding:8px 12px;font-weight:700;text-decoration:underline}
+.lvdesc{font-size:.875rem;color:var(--muted);margin:0 0 8px}
+.predict{display:none;position:absolute;left:50%;top:48px;transform:translateX(-50%);width:min(520px,92%);z-index:6;background:#fff;border:2px solid var(--acc);border-radius:14px;padding:12px 14px;box-shadow:0 8px 28px rgba(0,0,0,.28)}
+.predict.show{display:block}
+.predict .opts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.freeline{background:#fff7d6;color:#172033;font-weight:700;text-decoration:underline;padding:0 4px;border-radius:4px}
+footer{max-width:1280px;margin:0 auto;padding:4px 12px 24px;font-size:.875rem;color:var(--muted)}
+@media (max-width:900px){
+ main{grid-template-columns:1fr;padding:8px}
+ .top{padding:6px 8px;gap:6px}
+ .top .biome{display:none}
+ .lv button{padding:0 8px}
+}
+@media (max-width:640px){
+ .top{flex-wrap:wrap}
+ .lv{order:3;width:100%;margin-left:0}
+ .lv button{flex:1;padding:0 2px;line-height:1.1}
+ .lv button .nm{margin-left:0;display:block}
+ .helpbtn{margin-left:auto}
+ .overlay{position:static;background:none;padding:10px 0 0}
+ .overlay .box{box-shadow:none;border:1.5px solid var(--acc);max-width:none}
+ .hud,.scale{font-size:.875rem;padding:2px 8px}
+ .scale{top:40px;left:8px;right:auto;max-width:80%;text-align:left}
+}
+/* stage: the forest is the main thing */
+main{max-width:1600px;display:block}
+.upper{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;align-items:start}
+.graphcard{margin-top:12px}
+.stage{padding:8px}
+.scenewrap{height:calc(100vh - 210px);min-height:420px}
+#scene{width:100%;height:100%}
+.stage .runbar{margin-top:6px;flex-wrap:nowrap}
+.stage .news{margin-top:0;flex:1;min-width:0}
+.side{position:sticky;top:76px;max-height:calc(100vh - 88px);overflow:auto}
+.side .card{padding:10px 12px}
+.roster{position:absolute;left:8px;bottom:8px;max-width:70%;pointer-events:none}
+.roster .chip{background:rgba(255,255,255,.92);border-color:transparent}
+.follow{position:absolute;right:8px;top:48px;width:270px;max-height:calc(100% - 60px);overflow:auto;background:rgba(255,255,255,.96);border-radius:12px;padding:10px 12px;box-shadow:0 4px 16px rgba(0,0,0,.18)}
+.follow h3{margin:0 0 6px;font-size:1rem}
+.follow dl{font-size:.875rem}
+@media (max-width:900px){
+ .upper{grid-template-columns:1fr}
+ .side{position:static;max-height:none;overflow:visible}
+ .scenewrap{height:62vh;min-height:360px}
+ .stage .runbar{flex-wrap:wrap}
+ .stage .news{flex-basis:100%}
+ .follow{position:static;width:auto;max-height:none;box-shadow:none;border:1.5px solid var(--acc);margin-top:8px}
+ .roster{max-width:96%}
+ .roster .chip{padding:2px 8px}
+}
+@media (max-width:640px){ .overlay{position:absolute;padding:8px;background:none} .overlay .box{box-shadow:0 6px 24px rgba(0,0,0,.25);padding:12px} .overlay h2{font-size:1.125rem} .scenewrap{height:66vh} }
+.mini,.morewrap{display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#scene:focus-visible{outline:3px solid #f59e0b;outline-offset:-3px}
+@media (max-width:640px){
+ .scenewrap{height:52vh;min-height:300px}
+ .stage .runbar{position:fixed;left:0;right:0;bottom:0;z-index:30;margin:0;background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 14px rgba(16,24,40,.12);padding:6px 10px calc(6px + env(safe-area-inset-bottom));display:grid;grid-template-columns:auto auto 1fr auto;gap:6px 8px;align-items:center}
+ .stage .runbar label[for=speed]{display:none}
+ .mini{display:flex;align-items:center;gap:8px;grid-column:1/-1;order:5}
+ .mini label{font-size:.875rem;color:var(--muted);white-space:nowrap}
+ .mini label b{color:var(--ink)}
+ .mini input{flex:1}
+ .morewrap{display:block;position:relative;justify-self:end}
+ .moremenu{position:absolute;right:0;bottom:52px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.2);padding:8px;display:flex;flex-direction:column;gap:6px;min-width:180px}
+ .moremenu[hidden]{display:none}
+ .moremenu button{width:100%}
+ .stage .news{margin-top:8px}
+ body{padding-bottom:130px}
+}
+@media (prefers-reduced-motion:reduce){.sw::after{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Bunnies and Wolves</h1><span class="biome">Snowy Forest</span>
+  <div class="lv" role="group" aria-label="Level">
+    <button data-lv="1" class="on" aria-pressed="true" title="Level 1 Explore: 2 species">1<span class="nm"> Explore</span></button>
+    <button data-lv="2" aria-pressed="false" title="Level 2 Build: 3 species">2<span class="nm"> Build</span></button>
+    <button data-lv="3" aria-pressed="false" title="Level 3 Investigate: 4 species">3<span class="nm"> Investigate</span></button>
+    <button data-lv="4" aria-pressed="false" title="Level 4 Research: 5 species">4<span class="nm"> Research</span></button>
+  </div>
+  <button class="helpbtn" id="btnHelp" aria-haspopup="dialog">Help</button>
+</header>
+
+<main>
+ <div class="upper">
+  <section class="card stage" aria-label="Snowy Forest">
+    <div class="scenewrap" id="sceneWrap">
+      <canvas id="scene" width="1280" height="720" tabindex="0" aria-label="Snowy forest scene. Tap a hare to follow it, or focus here and press Enter or the arrow keys to pick a hare."></canvas>
+      <div class="hud" id="hud" aria-live="off"></div>
+      <div class="scale" id="scaleNote"></div>
+      <div class="roster" id="roster" aria-label="Population counts"></div>
+      <div class="predict" id="predict" role="dialog" aria-label="Predict first" aria-live="polite"></div>
+      <section class="follow" id="follow" aria-label="Followed hare"></section><p class="sr" id="srLive" aria-live="polite"></p>
+      <div class="overlay" id="opening">
+        <div class="box">
+          <h2>Snowshoe hares turn white for winter.</h2>
+          <p>Their coats change by the calendar, not by the snow. This year, the snow melts a month early.</p>
+          <button class="primary" id="btnMelt">Melt the snow early</button>
+          <button class="quiet" id="btnSkip">Skip, just let me play</button>
+        </div>
+      </div>
+    </div>
+    <div class="season"><canvas id="seasonCv" width="1200" height="58" aria-hidden="true"></canvas><p class="sr" id="seasonText"></p></div>
+    <div class="runbar">
+      <button class="primary" id="btnPlay" aria-label="Play">▶ Play</button>
+      <button class="sec" id="btnStep" hidden>Step 1 week</button>
+      <label for="speed">Speed</label>
+      <select id="speed"><option value="0.5">¼×</option><option value="2" selected>1×</option><option value="8">4×</option><option value="26">Fast</option></select>
+      <button class="sec" id="btnReset">Start over</button>
+      <div class="mini" id="snowMiniWrap"><label for="snowMini">Snow <b id="snowMiniVal"></b></label><input type="range" id="snowMini" aria-label="Snow season, in weeks" min="0" max="30" step="1" value="26"></div>
+      <div class="morewrap"><button class="sec" id="btnMore" aria-expanded="false" aria-controls="moreMenu" aria-label="More options">⋯</button>
+        <div class="moremenu" id="moreMenu" hidden></div></div>
+    </div>
+    <div class="news" id="news" aria-live="polite">Tap Play, or tap a hare to follow it.</div>
+  </section>
+
+  <aside class="side">
+    <section class="card" id="ctlCard">
+      <h3 id="lvTitle">Level 1: Explore</h3>
+      <p class="lvdesc" id="lvDesc"></p>
+      <div class="ctl">
+        <div class="lab"><span>Snow season</span><b id="snowVal"></b></div>
+        <input type="range" id="snowLen" aria-label="Snow season, in weeks" min="0" max="30" step="1" value="26" aria-describedby="snowHint">
+        <p class="hint" id="snowHint">Shorter winters: snow comes later and melts sooner.</p>
+      </div>
+      <div class="ctl" data-min="2">
+        <div class="lab"><span>Winter-brown hares at the start</span><b id="brownVal"></b></div>
+        <input type="range" id="brownStart" aria-label="Winter-brown hares at the start, percent" min="0" max="50" step="1" value="10">
+        <p class="hint" id="brownHint"></p>
+      </div>
+      <div class="ctl" data-min="2">
+        <div class="lab"><span>Mutation rate</span><b id="mutVal"></b></div>
+        <input type="range" id="mut" aria-label="Mutation rate" min="0" max="3" step="1" value="1">
+        <p class="hint">You set how often, never which one.</p>
+      </div>
+      <div id="toggles"></div>
+    </section>
+    <section class="card">
+      <h3>This year so far</h3>
+      <div class="tally" id="tally"></div>
+      <button class="sec" id="btnFollow" style="margin-top:8px">Follow a hare</button>
+    </section>
+  </aside>
+ </div>
+
+  <section class="card graphcard">
+    <h3>Populations over time</h3>
+    <canvas id="graphCv" width="1200" height="300" aria-label="Population graph, one strip per species"></canvas>
+    <div class="gtools">
+      <button class="sec" id="btnReal" aria-pressed="false" data-min="3">Compare with the real record</button>
+      <button class="sec" id="btnCopy" data-min="4">Copy data (CSV)</button>
+    </div>
+    <p class="hint" id="graphHint">Each strip has its own scale, from 0 at the bottom to the "max" number at the top right. The bold number is the value now.</p>
+  </section>
+</main>
+<footer>Bio Playground · Bunnies and Wolves (preview). <mark class="freeline">Free forever</mark>, works offline, collects nothing. A teaching model: rule-based, tuned to published field numbers. See Help › About this model.</footer>
+
+<dialog id="dlgHelp" aria-labelledby="helpTitle">
+  <div class="dlg">
+    <h2 id="helpTitle">Help</h2>
+    <div class="tabs" role="tablist">
+      <button class="sec" data-tab="how" aria-pressed="true">How to play</button>
+      <button class="sec" data-tab="about" aria-pressed="false">About this model</button>
+      <button class="sec" data-tab="std" aria-pressed="false">Standards</button>
+    </div>
+    <div data-pane="how">
+      <p class="free">Free forever. No accounts, no ads, nothing collected.</p>
+      <ul>
+        <li><b>Play</b> runs the forest one week at a time. <b>Pause</b>, then <b>Step</b>, to go week by week.</li>
+        <li>The <b>year strip</b> under the forest shows when there is snow and when hares are white. The orange striped row marks the weeks when they don't match.</li>
+        <li><b>Tap a hare</b> to follow it: its coat letters (genotype), its age, its babies.</li>
+        <li>The <b>levels</b> at the top add one species each: 1 hares and wolves, 2 adds willow (their food), 3 adds lynx, 4 adds moose.</li>
+        <li>Keyboard: Space plays or pauses, S steps, R starts over.</li>
+      </ul>
+    </div>
+    <div data-pane="about" hidden id="aboutPane"></div>
+    <div data-pane="std" hidden>
+      <table>
+        <tr><th>Course</th><th>Topics</th></tr>
+        <tr><td>AP Biology (course description effective fall 2025)</td><td>Unit 7 Natural Selection: selection, mutation as a source of variation, population genetics, Hardy–Weinberg. Unit 8 Ecology: energy flow, population growth and density effects, community interactions, disruptions</td></tr>
+        <tr><td>AP Environmental Science</td><td>Unit 1 food webs and trophic levels; Unit 2 adaptations; Unit 3 carrying capacity, r and K, growth and resources; Unit 9 climate change effects on species</td></tr>
+        <tr><td>NGSS</td><td>3-LS4-2, 3-LS4-3, 3-LS4-4; MS-LS2-1, MS-LS2-2, MS-LS4-4, MS-LS4-6; HS-LS2-1, HS-LS2-2, HS-LS2-6, HS-LS4-2 to HS-LS4-5</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="dlgfoot"><button class="primary" id="btnHelpClose">Close</button></div>
+</dialog>
+
+<script>/* Bunnies and Wolves: Snowy Forest population engine (pure logic, no DOM).
+   Weekly time step. Area modeled: 100 km2 (10,000 ha) of northern forest.
+   Teaching model: rule-based, parameters chosen to sit inside published ranges (see ABOUT in the page). */
+(function (root) {
+  'use strict';
+  var WEEKS = 52, HA = 10000;
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  var P = {
+    // snow and coats
+    snowMid: 5,            // middle of the snow season, week (early Feb)
+    springMolt: 18,        // centre of the spring change to brown (early May)
+    fallMolt: 43,          // centre of the fall change to white (late Oct)
+    moltWeeks: 4,          // a coat change takes about 4 weeks
+    seeMore: 4,            // a fully mismatched hare is (1 + 4) = 5x as easy to spot
+    // hares
+    litterWeeks: [19, 25, 31, 37],
+    leveretWeekly: 0.06,
+    adultWeekly: 0.006,
+    starveWeekly: 0.05,
+    maxAgeWeeks: 5 * 52,
+    otherHunters: 0.010,   // owls, foxes, coyotes: weekly catch rate on an easy-to-see-as-average hare
+    // willow
+    willowSupply: 22000,   // hare-units a full willow stand can feed in a week (about 2.2 hares per ha)
+    willowGrow: 0.11,
+    mooseEats: 60,         // one moose eats as much browse as about 60 hares
+    // lynx (functional response after O'Donoghue et al. 1998, kills per lynx per week)
+    lynxMax: 8.4, lynxHalf: 0.5,
+    // wolves
+    wolfHareMax: 3.0, wolfHareHalf: 1.0,
+    wolfMooseMax: 0.12, wolfMooseHalf: 0.6,
+    wolfCap: 12,
+  };
+
+  function World(cfg, seed) {
+    this.rand = mulberry32(seed || 12345);
+    this.cfg = Object.assign({
+      level: 1, snowLen: 26, wolves: true, lynx: false, moose: false,
+      mutation: 0.0005, brownStart: 0.10, hares0: 6000, wolves0: 7, lynx0: 12, moose0: 150,
+    }, cfg || {});
+    this.t = 0; this.nextId = 1;
+    this.hares = []; this.willow = 0.8;
+    this.wolves = this.cfg.wolves ? this.cfg.wolves0 : 0;
+    this.lynx = this.cfg.lynx ? this.cfg.lynx0 : 0;
+    this.moose = this.cfg.moose ? this.cfg.moose0 : 0;
+    this.hist = [];
+    this.events = [];
+    this.tally = { wolf: 0, lynx: 0, other: 0, starve: 0, old: 0, born: 0, whiteCaught: 0, brownCaught: 0, whiteSeen: 0, brownSeen: 0 };
+    this.fed = { wolf: 1, lynx: 1, food: 1 }; this.gen = 0.6;
+    var q = Math.sqrt(this.cfg.brownStart); // brown-winter is recessive: phenotype share = q^2
+    for (var i = 0; i < this.cfg.hares0; i++) {
+      var h = this.newHare(null, null);
+      // exact start: the slider's share is bb (brown in winter), carriers in Hardy-Weinberg proportion
+      var nBB = Math.round(this.cfg.hares0 * q * q), nWb = Math.round(this.cfg.hares0 * 2 * q * (1 - q));
+      h.a1 = i < nBB + nWb ? 1 : 0; h.a2 = i < nBB ? 1 : 0;
+      h.age = Math.floor(this.rand() * 104) + 20;
+      this.hares.push(h);
+    }
+    this.record();
+  }
+
+  World.prototype.week = function () { return this.t % WEEKS; };
+  World.prototype.year = function () { return Math.floor(this.t / WEEKS); };
+
+  World.prototype.newHare = function (mom, dad) {
+    var r = this.rand, mu = this.cfg.mutation;
+    var h = { id: this.nextId++, sex: r() < 0.5 ? 'F' : 'M', age: 0, kids: 0, alive: true, mom: mom ? mom.id : 0, dad: dad ? dad.id : 0, born: this.t, d: 0, a1: 0, a2: 0, cause: '' };
+    if (mom && dad) {
+      h.a1 = r() < 0.5 ? mom.a1 : mom.a2;
+      h.a2 = r() < 0.5 ? dad.a1 : dad.a2;
+      if (r() < mu) { h.a1 = 1 - h.a1; h.mut = true; }
+      if (r() < mu) { h.a2 = 1 - h.a2; h.mut = true; }
+      var g = 0; for (var k = 0; k < 6; k++) g += r(); g = (g - 3) * 0.85; // ~N(0, 0.6)
+      h.d = Math.max(-5, Math.min(7, (mom.d + dad.d) / 2 + g));
+    }
+    return h;
+  };
+
+  // snow cover 0..1 for a week of the year
+  World.prototype.snow = function (wk) {
+    var L = this.cfg.snowLen; if (L <= 0) return 0;
+    var half = L / 2, dist = Math.abs(((wk - P.snowMid) % WEEKS + WEEKS + 26) % WEEKS - 26);
+    var v = half + 0.5 - dist; return Math.max(0, Math.min(1, v));
+  };
+  World.prototype.snowOn = function () { return ((P.snowMid - this.cfg.snowLen / 2) % WEEKS + WEEKS) % WEEKS; };
+  World.prototype.snowOff = function () { return (P.snowMid + this.cfg.snowLen / 2) % WEEKS; };
+
+  // whiteness 0..1 of a hare's coat in a given week
+  function whiteness(h, wk) {
+    if (h.a1 === 1 && h.a2 === 1) return 0;
+    var s = P.springMolt - h.d, f = P.fallMolt + h.d, m = P.moltWeeks / 2;
+    if (wk <= s - m || wk >= f + m) return 1;
+    if (wk >= s + m && wk <= f - m) return 0;
+    if (wk < s + m) return (s + m - wk) / P.moltWeeks;
+    return (wk - (f - m)) / P.moltWeeks;
+  }
+
+  World.prototype.whiteness = function (h, wk) { return whiteness(h, wk == null ? this.week() : wk); };
+  World.prototype.isWinterBrown = function (h) { return h.a1 === 1 && h.a2 === 1; };
+
+  function pois(r, mean) { // small-mean Poisson
+    if (mean <= 0) return 0; var L = Math.exp(-mean), k = 0, p = 1;
+    do { k++; p *= r(); } while (p > L && k < 50); return k - 1;
+  }
+  function binom(r, n, p) { if (n <= 0 || p <= 0) return 0; if (p >= 1) return n; var k = 0; if (n < 60) { for (var i = 0; i < n; i++) if (r() < p) k++; return k; } var m = n * p, s = Math.sqrt(n * p * (1 - p)); var g = 0; for (var j = 0; j < 6; j++) g += r(); return Math.max(0, Math.min(n, Math.round(m + (g - 3) * 1.414 * s))); }
+
+  World.prototype.step = function () {
+    var r = this.rand, c = this.cfg, wk = this.week(), ev = []; this.events = ev;
+    var hares = this.hares, H = hares.length, D = H / HA;
+    var snow = this.snow(wk), winter = snow > 0.5 || wk < 16 || wk > 44;
+
+    // ---- willow and food ----
+    var M = c.moose ? this.moose : 0;
+    var demand = H + M * P.mooseEats;
+    var supply = this.willow * P.willowSupply;
+    var f = demand > 0 ? Math.min(1, supply / demand) : 1;
+    if (!winter) f = Math.min(1, f + 0.35); // summer: hares also eat grasses and herbs
+    var eaten = Math.min(demand, supply) / P.willowSupply;
+    this.willow -= eaten * (winter ? 0.030 : 0.010);
+    if (wk >= 20 && wk <= 38) this.willow += P.willowGrow * this.willow * (1 - this.willow) + 0.004;
+    this.willow = Math.max(0.02, Math.min(1, this.willow));
+    this.fed.food = f;
+
+    // ---- visibility weights ----
+    var w = new Float64Array(H), sumW = 0, i;
+    for (i = 0; i < H; i++) {
+      var h = hares[i], m = Math.abs(whiteness(h, wk) - snow);
+      var v = 1 + P.seeMore * m; if (h.age < 6) v *= 1.5;
+      w[i] = v; sumW += v;
+    }
+    var meanW = H ? sumW / H : 1;
+
+    // ---- predators: number of hares caught this week ----
+    var lynxKills = 0, wolfHareKills = 0, mooseKills = 0;
+    if (c.lynx && this.lynx > 0) lynxKills = Math.round(this.lynx * P.lynxMax * D / (P.lynxHalf + D) * (0.85 + 0.3 * r()));
+    if (c.wolves && this.wolves > 0) {
+      var prefer = (c.moose && M > 0) ? 0.35 : 1; // with moose around, wolves hunt mostly moose
+      wolfHareKills = Math.round(this.wolves * P.wolfHareMax * prefer * D / (P.wolfHareHalf + D) * (0.8 + 0.4 * r()));
+      if (c.moose && M > 0) { var Md = M / 100; mooseKills = binom(r, Math.min(M, Math.round(this.wolves)), Math.min(0.9, P.wolfMooseMax * Md / (P.wolfMooseHalf + Md) * 1.0)); }
+    }
+    var boost = 1 + 0.5 * (meanW - 1); // conspicuous prey are easier to find
+    lynxKills = Math.round(lynxKills * boost); wolfHareKills = Math.round(wolfHareKills * boost);
+    var total = Math.min(Math.floor(H * 0.4), lynxKills + wolfHareKills);
+    // weighted picks without replacement (cumulative sums + rejection)
+    var cum = new Float64Array(H), acc = 0; for (i = 0; i < H; i++) { acc += w[i]; cum[i] = acc; }
+    var picked = 0, guard = 0, who;
+    while (picked < total && guard < total * 20 && H > 0) {
+      guard++;
+      var x = r() * acc, lo = 0, hi = H - 1;
+      while (lo < hi) { var mid = (lo + hi) >> 1; if (cum[mid] < x) lo = mid + 1; else hi = mid; }
+      var hh = hares[lo]; if (!hh.alive) continue;
+      who = (picked < lynxKills * total / Math.max(1, lynxKills + wolfHareKills)) ? 'lynx' : 'wolf';
+      this.kill(hh, who, wk, snow, ev); picked++;
+    }
+    // other hunters (owls, foxes, coyotes): each hare's own chance
+    this.gen += (D - this.gen) / 40; // owls, foxes and coyotes follow hare numbers about a year behind
+    var other = P.otherHunters * (c.lynx ? 0.6 : 1) * Math.min(2.2, 0.35 + 0.9 * this.gen);
+    for (i = 0; i < H; i++) { var g = hares[i]; if (g.alive && r() < other * w[i]) this.kill(g, 'other', wk, snow, ev); }
+
+    // ---- starvation, age, background deaths ----
+    for (i = 0; i < H; i++) {
+      var a = hares[i]; if (!a.alive) continue;
+      var p = a.age < 6 ? P.leveretWeekly * (1.6 - 0.6 * f) : P.adultWeekly;
+      var ps = P.starveWeekly * Math.pow(1 - f, 1.5) * (a.age < 30 ? 1.5 : 1);
+      if (a.age > P.maxAgeWeeks) { a.alive = false; a.cause = 'old'; this.tally.old++; continue; }
+      if (r() < ps) { a.alive = false; a.cause = 'starve'; this.tally.starve++; ev.push({ k: 'starve', id: a.id }); continue; }
+      if (r() < p) { a.alive = false; a.cause = 'other'; this.tally.old++; continue; }
+    }
+
+    // ---- births ----
+    if (P.litterWeeks.indexOf(wk) >= 0) {
+      var idx = P.litterWeeks.indexOf(wk);
+      var ok = idx < 2 || (idx === 2 && f > 0.55) || (idx === 3 && f > 0.9);
+      if (ok) {
+        var moms = [], dads = [];
+        for (i = 0; i < H; i++) { var b = hares[i]; if (b.alive && b.age >= 30) (b.sex === 'F' ? moms : dads).push(b); }
+        if (dads.length) {
+          var mean = 1.6 + 3.4 * f;
+          for (i = 0; i < moms.length; i++) {
+            var n = pois(r, mean), mom = moms[i];
+            for (var k2 = 0; k2 < n; k2++) {
+              var dad = dads[Math.floor(r() * dads.length)];
+              var kid = this.newHare(mom, dad); hares.push(kid); mom.kids++; dad.kids++; this.tally.born++;
+              ev.push({ k: 'born', id: kid.id, mom: mom.id });
+            }
+          }
+        }
+      }
+    }
+    // remove the dead, age the living
+    var keep = [];
+    for (i = 0; i < hares.length; i++) { var z = hares[i]; if (z.alive) { z.age++; keep.push(z); } else { this.dead = this.dead || {}; } }
+    this.lastDead = hares.filter(function (z) { return !z.alive; });
+    this.hares = keep;
+
+    // ---- lynx ----
+    if (c.lynx) {
+      var perLynx = this.lynx ? lynxKills / this.lynx : 0;
+      this.fed.lynx = 0.8 * this.fed.lynx + 0.2 * Math.min(1, perLynx / 3.5);
+      var ml = 0.004 + 0.035 * Math.max(0, 1 - this.fed.lynx);
+      this.lynx -= binom(r, this.lynx, ml);
+      if (wk === 22 && this.lynx >= 2) {
+        var Dk = this.hares.length / HA, kittens = 2.8 * Math.max(0, Math.min(1, (Dk - 0.25) / 1.0));
+        this.lynx += pois(r, kittens * this.lynx / 2);
+      }
+      if (this.lynx < 2 && wk === 40 && this.hares.length / HA > 0.4) this.lynx += 2; // dispersers arrive
+      this.lynx = Math.min(this.lynx, 70);
+    } else this.lynx = 0;
+
+    // ---- moose ----
+    if (c.moose) {
+      this.moose -= mooseKills;
+      this.moose -= binom(r, this.moose, 0.0022 + 0.03 * Math.pow(1 - f, 2) * (winter ? 1 : 0.2));
+      if (wk === 21) this.moose += binom(r, Math.round(this.moose / 2), 0.25 + 0.65 * f);
+      this.moose = Math.max(0, Math.min(this.moose, 400));
+      for (var mk = 0; mk < mooseKills; mk++) ev.push({ k: 'moose', id: 0 });
+    } else this.moose = 0;
+
+    // ---- wolves ----
+    if (c.wolves) {
+      this.pantry = (this.pantry || 0) * 0.7 + wolfHareKills * 1.5 + mooseKills * 220; // a moose carcass feeds the pack for days
+      var offscreen = (c.moose ? 0.15 : 0.7); // deer and other prey not shown at this level
+      var need = Math.max(1, this.wolves) * 28 * (1 - offscreen);
+      var ate = Math.min(this.pantry, need); this.pantry -= ate;
+      var fwk = Math.min(1, offscreen + (1 - offscreen) * ate / need);
+      this.fed.wolf = 0.85 * this.fed.wolf + 0.15 * fwk; var fw = this.fed.wolf;
+      this.wolves -= binom(r, this.wolves, 0.004 + 0.04 * Math.pow(1 - fw, 2));
+      if (wk === 17 && this.wolves >= 2) {
+        var packs = Math.max(1, Math.round(this.wolves / 7));
+        this.wolves += pois(r, packs * 4.5 * fw * fw);
+      }
+      if (this.wolves < 2 && wk === 10) this.wolves += 2; // a pair moves in
+      if (this.wolves > P.wolfCap && wk === 40) this.wolves = P.wolfCap + Math.floor(r() * 2); // territory limit: extras leave
+    } else this.wolves = 0;
+
+    this.t++;
+    this.record();
+  };
+
+  World.prototype.kill = function (h, who, wk, snow, ev) {
+    h.alive = false; h.cause = who; this.tally[who]++;
+    var wb = this.isWinterBrown(h); if (wb) this.tally.brownCaught++; else this.tally.whiteCaught++;
+    ev.push({ k: 'caught', id: h.id, by: who, coat: whiteness(h, wk), snow: snow });
+  };
+
+  World.prototype.alleleB = function () {
+    var n = this.hares.length; if (!n) return 0; var s = 0;
+    for (var i = 0; i < n; i++) s += this.hares[i].a1 + this.hares[i].a2;
+    return s / (2 * n);
+  };
+  World.prototype.brownShare = function () {
+    var n = this.hares.length; if (!n) return 0; var s = 0;
+    for (var i = 0; i < n; i++) if (this.hares[i].a1 === 1 && this.hares[i].a2 === 1) s++;
+    return s / n;
+  };
+  World.prototype.meanD = function () {
+    var n = this.hares.length; if (!n) return 0; var s = 0;
+    for (var i = 0; i < n; i++) s += this.hares[i].d; return s / n;
+  };
+  World.prototype.record = function () {
+    this.hist.push({ t: this.t, hares: this.hares.length, wolves: this.wolves, lynx: this.lynx, moose: this.moose, willow: this.willow, b: this.alleleB(), brown: this.brownShare(), d: this.meanD(), snow: this.snow(this.week()) });
+    if (this.hist.length > 52 * 120) this.hist.shift();
+  };
+  World.prototype.find = function (id) { for (var i = 0; i < this.hares.length; i++) if (this.hares[i].id === id) return this.hares[i]; return null; };
+
+  root.BW = { World: World, P: P, WEEKS: WEEKS, HA: HA, whiteness: whiteness };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); };
+  var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var MUT = [0, 0.0001, 0.001, 0.01], MUTN = ['Off', 'Low', 'Medium', 'High'];
+  var SPECIES = {
+    hare: { name: 'Snowshoe hares', one: 'hare', color: '#b7791f', shape: 'circle', lv: 1 },
+    wolf: { name: 'Wolves', one: 'wolf', color: '#2563eb', shape: 'triangle', lv: 1 },
+    willow: { name: 'Willow (food)', one: 'willow', color: '#15803d', shape: 'leaf', lv: 2 },
+    lynx: { name: 'Lynx', one: 'lynx', color: '#a21caf', shape: 'diamond', lv: 3 },
+    moose: { name: 'Moose', one: 'moose', color: '#7c2d12', shape: 'square', lv: 4 },
+  };
+  var LVTXT = {
+    1: ['Level 1: Explore', '2 species: snowshoe hares and the wolves that hunt them. Owls and foxes hunt here too, in the background.'],
+    2: ['Level 2: Build', '3 species: willow is the hares\' winter food, and it can run out. Watch the coat letters W and b pass from parents to babies.'],
+    3: ['Level 3: Investigate', '4 species: lynx, the hare\'s main hunter. Their numbers rise and fall about every 10 years.'],
+    4: ['Level 4: Research', '5 species: moose eat willow too, and wolves mostly hunt moose. Copy the data to fit your own models.'],
+  };
+  // classic Hudson's Bay Company pelt series, thousands of pelts, 1900-1920
+  var REAL = { years: [1900, 1901, 1902, 1903, 1904, 1905, 1906, 1907, 1908, 1909, 1910, 1911, 1912, 1913, 1914, 1915, 1916, 1917, 1918, 1919, 1920],
+    hare: [30, 47.2, 70.2, 77.4, 36.3, 20.6, 18.1, 21.4, 22, 25.4, 27.1, 40.3, 57, 76.6, 52.3, 19.5, 11.2, 7.6, 14.6, 16.2, 24.7],
+    lynx: [4, 6.1, 9.8, 35.2, 59.4, 41.7, 19, 13, 8.3, 9.1, 7.4, 8, 12.3, 19.5, 45.7, 51.1, 29.7, 15.8, 9.7, 10.1, 8.6] };
+
+  var S = {
+    level: 1, snowLen: 26, brownStart: 10, mut: 1, wolves: true, lynx: true, moose: true,
+    playing: false, speed: 2, acc: 0, world: null, real: false, sel: 0, selInfo: null,
+    opening: null, predict: null, seed: 1 + Math.floor(Math.random() * 1e6), yearStart: null,
+  };
+
+  // ---------- world ----------
+  function cfg() {
+    return { level: S.level, snowLen: S.snowLen, wolves: S.wolves, lynx: S.level >= 3 && S.lynx, moose: S.level >= 4 && S.moose,
+      mutation: MUT[S.mut], brownStart: S.brownStart / 100 };
+  }
+  function newWorld(startWeek) {
+    S.world = new BW.World(cfg(), S.seed++);
+    S.world.t = startWeek || 0; S.world.hist = []; S.world.record();
+    S.sel = 0; S.selInfo = null; S.yearStart = snapshot(); S.yearTally = tallyCopy();
+    V.reset(); drawAll(); renderFollow(); renderTally();
+  }
+  function snapshot() { var w = S.world; return { hares: w.hares.length, wolves: w.wolves, lynx: w.lynx, moose: w.moose, brown: w.brownShare(), b: w.alleleB(), willow: w.willow }; }
+  function tallyCopy() { return JSON.parse(JSON.stringify(S.world.tally)); }
+
+  // ---------- view: sprites ----------
+  var cv = $('#scene'), cx = cv.getContext('2d');
+  var W = 1280, H = 720, HZ = 250;
+  var R = mulberry(99);
+  function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var TREES = [], BUSHES = [];
+  function fitScene() {
+    var b = $('#sceneWrap').getBoundingClientRect(); if (!b.width) return;
+    var oW = W, oH = H;
+    W = b.width < 640 ? 760 : 1280; H = Math.round(W * b.height / b.width);
+    if (W === oW && H === cv.height && TREES.length) return;
+    cv.width = W; cv.height = H; HZ = Math.round(Math.min(250, H * 0.3));
+    TREES = []; BUSHES = []; makeScenery();
+    if (oW && oH) { var fx = W / oW, fy = function (y) { return HZ + (y - HZ) * (H - HZ) / Math.max(1, oH - HZ); };
+      V.hares.concat(V.preds).forEach(function (o) { o.x *= fx; o.y = Math.max(HZ + 20, Math.min(H - 12, fy(o.y))); o.tx = 0; }); }
+  }
+  function makeScenery() { var r = mulberry(7); for (var i = 0; i < (W < 1000 ? 16 : 26); i++) TREES.push({ x: r() * W, y: HZ + 10 + Math.pow(r(), 1.6) * (H - HZ - 60), s: 0.7 + r() * 0.7 }); TREES.sort(function (a, b) { return a.y - b.y; });
+    for (var j = 0; j < (W < 1000 ? 18 : 30); j++) BUSHES.push({ x: 30 + r() * (W - 60), y: HZ + 40 + r() * (H - HZ - 80), s: 0.8 + r() * 0.5 }); }
+
+  var V = {
+    hares: [], preds: [], fx: [], N: 1, mooseN: 1, wolfN: 1, lynxN: 1,
+    reset: function () { this.hares = []; this.preds = []; this.fx = []; this.N = pickN(S.world.hares.length, 1); this.sync(true); },
+    randPos: function () { return { x: 20 + R() * (W - 40), y: HZ + 30 + R() * (H - HZ - 50) }; },
+    edgePos: function () { var y = HZ + 30 + R() * (H - HZ - 50); return { x: R() < 0.5 ? -20 : W + 20, y: y }; },
+    sync: function (initial, newborns) {
+      var w = S.world, map = new Map(); w.hares.forEach(function (h) { map.set(h.id, h); });
+      var oldN = this.N; this.N = pickN(w.hares.length, this.N);
+      if (!initial && oldN !== this.N && S.world.t > newsLock) say((this.N > oldN ? 'More hares now, so' : 'Fewer hares now, so') + ' each hare you see stands for ' + this.N + ' hares.');
+      var live = this.hares.filter(function (s) { return s.st === 'live' || s.st === 'enter'; });
+      // retire sprites whose hare died without an event (old age, natural)
+      live.forEach(function (s) { if (!map.has(s.id)) { s.st = 'rest'; s.t = 0; } else s.h = map.get(s.id); });
+      live = this.hares.filter(function (s) { return s.st === 'live' || s.st === 'enter'; });
+      var target = Math.round(w.hares.length / this.N), self = this;
+      if (live.length < target) {
+        var have = new Set(live.map(function (s) { return s.id; })), need = target - live.length;
+        // newborns next to a mother we can see
+        if (newborns) for (var i = 0; i < newborns.length && need > 0; i++) {
+          var b = newborns[i]; if (have.has(b.id)) continue;
+          var mom = this.hares.find(function (s) { return s.id === b.mom && s.st === 'live'; });
+          if (mom && R() < 0.9) { var h = map.get(b.id); if (!h) continue; this.hares.push({ id: b.id, h: h, x: mom.x + (R() - 0.5) * 20, y: mom.y + (R() - 0.5) * 10, st: 'live', baby: 1, ph: R() * 6, tx: 0, ty: 0, t: 0 }); have.add(b.id); need--; }
+        }
+        var pool = w.hares; var tries = 0;
+        while (need > 0 && tries < need * 6) {
+          tries++; var hh = pool[Math.floor(R() * pool.length)]; if (!hh || have.has(hh.id)) continue;
+          var p = this.randPos();
+          this.hares.push({ id: hh.id, h: hh, x: p.x, y: p.y, st: 'live', fi: initial ? 1 : 0, ph: R() * 6, tx: 0, ty: 0, t: 0 }); have.add(hh.id); need--;
+        }
+      } else if (live.length > target + 2) {
+        var extra = live.length - target;
+        for (var k = 0; k < live.length && extra > 0; k++) { var s = live[k]; if (s.id === S.sel) continue; if (R() < 0.6) { s.st = 'leave'; extra--; } }
+      }
+      // predators: one sprite per animal (moose scaled)
+      this.wolfN = S.world.wolves > 14 ? Math.ceil(S.world.wolves / 12) : 1;
+      this.lynxN = S.world.lynx > 14 ? Math.ceil(S.world.lynx / 12) : 1;
+      this.mooseN = S.world.moose > 8 ? Math.ceil(S.world.moose / 7) : 1;
+      this.syncPred('wolf', Math.round(S.world.wolves / this.wolfN), 1, initial);
+      this.syncPred('lynx', Math.round(S.world.lynx / this.lynxN), 1, initial);
+      this.syncPred('moose', Math.round(S.world.moose / this.mooseN), 1, initial);
+      this.hares = this.hares.filter(function (s) { return !(s.st === 'gone'); });
+    },
+    syncPred: function (kind, n, _, initial) {
+      var cur = this.preds.filter(function (p) { return p.kind === kind && p.st !== 'leave'; });
+      while (cur.length < n) { var p = initial ? this.randPos() : this.edgePos(); var o = { kind: kind, x: p.x, y: p.y, st: 'live', tx: 0, ty: 0, ph: R() * 6, chase: null }; this.preds.push(o); cur.push(o); }
+      for (var i = n; i < cur.length; i++) cur[i].st = 'leave';
+    },
+  };
+  function pickN(n, cur) {
+    var steps = [1, 2, 5, 10, 20, 50, 100, 200, 500];
+    if (cur && n / cur <= 110 && (n / cur >= 30 || cur === 1)) return cur;
+    for (var i = 0; i < steps.length; i++) if (n / steps[i] <= 80) return steps[i];
+    return 500;
+  }
+
+  // ---------- simulation loop ----------
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (S.playing) {
+      S.acc += dt * S.speed;
+      var steps = 0;
+      while (S.acc >= 1 && steps < 6) { S.acc -= 1; stepWeek(); steps++; }
+      if (S.acc > 3) S.acc = 0;
+    }
+    animate(dt);
+    drawScene();
+    requestAnimationFrame(frame);
+  }
+
+  function stepWeek() {
+    var w = S.world, wkBefore = w.week();
+    // exposure counts for the opening comparison
+    if (S.opening && S.opening.counting) {
+      var sn = w.snow(wkBefore); w.hares.forEach(function (h) { var wh = BW.whiteness(h, wkBefore); var odd = Math.abs(wh - sn) > 0.5; if (odd) S.opening.oddN++; else S.opening.okN++; });
+    }
+    w.step();
+    var ev = w.events, born = [], map = null;
+    for (var i = 0; i < ev.length; i++) {
+      var e = ev[i];
+      if (e.k === 'caught') {
+        if (S.opening && S.opening.counting) { if (Math.abs(e.coat - e.snow) > 0.5) S.opening.oddC++; else S.opening.okC++; }
+        var sp = spriteOf(e.id); if (sp) caught(sp, e.by);
+        if (e.id === S.sel) S.selInfo = { cause: e.by, t: w.t };
+      } else if (e.k === 'starve') {
+        var s2 = spriteOf(e.id); if (s2) { s2.st = 'rest'; s2.t = 0; }
+        if (e.id === S.sel) S.selInfo = { cause: 'starve', t: w.t };
+      } else if (e.k === 'born') born.push(e);
+    }
+    if (S.sel && !S.selInfo && w.lastDead) { for (var j = 0; j < w.lastDead.length; j++) if (w.lastDead[j].id === S.sel) { S.selInfo = { cause: w.lastDead[j].cause, t: w.t }; break; } }
+    V.sync(false, born);
+    weekNews(wkBefore);
+    if (w.week() === 0) yearNews();
+    if (S.opening && S.opening.counting && w.week() >= 22) finishOpening();
+    if (S.predict && S.predict.until && w.t >= S.predict.until) finishPredict();
+    renderFollow(); renderTally(); if (w.t % 2 === 0 || S.predict == null) drawGraph();
+    drawSeason(); hud();
+  }
+  function spriteOf(id) { for (var i = 0; i < V.hares.length; i++) { var s = V.hares[i]; if (s.id === id && (s.st === 'live' || s.st === 'enter')) return s; } return null; }
+
+  function caught(sp, by) {
+    if (V.fx.length >= 5 || S.speed > 8) { sp.st = 'ghost'; sp.t = 0; return; }
+    sp.st = 'held'; sp.t = 0;
+    if (by === 'wolf' || by === 'lynx') {
+      var best = null, bd = 1e9;
+      V.preds.forEach(function (p) { if (p.kind === by && p.st === 'live' && !p.chase) { var d = Math.hypot(p.x - sp.x, p.y - sp.y); if (d < bd) { bd = d; best = p; } } });
+      if (best) { best.chase = sp; best.ct = 0; best.cx0 = best.x; best.cy0 = best.y; return; }
+    }
+    // owls swoop from the sky, foxes trot in from the side
+    var owl = (by !== 'wolf' && by !== 'lynx') ? (R() < 0.5) : false;
+    var kind = by === 'wolf' ? 'wolf' : by === 'lynx' ? 'lynx' : owl ? 'owl' : 'fox';
+    var start = kind === 'owl' ? { x: sp.x + (R() < .5 ? -300 : 300), y: -40 } : { x: sp.x < W / 2 ? -40 : W + 40, y: sp.y + (R() - .5) * 60 };
+    V.fx.push({ kind: kind, x: start.x, y: start.y, x0: start.x, y0: start.y, t: 0, prey: sp, ex: start.x < W / 2 ? -60 : W + 60, ey: kind === 'owl' ? -60 : sp.y });
+  }
+
+  function animate(dt) {
+    var spd = S.playing ? 1 : 0.25, wk = S.world.week(), sn = S.world.snow(wk);
+    V.hares.forEach(function (s) {
+      s.ph += dt * 6;
+      if (s.st === 'live' || s.st === 'enter') {
+        if (s.st === 'enter') { var c = V.randPos(); if (!s.tx) { s.tx = c.x; s.ty = c.y; } }
+        if (!s.tx || Math.hypot(s.tx - s.x, s.ty - s.y) < 4 || R() < 0.004) { s.tx = Math.max(10, Math.min(W - 10, s.x + (R() - 0.5) * 220)); s.ty = Math.max(HZ + 20, Math.min(H - 12, s.y + (R() - 0.5) * 120)); }
+        var d = Math.hypot(s.tx - s.x, s.ty - s.y) || 1, v = (s.st === 'enter' ? 90 : 26) * spd;
+        if (S.playing || s.st === 'enter') { s.x += (s.tx - s.x) / d * v * dt; s.y += (s.ty - s.y) / d * v * dt; }
+        if (s.st === 'enter' && d < 6) s.st = 'live';
+        if (s.baby) s.baby = Math.max(0, s.baby - dt * 0.15);
+        if (s.fi != null && s.fi < 1) s.fi = Math.min(1, s.fi + dt * 1.2);
+      } else if (s.st === 'leave') {
+        s.fi = (s.fi == null ? 1 : s.fi) - dt * 1.2; if (s.fi <= 0) s.st = 'gone';
+      } else if (s.st === 'held') { s.t += dt; if (s.t > 2.5) { s.st = 'ghost'; s.t = 0; } }
+      else if (s.st === 'ghost' || s.st === 'rest') { s.t += dt; if (s.t > 1.6) s.st = 'gone'; }
+    });
+    V.hares = V.hares.filter(function (s) { return s.st !== 'gone' || s.id === -1; });
+    V.preds.forEach(function (p) {
+      p.ph += dt * 5;
+      if (p.chase) {
+        p.ct += dt * 1.6; var k = Math.min(1, p.ct);
+        p.x = p.cx0 + (p.chase.x - p.cx0) * k; p.y = p.cy0 + (p.chase.y - p.cy0) * k;
+        if (k >= 1) { p.chase.st = 'ghost'; p.chase.t = 0; p.chase = null; p.tx = 0; }
+        return;
+      }
+      if (p.st === 'leave') { var ex = p.x < W / 2 ? -60 : W + 60; p.x += Math.sign(ex - p.x) * 90 * dt; if (p.x < -55 || p.x > W + 55) p.st = 'gone'; return; }
+      if (!p.tx || Math.hypot(p.tx - p.x, p.ty - p.y) < 6) { var c = V.randPos(); p.tx = c.x; p.ty = c.y; }
+      var d = Math.hypot(p.tx - p.x, p.ty - p.y) || 1, v = (p.kind === 'moose' ? 14 : 34) * spd;
+      p.x += (p.tx - p.x) / d * v * dt; p.y += (p.ty - p.y) / d * v * dt; p.dir = Math.sign(p.tx - p.x) || p.dir || 1;
+    });
+    V.preds = V.preds.filter(function (p) { return p.st !== 'gone'; });
+    V.fx.forEach(function (f) {
+      f.t += dt;
+      if (f.t < 0.9) { var k = f.t / 0.9; f.x = f.x0 + (f.prey.x - f.x0) * k; f.y = f.y0 + (f.prey.y - f.y0) * k; }
+      else { if (f.prey.st === 'held') { f.prey.st = 'ghost'; f.prey.t = 0; } var k2 = Math.min(1, (f.t - 0.9) / 1.2); f.x = f.prey.x + (f.ex - f.prey.x) * k2; f.y = f.prey.y + (f.ey - f.prey.y) * k2; }
+    });
+    V.fx = V.fx.filter(function (f) { return f.t < 2.2; });
+  }
+
+  // ---------- drawing ----------
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function mix(c1, c2, t) { var a = hex(c1), b = hex(c2); return 'rgb(' + Math.round(lerp(a[0], b[0], t)) + ',' + Math.round(lerp(a[1], b[1], t)) + ',' + Math.round(lerp(a[2], b[2], t)) + ')'; }
+  function hex(c) { return [parseInt(c.substr(1, 2), 16), parseInt(c.substr(3, 2), 16), parseInt(c.substr(5, 2), 16)]; }
+  function sc(y) { return 0.55 + 0.75 * (y - HZ) / (H - HZ); }
+
+  function drawScene() {
+    var w = S.world; if (!w) return;
+    var wk = w.week() + (S.playing ? Math.min(0.99, S.acc) : 0), sn = w.snow(Math.floor(wk));
+    var summer = (wk > 21 && wk < 39) ? 1 : (wk > 18 && wk <= 21) ? (wk - 18) / 3 : (wk >= 39 && wk < 42) ? (42 - wk) / 3 : 0;
+    var sky = cx.createLinearGradient(0, 0, 0, HZ); sky.addColorStop(0, sn > 0.5 ? '#c9d6e3' : '#a9cdea'); sky.addColorStop(1, '#eef4f8');
+    cx.fillStyle = sky; cx.fillRect(0, 0, W, HZ);
+    // far hills
+    cx.fillStyle = mix('#7f8f86', '#e6edf2', sn * 0.8); cx.beginPath(); cx.moveTo(0, HZ); for (var x = 0; x <= W; x += 40) cx.lineTo(x, HZ - 40 - 30 * Math.sin(x / 170) - 20 * Math.sin(x / 61)); cx.lineTo(W, HZ); cx.fill();
+    var bare = mix('#8a7350', '#7c8f4a', summer);
+    cx.fillStyle = mix(bare, '#f2f5f8', sn); cx.fillRect(0, HZ, W, H - HZ);
+    // texture
+    cx.fillStyle = sn > 0.5 ? 'rgba(170,190,210,.25)' : 'rgba(60,45,25,.12)';
+    for (var i = 0; i < 60; i++) { var tx = (i * 197) % W, ty = HZ + 20 + (i * 83) % (H - HZ - 20); cx.fillRect(tx, ty, 26, 3); }
+    // willow bushes
+    var B = w.willow;
+    BUSHES.forEach(function (b) { drawBush(b.x, b.y, b.s * sc(b.y) * (0.45 + 0.65 * B), summer, sn); });
+    // collect drawables sorted by y
+    var items = [];
+    TREES.forEach(function (t) { items.push({ y: t.y, f: function () { drawTree(t.x, t.y, t.s * sc(t.y), sn); } }); });
+    V.hares.forEach(function (s) { items.push({ y: s.y, f: function () { drawHare(s, wk, sn); } }); });
+    V.preds.forEach(function (p) { items.push({ y: p.y, f: function () { drawPred(p); } }); });
+    V.fx.forEach(function (f) { if (f.kind !== 'owl') items.push({ y: f.y, f: function () { drawPred({ kind: f.kind, x: f.x, y: f.y, ph: f.t * 8, dir: f.ex > f.x ? 1 : -1 }); } }); });
+    items.sort(function (a, b) { return a.y - b.y; }).forEach(function (it) { it.f(); });
+    V.fx.forEach(function (f) { if (f.kind === 'owl') drawOwl(f.x, f.y, f.t); });
+    // selected ring
+    var s = V.hares.find(function (h) { return h.id === S.sel && (h.st === 'live' || h.st === 'enter'); });
+    if (s) { cx.strokeStyle = '#0f766e'; cx.lineWidth = 3; cx.beginPath(); cx.arc(s.x, s.y - 6 * sc(s.y), 22 * sc(s.y), 0, 7); cx.stroke(); }
+  }
+  function drawTree(x, y, s, sn) {
+    cx.fillStyle = '#5b4632'; cx.fillRect(x - 3 * s, y - 14 * s, 6 * s, 16 * s);
+    for (var k = 0; k < 4; k++) {
+      var ww = (34 - k * 7) * s, top = y - (14 + k * 22) * s - 34 * s, bot = y - (10 + k * 22) * s;
+      cx.fillStyle = '#1f4d3a'; cx.beginPath(); cx.moveTo(x, top); cx.lineTo(x - ww, bot); cx.lineTo(x + ww, bot); cx.fill();
+      if (sn > 0.3) { cx.fillStyle = 'rgba(245,248,250,' + (0.85 * sn) + ')'; cx.beginPath(); cx.moveTo(x, top + 2 * s); cx.lineTo(x - ww * 0.45, top + 16 * s); cx.lineTo(x + ww * 0.45, top + 16 * s); cx.fill(); }
+    }
+  }
+  function drawBush(x, y, s, summer, sn) {
+    cx.strokeStyle = '#7a3e2a'; cx.lineWidth = 2 * s;
+    for (var k = -3; k <= 3; k++) { cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + k * 6 * s, y - (18 + Math.abs(k) * -2) * s); cx.stroke(); }
+    if (summer > 0.05) { cx.fillStyle = 'rgba(52,140,70,' + (0.85 * summer) + ')'; cx.beginPath(); cx.ellipse(x, y - 14 * s, 22 * s, 12 * s, 0, 0, 7); cx.fill(); }
+    if (sn > 0.5) { cx.fillStyle = 'rgba(245,248,250,.9)'; cx.beginPath(); cx.ellipse(x, y - 1, 16 * s, 4 * s, 0, 0, 7); cx.fill(); }
+  }
+  function drawHare(s, wk, sn) {
+    var h = s.h; if (!h) return;
+    var k = 1.45 * sc(s.y) * (s.baby ? 1 - 0.45 * Math.min(1, s.baby) : 1), x = s.x, y = s.y;
+    var wh = BW.whiteness(h, Math.floor(wk));
+    var alpha = s.fi == null ? 1 : Math.max(0, Math.min(1, s.fi));
+    if (s.st === 'ghost' || s.st === 'rest') alpha = Math.max(0, 1 - s.t / 1.6);
+    var hop = (s.st === 'live' && S.playing) ? Math.abs(Math.sin(s.ph)) * 4 * k : 0;
+    cx.save(); cx.globalAlpha = alpha; cx.translate(x, y - hop);
+    if (s.st === 'rest') { cx.rotate(0.5); }
+    var fur = mix('#8b6a48', '#fbfbf7', wh);
+    if (s.st === 'ghost') { cx.setLineDash([3, 3]); cx.strokeStyle = '#475467'; cx.lineWidth = 1.5; cx.beginPath(); cx.ellipse(0, -6 * k, 11 * k, 7 * k, 0, 0, 7); cx.stroke(); cx.setLineDash([]); cx.restore(); return; }
+    cx.fillStyle = 'rgba(0,0,0,.12)'; cx.beginPath(); cx.ellipse(0, hop + 1, 11 * k, 3 * k, 0, 0, 7); cx.fill();
+    cx.fillStyle = fur; cx.strokeStyle = wh > 0.6 ? '#8d99a6' : '#4a3a28'; cx.lineWidth = 1.2;
+    cx.beginPath(); cx.ellipse(0, -7 * k, 11 * k, 7.5 * k, 0, 0, 7); cx.fill(); cx.stroke();
+    cx.beginPath(); cx.ellipse(9 * k, -13 * k, 5 * k, 4.5 * k, 0, 0, 7); cx.fill(); cx.stroke();
+    cx.beginPath(); cx.ellipse(8 * k, -21 * k, 1.8 * k, 6 * k, -0.2, 0, 7); cx.fill(); cx.stroke();
+    cx.beginPath(); cx.ellipse(11 * k, -21 * k, 1.8 * k, 6 * k, 0.2, 0, 7); cx.fill(); cx.stroke();
+    cx.fillStyle = '#111'; cx.beginPath(); cx.arc(11 * k, -14 * k, 1.1 * k, 0, 7); cx.fill();
+    if (s.st === 'held') { cx.strokeStyle = '#b45309'; cx.lineWidth = 2; cx.beginPath(); cx.arc(0, -8 * k, 16 * k, 0, 7); cx.stroke(); }
+    cx.restore();
+  }
+  function drawPred(p) {
+    var k = 1.3 * sc(p.y), x = p.x, y = p.y, dir = p.dir || 1, step = Math.sin(p.ph) * 3 * k;
+    cx.save(); cx.translate(x, y); cx.scale(dir, 1);
+    cx.fillStyle = 'rgba(0,0,0,.14)'; cx.beginPath(); cx.ellipse(0, 1, 22 * k, 4 * k, 0, 0, 7); cx.fill();
+    if (p.kind === 'wolf' || p.kind === 'fox') {
+      var big = p.kind === 'wolf' ? 1 : 0.62, col = p.kind === 'wolf' ? '#6b7280' : '#c25a1a';
+      k *= big; cx.strokeStyle = '#2b2f36'; cx.lineWidth = 3 * k; cx.beginPath();
+      cx.moveTo(-12 * k, -10 * k); cx.lineTo(-13 * k + step, 0); cx.moveTo(12 * k, -10 * k); cx.lineTo(13 * k - step, 0); cx.stroke();
+      cx.fillStyle = col; cx.beginPath(); cx.ellipse(0, -14 * k, 19 * k, 8 * k, 0, 0, 7); cx.fill();
+      cx.beginPath(); cx.moveTo(14 * k, -18 * k); cx.lineTo(28 * k, -20 * k); cx.lineTo(30 * k, -14 * k); cx.lineTo(16 * k, -10 * k); cx.fill();
+      cx.beginPath(); cx.moveTo(18 * k, -20 * k); cx.lineTo(20 * k, -29 * k); cx.lineTo(23 * k, -21 * k); cx.fill();
+      cx.beginPath(); cx.moveTo(-18 * k, -16 * k); cx.quadraticCurveTo(-30 * k, -12 * k, -32 * k, -4 * k); cx.lineTo(-27 * k, -6 * k); cx.quadraticCurveTo(-24 * k, -12 * k, -17 * k, -12 * k); cx.fill();
+      if (p.kind === 'fox') { cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(-31 * k, -4 * k, 2.5 * k, 0, 7); cx.fill(); }
+      cx.fillStyle = '#111'; cx.beginPath(); cx.arc(24 * k, -18 * k, 1.3 * k, 0, 7); cx.fill();
+    } else if (p.kind === 'lynx') {
+      cx.strokeStyle = '#4b3b2a'; cx.lineWidth = 3.4 * k; cx.beginPath(); cx.moveTo(-10 * k, -9 * k); cx.lineTo(-11 * k + step, 0); cx.moveTo(10 * k, -9 * k); cx.lineTo(11 * k - step, 0); cx.stroke();
+      cx.fillStyle = '#b39066'; cx.beginPath(); cx.ellipse(0, -13 * k, 16 * k, 8 * k, 0, 0, 7); cx.fill();
+      cx.beginPath(); cx.arc(17 * k, -18 * k, 6.5 * k, 0, 7); cx.fill();
+      cx.fillStyle = '#2b2118'; cx.beginPath(); cx.moveTo(14 * k, -23 * k); cx.lineTo(15 * k, -32 * k); cx.lineTo(17 * k, -24 * k); cx.fill();
+      cx.beginPath(); cx.moveTo(19 * k, -23 * k); cx.lineTo(21 * k, -32 * k); cx.lineTo(22 * k, -22 * k); cx.fill();
+      cx.fillStyle = '#2b2118'; cx.beginPath(); cx.ellipse(-16 * k, -15 * k, 3 * k, 2.5 * k, 0, 0, 7); cx.fill();
+      cx.fillStyle = '#111'; cx.beginPath(); cx.arc(20 * k, -19 * k, 1.2 * k, 0, 7); cx.fill();
+    } else if (p.kind === 'moose') {
+      k *= 1.25; cx.strokeStyle = '#3b2416'; cx.lineWidth = 3.5 * k; cx.beginPath(); cx.moveTo(-12 * k, -14 * k); cx.lineTo(-12 * k + step, 0); cx.moveTo(12 * k, -14 * k); cx.lineTo(12 * k - step, 0); cx.stroke();
+      cx.fillStyle = '#5a3a22'; cx.beginPath(); cx.ellipse(0, -21 * k, 19 * k, 9 * k, 0, 0, 7); cx.fill();
+      cx.beginPath(); cx.moveTo(14 * k, -26 * k); cx.lineTo(26 * k, -24 * k); cx.lineTo(29 * k, -16 * k); cx.lineTo(22 * k, -15 * k); cx.lineTo(15 * k, -18 * k); cx.fill();
+      cx.fillStyle = '#c8b38f'; cx.beginPath(); cx.ellipse(18 * k, -32 * k, 8 * k, 3 * k, -0.3, 0, 7); cx.fill();
+    }
+    cx.restore();
+  }
+  function drawOwl(x, y, t) {
+    var f = Math.sin(t * 14) * 6;
+    cx.save(); cx.translate(x, y); cx.fillStyle = '#7a5c3a';
+    cx.beginPath(); cx.ellipse(0, 0, 8, 10, 0, 0, 7); cx.fill();
+    cx.beginPath(); cx.moveTo(-6, -2); cx.quadraticCurveTo(-26, -10 + f, -30, 4); cx.lineTo(-6, 4); cx.fill();
+    cx.beginPath(); cx.moveTo(6, -2); cx.quadraticCurveTo(26, -10 + f, 30, 4); cx.lineTo(6, 4); cx.fill();
+    cx.fillStyle = '#f5d37a'; cx.beginPath(); cx.arc(-3, -4, 2, 0, 7); cx.arc(3, -4, 2, 0, 7); cx.fill();
+    cx.restore();
+  }
+
+  // ---------- year strip ----------
+  var scv = $('#seasonCv'), sx = scv.getContext('2d');
+  function drawSeason() {
+    var w = S.world, dpr = window.devicePixelRatio || 1, Wd = scv.clientWidth || 1200, Hd = 58, L = 110, span = Wd - L - 6, cw = span / 52;
+    if (scv.width !== Math.round(Wd * dpr)) { scv.width = Math.round(Wd * dpr); scv.height = Math.round(Hd * dpr); }
+    sx.setTransform(dpr, 0, 0, dpr, 0, 0); sx.clearRect(0, 0, Wd, Hd); sx.font = '14px Verdana, "DejaVu Sans", sans-serif'; sx.textBaseline = 'middle';
+    var md = S.level >= 3 ? w.meanD() : 0, fake = { a1: 0, a2: 0, d: md };
+    sx.fillStyle = '#475467'; sx.fillText('Snow', 6, 12); sx.fillText('White coats', 6, 32); sx.fillText('Don\'t match', 6, 50);
+    for (var k = 0; k < 52; k++) {
+      var x = L + k * cw, s = w.snow(k), wh = BW.whiteness(fake, k);
+      if (s > 0) { sx.fillStyle = 'rgba(96,140,190,' + (0.35 + 0.5 * s) + ')'; sx.fillRect(x, 4, cw + 0.5, 16); }
+      if (wh > 0) { sx.fillStyle = 'rgba(71,84,103,' + (0.25 + 0.55 * wh) + ')'; sx.fillRect(x, 24, cw + 0.5, 16); }
+      if (Math.abs(wh - s) > 0.5) { sx.fillStyle = '#b45309'; sx.fillRect(x, 44, cw + 0.5, 12); sx.fillStyle = 'rgba(255,255,255,.55)'; if (k % 2 === 0) sx.fillRect(x, 44, cw / 2, 12); }
+    }
+    for (var m = 0; m < 12; m++) { var mx = L + m * span / 12; sx.fillStyle = 'rgba(71,84,103,.35)'; sx.fillRect(mx, 2, 1, 56); }
+    var nx = L + (w.week() + 0.5) * cw; sx.fillStyle = '#0f766e'; sx.fillRect(nx - 1.5, 0, 3, Hd);
+    var odd = 0; for (var q = 0; q < 52; q++) if (Math.abs(BW.whiteness(fake, q) - w.snow(q)) > 0.5) odd++;
+    var mon = function (k) { return MONTHS[Math.min(11, Math.floor(P5(k) / 52 * 12))]; };
+    $('#seasonText').textContent = 'Year strip: ' + (S.snowLen ? 'snow from ' + mon(w.snowOn()) + ' to ' + mon(w.snowOff()) : 'no snow') + '. Hares are white from about late October to early May. Coats do not match the ground for ' + odd + ' weeks a year. Now: ' + MONTHS[Math.min(11, Math.floor(w.week() / 52 * 12))] + '.';
+    scv.setAttribute('data-x', 'Year strip. Snow from week ' + Math.round(w.snowOn()) + ' to week ' + Math.round(w.snowOff()) + '. Now week ' + (w.week() + 1) + '.');
+  }
+
+  // ---------- graph ----------
+  var gcv = $('#graphCv'), gx = gcv.getContext('2d');
+  function series() {
+    var L = [{ key: 'hares', sp: 'hare', name: 'Snowshoe hares', unit: 'per 100 km²', fmt: fmtN }];
+    L.push({ key: 'wolves', sp: 'wolf', name: 'Wolves', unit: 'per 100 km²', fmt: fmtN });
+    if (S.level >= 2) L.push({ key: 'willow', sp: 'willow', name: 'Willow (food)', unit: '% of full growth', fmt: function (v) { return Math.round(v * 100) + '%'; }, max: 1 });
+    if (S.level >= 3) L.push({ key: 'lynx', sp: 'lynx', name: 'Lynx', unit: 'per 100 km²', fmt: fmtN });
+    if (S.level >= 4) L.push({ key: 'moose', sp: 'moose', name: 'Moose', unit: 'per 100 km²', fmt: fmtN });
+    L.push({ key: 'brown', sp: null, name: 'Brown in winter', unit: '% of hares', fmt: function (v) { return Math.round(v * 100) + '%'; }, color: '#334155' });
+    if (S.level >= 2) L.push({ key: 'b', sp: null, name: S.level >= 3 ? 'b allele frequency' : 'Stay-brown letter b', unit: S.level >= 3 ? '% of alleles' : '% of coat letters', fmt: function (v) { return Math.round(v * 100) + '%'; }, color: '#64748b', dash: true });
+    return L;
+  }
+  function fmtN(v) { return Math.round(v).toLocaleString('en-US'); }
+  function drawGraph() {
+    var w = S.world, list = series(), real = S.real && S.level >= 3;
+    var dpr = window.devicePixelRatio || 1, Wd = gcv.clientWidth || 1200, nar = Wd < 600, LH = nar ? 20 : 0;
+    var rows = list.length + (real ? 2 : 0), rowH = 46 + LH, top = 6, Hn = top + rows * rowH + 30 + (real ? 70 : 0);
+    gcv.style.height = Hn + 'px';
+    if (gcv.width !== Math.round(Wd * dpr) || gcv.height !== Math.round(Hn * dpr)) { gcv.width = Math.round(Wd * dpr); gcv.height = Math.round(Hn * dpr); }
+    gx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var L = nar ? 16 : 190, span = Wd - L - (nar ? 92 : 100);
+    gx.clearRect(0, 0, Wd, Hn); gx.font = '14px Verdana, "DejaVu Sans", sans-serif'; gx.textBaseline = 'middle';
+    var hist = w.hist, n = hist.length, yrs = Math.max(10, Math.ceil(n / 52)), t0 = hist[0].t, x0 = function (t) { return L + (t - t0) / (yrs * 52) * span; };
+    list.forEach(function (s, i) {
+      var y = top + i * rowH + LH, max = s.max || 0;
+      if (!max) { for (var j = 0; j < n; j++) max = Math.max(max, hist[j][s.key]); max = niceMax(max); }
+      if (!s.max && (s.key === 'brown' || s.key === 'b')) max = Math.max(0.1, niceMax(max));
+      gx.fillStyle = i % 2 ? '#fafbfc' : '#f3f5f8'; gx.fillRect(L, y, span, rowH - LH - 6);
+      var col = s.sp ? SPECIES[s.sp].color : s.color;
+      var ly = nar ? y - 10 : y + (rowH - LH - 6) / 2;
+      if (s.sp) drawIcon(gx, SPECIES[s.sp].shape, 14, ly, col, 7);
+      var nx = s.sp ? 28 : 8;
+      if (nar) { gx.fillStyle = '#172033'; gx.fillText(s.name, nx, ly); var nw = gx.measureText(s.name).width; gx.fillStyle = '#475467'; gx.font = '13px Verdana, "DejaVu Sans", sans-serif'; gx.fillText(', ' + s.unit, nx + nw, ly); gx.font = '14px Verdana, "DejaVu Sans", sans-serif'; }
+      else { gx.fillStyle = '#172033'; gx.fillText(s.name, nx, ly - 8); gx.fillStyle = '#475467'; gx.font = '13px Verdana, "DejaVu Sans", sans-serif'; gx.fillText(s.unit, nx, ly + 10); gx.font = '14px Verdana, "DejaVu Sans", sans-serif'; }
+      gx.strokeStyle = col; gx.lineWidth = 2.2; gx.setLineDash(s.dash ? [6, 4] : []); gx.beginPath();
+      for (var k = 0; k < n; k += (n > 1500 ? 2 : 1)) { var px = x0(hist[k].t), py = y + rowH - LH - 8 - (hist[k][s.key] / max) * (rowH - LH - 12); if (k === 0) gx.moveTo(px, py); else gx.lineTo(px, py); }
+      gx.stroke(); gx.setLineDash([]);
+      var lastv = hist[n - 1][s.key];
+      gx.fillStyle = '#475467'; gx.font = '13px Verdana, "DejaVu Sans", sans-serif'; gx.fillText('max ' + s.fmt(max), L + span + 6, y + 8); gx.fillStyle = '#172033'; gx.font = 'bold 14px Verdana, "DejaVu Sans", sans-serif'; gx.fillText(s.fmt(lastv), L + span + 6, y + 26); gx.font = '14px Verdana, "DejaVu Sans", sans-serif';
+    });
+    var ay = top + list.length * rowH + 4;
+    gx.fillStyle = '#475467'; gx.font = '13px Verdana, "DejaVu Sans", sans-serif';
+    for (var yv = 0; yv <= yrs; yv += (nar ? 2 : 1) * (yrs > 20 ? 5 : yrs > 10 ? 2 : 1)) { var px2 = L + yv / yrs * span; gx.fillRect(px2, ay - 4, 1, 5); gx.fillText('yr ' + (Math.floor(t0 / 52) + yv + 1), px2 - 12, ay + 12); }
+    if (!nar) gx.fillText('Year of this run', 8, ay + 12);
+    if (real) {
+      var ry = ay + 40; gx.font = 'bold 14px Verdana, "DejaVu Sans", sans-serif'; gx.fillStyle = '#172033'; gx.fillText(nar ? 'Real record: fur trade, 1900–1920' : 'Real record: Hudson\'s Bay Company fur records, 1900–1920', 8, ry); gx.font = '14px Verdana, "DejaVu Sans", sans-serif';
+      var rUnit = 'thousand pelts per year';
+      [['hare', 'Hare pelts', REAL.hare], ['lynx', 'Lynx pelts', REAL.lynx]].forEach(function (r, i) {
+        var y = ry + 14 + i * rowH + LH, max = 80; gx.fillStyle = i % 2 ? '#fafbfc' : '#f3f5f8'; gx.fillRect(L, y, span, rowH - LH - 6);
+        var ly2 = nar ? y - 10 : y + 20; drawIcon(gx, SPECIES[r[0]].shape, 14, ly2, SPECIES[r[0]].color, 7); gx.fillStyle = '#172033';
+        if (nar) { gx.fillText(r[1], 28, ly2); var w2 = gx.measureText(r[1]).width; gx.fillStyle = '#475467'; gx.font = '13px Verdana, "DejaVu Sans", sans-serif'; gx.fillText(', thousands', 28 + w2, ly2); gx.font = '14px Verdana, "DejaVu Sans", sans-serif'; }
+        else { gx.fillText(r[1], 28, ly2 - 8); gx.fillStyle = '#475467'; gx.font = '13px Verdana, "DejaVu Sans", sans-serif'; gx.fillText(rUnit, 28, ly2 + 10); gx.font = '14px Verdana, "DejaVu Sans", sans-serif'; }
+        gx.strokeStyle = SPECIES[r[0]].color; gx.lineWidth = 2.2; gx.setLineDash([2, 3]); gx.beginPath();
+        r[2].forEach(function (v, k) { var px = L + k / 20 * span, py = y + rowH - LH - 8 - v / max * (rowH - LH - 12); if (!k) gx.moveTo(px, py); else gx.lineTo(px, py); }); gx.stroke(); gx.setLineDash([]);
+        gx.fillStyle = '#475467'; gx.font = '13px Verdana, "DejaVu Sans", sans-serif'; gx.fillText('max 80', L + span + 6, y + 8); gx.font = '14px Verdana, "DejaVu Sans", sans-serif';
+      });
+      var ay2 = ry + 14 + 2 * rowH + 4; gx.fillStyle = '#475467'; gx.font = '13px Verdana, "DejaVu Sans", sans-serif';
+      for (var yr = 1900; yr <= 1920; yr += nar ? 10 : 5) { var px3 = L + (yr - 1900) / 20 * span; gx.fillRect(px3, ay2 - 4, 1, 5); gx.fillText(String(yr), px3 - 16, ay2 + 12); }
+      if (!nar) gx.fillText('Calendar year', 8, ay2 + 12);
+    }
+  }
+  function niceMax(v) { if (v <= 0) return 1; var p = Math.pow(10, Math.floor(Math.log10(v))), m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; }
+  function drawIcon(g, shape, x, y, col, r) {
+    g.fillStyle = col; g.strokeStyle = '#fff'; g.lineWidth = 1; g.beginPath();
+    if (shape === 'circle') g.arc(x, y, r, 0, 7);
+    else if (shape === 'triangle') { g.moveTo(x, y - r); g.lineTo(x + r, y + r * 0.8); g.lineTo(x - r, y + r * 0.8); g.closePath(); }
+    else if (shape === 'diamond') { g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); }
+    else if (shape === 'square') g.rect(x - r * 0.85, y - r * 0.85, r * 1.7, r * 1.7);
+    else if (shape === 'leaf') g.ellipse(x, y, r, r * 0.55, -0.6, 0, 7);
+    g.fill();
+  }
+  function iconSvg(sp) {
+    var s = SPECIES[sp], c = s.color, sh = s.shape, p;
+    if (sh === 'circle') p = '<circle cx="8" cy="8" r="7" fill="' + c + '"/>';
+    else if (sh === 'triangle') p = '<path d="M8 1 L15 14 L1 14Z" fill="' + c + '"/>';
+    else if (sh === 'diamond') p = '<path d="M8 1 L15 8 L8 15 L1 8Z" fill="' + c + '"/>';
+    else if (sh === 'square') p = '<rect x="2" y="2" width="12" height="12" fill="' + c + '"/>';
+    else p = '<ellipse cx="8" cy="8" rx="7" ry="4" transform="rotate(-35 8 8)" fill="' + c + '"/>';
+    return '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true">' + p + '</svg>';
+  }
+
+  // ---------- text panels ----------
+  function hud() {
+    var w = S.world, wk = w.week(), m = Math.min(11, Math.floor(wk / 52 * 12)), sn = w.snow(wk);
+    $('#hud').innerHTML = '<b>Year ' + (w.year() + 1) + '</b> · ' + MONTHS[m] + ' · ' + (sn > 0.5 ? 'snow on the ground' : sn > 0 ? 'snow melting' : 'no snow');
+    var parts = [];
+    if (V.N > 1) parts.push('Each hare you see = ' + V.N + ' hares');
+    if (V.wolfN > 1) parts.push('each wolf = ' + V.wolfN);
+    if (V.lynxN > 1 && S.level >= 3) parts.push('each lynx = ' + V.lynxN);
+    if (V.mooseN > 1 && S.level >= 4) parts.push('each moose = ' + V.mooseN);
+    $('#scaleNote').textContent = parts.join(' · '); $('#scaleNote').hidden = !parts.length;
+  }
+  function renderRoster() {
+    var w = S.world, html = '';
+    ['hare', 'wolf', 'willow', 'lynx', 'moose'].forEach(function (k) {
+      var s = SPECIES[k]; if (s.lv > S.level) return;
+      var v = k === 'hare' ? w.hares.length : k === 'wolf' ? w.wolves : k === 'lynx' ? w.lynx : k === 'moose' ? w.moose : Math.round(w.willow * 100) + '%';
+      html += '<span class="chip">' + iconSvg(k) + (k === 'hare' ? 'Hares' : k === 'willow' ? 'Willow' : s.name) + ' <span class="n">' + (typeof v === 'number' ? fmtN(v) : v) + '</span></span>';
+    });
+    $('#roster').innerHTML = html;
+  }
+  function renderTally() {
+    var w = S.world, t = w.tally, y = S.yearTally || t;
+    var rows = [['Hares now', fmtN(w.hares.length)], ['Brown in winter', Math.round(w.brownShare() * 100) + '%']];
+    rows.push(['Caught by wolves this year', fmtN(t.wolf - y.wolf)]);
+    if (S.level >= 3) rows.push(['Caught by lynx this year', fmtN(t.lynx - y.lynx)]);
+    rows.push(['Caught by owls and foxes this year', fmtN(t.other - y.other)]);
+    if (S.level >= 2) rows.push(['Starved this year', fmtN(t.starve - y.starve)]);
+    rows.push(['Born this year', fmtN(t.born - y.born)]);
+    $('#tally').innerHTML = rows.map(function (r) { return '<span>' + r[0] + '</span><span>' + r[1] + '</span>'; }).join('');
+    renderRoster();
+  }
+  function geneText(h) {
+    var n = h.a1 + h.a2, adv = S.level >= 3;
+    if (adv) {
+      var g = n === 2 ? 'bb' : n === 1 ? 'Wb' : 'WW';
+      return ['Genotype', '<b>' + g + '</b> (' + (n === 1 ? 'heterozygous' : 'homozygous') + '). Phenotype: ' + (n === 2 ? 'brown all winter' : 'white in winter') + (n === 1 ? '. The b allele is recessive, so it is hidden.' : '.')];
+    }
+    var a = n === 2 ? 'b b' : n === 1 ? 'W b' : 'W W';
+    return ['Coat letters', '<b>' + a + '</b>. W = turns white, b = stays brown. One letter came from mom, one from dad. ' + (n === 2 ? 'Two b letters, so it stays brown all winter.' : n === 1 ? 'W wins over b, so it turns white.' : 'It turns white in winter.')];
+  }
+  function ageText(wks) { var y = Math.floor(wks / 52), m = Math.floor((wks % 52) / 4.33); return (y ? y + (y > 1 ? ' years ' : ' year ') : '') + m + (m === 1 ? ' month' : ' months'); }
+  function renderFollow() {
+    var el = $('#follow');
+    if (!S.sel) { el.classList.remove('show'); return; }
+    var sp = V.hares.find(function (s) { return s.id === S.sel; }), h = sp ? sp.h : S.selHare;
+    if (!h) { el.classList.remove('show'); return; }
+    S.selHare = h; el.classList.add('show');
+    var g = geneText(h), rows = '';
+    rows += '<dt>Sex</dt><dd>' + (h.sex === 'F' ? 'Female' : 'Male') + '</dd>';
+    rows += '<dt>Age</dt><dd>' + ageText(h.age) + '</dd>';
+    rows += '<dt>' + g[0] + '</dt><dd>' + g[1] + '</dd>';
+    if (S.level >= 3) rows += '<dt>White season</dt><dd>' + (Math.abs(h.d) < 0.5 ? 'about average' : Math.abs(h.d).toFixed(1) + ' weeks ' + (h.d > 0 ? 'shorter' : 'longer') + ' than average at the start') + '</dd>';
+    rows += '<dt>Babies</dt><dd>' + h.kids + '</dd>';
+    if (h.mut) rows += '<dt>Mutation</dt><dd>Born with a new mutation</dd>';
+    var status;
+    if (S.selInfo && !S.selInfo.said) { S.selInfo.said = 1; $('#srLive').textContent = 'The hare you followed has died.'; }
+    if (S.selInfo) {
+      var c = S.selInfo.cause, by = c === 'wolf' ? 'caught by a wolf' : c === 'lynx' ? 'caught by a lynx' : c === 'other' ? 'caught by an owl or fox, or died of natural causes' : c === 'starve' ? 'died when food ran short' : 'died of old age';
+      var t = S.selInfo.t; status = 'Hare ' + h.id + ' ' + by + ' in ' + MONTHS[Math.min(11, Math.floor((t % 52) / 52 * 12))] + ' of year ' + (Math.floor(t / 52) + 1) + '. It lived ' + ageText(h.age) + ' and had ' + h.kids + ' babies.';
+    } else status = 'Alive. ' + (BW.whiteness(h, S.world.week()) > 0.5 ? 'White coat' : 'Brown coat') + ' right now.';
+    if (!$('#fbody')) { el.innerHTML = '<div id="fbody"></div><button class="quiet" id="btnUnfollow">Stop following</button>'; $('#btnUnfollow').onclick = function () { S.sel = 0; S.selInfo = null; S.selHare = null; renderFollow(); $('#scene').focus(); }; }
+    $('#fbody').innerHTML = '<h3>Following hare ' + h.id + '</h3><dl>' + rows + '</dl><p class="hint" style="color:var(--ink)">' + status + '</p>';
+  }
+
+  // ---------- news ----------
+  var newsLock = 0;
+  var newsAt = 0;
+  function say(html, lock) { $('#news').innerHTML = html; newsAt = S.world ? S.world.t : 0; if (lock) newsLock = S.world.t + lock; }
+  function status() { var w = S.world; return 'Year ' + (w.year() + 1) + ': ' + fmtN(w.hares.length) + ' hares, ' + pct(w.brownShare()) + ' brown in winter.'; }
+  function pct(v) { return Math.round(v * 100) + '%'; }
+  function weekNews(wkBefore) {
+    var w = S.world; if (w.t < newsLock) return;
+    if (w.t - newsAt > 6 && newsLock < 999999) say(status());
+    var wk = w.week(), on = Math.round(w.snowOn()), off = Math.round(w.snowOff());
+    if (S.snowLen > 0 && wk === off) say('The snow is melting. White hares now stand out on brown ground until they change coats.');
+    else if (S.snowLen > 0 && wk === on) say('Snow is back. Brown hares now stand out until they turn white.');
+    else if (wk === 19) say(S.level >= 3 ? 'Spring litters: each leveret inherits one coat allele from each parent.' : 'Spring babies are born. Each gets one coat letter from mom and one from dad.');
+  }
+  function yearNews() {
+    var a = S.yearStart, b = snapshot(), parts = [];
+    function ch(name, x, y, f) { var arrow = y > x * 1.05 ? ' ↑' : y < x * 0.95 ? ' ↓' : ''; parts.push(name + ' <s>' + f(x) + '</s> ' + f(y) + arrow); }
+    ch('Hares', a.hares, b.hares, fmtN);
+    if (S.wolves) ch('wolves', a.wolves, b.wolves, fmtN);
+    if (S.level >= 3) ch('lynx', a.lynx, b.lynx, fmtN);
+    if (S.level >= 4) ch('moose', a.moose, b.moose, fmtN);
+    ch('brown in winter', a.brown, b.brown, pct);
+    say('<b>Year ' + S.world.year() + ' done.</b> ' + parts.join(' · '), 6);
+    S.yearStart = b; S.yearTally = tallyCopy();
+  }
+
+  // ---------- opening ----------
+  function startOpening() {
+    S.opening = { counting: true, oddN: 0, okN: 0, oddC: 0, okC: 0 };
+    $('#opening').hidden = true;
+    S.snowLen = 18; $('#snowLen').value = 18; S.world.cfg.snowLen = 18; labels(); drawSeason();
+    S.speed = 2; $('#speed').value = '2';
+    setPlaying(true);
+    say('The snow melts a month early. Watch the white hares.', 8);
+  }
+  function finishOpening() {
+    var o = S.opening; o.counting = false; setPlaying(false);
+    var rOdd = o.oddN ? o.oddC / o.oddN * 100 : 0, rOk = o.okN ? o.okC / o.okN * 100 : 0;
+    var times = rOk > 0 ? (rOdd / rOk) : 0;
+    var box = $('#opening'); box.hidden = false;
+    box.querySelector('.box').innerHTML = '<h2>The snow melted, but the hares were still white.</h2>' +
+      '<p>For about 4 weeks, white hares sat on brown ground. Each week, hunters caught about <b>' + rOdd.toFixed(1) + ' of every 100</b> white hares, but only <b>' + rOk.toFixed(1) + ' of every 100</b> hares whose coat matched the ground.</p>' +
+      '<p>A few hares stay brown all winter. That comes from a coat letter, b, passed down from their parents. What happens to them if winters keep getting shorter?</p>' +
+      '<button class="primary" id="btnNext">Next: shorten the winters</button> <button class="quiet" id="btnKeep">Keep playing</button>';
+    $('#btnNext').onclick = function () { box.hidden = true; markSeen(); $('#snowLen').focus(); say('Drag <b>Snow season</b> shorter, then press Play. Watch the <b>Brown in winter</b> line on the graph.', 999999); S.opening = null; };
+    setTimeout(function () { var n = $('#btnNext'); if (n) n.focus(); }, 0);
+    $('#btnKeep').onclick = function () { $('#btnPlay').focus(); box.hidden = true; markSeen(); S.opening = null; setPlaying(true); };
+  }
+  function markSeen() { try { localStorage.setItem('bw-seen', '1'); } catch (e) { } }
+
+  // ---------- predict first (level 2+) ----------
+  function askPredict(kind) {
+    kind = kind || S.needKind || 'brown'; S.needPredict = false;
+    var el = $('#predict'); S.predict = { asked: true, kind: kind };
+    var q = kind === 'hares' ? 'In 10 years, there will be…' : 'In 10 years, hares that stay brown all winter will be…';
+    var o = kind === 'hares' ? [['up', 'More hares'], ['same', 'About the same'], ['down', 'Fewer hares']] : [['up', 'More common'], ['same', 'About the same'], ['down', 'Rarer']];
+    el.innerHTML = '<b>Predict first.</b> You changed the forest. ' + q + '<div class="opts">' + o.map(function (x) { return '<button class="sec" data-p="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div><button class="quiet" id="btnNoPredict">Skip, just run it</button>';
+    el.classList.add('show');
+    $$('#predict [data-p]').forEach(function (b) { b.onclick = function () {
+      var t0 = S.world.t; S.predict = { kind: kind, guess: b.dataset.p, from: kind === 'hares' ? S.world.hares.length : S.world.brownShare(), until: (Math.floor(t0 / 52) + 10) * 52 };
+      el.innerHTML = 'You said <b>' + b.textContent.toLowerCase() + '</b>. Running 10 years…'; S.predict.speed0 = S.speed; S.speed = 26; $('#speed').value = '26'; setPlaying(true); $('#btnPlay').focus(); }; });
+    $('#btnNoPredict').onclick = function () { clearPredict(); setPlaying(true); $('#btnPlay').focus(); };
+    var first = el.querySelector('[data-p]'); if (first) first.focus();
+  }
+  function finishPredict() {
+    var p = S.predict, w = S.world, words, now, d, actual, txt;
+    if (p.kind === 'hares') {
+      now = w.hares.length; d = (now - p.from) / Math.max(1, p.from); actual = d > 0.15 ? 'up' : d < -0.15 ? 'down' : 'same';
+      words = { up: 'more hares', same: 'about the same', down: 'fewer hares' };
+      txt = 'Hares went from <s>' + fmtN(p.from) + '</s> to ' + fmtN(now) + ': ' + words[actual] + '. ' + (actual === 'up' ? 'Fewer hunters means more hares survive, until food runs short.' : actual === 'down' ? 'More hunters catch more hares, and food can run short too.' : 'Food and the other hunters kept the numbers close.');
+    } else {
+      now = w.brownShare(); d = now - p.from; actual = d > 0.03 ? 'up' : d < -0.03 ? 'down' : 'same';
+      words = { up: 'more common', same: 'about the same', down: 'rarer' };
+      txt = 'Brown-in-winter hares went from <s>' + pct(p.from) + '</s> to ' + pct(now) + ': ' + words[actual] + '. ' + (actual === 'up' ? 'Short winters mean white hares stand out for more weeks than brown ones do.' : actual === 'down' ? 'With long winters, a brown hare stands out on snow for months.' : 'The weeks each coat stands out are close to even.');
+    }
+    $('#predict').innerHTML = (p.guess === actual ? '<b>✓ Your prediction matched.</b> ' : '<b>Not what you predicted.</b> ') + txt + '<div class="opts"><button class="sec" id="btnPredOk">OK</button></div>';
+    if (p.speed0) { S.speed = p.speed0; $('#speed').value = String(p.speed0); }
+    S.predict = null; setPlaying(false);
+    $('#btnPredOk').onclick = function () { clearPredict(); $('#btnPlay').focus(); }; $('#btnPredOk').focus();
+  }
+  function changed(kind, released) {
+    if (S.level < 2) return;
+    if (S.predict && S.predict.until) clearPredict();
+    S.needPredict = true; S.needKind = kind;
+    if (released && S.playing) { setPlaying(false); askPredict(kind); }
+  }
+
+  // ---------- controls ----------
+  function labels() {
+    var L = S.snowLen, w = S.world;
+    $('#snowVal').textContent = L === 0 ? 'no snow' : L + ' wk, ' + MONTHS[Math.min(11, Math.floor(((P5(w.snowOn())) / 52) * 12))].slice(0, 3) + '–' + MONTHS[Math.min(11, Math.floor((P5(w.snowOff()) / 52) * 12))].slice(0, 3);
+    $('#snowLen').setAttribute('aria-valuetext', $('#snowVal').textContent); $('#snowMini').setAttribute('aria-valuetext', $('#snowVal').textContent);
+    $('#brownStart').setAttribute('aria-valuetext', S.brownStart + ' percent'); $('#mut').setAttribute('aria-valuetext', MUTN[S.mut]);
+    $('#snowMini').value = L; $('#snowMiniVal').textContent = L === 0 ? 'none' : L + ' wk';
+    $('#brownVal').textContent = S.brownStart + '%';
+    $('#mutVal').textContent = MUTN[S.mut];
+  }
+  function P5(x) { return ((x % 52) + 52) % 52; }
+  function renderToggles() {
+    var t = [['wolves', 'Wolves', 'wolf', 1]];
+    if (S.level >= 3) t.push(['lynx', 'Lynx', 'lynx', 3]);
+    if (S.level >= 4) t.push(['moose', 'Moose', 'moose', 4]);
+    $('#toggles').innerHTML = t.map(function (x) { return '<div class="tog"><span class="nm">' + iconSvg(x[2]) + x[1] + '</span><button class="sw" role="switch" aria-checked="' + S[x[0]] + '" aria-label="' + x[1] + ' in the forest" data-k="' + x[0] + '"></button></div>'; }).join('');
+    $$('#toggles .sw').forEach(function (b) {
+      b.onclick = function () {
+        var k = b.dataset.k; S[k] = !S[k]; b.setAttribute('aria-checked', S[k]); changed('hares', true);
+        var w = S.world; w.cfg[k] = S[k];
+        if (S[k]) { if (k === 'wolves' && w.wolves < 2) w.wolves = 2; if (k === 'lynx' && w.lynx < 2) w.lynx = 2; if (k === 'moose' && w.moose < 10) w.moose = 10; say('A few ' + (k === 'moose' ? 'moose' : k) + ' move into the forest.'); }
+        else { if (k === 'wolves') w.wolves = 0; if (k === 'lynx') w.lynx = 0; if (k === 'moose') w.moose = 0; say('The ' + k + ' leave the forest. Watch what happens to the hares.'); }
+        V.sync(false); renderRoster(); drawGraph();
+      };
+    });
+  }
+  function setLevel(lv) {
+    S.level = lv; if (typeof clearPredict === 'function') clearPredict(); newsLock = 0;
+    $$('.lv button').forEach(function (b) { var on = +b.dataset.lv === lv; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    $('#lvTitle').textContent = LVTXT[lv][0]; $('#lvDesc').textContent = LVTXT[lv][1];
+    $$('[data-min]').forEach(function (el) { el.hidden = +el.dataset.min > lv; });
+    $('#brownHint').textContent = lv >= 3 ? 'Share of hares with the bb genotype at the start. Used when you press Start over.' : 'Only hares with two b letters (b b) stay brown all winter. Used when you press Start over.';
+    renderToggles(); newWorld(10); labels(); renderTally(); drawGraph(); drawSeason(); hud();
+    say('Level ' + lv + ': ' + LVTXT[lv][1]);
+  }
+  function setPlaying(on) {
+    S.playing = on; var b = $('#btnPlay'); b.textContent = on ? '❚❚ Pause' : '▶ Play'; b.setAttribute('aria-label', on ? 'Pause' : 'Play');
+    $('#btnStep').hidden = on;
+  }
+
+  // ---------- about ----------
+  function about() {
+    var P = BW.P;
+    $('#aboutPane').innerHTML = '<p>This is a <b>teaching model</b>: simple rules, with numbers chosen to sit inside published field ranges. It is not a forecast for any real forest.</p>' +
+      '<h3>The forest</h3><p>100 km² of northern forest, one week per step. Every hare is tracked as an individual with two copies of a coat gene, a sex, an age and its own timing. Wolves, lynx and moose are counted as whole animals. When there are many hares, the scene shows a sample and says how many each drawn hare stands for.</p>' +
+      '<h3>Coats and snow</h3><p>Hares change coat by day length, not snow: brown by about early May, white by about late October, each change taking about 4 weeks. A hare whose coat doesn\'t match the ground is up to ' + (1 + P.seeMore) + '× as easy to catch. That matches the roughly 7% lower weekly survival measured for mismatched hares in Montana (Ecology Letters, 2016).</p>' +
+      '<h3>The stay-brown allele</h3><p>Some snowshoe hares stay brown all winter. Each hare has two copies of one coat gene. Each copy is an allele: W (turns white) or b (stays brown). Only bb hares stay brown, so b is recessive. That matches the real snowshoe hare <i>Agouti</i> gene variant (Science, 2018). A mutation now and then turns one allele into the other, at the rate you pick.</p>' +
+      '<h3>Words</h3><ul><li><b>Allele</b>: one version of a gene (here W or b).</li><li><b>Genotype</b>: the two letters a hare has (WW, Wb or bb).</li><li><b>Phenotype</b>: what you can see (white or brown in winter).</li><li><b>Recessive</b>: only shows when there are two copies (bb).</li><li><b>Mutation</b>: a random change in a gene.</li></ul>' +
+      '<h3>Food</h3><p>Willow regrows in summer and is browsed hardest in winter. When food runs short, fewer babies are born and more hares starve. Summer adds grasses and herbs. At Level 4, each moose eats as much browse as about ' + P.mooseEats + ' hares.</p>' +
+      '<h3>Hunters</h3><p>Lynx catch hares on a curve that levels off (about 1 a day when hares are plentiful), as measured in the Yukon (Ecology, 1998). Lynx raise kittens only when hares are common, so their numbers lag behind. Owls, foxes and coyotes follow hare numbers about a year behind. Wolves mostly hunt larger prey: at Levels 1–3 deer and moose they can\'t see here feed most of the pack, and at Level 4 moose do. A moose carcass feeds the pack for days.</p>' +
+      '<h3>What is simplified</h3><ul><li>One valley, no hares moving in or out (predators can arrive).</li><li>One coat gene (two alleles) plus a small "white season" timing trait (Level 3+) that babies inherit as the parents\' average plus a little variation.</li><li>Weather, disease and parasites are left out.</li></ul>' +
+      '<h3>Real data</h3><p>The hare and lynx pelt series is the classic Hudson\'s Bay Company record for 1900–1920, in thousands of pelts. Pelts show how many animals trappers caught, not how many lived, so compare the shape and timing, not the size.</p>';
+  }
+
+  // ---------- events ----------
+  $$('.lv button').forEach(function (b) { b.onclick = function () { setPlaying(false); $('#opening').hidden = true; S.opening = null; setLevel(+b.dataset.lv); }; });
+  $('#btnPlay').onclick = function () {
+    if (!S.playing && S.level >= 2 && S.needPredict && !S.predict) { askPredict(); return; }
+    setPlaying(!S.playing); if (!$('#opening').hidden) { $('#opening').hidden = true; markSeen(); }
+  };
+  $('#btnStep').onclick = function () { stepWeek(); };
+  $('#speed').onchange = function () { S.speed = +this.value; };
+  function clearPredict() { if (S.predict && S.predict.speed0) { S.speed = S.predict.speed0; $('#speed').value = String(S.speed); } S.predict = null; $('#predict').classList.remove('show'); $('#predict').innerHTML = ''; }
+  $('#btnReset').onclick = function () { setPlaying(false); clearPredict(); newsLock = 0; newWorld(10); labels(); say('A fresh forest: ' + status() + ' Press Play.'); };
+  $('#snowLen').oninput = function () { S.snowLen = +this.value; S.world.cfg.snowLen = S.snowLen; labels(); drawSeason(); changed('brown', false); newsLock = 0; say(S.snowLen === 0 ? 'No snow at all now. White hares stand out all winter.' : 'Snow season is now ' + S.snowLen + ' weeks. Watch the amber weeks on the year strip.'); };
+  $('#snowMini').oninput = function () { $('#snowLen').value = this.value; $('#snowLen').oninput.call($('#snowLen')); };
+  $('#brownStart').oninput = function () { S.brownStart = +this.value; labels(); changed('brown', false); };
+  ['#snowLen', '#snowMini'].forEach(function (id) { $(id).addEventListener('change', function () { changed('brown', true); }); });
+  $('#mut').oninput = function () { S.mut = +this.value; S.world.cfg.mutation = MUT[S.mut]; labels(); };
+  $('#btnMelt').onclick = function () { startOpening(); $('#btnPlay').focus(); };
+  $('#btnSkip').onclick = function () { $('#opening').hidden = true; markSeen(); $('#btnPlay').focus(); };
+  $('#btnReal').onclick = function () { S.real = !S.real; this.setAttribute('aria-pressed', S.real); drawGraph(); if (S.real) say('Real record added under the graph. Compare the timing: lynx peaks come a year or two after hare peaks.'); };
+  $('#btnCopy').onclick = function () {
+    var rows = ['year,week,hares,wolves,lynx,moose,willow,brown_in_winter_share,b_allele_freq,white_season_shift_weeks'];
+    S.world.hist.forEach(function (h) { rows.push([Math.floor(h.t / 52) + 1, h.t % 52 + 1, h.hares, h.wolves, h.lynx, h.moose, h.willow.toFixed(3), h.brown.toFixed(4), h.b.toFixed(4), h.d.toFixed(2)].join(',')); });
+    var txt = rows.join('\n');
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { say('Copied ' + (rows.length - 1) + ' weeks of data. Paste into a spreadsheet.'); }, function () { say('Copy is blocked here. Select the data in a new tab instead.'); });
+  };
+  cv.addEventListener('click', function (e) {
+    var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H, best = null, bd = 40;
+    V.hares.forEach(function (s) { if (s.st !== 'live') return; var d = Math.hypot(s.x - x, s.y - 8 - y); if (d < bd) { bd = d; best = s; } });
+    if (best) { S.sel = best.id; S.selInfo = null; S.selHare = best.h; renderFollow(); if (!$('#opening').hidden && !S.opening) { } }
+  });
+  function liveHares() { return V.hares.filter(function (h) { return h.st === 'live'; }).sort(function (a, b) { return a.x - b.x; }); }
+  function pickHare(dir) {
+    var L = liveHares(); if (!L.length) return;
+    var i = L.findIndex(function (h) { return h.id === S.sel; });
+    var s2 = i < 0 ? L[Math.floor(L.length / 2)] : L[(i + dir + L.length) % L.length];
+    S.sel = s2.id; S.selInfo = null; S.selHare = s2.h; renderFollow();
+    var g = geneText(s2.h); $('#srLive').textContent = 'Following hare ' + s2.h.id + '. ' + (s2.h.sex === 'F' ? 'Female' : 'Male') + ', ' + ageText(s2.h.age) + '. ' + g[0] + ': ' + g[1].replace(/<[^>]+>/g, '');
+  }
+  cv.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); pickHare(1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); pickHare(-1); }
+    else if (e.key === 'Escape' && S.sel) { S.sel = 0; S.selInfo = null; S.selHare = null; renderFollow(); $('#srLive').textContent = 'Stopped following.'; }
+  });
+  $('#btnFollow').onclick = function () { pickHare(1); $('#scene').focus(); };
+  var dlg = $('#dlgHelp');
+  $('#btnHelp').onclick = function () { about(); dlg.showModal(); };
+  $('#btnHelpClose').onclick = function () { dlg.close(); };
+  $$('[data-tab]').forEach(function (b) { b.onclick = function () { $$('[data-tab]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); $$('[data-pane]').forEach(function (p) { p.hidden = p.dataset.pane !== b.dataset.tab; }); }; });
+  document.addEventListener('keydown', function (e) {
+    if (dlg.open || /INPUT|SELECT|TEXTAREA|BUTTON|CANVAS/.test(e.target.tagName)) return;
+    if (e.key === ' ') { e.preventDefault(); $('#btnPlay').click(); }
+    else if (e.key === 's' || e.key === 'S') { if (!S.playing) stepWeek(); }
+    else if (e.key === 'r' || e.key === 'R') $('#btnReset').click();
+  });
+
+  function drawAll() { if (!S.world) return; drawSeason(); drawGraph(); hud(); }
+  var rsT; window.addEventListener('resize', function () { clearTimeout(rsT); rsT = setTimeout(function () { fitScene(); drawSeason(); drawGraph(); }, 120); });
+  if (window.innerWidth < 900) { var fo = $('#follow'); $('.stage .runbar').after(fo); }
+  fitScene();
+  var menu = $('#moreMenu'), more = $('#btnMore');
+  function phoneMenu() {
+    var ph = window.innerWidth <= 640, rs = $('#btnReset'), st = $('#btnStep');
+    if (ph && rs.parentNode !== menu) { menu.appendChild(st); menu.appendChild(rs); }
+    else if (!ph && rs.parentNode === menu) { var sel = $('#speed'); sel.after(rs); $('#btnPlay').after(st); }
+  }
+  phoneMenu(); window.addEventListener('resize', phoneMenu);
+  more.onclick = function (e) { e.stopPropagation(); var open = menu.hidden; menu.hidden = !open; more.setAttribute('aria-expanded', open); };
+  menu.addEventListener('click', function () { menu.hidden = true; more.setAttribute('aria-expanded', false); });
+  document.addEventListener('click', function (e) { if (!menu.hidden && !menu.contains(e.target)) { menu.hidden = true; more.setAttribute('aria-expanded', false); } });
+  // ---------- start ----------
+  setLevel(1);
+  var seen = false; try { seen = localStorage.getItem('bw-seen') === '1'; } catch (e) { }
+  if (location.hash === '#play') seen = true;
+  $('#opening').hidden = seen;
+  say(seen ? 'Press Play, or tap a hare to follow it.' : 'Snowy Forest, early March.');
+  requestAnimationFrame(frame);
+  window.__BW = S; window.__BWV = V;
+})();
+</script>
+</body>
+</html>
