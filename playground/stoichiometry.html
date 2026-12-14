@@ -5821,6 +5821,7 @@ html #clpModal .box.clp-cm h2,html #clpModal .box.clp-cm h3,html #clpModal .box.
     cx += 4; pill(PT.PAUSED ? '▶ Play' : '❚❚ Pause', !!PT.PAUSED, () => zPause(), PT.PAUSED ? 'Play the particles' : 'Pause the particles'); if (PT.PAUSED) pill('⏭ Step', false, zStep, 'Move forward one small step, then stop');
     if (STO._zoomBtn) { cx += 8; const zb = STO._zoomBtn; pill(zb.label, false, zb.fn, 'Open one unit up close'); }
   };
+  STO.zNow = () => STO.ZT || 0;
   STO.guessThen = function (fn) { const L = G_LOOK(); if (L && L.predict) L.predict('sto:' + exp().id, fn); else fn(); }; // guess first, then watch
   function G_LOOK() { return G.CLP.LOOK; }
   // ---- the reaction list under a close-up and the particles are linked: the lit line's particles glow, and tapping a line
@@ -5859,6 +5860,7 @@ html #clpModal .box.clp-cm h2,html #clpModal .box.clp-cm h3,html #clpModal .box.
     const c = cv.getContext('2d'); c.setTransform(dpr * zk, 0, 0, dpr * zk, 0, 0); c.clearRect(0, 0, w, h);
     const PT = STO.PART; PT.frame++; if (S.pipBig) STO._seenBig = exp().id;
     const zd = zDt(dt || 0.016);
+    STO.ZT = (STO.ZT || 0) + zd; // close-up clock: stops on Pause, slows at ¼× (the water waves follow it too)
     if (PT.RP) PT.RP.t += zd;
     STO._zoomBtn = null; STO._zDesign = { w, h }; PT._inZoom = true; let z = null; try { z = ws().zoom ? ws().zoom(S, exp(), S.zoom, c, w, h, zd) : null; } finally { PT._inZoom = false; }
     linkSet(z);
@@ -9772,7 +9774,7 @@ ${a.lvOK('honors') ? '<h3>What are the ions doing?</h3><p>In water, ionic compou
     return rows;
   }
   W.zoom = function (S, e, mode, c, Wd, Hd, dt) {
-    const b = R(S), Lb = L(S), tr = b.tr, t = performance.now() / 1000; dt = Math.min(0.1, dt || 0.016); STO.SCENE.chamber(c, 0, 0, Wd, Hd, 'aq', t);
+    const b = R(S), Lb = L(S), tr = b.tr, t = (STO.zNow ? STO.zNow() : performance.now() / 1000); dt = Math.min(0.1, dt || 0.016); STO.SCENE.chamber(c, 0, 0, Wd, Hd, 'aq', t);
     const Z = ZS[S.rt.id] || ZS['rt-iron'];
     const key = (S.rt.id || '') + '|' + (S.rt.salt || 0) + '|' + (tr ? tr.n + (tr.rough ? 'r' : '') : 'none');
     const legendH = Wd < 420 ? 44 : 26, top = 36; const SPECT = spectMap(Z, S);
@@ -10258,7 +10260,7 @@ ${a.lvOK('honors') ? '<h3>What are the ions doing?</h3><p>In water, ionic compou
       if (label) { c.font = '800 10px system-ui'; c.textAlign = 'left'; c.textBaseline = 'middle'; const tx = 'acidic H', w = c.measureText(tx).width + 8, lx = Math.min(sc.b.x1 - w - 2, x + 10), ly = Math.max(sc.b.y0 + 8, y - 16); c.fillStyle = 'rgba(250,204,21,.95)'; STO.GEAR.rr(c, lx, ly - 7, w, 14, 7); c.fill(); c.strokeStyle = '#facc15'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x + 4, y - 4); c.lineTo(lx, ly); c.stroke(); c.fillStyle = '#422006'; c.fillText(tx, lx + 4, ly + 0.5); label = false; } }); }
   W.zooms = () => [['solid', 'OH⁻ meets the acid']];
   W.zoom = function (S, e, mode, c, Wd, Hd, dt) {
-    const b = R(S), tr = b.tr, sp = sample(S), t = performance.now() / 1000; dt = Math.min(0.1, dt || 0.016); STO.SCENE.chamber(c, 0, 0, Wd, Hd, 'aq', t);
+    const b = R(S), tr = b.tr, sp = sample(S), t = (STO.zNow ? STO.zNow() : performance.now() / 1000); dt = Math.min(0.1, dt || 0.016); STO.SCENE.chamber(c, 0, 0, Wd, Hd, 'aq', t);
     if (!tr) { c.fillStyle = '#cbd5e1'; c.font = '600 13px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Weigh a sample into a flask to see inside', Wd / 2, Hd / 2); STO.SCENE.glass(c, 0, 0, Wd, Hd); return; }
     const BL = model() === 'bl', HP = BL ? 'H3O+' : 'H+';
     const liq = !!sp.liq, khp = !!sp.khp, H2A = liq ? HP : khp ? 'C8H5O4-' : AKEY[sp.id] || 'C4H6O5', HA = liq || khp ? null : STO.anion(H2A, 1), A2 = liq ? 'H2O' : khp ? 'C8H4O4 2-' : STO.anion(H2A, 2);
@@ -11976,6 +11978,8 @@ CLP.SHELL.init({ app: 'stoichiometry', tabs: { order: ['zoom', 'eq', 'why', 'dat
     if (!el.closest('.panel.left, .toolbar')) return;
     if (el.id === 'experiment' || el.closest('.modes') || el.id === 'speed') return;
     if (el.type === 'radio' && !el.checked) return;
+    // filter and search boxes narrow a list; they don't set anything (Polarity: typing in the molecule filter said "Molecule set to SO2")
+    if (el.tagName === 'INPUT' && (el.type === 'search' || (el.type === 'text' && (el.placeholder || el.getAttribute('list') || /filter|search|find/i.test(el.id + ' ' + el.className + ' ' + (el.getAttribute('aria-label') || '')))))) return;
     const name = rowName(el), v = valueText(el); if (!name && !v) return;
     generic(name ? (el.type === 'checkbox' ? `${name}: ${v}` : `${name} set to ${v}`) : v);
   }
