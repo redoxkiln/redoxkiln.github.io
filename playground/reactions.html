@@ -6793,6 +6793,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
     state: () => st, sol: () => solA, titr
   };
   // close-up: one formula unit dissolving
+  function bulbHidden() { return !A.st.started || (st.predict && st.guess == null) || (st.ask && st.answer == null); } // same test as the bulb: no bulb words before the test runs
   const cl = { t: 0 };
   function drawCloseIons(ctx, w, h) {
     const cb = { x: 2, y: 2, w: w - 4, h: h - 4 }; A.molView(ctx, cb, {}); drawCloseIons0(ctx, w, h); A.molViewEnd(ctx, cb, { legend: false, caption: 'UP CLOSE' });
@@ -6808,7 +6809,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
       { const wsp = cl.wsp || (cl.wsp = P.species('w', { f: 'H2O' })), f = Math.max(0, Math.min(1, (sep - 0.5) * 2)), rr = (sp.R + wsp.R) * k * 1.05 * (2.6 - 1.6 * f); for (let q = 0; q < 5; q++) { const aa = q * 1.2566 + cl.t * 0.6 + idx; P.drawSpecies(ctx, wsp, px + Math.cos(aa) * rr, py + Math.sin(aa) * rr, aa + (sp.q > 0 ? Math.PI / 2 : -Math.PI / 2), k * 0.75, 0.32 + 0.5 * f); } } /* water is always there; it closes in as the ions come apart */
       P.drawSpecies(ctx, sp, px, py, 0, k); idx++; } });
     { const U = x => W.uni(x), ionStr = pair.map(([n, i]) => (n > 1 ? n : '') + U(W.IONS[i] ? W.IONS[i].f + '^' + W.chargeStr(W.IONS[i].z) : i) + '(aq)').join(' + ');
-      A.closeBanner(ctx, w, s.insol ? U(s.f) + '(s) → only a few ions' : (s.kind === 'wacid' || s.kind === 'wbase') ? U(s.f) + ' ⇌ ' + ionStr + ' (a few)' : U(s.f) + ' → ' + ionStr, s.insol ? 'held together: the crystal wins, so the bulb barely glows' : (s.kind === 'wacid' || s.kind === 'wbase') ? 'splits briefly, then re-forms: a dim bulb' : 'pulled apart by water: 100% ions, a bright bulb'); }
+      A.closeBanner(ctx, w, s.insol ? U(s.f) + '(s) → only a few ions' : (s.kind === 'wacid' || s.kind === 'wbase') ? U(s.f) + ' ⇌ ' + ionStr + ' (a few)' : U(s.f) + ' → ' + ionStr, (s.insol ? 'held together: the crystal wins' : (s.kind === 'wacid' || s.kind === 'wbase') ? 'splits briefly, then re-forms' : 'pulled apart by water: 100% ions') + (bulbHidden() ? '' : s.insol ? ', so the bulb barely glows' : (s.kind === 'wacid' || s.kind === 'wbase') ? ': a dim bulb' : ', a bright bulb')); }
   }
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
@@ -9015,12 +9016,14 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
     else if (b.dataset.act === 'next' || b.dataset.act === 'skip') { newQ(); render(); A.refresh(); }
   }
   // ---------------------------------------------------------------- panels
+  // a topic tick changed: if no question is showing (all were off) or the open one's topic was just turned off, make a new one
+  function retopic() { if (st.cls) return; if (!st.q || (!st.done && !st.on.has(st.q.topic))) { newQ(); render(); A.refresh(); } }
   function panel(h) {
     if (st.cls) { const s0 = A.section(h, 'Class set'); A.note(s0, 'Your teacher gave you a set of ' + st.cls.list.length + ' questions. Answer them in order; each one is checked as you go.', ''); return; }
     const s = A.section(h, 'Topics');
-    TOPICS.filter(t => A.lv(t.lv) <= A.lv(A.st.mode)).forEach(t => A.check(s, t.label, st.on.has(t.id), v => { if (v) st.on.add(t.id); else st.on.delete(t.id); if (!st.done && st.q && !st.on.has(st.q.topic)) { newQ(); render(); } }));
+    TOPICS.filter(t => A.lv(t.lv) <= A.lv(A.st.mode)).forEach(t => A.check(s, t.label, st.on.has(t.id), v => { if (v) st.on.add(t.id); else st.on.delete(t.id); retopic(); }));
     const row = document.createElement('div'); row.className = 'pick';
-    [['All', () => TOPICS.forEach(t => st.on.add(t.id))], ['None', () => st.on.clear()], ['Redox only', () => { st.on = new Set(['oxnum', 'oxred', 'act', 'redox']); }], ['Ions only', () => { st.on = new Set(['products', 'solub', 'elec', 'netionic', 'spect']); }]].forEach(([l, f]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.onclick = () => { f(); A.buildPanel(); newQ(); render(); }; row.appendChild(b); });
+    [['All', () => TOPICS.forEach(t => st.on.add(t.id))], ['None', () => st.on.clear()], ['Redox only', () => { st.on = new Set(['oxnum', 'oxred', 'act', 'redox']); }], ['Ions only', () => { st.on = new Set(['products', 'solub', 'elec', 'netionic', 'spect']); }]].forEach(([l, f]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.onclick = () => { f(); A.buildPanel(); newQ(); render(); A.refresh(); }; row.appendChild(b); });
     s.appendChild(row);
     const s2 = A.section(h, 'Score');
     {
