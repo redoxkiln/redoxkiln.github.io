@@ -872,6 +872,7 @@ html.xq #xqHost h3,html.xq #xqHost .sec h3,html.xq #xqHost .lab,html.xq #xqHost 
     <button data-setmode="research" title="Level 4 · Research: Slater shielding, quantum defects, spin-orbit splitting, nuclear binding, relativistic effects, the Coulomb model vs NIST"><span class="lvn">4</span>Research</button>
   </div>
   <div class="topbtns">
+    <a class="lang-switch" href="es/atomic-structure.html" hreflang="es-MX" lang="es-MX" title="Ver esta página en español" style="align-self:center;margin-right:6px;font:600 13px/1 system-ui,sans-serif;color:inherit;opacity:.85">Español</a>
     <button id="btnXenoAB" class="xq-btn" title="Xenochem: change the rules of the atom and build an alien periodic table"><span class="xq-orb" aria-hidden="true"></span>Xenochem <span class="as-pv">preview</span></button>
     <button id="btnAccuracy" title="How well the model matches published data">Model accuracy</button>
     <button id="btnTeacher" title="Teacher controls and class mode">Teacher</button>
@@ -4698,6 +4699,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 /* Workspace: Build an atom. Drag protons, neutrons and electrons from dispensers; shells, orbital boxes or 3D clouds;
  * real nuclide data (NUBASE2020) for stability; true-scale view; challenges; Pauli/Hund by hand; chart of nuclides. */
 (function (G) {
+  const pl = (n, one, many) => (n === 1 ? one : many); // singular or plural as whole words, so a translation can change the whole word
   const A = G.CLP.ATOM, M = A.M, D = A.DRAW, PT = A.PT, CL = A.CLOUD;
   const P = () => A.APP;
   const W_ = {}; A.WS.build = W_;
@@ -4863,7 +4865,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     const showView = S.view;
     if (!a.p && a.e > 0 && showView !== 'boxes') { // no nucleus: nothing holds the electrons, so no shells
       const rnd = D.seeded(a.e * 7 + 3); for (let i = 0; i < a.e; i++) { const ang = rnd() * 6.283 + t * 0.15 * (rnd() - 0.5), rr = g.Rmax * (0.35 + 0.5 * rnd()); const x = g.cx + Math.cos(ang) * rr, y = g.cy + Math.sin(ang) * rr * 0.8; D.sphere(c, x, y, 8, D.C.electron, { glow: 1, label: '−' }); hits.push({ kind: 'electron', x, y, r: 14, cursor: 'grab', tip: 'Drag this electron away' }); }
-      L.tag(g.cx, g.cy - g.Rmax * 0.9, [`${a.e} free electron${a.e === 1 ? '' : 's'}, no nucleus`, 'Add a proton to hold them in shells'], { side: 'above', dx: 0 });
+      L.tag(g.cx, g.cy - g.Rmax * 0.9, [`${a.e} ${pl(a.e, 'free electron', 'free electrons')}, no nucleus`, 'Add a proton to hold them in shells'], { side: 'above', dx: 0 });
     }
     else if (!a.p && !a.n && !a.e && S.setup.goal === 'first') { D.text(c, 'Goal: 6 protons, 6 neutrons, 6 electrons', g.cx, g.cy + 52, { size: 15, bold: true, align: 'center', color: '#e2e8f0', max: g.areaW - 24 }); D.text(c, 'Tap + below, or drag particles onto the atom', g.cx, g.cy + 74, { size: 13, align: 'center', color: '#cbd5e1', max: g.areaW - 24 }); }
     else if (a.e > 0 && showView === 'clouds') drawClouds(S, c, g, dr, C, hits);
@@ -4898,7 +4900,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     const gen = 'Each ring is a <b>shell</b> (energy level n), not an orbital. Shell n holds up to <b>2n²</b> electrons (2, 8, 18, 32) because it has n² orbitals, and each orbital holds at most 2 electrons with opposite spins (Pauli).';
     if (!ns.length) return gen;
     const n = ns[ns.length - 1], parts = [...M.LL].filter(l => C[n + l]).map(l => `${n}${l}${SUP(C[n + l])}`), tot = [...M.LL].reduce((s, l) => s + (C[n + l] || 0), 0), used = orbitalGroups(C, n).length;
-    return gen + ` Here the outer shell (n = ${n}) has ${tot} electron${tot === 1 ? '' : 's'}: ${parts.join(' ')}, spread over ${used} of its ${n * n} orbitals.`;
+    return gen + ` Here the outer shell (n = ${n}) has ${tot} ${pl(tot, 'electron', 'electrons')}: ${parts.join(' ')}, spread over ${used} of its ${n * n} orbitals.`;
   }
   function drawShells(S, c, g, dr, C, hits, L) {
     const shells = {}; Object.keys(C).forEach(k => { shells[+k[0]] = (shells[+k[0]] || 0) + C[k]; }); const ns = Object.keys(shells).map(Number).filter(n => shells[n] > 0).sort((x, y) => x - y); const nmax = ns[ns.length - 1] || 1;
@@ -5081,7 +5083,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       CL.renderSlice(c, [{ n, l, mi, zeff: zf, occ: 2, color: '#f59e0b', colorB: '#3b82f6' }], { slot: 'zoom', cx: W / 2, cy: H / 2, size: Math.min(W, H) * 0.98, span, yaw: S.zrot.yaw, pitch: S.zrot.pitch, phase: true, res: 150, gamma: 0.6, core: 0.4, rw: 1.2, add: true });
       CL.axes(c, 60, H - 60, 34, S.zrot.yaw, S.zrot.pitch); D.text(c, `${k} · ${M.ANG[l][mi][0]}`, 20, 34, { size: 22, bold: true, color: '#f8fafc' }); D.text(c, 'orange ψ > 0, blue ψ < 0 · dark gaps are nodes', 20, 60, { size: 15, color: '#cbd5e1' });
       D.text(c, 'tap: next orbital · drag: turn the slice', W - 20, H - 18, { size: 14, align: 'right', color: '#94a3b8' });
-      return { head: `The outermost orbital (${k})`, sub: `Zeff (Slater) = ${zf.toFixed(2)}; ${n - l - 1} radial node${n - l - 1 === 1 ? '' : 's'}, ${l} angular node${l === 1 ? '' : 's'}`, stats: '' }; }
+      return { head: `The outermost orbital (${k})`, sub: `Zeff (Slater) = ${zf.toFixed(2)}; ${n - l - 1} ${pl(n - l - 1, 'radial node', 'radial nodes')}, ${l} ${pl(l, 'angular node', 'angular nodes')}`, stats: '' }; }
     if (mode === 'ion') { const el = M.el(a.p); if (!el) return { head: 'Atom vs ion', sub: '' }; const r0 = el.rAt || 100;
       // a neutral atom has no ion yet: show its most common real ion (Shannon radius) as an example
       let q = a.p - a.e, dr, demo = false; if (q === 0) { const nonm = /Nonmetals|Halogens|Noble|Metalloids/.test(el.series || ''); const cand = (nonm ? [-1, -2, -3] : [1, 2, 3]).find(k => M.ionicRadius(a.p, k)); if (cand) { q = cand; dr = M.ionicRadius(a.p, cand).r; demo = true; } } if (dr == null) dr = q === 0 ? r0 : (displayRadius(S, 1).pm || r0);
@@ -5106,7 +5108,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     if (S.setup.goal === 'isotopes') h += '<h3>Why some nuclei fall apart</h3><p>Protons repel each other; neutrons add strong-force glue without more repulsion. Light nuclei are stable with about as many neutrons as protons; heavy ones need more neutrons. Too many or too few neutrons and the nucleus changes itself (radioactive decay). The half-lives shown are measured values. Why some combinations are extra stable is a story for a nuclear physics lab.</p>';
     if (S.view === 'clouds' || S.view === 'boxes') h += '<h3>Orbitals, not orbits</h3><p>An electron does not travel a path. An orbital is a region where the electron is likely to be found, computed from its wavefunction. Each orbital holds at most two electrons, with opposite spins (the Pauli principle).</p>';
     if (S.setup.trueScale) h += '<h3>Mostly empty space</h3><p>The nucleus holds 99.95% of the mass in about 10⁻¹⁵ of the volume. Rutherford found this in 1911 when almost all alpha particles passed straight through gold foil.</p>';
-    if (el && q > 0) h += `<p><b>Right now:</b> ${el.sym}${supq(q)} has ${q} fewer electron${q > 1 ? 's' : ''} than protons. The remaining electrons are pulled in harder, so the ion is smaller than the atom.</p>`;
+    if (el && q > 0) h += `<p><b>Right now:</b> ${el.sym}${supq(q)} has ${q} ${pl(q, 'fewer electron', 'fewer electrons')} than protons. The remaining electrons are pulled in harder, so the ion is smaller than the atom.</p>`;
     if (el && q < 0) h += `<p><b>Right now:</b> ${el.sym}${supq(q)} has extra electrons. They repel each other, so the ion is bigger than the atom.</p>`;
     return h;
   };
@@ -5123,6 +5125,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
  * Clementi-Raimondi exponents, Z 1-118, atoms and ions). Drag a layer in or out and it springs back: its energy is
  * lowest at its real size (the virial balance of kinetic and potential energy). Every pull is logged. */
 (function (G) {
+  const pl = (n, one, many) => (n === 1 ? one : many); // singular or plural as whole words, so a translation can change the whole word
   const A = G.CLP.ATOM, M = A.M, D = A.DRAW;
   const P = () => A.APP;
   const W_ = {}; A.WS.shells = W_;
@@ -5288,7 +5291,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     if (two) { drawAtom(S, c, Lb, two, g2, sizeOf(two), Rout, 'b', hits, false);
       [[g1, ST.Z, ST.q], [g2, two.Z, two.q]].forEach(([g, Z, q]) => D.text(c, label(Z, q), g.cx, nameY(g), { size: 17, bold: true, align: 'center', color: '#f8fafc' })); }
     D.text(c, two ? `${label(ST.Z, ST.q)} beside ${label(two.Z, two.q)}, same scale` : `${nameOf(ST.Z, ST.q)} · ${label(ST.Z, ST.q)}`, 14, 26, { size: narrow ? 15 : 17, bold: true, color: '#f8fafc' });
-    D.text(c, `${ST.Z} proton${ST.Z === 1 ? '' : 's'} · ${main.N} electron${main.N === 1 ? '' : 's'} · ${main.sh.length} shell${main.sh.length === 1 ? '' : 's'}${main.sh.length ? ` · outer layer ${fmtR(main.sh[main.sh.length - 1].r0)}` : ''}${ST.Z > 86 ? ' · estimated past 86' : ''}`, 14, 44, { size: 12, color: '#cbd5e1' });
+    D.text(c, `${ST.Z} ${pl(ST.Z, 'proton', 'protons')} · ${main.N} ${pl(main.N, 'electron', 'electrons')} · ${main.sh.length} ${pl(main.sh.length, 'shell', 'shells')}${main.sh.length ? ` · outer layer ${fmtR(main.sh[main.sh.length - 1].r0)}` : ''}${ST.Z > 86 ? ' · estimated past 86' : ''}`, 14, 44, { size: 12, color: '#cbd5e1' });
     // scale bar or stretched note
     { const nt = colorBy(S) === 'sub' ? dfNote(main) : null; const maxW = (W - (narrow ? 0 : panelW) - 34) * (narrow ? 0.8 : 0.95); c.save(); c.font = '600 11.5px ' + D.FONT;
       const wrap = t => { const out = []; let cur = ''; t.split(' ').forEach(wd => { const tt = cur ? cur + ' ' + wd : wd; if (c.measureText(tt).width > maxW && cur) { out.push(cur); cur = wd; } else cur = tt; }); if (cur) out.push(cur); return out; }; c.restore();
@@ -5328,7 +5331,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         const xs = g.cx + Math.min(1.05, rhoOf(S, sp.Rout, Rout)) * g0.R + 26;
         tags.forEach(t => { Lb.tag(t.pt.x, t.pt.y, t.lines, { dark: true, size: sz, dot: LC[t.s.n], at: { x: xs, y } }); y += th(t) + gapY; }); }
       else tags.forEach(t => Lb.tag(t.pt.x, t.pt.y, t.lines, { dark: true, size: sz, side: 'right', dot: LC[t.s.n] }));
-      if (hidden && isMain) D.text(c, `${hidden} inner shell${hidden > 1 ? 's' : ''} too small to see here`, g.cx, Math.min(c.canvas.clientHeight - 30, g.cy + g0.R * Math.min(1.1, rhoOf(S, sp.Rout, Rout)) + 20), { size: 11.5, align: 'center', color: '#94a3b8' }); }
+      if (hidden && isMain) D.text(c, `${hidden} ${pl(hidden, 'inner shell', 'inner shells')} too small to see here`, g.cx, Math.min(c.canvas.clientHeight - 30, g.cy + g0.R * Math.min(1.1, rhoOf(S, sp.Rout, Rout)) + 20), { size: 11.5, align: 'center', color: '#94a3b8' }); }
     if (isMain) hits.push({ kind: 'atom', x: g.cx, y: g.cy, r: Math.max(20, rhoOf(S, sp.Rout, Rout) * g0.R), g, Rout, cursor: 'move', tip: 'Drag a layer in or out' });
   }
   const fmtR = r => r < 10 ? `${r.toFixed(1)} pm` : `${Math.round(r)} pm`;
@@ -5445,7 +5448,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       sp.sh.forEach(s => { const rr = rhoOf(S, s.rmax, Rout) * R; if (rr < 6) return; c.save(); c.strokeStyle = 'rgba(255,255,255,.55)'; c.setLineDash([4, 4]); c.beginPath(); c.arc(cx, cy, rr, 0, Math.PI * 2); c.stroke(); c.restore(); });
       D.text(c, `${label(ST.Z, ST.q)}: ${sp.N} electrons`, 20, 34, { size: 22, bold: true, color: '#f8fafc' });
       D.text(c, 'Each dot = one snapshot of where an electron might be,', 20, H - 44, { size: 17, color: '#e2e8f0' }); D.text(c, 'not a separate electron. Dashed rings = the layers.', 20, H - 20, { size: 17, color: '#e2e8f0' });
-      return { head: 'The same atom as a dot picture', sub: `Thousands of snapshots of ${sp.N} electron${sp.N === 1 ? '' : 's'}, spread by direction. The dots pile up where the layers are.`, stats: '' };
+      return { head: 'The same atom as a dot picture', sub: `Thousands of snapshots of ${sp.N} ${pl(sp.N, 'electron', 'electrons')}, spread by direction. The dots pile up where the layers are.`, stats: '' };
     }
     if (md === 'bowl') {
       c.fillStyle = '#0e1a2b'; c.fillRect(0, 0, W, H); const n = (ST.grab && ST.grab.n) || ST.sel || (sp.sh.length && sp.sh[sp.sh.length - 1].n); const s = species(ST.Z, ST.q).sh.find(q => q.n === n); if (!s) return { head: 'No electrons', sub: '', stats: '' };
@@ -5490,6 +5493,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 /* Workspace: electron configurations. An energy ladder of orbital boxes (Madelung order for atoms, n-then-l for cations),
  * fill animation, ions (which electrons leave), exceptions vs the simple rule, a Gouy magnetic balance, Slater's rules. */
 (function (G) {
+  const pl = (n, one, many) => (n === 1 ? one : many); // singular or plural as whole words, so a translation can change the whole word
   const A = G.CLP.ATOM, M = A.M, D = A.DRAW, PT = A.PT, CL = A.CLOUD;
   const P = () => A.APP;
   const W_ = {}; A.WS.config = W_;
@@ -5567,7 +5571,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       ST.msg = `${el.sym}${supq(s.q)} → ${el.sym}${supq(q)}: removed from ${[...new Set(lost)].join(' and ')}`;
       if (s.q <= 0 && q > 0 && first && S.expId === 'config-ions' && s.pred && s.pred !== '?') { const right = first[1] === 's' && s.pred === '4s' || first[1] !== 's' && s.pred === '3d'; P().logEvent(`Prediction ${right ? 'confirmed' : 'not confirmed'}: the first electron left ${first}`, right ? 'info' : 'warn'); }
       if (from && from !== first) { P().logEvent(`You pulled from ${from}, but in ${el.sym} the ${first} electron leaves first`, 'warn'); }
-    } else { ST.msg = `${species(S)} gains ${s.q - q} electron${s.q - q > 1 ? 's' : ''}`; ST.fly.push({ n: s.q - q, t: 0 }); }
+    } else { ST.msg = `${species(S)} gains ${s.q - q} ${pl(s.q - q, 'electron', 'electrons')}`; ST.fly.push({ n: s.q - q, t: 0 }); }
     s.q = q; ST.shown = null; ST.sel = M.outermost(after) || ST.sel; P().buildSidebar();
   }
 
@@ -5760,7 +5764,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     let h = X.card('Species', `${species(S)}`, `${el.name} · ${s.Z} protons, ${Nof(S)} electrons`, true)
       + X.card('Configuration', hide ? '?' : writeConfig(S, C), s.rule ? 'simple filling rule' : M.configSource(s.Z))
       + X.card('Unpaired electrons', hide ? '?' : M.unpaired(C), M.unpaired(C) ? 'paramagnetic: pulled into a magnet' : 'diamagnetic: weakly pushed out');
-    if (X.lvOK('honors') && !s.magnet && 'sp'.includes(el.block) && !Object.keys(C).some(k => k[1] === 'd' && +k[0] === M.valence(s.Z, C).n)) { const v = M.valence(s.Z, C); h += X.card('Valence shell', `n = ${v.n}`, `${v.e} electron${v.e === 1 ? '' : 's'} in the outer shell`); }
+    if (X.lvOK('honors') && !s.magnet && 'sp'.includes(el.block) && !Object.keys(C).some(k => k[1] === 'd' && +k[0] === M.valence(s.Z, C).n)) { const v = M.valence(s.Z, C); h += X.card('Valence shell', `n = ${v.n}`, `${v.e} ${pl(v.e, 'electron', 'electrons')} in the outer shell`); }
     if (s.magnet) { const g = gouy(S); h += X.card('Mass change', ST.field ? `${g.dm >= 0 ? '+' : ''}${g.dm.toFixed(1)} mg` : '—', ST.field ? 'field on' : 'field off'); if (X.lvOK('investigate') && !hide) h += X.card('μ<sub>eff</sub>', `${g.mu.toFixed(2)} μ<sub>B</sub>`, `spin-only √(n(n+2)) = ${g.muSO.toFixed(2)}`); }
     if (s.slater && X.lvOK('investigate')) { const k = ST.sel && C[ST.sel] ? ST.sel : M.outermost(C); if (k) h += X.card(`Z<sub>eff</sub> for ${k}`, (s.Z - M.shielding(C, k).s).toFixed(2), 'Slater\'s rules'); }
     return h;
@@ -5792,7 +5796,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     if (mode === 'orbital') { const mi = Math.min(2 * l, S.orbMi || 0); const rm = (3 * n * n - l * (l + 1)) / (2 * zf); D.viewport(c, 0, 0, W, H, W / 2, H / 2);
       CL.renderSlice(c, [{ n, l, mi, zeff: zf, occ: 2, color: '#f59e0b', colorB: '#3b82f6' }], { slot: 'zoomc', cx: W / 2, cy: H / 2, size: Math.min(W, H) * 0.98, span: rm * 2.4, yaw: S.zrot.yaw, pitch: S.zrot.pitch, phase: true, res: 150, gamma: 0.6, core: 0.4, rw: 1.2, fade: 0.85, add: true });
       CL.axes(c, 60, H - 60, 34, S.zrot.yaw, S.zrot.pitch); D.text(c, `${k} · ${M.ANG[l][mi][0]}`, 20, 34, { size: 22, bold: true, color: '#f8fafc' }); D.text(c, 'orange ψ > 0, blue ψ < 0 · dark gaps are nodes', 20, 60, { size: 15, color: '#cbd5e1' }); D.text(c, 'tap: next orbital · drag: turn', W - 20, H - 18, { size: 14, align: 'right', color: '#94a3b8' });
-      return { head: `One ${k} orbital`, sub: `${n - l - 1} radial node${n - l - 1 === 1 ? '' : 's'}, ${l} angular node${l === 1 ? '' : 's'} · Zeff (Slater) = ${zf.toFixed(2)}`, stats: '' }; }
+      return { head: `One ${k} orbital`, sub: `${n - l - 1} ${pl(n - l - 1, 'radial node', 'radial nodes')}, ${l} ${pl(l, 'angular node', 'angular nodes')} · Zeff (Slater) = ${zf.toFixed(2)}`, stats: '' }; }
     if (mode === 'radial') { c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); const keys = M.sortedKeys(C).filter(j => M.LL.indexOf(j[1]) <= 3); const rmax = Math.max(...keys.map(j => { const jn = +j[0], jl = M.LL.indexOf(j[1]); const z = Math.max(0.6, M.slaterZeff(s.Z, C, j)); return (3 * jn * jn - jl * (jl + 1)) / (2 * z); })) * 2.2;
       const series = keys.map(j => { const jn = +j[0], jl = M.LL.indexOf(j[1]); const z = Math.max(0.6, M.slaterZeff(s.Z, C, j)); const nr = M.radialNorm(jn, jl, z); const pts = []; for (let i = 0; i <= 300; i++) { const r = rmax * i / 300; const R = nr * M.radial(jn, jl, z, r); pts.push([r * 52.918, C[j] * r * r * R * R / 52.918]); } return { pts, color: D.SUBC[j[1]], width: j === k ? 3.2 : 1.4, dash: j === k ? [] : [4, 3] }; });
       const ymax = Math.max(...series.map(s2 => Math.max(...s2.pts.map(p => p[1])))) * 0.6;
@@ -6419,6 +6423,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 /* Workspace: photoelectron spectroscopy. A photon source, a jet of free atoms, a hemispherical analyzer that sorts
  * electrons by kinetic energy, and the spectrum building up count by count. Binding energies: Lotz (1970) free-atom values. */
 (function (G) {
+  const pl = (n, one, many) => (n === 1 ? one : many); // singular or plural as whole words, so a translation can change the whole word
   const A = G.CLP.ATOM, M = A.M, D = A.DRAW;
   const P = () => A.APP;
   const W_ = {}; A.WS.pes = W_;
@@ -6507,7 +6512,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       const n = Math.round(p.e * 10) / 10; for (let j = 0; j < Math.min(14, Math.round(p.e)); j++) D.sphere(c, x + 80 + j * 11, Y - 7, 4, col, {});
       D.text(c, S.setup.unknown ? '?' : p.k + (p.j ? ` (j=${p.j})` : ''), x + 64, Y + 4, { size: 11.5, bold: true, align: 'right', color: col });
       D.text(c, P().U.E(p.BEm, 3), x + w - 12, Y + 4, { size: 10.5, align: 'right', color: p.reach ? '#334155' : '#94a3b8' });
-      hits.push({ kind: 'sub', p, x: x + 8, y: Y - 14, w: w - 16, h: 24, tip: p.reach ? `${S.setup.unknown ? 'A' : p.k} subshell: ${n} electron${n === 1 ? '' : 's'}` : `Out of reach: ${src(S).E} eV photons cannot remove these` }); });
+      hits.push({ kind: 'sub', p, x: x + 8, y: Y - 14, w: w - 16, h: 24, tip: p.reach ? `${S.setup.unknown ? 'A' : p.k} subshell: ${n} ${pl(n, 'electron', 'electrons')}` : `Out of reach: ${src(S).E} eV photons cannot remove these` }); });
     if (hv < Ls[0].BE) { const Y = yy(Math.max(Math.pow(10, lo), Math.min(hv, Math.pow(10, hi)))); c.save(); c.strokeStyle = '#dc2626'; c.setLineDash([5, 4]); c.beginPath(); c.moveTo(x + 8, Y); c.lineTo(x + w - 8, Y); c.stroke(); c.restore(); D.text(c, `photon energy ${hv} eV`, x + 10, Y - 5, { size: 10.5, color: '#dc2626', bold: true }); }
     D.text(c, 'log scale ↑ more tightly bound', x + 12, y + h - 4, { size: 9.5, color: D.C.muted });
   }
@@ -6596,6 +6601,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
  * that bends each ion on r = √(2mV/q)/B, a detector slit. Sweep B and the peaks appear. Isotope masses and abundances:
  * IUPAC/AME2020 (NUBASE2020). Diatomic patterns from the isotope products. */
 (function (G) {
+  const pl = (n, one, many) => (n === 1 ? one : many); // singular or plural as whole words, so a translation can change the whole word
   const A = G.CLP.ATOM, M = A.M, D = A.DRAW;
   const P = () => A.APP;
   const W_ = {}; A.WS.ms = W_;
@@ -6701,7 +6707,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   // ---------------------------------------------------------------- cards
   W_.cards = function (S, e) {
     const X = P(), s = S.setup, Z = Zcur(S), L = peaks(S).filter(q => !/fragment/.test(q.label)); const avg = L.reduce((a, q) => a + q.m * q.p, 0) / Math.max(1e-9, L.reduce((a, q) => a + q.p, 0)); const shown = ST.shown >= 1;
-    let h = X.card('Sample', s.unknown ? 'Unknown' : `${M.el(Z).name}${s.mol ? ' (X₂)' : ''}`, `${L.length} peak${L.length === 1 ? '' : 's'}`, true);
+    let h = X.card('Sample', s.unknown ? 'Unknown' : `${M.el(Z).name}${s.mol ? ' (X₂)' : ''}`, `${L.length} ${pl(L.length, 'peak', 'peaks')}`, true);
     if (shown) h += X.card(s.mol ? 'Average molecular mass' : 'Weighted average', s.unknown || X.S.teacher.hideTrue ? 'calculate it' : `${avg.toFixed(3)} u`, s.unknown ? 'Σ (mass × fraction)' : `periodic table: ${M.el(Z).mass ? (s.mol ? (2 * M.el(Z).mass).toFixed(3) : M.el(Z).mass.toFixed(3)) : '—'} u`);
     if (X.lvOK('research')) h += X.card('Resolution', `m/Δm ≈ ${resolution(S).toFixed(0)}`, `${slitW(S).toFixed(1)} mm slit`);
     return h;
@@ -6758,6 +6764,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
  * Data: NIST ASD ionization energies; Slater (1964) and Shannon (1976) radii; CRC electronegativity and electron
  * affinity; Mann, Meek & Allen (2000); Clementi & Raimondi (1963). Element 119: relativistic calculations (see E119). */
 (function (G) {
+  const pl = (n, one, many) => (n === 1 ? one : many); // singular or plural as whole words, so a translation can change the whole word
   const A = G.CLP.ATOM, M = A.M, D = A.DRAW;
   const P = () => A.APP;
   const W_ = {}; A.WS.trends = W_;
@@ -6831,7 +6838,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   W_.bind = function (S, e) {
     const X = P(), s = S.setup;
     X.bindSel('tProp', v => { s.prop = v; ST.path = []; X.buildPlotSeg(); X.buildSidebar(); }); X.bindSeg('tZv', v => { s.prop = v; ST.path = []; X.buildPlotSeg(); X.buildSidebar(); X.logEvent(`Zeff model: ${PR[v].n}`); }); X.bindSel('tZ', v => { select(S, +v); }); X.bindSel('tCmp', v => { ST.cmp = +v; });
-    X.bindSel('tAns', v => { ST.answer = v; if (v) X.logEvent(`Mystery element placed in group ${v} (after removing ${ST.removed} electron${ST.removed === 1 ? '' : 's'})`); });
+    X.bindSel('tAns', v => { ST.answer = v; if (v) X.logEvent(`Mystery element placed in group ${v} (after removing ${ST.removed} ${pl(ST.removed, 'electron', 'electrons')})`); });
     X.bindRange('tPred', v => { if (ST.locked) { X.logEvent('Prediction changed after locking it in', 'warn'); ST.locked = false; ST.revealed = false; X.buildSidebar(); } ST.pred = v; }, v => X.U.E(v, 3));
     X.bindChk('tIso', v => { s.iso = v; });
   };
@@ -6950,7 +6957,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   function panelPull(S, c, x, y, w, h, hits) {
     const X = P(), Z = Zcur(S), un = S.setup.unknown; const N = Z - ST.removed;
     if (un) { D.text(c, '?', x + 14, y + 36, { size: 34, bold: true, color: '#7c3aed' }); D.text(c, 'Mystery element', x + 52, y + 22, { size: 14, bold: true }); D.text(c, `charge ${ST.removed ? '+' + ST.removed : '0'}`, x + 52, y + 40, { size: 12, color: '#475569' }); }
-    else { head(c, Z, x + 14, y + 6, false); D.text(c, `${ionLabel(Z, ST.removed) }  ·  ${N} electron${N === 1 ? '' : 's'} left`, x + 14, y + 62, { size: 12.5, color: '#334155', bold: true }); }
+    else { head(c, Z, x + 14, y + 6, false); D.text(c, `${ionLabel(Z, ST.removed) }  ·  ${N} ${pl(N, 'electron', 'electrons')} left`, x + 14, y + 62, { size: 12.5, color: '#334155', bold: true }); }
     const { sh } = shellsOf(Z, Math.max(0, N)); const ns = Object.keys(sh).map(Number).sort((a, b) => a - b); const maxn = Math.max(1, ...Object.keys(shellsOf(Z, Z).sh).map(Number));
     const R = Math.max(30, Math.min(w * 0.36, (h - 76 - 110) / 2 - 30)); const cx = x + w / 2, cy = y + 80 + R + 4; const rr = n => R * (0.28 + 0.72 * n / maxn);
     D.sphere(c, cx, cy, 13, D.C.proton, { label: un ? '?' : '+' + Z }); const t = S.t;
@@ -7099,7 +7106,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   // ---------------------------------------------------------------- math / why / data
   W_.math = function (S, e) {
     const X = P(), s = S.setup, Z = Zcur(S); let out = '';
-    if (s.successive) { const L = ST.pulled; if (!L.length) return '<p class="hint">Remove electrons to build the calculation.</p>'; out += X.calc('Ratios between steps', L.map((p, i) => `IE${M.sup(i + 1)} = ${D.sig(X.U.Ev(p.E), 4)} ${X.U.eu}${i ? `   ×${(p.E / L[i - 1].E).toFixed(2)} vs the one before${p.jump ? '   ← big jump' : ''}` : ''}`).join('\n') + (L.some(p => p.jump) ? `\n\nThe jump comes after electron ${L.findIndex(p => p.jump)}, so the atom has ${L.findIndex(p => p.jump)} valence electron${L.findIndex(p => p.jump) === 1 ? '' : 's'}.` : '\n\nNo big jump yet: keep going.'), 'The big jump is where the next electron has to come from a full inner shell. Look at the ratio: B and Al show a smaller step (×3) between s and p, but the real jump is bigger.'); return out; }
+    if (s.successive) { const L = ST.pulled; if (!L.length) return '<p class="hint">Remove electrons to build the calculation.</p>'; out += X.calc('Ratios between steps', L.map((p, i) => `IE${M.sup(i + 1)} = ${D.sig(X.U.Ev(p.E), 4)} ${X.U.eu}${i ? `   ×${(p.E / L[i - 1].E).toFixed(2)} vs the one before${p.jump ? '   ← big jump' : ''}` : ''}`).join('\n') + (L.some(p => p.jump) ? `\n\nThe jump comes after electron ${L.findIndex(p => p.jump)}, so the atom has ${L.findIndex(p => p.jump)} ${pl(L.findIndex(p => p.jump), 'valence electron', 'valence electrons')}.` : '\n\nNo big jump yet: keep going.'), 'The big jump is where the next electron has to come from a full inner shell. Look at the ratio: B and Al show a smaller step (×3) between s and p, but the real jump is bigger.'); return out; }
     if (s.egg) { const G1 = [3, 11, 19, 37, 55]; const f = D.fitLine(G1.map(z => [el(z).period, M.IE(z)])); out += X.calc('Straight-line trend (Li to Cs)', `IE₁ (eV) vs period: slope ${f.s.toFixed(3)} eV/period, intercept ${f.b.toFixed(3)} eV\nperiod 7: ${(f.b + 7 * f.s).toFixed(2)} eV  (Fr measured ${M.IE(87).toFixed(2)} eV)\nperiod 8: ${(f.b + 8 * f.s).toFixed(2)} eV = ${(X.U.Ev(f.b + 8 * f.s)).toFixed(2)} ${X.U.eu}\nyour prediction: ${X.U.E(ST.pred, 3)}` + (ST.revealed ? `\ncalculated (relativistic): ≈ ${E119.IE} eV = ${X.U.E(E119.IE, 3)}\nyour error = (${ST.pred.toFixed(2)} − ${E119.IE}) / ${E119.IE} × 100 = ${((ST.pred / E119.IE - 1) * 100).toFixed(1)}%` : ''), 'Energy conversion: 1 eV = 96.485 kJ/mol.'); return out; }
     if (s.coulomb) { const a = coul(ST.sel), b = coul(ST.cmp); out += X.calc('Coulomb pull on the outer electron', `F ∝ Zeff / r²   (k and the electron charge cancel in a ratio)\n${el(ST.sel).sym}: ${a.z.toFixed(2)} / (${a.r} pm)² = ${(a.z / a.r / a.r).toExponential(3)} pm⁻²\n${el(ST.cmp).sym}: ${b.z.toFixed(2)} / (${b.r} pm)² = ${(b.z / b.r / b.r).toExponential(3)} pm⁻²\nratio A/B = ${(a.F / b.F).toFixed(2)}\nmeasured IE₁ ratio A/B = ${M.IE(ST.sel).toFixed(3)} / ${M.IE(ST.cmp).toFixed(3)} = ${(a.IE / b.IE).toFixed(2)}`, 'Zeff from Slater\'s rules; r = Slater (1964) atomic radius.'); }
     if (s.model || X.lvOK('investigate')) { const m = M.modelIE(Z, Z); if (m && M.IE(Z)) out += X.calc(`Coulomb model for ${el(Z).sym}`, `E = 13.606 eV × Zeff² / n*²${m.pair ? ' − pairing' : ''}\nleaving electron: ${m.k};  σ = ${m.sigma.toFixed(3)} (fitted shielding);  Zeff = ${Z} − ${m.sigma.toFixed(3)} = ${m.Zeff.toFixed(3)}\nn* = ${m.ns}\nIE = 13.606 × ${m.Zeff.toFixed(3)}² / ${m.ns}²${m.pair ? ` − ${m.pair.toFixed(3)}` : ''} = ${m.IE.toFixed(3)} eV\nNIST: ${M.IE(Z).toFixed(3)} eV;  error ${((m.IE / M.IE(Z) - 1) * 100).toFixed(1)}%`, 'Relativistic correction included for s and p electrons in heavy atoms (one fitted constant).'); }
@@ -7666,7 +7673,11 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   // a period-1 row). Counting rule, generalized from Earth: needed N = sum of targets, valence V; bonds B = (N - V) / electrons per bond.
   // Formal charge = valence electrons - lone electrons - (electrons per bond / 2) x bonds. Same steps as the Earth method, nothing else.
   XU.target = e => e.closedPeriodMagic;
+  // singular or plural as whole words (n === 1 picks the first), so a translation can change the whole word
+  XU.pl = (n, one, many) => (n === 1 ? one : many);
   XU.domainWord = u => ({ 1: 'single', 2: 'pair', 3: 'triplet' })[u.epo];
+  // "lone pair(s)" as whole phrases, so a translation can put the adjective after the noun
+  XU.loneWord = (u, plural, cap) => { const s = ({ 1: ['lone single', 'lone singles'], 2: ['lone pair', 'lone pairs'], 3: ['lone triplet', 'lone triplets'] })[u.epo][plural ? 1 : 0]; return cap ? s[0].toUpperCase() + s.slice(1) : s; };
   XU.lewis = function (u, Zc, terms, q) {
     q = q | 0; const epo = u.epo; const A = u.el(Zc); if (!A) return { error: 'No such element.' };
     const X = terms.map(z => u.el(z)); if (X.some(x => !x)) return { error: 'No such element.' };
@@ -7834,10 +7845,10 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   XU.shapeName = function (dims, steric, lone, bondVecs) {
     const nb = steric - lone; if (nb <= 0) return 'no bonds'; if (nb === 1) return 'single bond (a line between two atoms)';
     if (dims === 1) return 'linear';
-    if (dims === 2) { if (!lone) return POLY2[nb] || nb + '-pointed flat star'; if (nb === 2 && !bondVecs) return 'bent (flat)'; if (nb === 2) { const a = angDeg(bondVecs[0], bondVecs[1]); return a > 175 ? 'linear' : 'bent (flat)'; } return 'flat, ' + nb + ' bonds with ' + lone + ' lone domain' + (lone > 1 ? 's' : ''); }
+    if (dims === 2) { if (!lone) return POLY2[nb] || nb + '-pointed flat star'; if (nb === 2 && !bondVecs) return 'bent (flat)'; if (nb === 2) { const a = angDeg(bondVecs[0], bondVecs[1]); return a > 175 ? 'linear' : 'bent (flat)'; } return 'flat, ' + nb + ' bonds with ' + lone + ' ' + XU.pl(lone, 'lone domain', 'lone domains'); }
     const row = SHAPES3[steric]; if (row && row[lone]) return row[lone];
     if (nb === 2) { if (!bondVecs) return 'bent'; const a = angDeg(bondVecs[0], bondVecs[1]); return a > 175 ? 'linear' : 'bent'; }
-    return steric + '-domain shape: ' + nb + ' bonds, ' + lone + ' lone domain' + (lone > 1 ? 's' : '');
+    return steric + '-domain shape: ' + nb + ' bonds, ' + lone + ' ' + XU.pl(lone, 'lone domain', 'lone domains');
   };
   // geometry of a Lewis result: domains around the central atom (atom 0)
   XU.geometry = function (u, Lw, opt) {
@@ -7995,8 +8006,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         'Metal, metalloid and nonmetal labels come from that electronegativity.',
         'Polarity: bond dipoles from the electronegativity gap plus lone-domain dipoles, added as vectors over the shape (fitted to 18 Earth molecules, mean error 0.19 debye).',
         'Boiling point: a fitted sum of dispersion (from atom sizes), dipole–dipole and hydrogen bonding (25 Earth molecules, mean error 28 K). Melting point is a rough 0.7 × boiling point. Treat both as estimates.',
-        'Molecule shapes: electron domains spread out to the lowest repulsion (a points-on-a-sphere version of VSEPR, fitted to Earth so NH₃ and H₂O come out at 106.7° and 104.4°). A lone ' + XU.domainWord(u) + ' pushes harder than a bond, more so the more electrons it holds.' +
-          (XU.dims(u) < 3 ? ' This universe has ' + u.preset.orbs(1) + ' p orbital' + (u.preset.orbs(1) > 1 ? 's' : '') + ', one per direction in space, so molecules are ' + (XU.dims(u) === 2 ? 'flat.' : 'straight lines.') : u.preset.orbs(1) > 3 ? ' This universe has ' + u.preset.orbs(1) + ' p orbitals; in a real universe that would mean ' + u.preset.orbs(1) + ' directions of space. We still draw shapes on an ordinary sphere.' : '')].concat(u.periods.some((p, i) => i > 0 && i < 5 && p.start > 80) ? ['Some periods here start past atomic number 80, where electrons move near light speed. The model adds a rough relativistic boost, which makes ionization energy climb again near the bottom of a group (Earth shows a small version of this at francium). Treat those numbers as the least certain in this universe.'] : []),
+        'Molecule shapes: electron domains spread out to the lowest repulsion (a points-on-a-sphere version of VSEPR, fitted to Earth so NH₃ and H₂O come out at 106.7° and 104.4°). A ' + XU.loneWord(u) + ' pushes harder than a bond, more so the more electrons it holds.' +
+          (XU.dims(u) < 3 ? ' This universe has ' + u.preset.orbs(1) + ' ' + XU.pl(u.preset.orbs(1), 'p orbital', 'p orbitals') + ', one per direction in space, so molecules are ' + (XU.dims(u) === 2 ? 'flat.' : 'straight lines.') : u.preset.orbs(1) > 3 ? ' This universe has ' + u.preset.orbs(1) + ' p orbitals; in a real universe that would mean ' + u.preset.orbs(1) + ' directions of space. We still draw shapes on an ordinary sphere.' : '')].concat(u.periods.some((p, i) => i > 0 && i < 5 && p.start > 80) ? ['Some periods here start past atomic number 80, where electrons move near light speed. The model adds a rough relativistic boost, which makes ionization energy climb again near the bottom of a group (Earth shows a small version of this at francium). Treat those numbers as the least certain in this universe.'] : []),
       label: XU.LABEL
     };
   };
@@ -8118,6 +8129,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   L.dark = () => !!(XQ.themed && XQ.themed()); // canvases draw dark when the page wears the Xenochem colors
   L.mystery = () => false; // lab-contact.js: true while the universe is a mystery (its rules are for the student to find)
   L.u = () => XQ.universe();
+  // singular or plural as whole words (n === 1 picks the first), so a translation can change the whole word
+  L.pl = (n, one, many) => (n === 1 ? one : many);
   L.esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // units (shown on every value)
   L.E = (eV, d) => { if (eV == null) return '—'; return S.units.E === 'eV' ? eV.toFixed(d == null ? 2 : d) + ' eV' : Math.round(eV * 96.485) + ' kJ/mol'; };
@@ -8236,7 +8249,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   function bar() {
     const u = L.u(); if (L.onBar) L.onBar(u); if (!H.bar) return;
     if (!u.earth && L.mystery()) { H.bar.innerHTML = `<span class="xq-label">ALIEN · NOT REAL</span><span>${XU.LABEL}</span><span><b>Mystery universe</b>: its rules are yours to find (First Contact)</span>`; return; }
-    H.bar.innerHTML = u.earth ? '' : `<span class="xq-label">ALIEN · NOT REAL</span><span>${XU.LABEL}</span><span><b>${L.esc(L.uniName(u))}</b>: ${u.epo} electron${u.epo > 1 ? 's' : ''} per orbital, sublevels of ${u.preset.list} orbitals, rule of ${u.magic}</span><span>Universe code <span class="code">${u.code}</span></span><button class="small" id="xqCopyCode">Copy code</button>`;
+    H.bar.innerHTML = u.earth ? '' : `<span class="xq-label">ALIEN · NOT REAL</span><span>${XU.LABEL}</span><span><b>${L.esc(L.uniName(u))}</b>: ${u.epo} ${L.pl(u.epo, 'electron', 'electrons')} per orbital, sublevels of ${u.preset.list} orbitals, rule of ${u.magic}</span><span>Universe code <span class="code">${u.code}</span></span><button class="small" id="xqCopyCode">Copy code</button>`;
     const cc = $('xqCopyCode'); if (cc) cc.onclick = () => { try { navigator.clipboard.writeText(u.code); L.toast('Copied ' + u.code); } catch (_) { } };
   }
 
@@ -8448,13 +8461,13 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     if ($('xqANoble')) $('xqANoble').onclick = () => setZ(nextNoble.Z);
     // ---- right: the full-shell number, the unlock activity, Earth comparison, properties
     const E = XU.make(XU.EARTH), eE = E.el(S.Z);
-    const vOrb = `${u.orbs(0)} s orbital${u.orbs(0) > 1 ? 's' : ''} + ${u.orbs(1)} p orbital${u.orbs(1) > 1 ? 's' : ''}`;
+    const vOrb = `${u.orbs(0)} ${L.pl(u.orbs(0), 's orbital', 's orbitals')} + ${u.orbs(1)} ${L.pl(u.orbs(1), 'p orbital', 'p orbitals')}`;
     let h = '';
     const tableOpen = L.unlocked('table');
     if (!tableOpen) h += `<div class="card" style="margin-bottom:8px"><span class="lbl">Predict first</span><p style="margin:2px 0 6px">When this universe's outer <b>s</b> and <b>p</b> sublevels are completely full, how many electrons do they hold?</p>
         <div class="row"><input id="xqPMagic" type="number" min="1" max="40" style="width:80px" aria-label="Your prediction"><button id="xqPGo" class="primary">Check</button></div><p id="xqPMsg" class="hint">${filled(u) ? `<b>You built ${L.esc(filled(u).name)}, a closed shell.</b> Count the electrons in its outer s and p boxes, type that number and tap Check.` : 'Not sure? Build atoms until you fill a whole period, then count its outer s and p electrons.'}</p></div>`;
     h += `<span class="lbl">The full-shell number</span>${L.gloss('magic')}`;
-    if (tableOpen || L.at('investigate')) h += `<div class="magic"><span>${vOrb}</span><span>=</span><b>${u.valenceOrbitals} valence orbitals</b></div><div class="magic"><span>${u.valenceOrbitals} × ${u.epo} electron${u.epo > 1 ? 's' : ''} per orbital =</span><span class="eq">${u.magic}</span></div>
+    if (tableOpen || L.at('investigate')) h += `<div class="magic"><span>${vOrb}</span><span>=</span><b>${u.valenceOrbitals} valence orbitals</b></div><div class="magic"><span>${u.valenceOrbitals} × ${u.epo} ${L.pl(u.epo, 'electron', 'electrons')} per orbital =</span><span class="eq">${u.magic}</span></div>
         <p class="hint">${u.earth ? 'That is the octet rule: 4 orbitals holding 2 electrons each.' : `This universe's octet rule is a rule of ${u.magic}. Earth's is 4 × 2 = 8.`}</p>${L.gloss('octet')}`;
     else h += `<p class="hint">Hidden until you check your prediction above.</p>`;
     h += `<div class="kv"><span>Valence electrons</span><b>${e.l <= 1 ? e.v + ' of ' + (e.period === 1 ? u.cap(0) : u.magic) : e.v + ' in the outer s and p (a ' + e.block + '-block metal)'}</b>
@@ -8557,7 +8570,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     const S = L.S, u = L.u();
     if (T.sel && !u.el(T.sel)) T.sel = null;
     const nobles = u.els.filter(e => e.noble);
-    const blockW = u.blocks.map(l => `${XU.LL[l]} block: ${u.cap(l)} wide (${u.orbs(l)} orbital${u.orbs(l) > 1 ? 's' : ''} × ${u.epo})`);
+    const blockW = u.blocks.map(l => `${XU.LL[l]} block: ${u.cap(l)} wide (${u.orbs(l)} ${L.pl(u.orbs(l), 'orbital', 'orbitals')} × ${u.epo})`);
     side.innerHTML = `<span class="lbl">Color the table by</span><div class="seg grid2" id="xqTColor">${[['sig', 'Element color'], ['kind', 'Metal / nonmetal'], ['ie', 'Ionization energy'], ['radius', 'Radius'], ['en', 'Electronegativity']].map(o => `<button data-v="${o[0]}" class="${T.color === o[0] ? 'on' : ''}">${o[1]}</button>`).join('')}</div>
       <span class="lbl">Layout</span><div class="seg" id="xqTForm"><button data-v="short" class="${T.form === 'short' ? 'on' : ''}">Compact</button><button data-v="long" class="${T.form === 'long' ? 'on' : ''}">Long form</button></div>
       <label class="row" style="margin-top:8px"><input type="checkbox" id="xqTCmp" ${T.compare ? 'checked' : ''} ${u.earth ? 'disabled' : ''}> Show Earth's table too</label>
@@ -8686,7 +8699,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   function mysteryPanel(u) {
     const M = T.mystery; const left = M.ids.filter(z => !M.placed.has(z));
     if (!left.length) return `<div class="card"><b class="ok">All ${M.ids.length} placed.</b><p class="hint">Mistakes along the way: ${M.wrong}.</p><p>Explain to a partner how you knew where the noble gas and the halogen-like element went.</p><button id="xqMysQuit" class="primary">Show the full table</button></div>`;
-    return `<p class="hint">Pick a clue card, then click the empty square where that element belongs. The whole table's shape is set by the rules: ${u.epo} electron${u.epo > 1 ? 's' : ''} per orbital and sublevels of ${u.preset.list} orbitals.</p>
+    return `<p class="hint">Pick a clue card, then click the empty square where that element belongs. The whole table's shape is set by the rules: ${u.epo} ${L.pl(u.epo, 'electron', 'electrons')} per orbital and sublevels of ${u.preset.list} orbitals.</p>
       <div class="clues">${M.ids.map(z => { const e = u.el(z); const done = M.placed.has(z); return `<button class="clue${M.cur === z ? ' on' : ''}${done ? ' done' : ''}" data-clue="${z}" ${done ? 'disabled' : ''}>${done ? '✓ ' : ''}${clue(u, e)}</button>`; }).join('')}</div>
       <p id="xqMysMsg" class="hint"></p><button id="xqMysQuit" class="small">Quit</button>`;
   }
@@ -8769,7 +8782,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 
   function legend(u) {
     const w = XU.domainWord(u);
-    return W.style === 'lines' ? `Each line is one bond: ${u.epo} shared electron${u.epo > 1 ? 's' : ''}. Dots are unshared electrons, grouped in lone ${w}s of ${u.epo}.` : `Every dot is one electron. A bond is ${u.epo} dot${u.epo > 1 ? 's' : ''} between two atoms; a lone ${w} is ${u.epo} dot${u.epo > 1 ? 's' : ''} on one atom.`;
+    return W.style === 'lines' ? `Each line is one bond: ${u.epo} ${L.pl(u.epo, 'shared electron', 'shared electrons')}. Dots are unshared electrons, grouped in ${XU.loneWord(u, 1)} of ${u.epo}.` : `Every dot is one electron. A bond is ${u.epo} ${L.pl(u.epo, 'dot', 'dots')} between two atoms; a ${XU.loneWord(u)} is ${u.epo} ${L.pl(u.epo, 'dot', 'dots')} on one atom.`;
   }
   function infoHtml(u, Lw) {
     const S = L.S, A = Lw.atoms[0], w = XU.domainWord(u);
@@ -8781,7 +8794,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     let h = `<span class="lbl">Result</span><p style="margin:2px 0">${status}${Lw.radical ? ' <b>Odd electron count</b>: one domain is only partly filled (a radical).' : ''}</p>`;
     if (L.at('honors') && Lw.ionic) {
       const A = Lw.atoms[0], n = Lw.atoms.length - 1;
-      h += `<span class="lbl">The counting</span><div class="kv"><span>${L.esc(A.sym)} gives up</span><b>${A.v} electron${A.v === 1 ? '' : 's'} → ${L.esc(A.sym)}${sup(A.v)}</b>
+      h += `<span class="lbl">The counting</span><div class="kv"><span>${L.esc(A.sym)} gives up</span><b>${A.v} ${L.pl(A.v, 'electron', 'electrons')} → ${L.esc(A.sym)}${sup(A.v)}</b>
         <span>Each ${L.esc(Lw.atoms[1].sym)} gains</span><b>${FR(A.v / n).replace("+", "")} → ${L.esc(Lw.atoms[1].sym)}${sup(-A.v / n)}</b></div>
         <p class="hint">No shared bonds to count: each ion holds its own closed shell, and the charges add to ${Lw.q || 0}.</p>`;
     } else if (L.at('honors')) {
@@ -8790,10 +8803,10 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         <span>Bonds</span><b>(N − V) ÷ ${u.epo} = ${Lw.rule === 'ok' && !Lw.ionic ? Lw.B : ((Lw.N - Lw.V) / u.epo).toFixed(1).replace('.0', '') + (Lw.rule === 'ok' ? '' : ' (rule can’t be met exactly: drawn with ' + Lw.B + ')')}</b></div>
         ${u.earth ? '' : `<p class="hint">On Earth, bonds = (N − V) ÷ 2, because a bond holds 2 electrons. Here a bond holds ${u.epo}.</p>`}`;
       h += `<span class="lbl">Formal charges</span><div class="kv">${Lw.atoms.map((a, i) => `<span>${L.esc(a.sym)}${i ? '' : ' (center)'}</span><b>${FR(a.fc)}</b>`).join('')}</div>`;
-      if (u.epo !== 2) h += `<p class="hint">Formal charge = valence electrons − lone electrons − ${u.epo === 1 ? '½' : '1½'} per bond (each bond's ${u.epo} electron${u.epo > 1 ? 's' : ''} split evenly).</p>`;
+      if (u.epo !== 2) h += `<p class="hint">Formal charge = valence electrons − lone electrons − ${u.epo === 1 ? '½' : '1½'} per bond (each bond's ${u.epo} ${L.pl(u.epo, 'electron', 'electrons')} split evenly).</p>`;
     }
     if (!Lw.ionic) {
-      h += `<span class="lbl">Around the central atom</span><div class="kv"><span>Bonding domains</span><b>${Lw.bondDomains}</b><span>Lone ${w}s</span><b>${Lw.loneDomains}</b><span>Electron domains</span><b>${Lw.steric}</b></div>`;
+      h += `<span class="lbl">Around the central atom</span><div class="kv"><span>Bonding domains</span><b>${Lw.bondDomains}</b><span>${XU.loneWord(u, 1, 1)}</span><b>${Lw.loneDomains}</b><span>Electron domains</span><b>${Lw.steric}</b></div>`;
       const tw = EARTH_TWIN[twinKey(Lw)]; if (tw && !u.earth) h += `<p class="hint">Same domains as Earth's ${tw}, so the same shape family, even though the formula looks nothing alike.</p>`;
       if (Lw.steric > u.valenceOrbitals) h += `<p class="hint">${Lw.steric} domains is more than this universe's ${u.valenceOrbitals} valence orbitals: an expanded structure.</p>`;
     }
@@ -8820,8 +8833,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   }
   function drawTools(u, Lw, d) {
     const D = drawnLewis(u, Lw, d); const used = D.atoms.reduce((t, a) => t + a.lone, 0) + u.epo * d.ord.reduce((t, x) => t + x, 0);
-    return `<div class="card"><b>Your drawing</b> <span class="hint">${u.epo > 1 ? '+ and − add or remove a whole lone ' + XU.domainWord(u) + ' (' + u.epo + ' electrons). ' : ''}Electrons placed: ${used} of ${Lw.V}${used > Lw.V ? ' (too many)' : ''}</span>
-      <div class="kv" style="grid-template-columns:auto auto 1fr">${D.atoms.map((a, i) => `<span>${L.esc(a.sym)}${i ? ' ' + i : ' (center)'}</span><span class="row"><button class="small" data-lone="${i}" data-d="${-u.epo}" aria-label="one fewer lone ${XU.domainWord(u)}">−</button><b class="mono">${a.lone}</b><button class="small" data-lone="${i}" data-d="${u.epo}" aria-label="one more lone ${XU.domainWord(u)}">+</button>${u.epo > 1 && Lw.V % u.epo ? `<button class="small ghost" data-lone="${i}" data-d="1" title="add a single electron">+1</button><button class="small ghost" data-lone="${i}" data-d="-1" title="remove a single electron">−1</button>` : ''}</span><span class="hint">lone electrons · counts ${a.counted} of ${a.T}</span>`).join('')}
+    return `<div class="card"><b>Your drawing</b> <span class="hint">${u.epo > 1 ? '+ and − add or remove a whole ' + XU.loneWord(u) + ' (' + u.epo + ' electrons). ' : ''}Electrons placed: ${used} of ${Lw.V}${used > Lw.V ? ' (too many)' : ''}</span>
+      <div class="kv" style="grid-template-columns:auto auto 1fr">${D.atoms.map((a, i) => `<span>${L.esc(a.sym)}${i ? ' ' + i : ' (center)'}</span><span class="row"><button class="small" data-lone="${i}" data-d="${-u.epo}" aria-label="one fewer ${XU.loneWord(u)}">−</button><b class="mono">${a.lone}</b><button class="small" data-lone="${i}" data-d="${u.epo}" aria-label="one more ${XU.loneWord(u)}">+</button>${u.epo > 1 && Lw.V % u.epo ? `<button class="small ghost" data-lone="${i}" data-d="1" title="add a single electron">+1</button><button class="small ghost" data-lone="${i}" data-d="-1" title="remove a single electron">−1</button>` : ''}</span><span class="hint">lone electrons · counts ${a.counted} of ${a.T}</span>`).join('')}
       ${d.ord.map((o, i) => `<span>Bond to ${L.esc(D.atoms[i + 1].sym)} ${i + 1}</span><span class="row"><button class="small" data-bo="${i}" data-d="-1">−</button><b class="mono">${o}</b><button class="small" data-bo="${i}" data-d="1">+</button></span><span class="hint">${o === 1 ? 'single' : o === 2 ? 'double' : o === 3 ? 'triple' : o + '-fold'} (${o * u.epo} electrons)</span>`).join('')}</div>
       <div class="row"><button id="xqLCheck" class="primary">Check</button><span id="xqLMsg">${d.checked || ''}</span></div></div>`;
   }
@@ -8923,7 +8936,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     const lib = XU.library(u).filter(x => !x.ionic && x.atoms.length > 2);
     if (W.mode === 'build') {
       // a domain builder: any number of bonds and lone domains on a generic central atom
-      const nb = W.nb, nl = W.nl; const fake = { formula: nb + ' bonds + ' + nl + ' lone ' + XU.domainWord(u) + (nl === 1 ? '' : 's'), atoms: [{ loneDomains: nl, partial: 0, Z: null }], bonds: Array.from({ length: nb }, (_, i) => ({ a: 0, b: i + 1, order: 1 })), central: null, terms: [], built: true };
+      const nb = W.nb, nl = W.nl; const fake = { formula: nb + ' bonds + ' + nl + ' ' + XU.loneWord(u, nl !== 1), atoms: [{ loneDomains: nl, partial: 0, Z: null }], bonds: Array.from({ length: nb }, (_, i) => ({ a: 0, b: i + 1, order: 1 })), central: null, terms: [], built: true };
       return { lib, Lw: fake };
     }
     let Lw = null;
@@ -8941,10 +8954,10 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       ${W.mode === 'lib' ? `<span class="lbl">This universe's molecules</span><div class="row" style="gap:4px">${lib.map((x, i) => `<button class="small ${Lw && x.formula === Lw.formula && x.q === Lw.q ? 'on' : ''}" data-slib="${i}">${x.formula}</button>`).join('') || '<span class="hint">No molecules with 2 or more bonds here.</span>'}</div>
         ${L.lewisPick && L.lewisPick.code === u.code ? `<button class="small" id="xqSFromL" style="margin-top:6px">Use my molecule from the Lewis step</button>` : ''}` :
       `<span class="lbl">Bonding domains</span><div class="row"><button class="small" id="xqSbm">−</button><b class="mono">${W.nb}</b><button class="small" id="xqSbp">+</button></div>
-        <span class="lbl">Lone ${XU.domainWord(u)}s</span><div class="row"><button class="small" id="xqSlm">−</button><b class="mono">${W.nl}</b><button class="small" id="xqSlp">+</button></div>
+        <span class="lbl">${XU.loneWord(u, 1, 1)}</span><div class="row"><button class="small" id="xqSlm">−</button><b class="mono">${W.nl}</b><button class="small" id="xqSlp">+</button></div>
         <p class="hint">Up to ${maxD} domains. This universe has ${u.valenceOrbitals} valence orbitals, so a central atom that keeps the rule has at most ${u.valenceOrbitals}.</p>`}
       <span class="lbl">Show</span>
-      <label class="row"><input type="checkbox" id="xqSLone" ${W.lone ? 'checked' : ''}> Lone ${XU.domainWord(u)}s</label>
+      <label class="row"><input type="checkbox" id="xqSLone" ${W.lone ? 'checked' : ''}> ${XU.loneWord(u, 1, 1)}</label>
       <label class="row"><input type="checkbox" id="xqSAng" ${W.angles ? 'checked' : ''}> Bond angles</label>
       <label class="row"><input type="checkbox" id="xqSEarth" ${W.earth ? 'checked' : ''}> Earth's version beside it</label>
       <label class="row"><input type="checkbox" id="xqSSpin" ${W.spin ? 'checked' : ''}> Turn slowly</label>
@@ -8987,7 +9000,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     return arr.sort();
   }
   function predictCard(u, g) {
-    return `<div class="card"><span class="lbl">Predict first</span><p style="margin:2px 0">The central atom has <b>${g.bondCount}</b> bonding domain${g.bondCount === 1 ? '' : 's'} and <b>${g.lone}</b> lone ${XU.domainWord(u)}${g.lone === 1 ? '' : 's'}: ${g.steric} electron domains in all. What shape do the atoms make?</p>
+    return `<div class="card"><span class="lbl">Predict first</span><p style="margin:2px 0">The central atom has <b>${g.bondCount}</b> ${L.pl(g.bondCount, 'bonding domain', 'bonding domains')} and <b>${g.lone}</b> ${XU.loneWord(u, g.lone !== 1)}: ${g.steric} electron domains in all. What shape do the atoms make?</p>
       <div class="row" style="gap:6px;flex-wrap:wrap" id="xqSPred">${options(u, g).map(o => `<button data-o="${L.esc(o)}">${L.esc(o)}</button>`).join('')}</div>
       <p class="hint" id="xqSPMsg" style="margin:6px 0 0"></p><button class="small" id="xqSSkip" style="margin-top:4px">Just show me</button></div>`;
   }
@@ -8998,7 +9011,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     document.querySelectorAll('#xqSPred button').forEach(b => b.onclick = () => {
       const o = b.dataset.o; const right = o === g.shape; L.logEvent(`Shapes: predicted ${o} for ${W.Lw.formula} (${right ? 'right' : 'wrong'})`);
       if (right) { W.revealed.add(k); if (!W.Lw.built && (g.lone > 0 || noLone)) L.unlock('polarity', g.lone > 0 ? 'Right shape with lone domains. The Polarity & IMFs step is open.' : 'Right shape. The Polarity & IMFs step is open.'); L.toast('Right: ' + g.shape + '.'); L.render(); }
-      else { const m = $('xqSPMsg'); m.innerHTML = `<span class="bad">Not quite.</span> Remember: lone ${XU.domainWord(u)}s take up room but are not part of the shape's name. Only the atoms count. Try again.`; b.disabled = true; }
+      else { const m = $('xqSPMsg'); m.innerHTML = `<span class="bad">Not quite.</span> Remember: ${XU.loneWord(u, 1)} take up room but are not part of the shape's name. Only the atoms count. Try again.`; b.disabled = true; }
     });
     $('xqSSkip').onclick = () => { W.revealed.add(k); L.logEvent('Shapes: revealed ' + W.Lw.formula + ' without predicting'); L.render(); };
   }
@@ -9006,17 +9019,17 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   // ---------------------------------------------------------------- the info panel
   function infoHtml(u, Lw, g, eg, shown) {
     const w = XU.domainWord(u); const nb = g.bondCount, nl = g.lone; const real = EARTH_REAL[nb + ',' + nl];
-    let h = `<span class="lbl">Electron domains</span><div class="kv"><span>Bonding domains</span><b>${nb}</b><span>Lone ${w}s</span><b>${nl}</b><span>Total</span><b>${g.steric}</b></div>`;
+    let h = `<span class="lbl">Electron domains</span><div class="kv"><span>Bonding domains</span><b>${nb}</b><span>${XU.loneWord(u, 1, 1)}</span><b>${nl}</b><span>Total</span><b>${g.steric}</b></div>`;
     if (g.beyond) h += `<p class="hint">${g.steric} domains is more than this universe's ${u.valenceOrbitals} valence orbitals: an expanded central atom.</p>`;
     if (!shown) return h + `<p class="hint">Predict the shape to see the angles.</p>`;
     h += `<span class="lbl">Shape</span><p style="margin:2px 0"><b>${L.esc(g.shape)}</b></p>`;
-    h += `<span class="lbl">Bond angles${u.earth ? '' : ' here'}</span><div class="kv">${g.uniq.map(x => `<span>${x.n} angle${x.n === 1 ? '' : 's'}</span><b>${fmt(x.deg)}</b>`).join('') || '<span>one bond</span><b>no angle</b>'}</div>`;
+    h += `<span class="lbl">Bond angles${u.earth ? '' : ' here'}</span><div class="kv">${g.uniq.map(x => `<span>${x.n} ${L.pl(x.n, 'angle', 'angles')}</span><b>${fmt(x.deg)}</b>`).join('') || '<span>one bond</span><b>no angle</b>'}</div>`;
     if (!u.earth) {
-      h += `<span class="lbl">Earth with the same domains</span><div class="kv"><span>Shape</span><b>${L.esc(eg.shape)}</b>${eg.uniq.map(x => `<span>${x.n} angle${x.n === 1 ? '' : 's'}</span><b>${fmt(x.deg)}</b>`).join('')}</div>`;
+      h += `<span class="lbl">Earth with the same domains</span><div class="kv"><span>Shape</span><b>${L.esc(eg.shape)}</b>${eg.uniq.map(x => `<span>${x.n} ${L.pl(x.n, 'angle', 'angles')}</span><b>${fmt(x.deg)}</b>`).join('')}</div>`;
       h += `<p class="hint">${why(u, g, eg)}</p>`;
     }
     if (real) h += `<p class="hint">Measured on Earth: ${real[0]}, ${real[1]}.${g.steric === 5 && nl === 1 ? ' This model gives the seesaw\'s equatorial angle as about 124°; real SF₄ squeezes it to 102°. A points-on-a-sphere model misses that.' : ''}</p>`;
-    h += `<p class="hint" style="margin-top:10px">How the model works: each domain is a point that repels the others; the arrangement with the lowest total repulsion wins. A lone ${w} pushes harder than a bond.${u.earth ? '' : ' ' + XU.LABEL}</p>`;
+    h += `<p class="hint" style="margin-top:10px">How the model works: each domain is a point that repels the others; the arrangement with the lowest total repulsion wins. A ${XU.loneWord(u)} pushes harder than a bond.${u.earth ? '' : ' ' + XU.LABEL}</p>`;
     return h;
   }
   function why(u, g, eg) {
@@ -9024,7 +9037,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     if (dims === 1) return 'This universe has one p orbital, so there is only one direction to point in: every molecule is a straight line.';
     if (dims === 2) return 'This universe has two p orbitals, one for each direction in a flat world, so the domains spread around a circle instead of a sphere. Same number of domains, flat shape.';
     const a = g.uniq[0], b = eg.uniq[0]; if (!a || !b) return 'Same domains, same arrangement.';
-    if (g.lone && u.epo !== 2 && Math.abs(a.deg - b.deg) > 0.3) return `A lone ${XU.domainWord(u)} holds ${u.epo} electron${u.epo > 1 ? 's' : ''} instead of 2, so it pushes the bonds ${u.epo > 2 ? 'harder' : 'less'}: ${fmt(a.deg)} here against ${fmt(b.deg)} on Earth.`;
+    if (g.lone && u.epo !== 2 && Math.abs(a.deg - b.deg) > 0.3) return `A ${XU.loneWord(u)} holds ${u.epo} ${L.pl(u.epo, 'electron', 'electrons')} instead of 2, so it pushes the bonds ${u.epo > 2 ? 'harder' : 'less'}: ${fmt(a.deg)} here against ${fmt(b.deg)} on Earth.`;
     if (u.preset.orbs(1) > 3) return `This universe has ${u.preset.orbs(1)} p orbitals. In a real universe that would mean ${u.preset.orbs(1)} directions of space; we still draw shapes on an ordinary sphere, so the shapes match Earth's for the same domains.`;
     return 'Same domains and the same electrons per domain as Earth, so the same shape and angles. What changes in this universe is which atoms end up with these domains.';
   }
@@ -9178,7 +9191,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     h += `<span class="lbl">Whole molecule</span><p style="margin:2px 0"><b>${p.polar ? 'Polar' : 'Nonpolar'}</b>, dipole ${D(p.mu)}.${p.cancel ? ' Polar bonds, but the shape is symmetric, so they cancel.' : ''}</p>`;
     const tot = p.forces.reduce((t, f) => t + f.size, 0) || 1;
     h += `<span class="lbl">Forces between molecules</span>${p.forces.map(f => `<div style="margin:3px 0"><div class="row" style="justify-content:space-between"><span>${f.name}</span><b>${Math.round(100 * f.size / tot)}%</b></div><div style="height:7px;border-radius:4px;background:var(--line,#334);overflow:hidden"><div style="height:100%;width:${(100 * f.size / tot).toFixed(1)}%;background:${f.id === 'hb' ? '#ff6ad5' : f.id === 'dip' ? '#c58bff' : '#2fe0c8'}"></div></div></div>`).join('')}`;
-    if (p.hb) h += `<p class="hint">Hydrogen bonds: ${p.donors} hydrogen-like atom${p.donors === 1 ? '' : 's'} on small, electronegative atoms, and ${p.acceptors} lone domain${p.acceptors === 1 ? '' : 's'} to accept them.</p>`;
+    if (p.hb) h += `<p class="hint">Hydrogen bonds: ${p.donors} ${L.pl(p.donors, 'hydrogen-like atom', 'hydrogen-like atoms')} on small, electronegative atoms, and ${p.acceptors} ${L.pl(p.acceptors, 'lone domain', 'lone domains')} to accept them.</p>`;
     if (p.network) h += `<p class="note">Multiple bonds on a metalloid-like atom: real substances like this (Earth's SiO₂) link into a giant network solid instead of separate molecules. The numbers below are for one lone molecule, so they are far too low for the real substance.</p>`;
     h += `<span class="lbl">Boiling point (estimate)</span><div class="kv"><span>At 1 bar</span><b>${K(u, p.bp)}</b>${o.planet.P !== 1 ? `<span>At ${o.planet.P} bar</span><b>${K(u, o.bpP)}</b>` : ''}<span>Melting (rough)</span><b>${K(u, p.mp)}</b></div>`;
     h += `<span class="lbl">On this universe's planet</span><p style="margin:2px 0">${o.planet.name}, ${K(u, o.planet.T)}: <b>${o.state}</b>. In ${o.solvent.name.toLowerCase()}${u.earth ? '' : ' (the lab\'s reference solvent, a liquid; not this universe\'s own water)'} it <b>${o.solubility}</b>. ${o.why}</p>`;
@@ -9388,7 +9401,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     const rows = [
       ['Universe', L.mystery() ? 'Mystery universe' : baseName(u) + ' ' + u.code],
       ['Electrons per orbital', F.done[1] ? String(k.epo) : 'not found yet'], ['Full-shell number (octet rule)', F.done[1] ? String(k.magic) : 'not found yet'],
-      ['Elements placed', F.done[2] ? samples(u).map(e => `${e.sym}: ${e.v} valence electron${e.v === 1 ? '' : 's'}`).join('; ') : 'not done yet'],
+      ['Elements placed', F.done[2] ? samples(u).map(e => `${e.sym}: ${e.v} ${L.pl(e.v, 'valence electron', 'valence electrons')}`).join('; ') : 'not done yet'],
       ['Strongest acid', F.done[3] ? (acidName(k) || 'no binary acids') : 'not found yet'],
       ['Best battery', F.done[4] && F.best ? F.best : 'not built yet']];
     const notes = [1, 2, 3, 4, 5].filter(i => F.notes[i]).map(i => [M[i - 1].t, F.notes[i]]);
@@ -10626,6 +10639,7 @@ CLP.SHELL.init({
  * the "Atom pictures" button in the header opens it again. Nothing is stored except that session flag. */
 (function (G) {
   'use strict';
+  const pl = (n, one, many) => (n === 1 ? one : many); // singular or plural as whole words, so a translation can change the whole word
   const A = G.CLP.ATOM, M = A.M;
   const LC = ['#fde68a', '#fb923c', '#ef4444', '#d946ef', '#818cf8', '#38bdf8', '#2dd4bf', '#a3e635', '#facc15'];
   const ORDER = ['1s', '2s', '2p', '3s', '3p', '4s', '3d', '4p', '5s', '4d', '5p', '6s', '4f', '5d', '6p', '7s', '5f', '6d', '7p', '8s'];
@@ -10803,7 +10817,7 @@ html.as-opening .clp-pbar,html.as-opening .clpT-hint{display:none!important}
     o.addEventListener('keydown', e => { if (e.key === 'Escape') close(true); if (e.key === 'ArrowRight' && e.target.tagName !== 'INPUT') setZ(ST.Z < 118 ? ST.Z + 1 : 1); if (e.key === 'ArrowLeft' && e.target.tagName !== 'INPUT') setZ(ST.Z > 1 ? ST.Z - 1 : 118); });
     setZ(ST.Z);
   }
-  function setZ(Z) { ST.Z = Z; ST.data = atomData(Z); const o = document.getElementById('asOpen'); if (!o) return; const el = ST.data.el; o.querySelector('#aoTile').innerHTML = `<small>${Z}</small>${el.sym}`; o.querySelector('#aoNm').innerHTML = `<b>${el.name}</b><span>${Z} proton${Z > 1 ? 's' : ''} · ${Z} electron${Z > 1 ? 's' : ''}</span>`; o.querySelector('#aoZ').value = Z; }
+  function setZ(Z) { ST.Z = Z; ST.data = atomData(Z); const o = document.getElementById('asOpen'); if (!o) return; const el = ST.data.el; o.querySelector('#aoTile').innerHTML = `<small>${Z}</small>${el.sym}`; o.querySelector('#aoNm').innerHTML = `<b>${el.name}</b><span>${Z} ${pl(Z, 'proton', 'protons')} · ${Z} ${pl(Z, 'electron', 'electrons')}</span>`; o.querySelector('#aoZ').value = Z; }
   function guess(k) { ST.guess = k; const o = document.getElementById('asOpen'); o.querySelectorAll('.ao-card').forEach(c => c.classList.toggle('mine', c.dataset.k === k)); o.classList.add('revealed'); try { A.APP.logEvent(`Start screen: picked “${CARDS.find(c => c.k === k).name}” as the best-fitting model`); } catch (e) { } }
   function go(k) {
     const card = CARDS.find(c => c.k === k), X = A.APP, S = X.S, e = A.EXP.find(q => q.id === card.go); if (!e) { close(true); return; }
