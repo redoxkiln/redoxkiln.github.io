@@ -5,7 +5,6 @@
 <meta name="clp-look" content="host=.panel.left; fold=^(Show|Compare)$">
 <meta name="clp-app" content="bonding">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="clp-phone-bench" content="54">
 <title>Chem Lab Playground - Chemical Bonding</title>
 <style>
 :root{--bg:#f2f0ea;--panel:#fffdf8;--ink:#1b2230;--muted:#667085;--line:#e1dccf;--acc:#3b4fb8;--acc2:#d9822b;--soft:#eef0fb;--warn:#b45309;--ok:#15803d;--stage:#0b1020;font-size:15px}
@@ -40,7 +39,9 @@ a{color:var(--acc)}
 .wsgrid button .ic{font-size:1rem;width:18px;text-align:center}
 .wsgrid button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{flex:1 1 auto;min-width:0;padding:5px 6px;font-size:.85rem}.seg button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
-.row{display:grid;grid-template-columns:96px minmax(0,1fr) 84px;align-items:center;gap:8px;margin:6px 0;font-size:.88rem}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:2px 8px;margin:8px 0;font-size:.88rem}
+.rowh{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.stepb{min-width:44px;min-height:44px;padding:0;border-radius:10px;font-size:15px;line-height:1;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .row b{text-align:right;font-size:.85rem;font-variant-numeric:tabular-nums;white-space:nowrap}
 .row input[type=range]{width:100%}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -98,7 +99,9 @@ body[data-mode=investigate] [data-min=research]{display:none!important}
 
 body.predicting .panel.right .tab,body.predicting #tab-zoom,body.predicting #zoomText{filter:blur(8px);pointer-events:none;user-select:none}
 body.predicting #cv{cursor:crosshair}
-#btnPredict{background:#efe6ff;border-color:#b79cf0;color:#3b1d78}
+#btnPredict{background:#fff;border-color:#0f766e;color:#0f766e;font-weight:600}
+/* phones: the bench lets an up/down slide scroll the page (sideways drags still move atoms); painting a prediction or dragging the probe takes every move */
+html.touch canvas:is(.touch-drag.bench-scroll){touch-action:pan-y pinch-zoom}
 
 </style>
 <meta name="clp-touch-drag" content="#cv">
@@ -230,6 +233,7 @@ html.clp-big :is(.layout,.klayout,.modal,#clpModal) :is(input[type=checkbox],inp
 html.clp-big :is(.layout,.klayout,.modal,#clpModal) input[type=range]{min-height:40px}
 html.clp-big :is(.sh-goal-more,.sh-hintmore,.sh-thinkbtn){min-height:40px!important;font-size:15px!important}
 html.clp-big .top .topbtns button,html.clp-big .modes button{min-height:40px}
+html.clp-phone .top .topbtns button,html.clp-phone .modes button{min-height:44px} /* upright phones: full 44 px tap targets in the header (Dec 14 audit) */
 html.clp-big :is(.layout,.klayout) .panel{font-size:15px}
 html.clp-big .sh-goal-lead{font-size:17px}
 html.clp-big .sh-goal-q{font-size:16px}
@@ -252,11 +256,21 @@ html.clp-phone:is([data-ptab=setup],[data-ptab=closer]) :is(.layout,.klayout)>.s
 html.clp-phone[data-ptab=results] :is(.layout,.klayout)>.stage{min-height:60vh}
 /* the zone numbers are the bar's job now */
 html.clp-phone :is(.layout,.klayout) .sh-zone{display:none}
-/* the run bar is one sideways-scrolling strip that stays right under the pinned bench */
-html.clp-phone :is(.layout,.klayout)>.stage>.toolbar{flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;align-items:center;gap:6px;padding:6px 8px!important;row-gap:0}
-html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*{flex:0 0 auto!important;white-space:nowrap}
-html.clp-phone :is(.layout,.klayout)>.stage>.toolbar::-webkit-scrollbar{display:none}
-html.clp-phone body.pin-bench :is(.layout,.klayout)>.stage>.toolbar{position:sticky;top:var(--clp-bh,38dvh);z-index:29;box-shadow:0 8px 12px -10px rgba(0,0,0,.45)}
+/* the run bar wraps onto as many rows as it needs, so every button (Reset, speeds, Run all) is on screen with no
+   sideways scrolling (Dec 14 audit: the old one-row strip was ~3 screens wide). Readouts take a whole row and wrap. */
+html.clp-phone :is(.layout,.klayout)>.stage>.toolbar{flex-wrap:wrap!important;overflow:visible!important;align-items:center;gap:6px;padding:6px 8px!important;row-gap:6px}
+html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*{flex:0 0 auto!important;white-space:nowrap;max-width:100%}
+html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>:not(button):not(select):not(input):not(label):not(.seg):not(.speed):not([role=group]):not(:has(button,select,input)){flex:1 1 100%!important;white-space:normal;min-width:0;overflow-wrap:anywhere}
+html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*:has(button,select,input){flex-wrap:wrap;max-width:100%}
+html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*:empty{display:none}
+html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>.runbtns{display:contents}
+html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>:is(.readout,#reading){order:9}
+html.clp-phone :is(.layout,.klayout)>.stage>.toolbar button{padding-left:12px!important;padding-right:12px!important}
+/* it stays right under the pinned bench while it is short (one or two rows); taller bars scroll with the page */
+html.clp-phone:not(.clp-tb-tall) body.pin-bench :is(.layout,.klayout)>.stage>.toolbar{position:sticky;top:var(--clp-bh,38dvh);z-index:29;box-shadow:0 8px 12px -10px rgba(0,0,0,.45)}
+/* a control the page scrolls to (focus, "find it" links) stops below the pinned bench and above the bottom bar */
+html.clp-phone body.pin-bench :is(.panel,.stage>.toolbar,.mbench~*) :is(button,input,select,textarea,label,summary,a,canvas,.plotwrap,.specwrap){scroll-margin-top:calc(var(--clp-bh,38dvh) + 76px);scroll-margin-bottom:84px}
+html.clp-phone body:not(.pin-bench) :is(.panel,.stage) :is(button,input,select,textarea,label,summary,a){scroll-margin-bottom:84px}
 html.clp-phone body.pin-bench .stage>.mbench{box-shadow:none}
 html.clp-phone:is([data-ptab=setup],[data-ptab=closer]) :is(.layout,.klayout)>.stage>.mbench-multi>:not(.mbench-first):not(.sh-exp){position:absolute!important;left:-10000px!important;top:0!important;width:calc(100vw - 24px)!important;visibility:hidden!important;pointer-events:none!important}
 /* phone mode: a bigger bench (44% of the screen; picture-first apps ask for more with <meta name="clp-phone-bench" content="54">) */
@@ -579,6 +593,7 @@ html.clp-shell .panel.left li{font-size:.9rem;line-height:1.45;margin-bottom:4px
   html.sh-maxing,html.sh-maxing body{overflow:hidden!important}
   .sh-max>.sh-maxbar{border-radius:0!important;flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;padding:6px 8px!important;gap:6px}
   .sh-max>.sh-maxbar>*{flex:0 0 auto}
+  .sh-max>.sh-maxbar>:is(.readout,#reading){flex:1 1 200px!important;min-width:160px;white-space:normal!important;overflow-wrap:anywhere;line-height:1.25} /* long readouts wrap instead of being cut (Dec 14 audit) */
   html.sh-maxing .sh-max>.sh-exp{position:fixed!important;top:6px!important;right:8px!important;height:36px;font-size:.9rem!important;z-index:893}
   .panel.right .sh-exp,.panel.left .sh-exp{display:none!important}
 }
@@ -809,6 +824,7 @@ html.clp-look .panel.left .amtrow{background:var(--l-flat);border:0;border-left:
 
 /* ---------- "More options" drawer (core/look.js) ---------- */
 html.clp-look details.l-more{margin:6px 0 12px;border-radius:10px}
+html.clp-look details.l-more>section.l-empty{display:none!important}
 html.clp-look details.l-more>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;background:#fff;border:1.5px solid var(--l-acc);border-radius:10px;color:var(--l-acc-ink);font-weight:700}
 html.clp-look details.l-more>summary:hover{background:var(--l-acc-soft)}
 html.clp-look details.l-more>summary::-webkit-details-marker{display:none}
@@ -1095,7 +1111,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     if (scroll) { // land at the top of the new panel, just under the pinned bench
       const first = t === 'setup' ? document.querySelector('.layout > .panel.left, .klayout > .panel.left') : t === 'closer' ? document.querySelector('.layout > .panel.right, .klayout > .panel.right') : null;
       if (first) { const bench = document.querySelector('.stage .mbench, .stage .mbench-first'), bh = bench && document.body.classList.contains('pin-bench') ? bench.getBoundingClientRect().height : 0;
-        const y = first.getBoundingClientRect().top + scrollY - bh - 8; if (y < scrollY) scrollTo({ top: Math.max(0, y) }); }
+        const y = first.getBoundingClientRect().top + scrollY - bh - 8; if (y < scrollY || first.getBoundingClientRect().top > innerHeight * 0.62) scrollTo({ top: Math.max(0, y) }); } // also when the panel sits low on the screen (Dec 14 audit: a tap on the lit Set up tab did nothing)
     }
     setTimeout(() => window.dispatchEvent(new Event('resize')), 30); // graphs that were hidden draw at their real size
   }
@@ -1175,6 +1191,10 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     const bench = () => document.querySelector('.stage > .mbench:not(.mbench-multi), .stage .mbench-first');
     const setBH = () => { const b = bench(); if (b) htm.style.setProperty('--clp-bh', Math.round(b.getBoundingClientRect().height) + 'px'); };
     if (window.ResizeObserver) setTimeout(() => { const b = bench(); if (b) new ResizeObserver(setBH).observe(b); setBH(); }, 900);
+    // a run bar taller than two rows stops sticking under the bench (it would hide too much of the page)
+    const tbar = () => document.querySelector('.layout > .stage > .toolbar, .klayout > .stage > .toolbar');
+    const setTB = () => { const t = tbar(); htm.classList.toggle('clp-tb-tall', !!t && htm.classList.contains('clp-phone') && t.getBoundingClientRect().height > 124); };
+    if (window.ResizeObserver) setTimeout(() => { const t = tbar(); if (t) new ResizeObserver(setTB).observe(t); setTB(); }, 900);
     setTimeout(() => { if (htm.classList.contains('clp-big')) raiseText(); }, 900);
     new MutationObserver(raiseSoon).observe(document.body, { childList: true, subtree: true });
     setTimeout(mark, 800); // some apps build their canvases after load
@@ -1794,7 +1814,9 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 .clpS-coach .ok{color:#9be2b0;font-weight:600}.clpS-coach .no{color:#f8c4a0;font-weight:600}
 .clpS-free{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#fff0b8;border:2px solid #e0a419;color:#14323a;font-size:15px;line-height:1.5;font-weight:700}
 .clpS-free b{display:block;font-size:19px;color:#14323a;text-decoration:underline;text-decoration-color:#e0a419;text-decoration-thickness:3px;text-underline-offset:4px;margin-bottom:2px}
-.clpS-free .lic{color:#4b5563;font-weight:600;white-space:nowrap}
+.clpS-free .lic{color:#4b5563;font-weight:600;white-space:normal;overflow-wrap:anywhere}
+.clpS-free{overflow-wrap:anywhere}
+.clpS-coach .moved{font-size:13.5px;color:#cbd5d8;margin:0 0 6px}
 .clpS-free button{font:inherit;background:none;border:0;padding:2px 6px;min-height:28px;min-width:44px;color:#0f6e6e;text-decoration:underline;cursor:pointer;font-weight:700}
 .clpS-coach .clpS-free{background:#fff0b8;color:#14323a;border-color:#e0a419;margin:8px 0 0}
 .clpS-coach .clpS-free .lic{color:#4b5563}.clpS-coach .clpS-free button{color:#0f6e6e}
@@ -1857,12 +1879,14 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     if (!el) { coach.style.left = Math.max(8, innerWidth - cw - 16) + 'px'; coach.style.top = Math.max(8, innerHeight - bot - ch - 16) + 'px'; return; }
     const r = el.getBoundingClientRect();
     let top = r.bottom + 12; if (top + ch > innerHeight - bot - 8) top = Math.max(8, r.top - ch - 12);
+    const hits = t => t < r.bottom + 4 && t + ch > r.top - 4;   // never sit on the button it points at (Dec 14 audit: "Press ▶ Animate" covered Animate)
+    if (hits(top)) { const cands = [innerHeight - bot - ch - 8, 8, r.bottom + 12, r.top - ch - 12].filter(t => t >= 8 && t + ch <= innerHeight - bot - 4); const ok = cands.find(t => !hits(t)); if (ok != null) top = ok; else coach.style.opacity = '.92'; }
     coach.style.left = (narrow ? 8 : Math.min(Math.max(8, r.left), innerWidth - cw - 8)) + 'px'; coach.style.top = top + 'px';
   }
   function step(p, phase) {
     if (!coach) return;
     let h; const me = p._role ? `<button class="me" data-a="who">← Back to “Who are you?”</button>` : '';
-    if (phase === 'ask') h = `<h4>Challenge: guess first</h4><p>${esc(p._ask.q)}</p><div class="opts">${p._ask.o.map((o, i) => `<button data-g="${i}">${esc(o)}</button>`).join('')}</div><div class="row"><button class="x" data-a="x" title="Close (Esc)">Close</button></div>${me}`;
+    if (phase === 'ask') h = `<h4>Challenge: guess first</h4>${p._moved ? `<p class="moved">Opened <b>${esc(p._moved)}</b> for this one.</p>` : ''}<p>${esc(p._ask.q)}</p><div class="opts">${p._ask.o.map((o, i) => `<button data-g="${i}">${esc(o)}</button>`).join('')}</div><div class="row"><button class="x" data-a="x" title="Close (Esc)">Close</button></div>${me}`;
     else if (phase === 'do') h = `<h4>${esc(p.title)}</h4><p>${p.do}</p><div class="row"><button class="wait" data-a="what">What happened?</button><button class="x" data-a="x" title="Close (Esc)">Close</button></div>${p._ask ? '' : me}`;
     else if (phase === 'watch') h = `<h4>${esc(p.title)}</h4><p>${p.watch}</p><div class="row"><button class="pri" data-a="what">What happened?</button><button class="x" data-a="x" title="Close (Esc)">Close</button></div>`;
     else {
@@ -1885,7 +1909,9 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     requestAnimationFrame(place);
   }
   S.go = function (p) {
-    closeCard(); closeCoach(); load(p);
+    closeCard(); closeCoach();
+    { const sp = document.getElementById('asOpen'), k = sp && sp.querySelector('#aoSkip'); if (k) k.click(); }   // a starter runs in the lab, so leave an app start screen first
+    { const s0 = expOption(p), was = s0 && s0.value; load(p); const o = s0 && s0.value !== was && s0.selectedOptions[0]; p._moved = o ? o.textContent.trim() : ''; }   // say so when the starter switched experiments
     if (p._role && !p._hello) p._hello = hello(true);
     coach = document.createElement('div'); coach.className = 'clpS-coach'; coach.setAttribute('role', 'status'); coach.setAttribute('aria-live', 'polite');
     document.body.appendChild(coach);
@@ -1908,6 +1934,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       if (!target) { step(p, 'watch'); return; }
       const r = target.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight - 60) target.scrollIntoView({ block: 'center' });
       uncover(target);
+      { const pb = document.querySelector('.clp-pbar'), rb = target.getBoundingClientRect(); if (pb && getComputedStyle(pb).display !== 'none') { const lim = pb.getBoundingClientRect().top - 12; if (rb.bottom > lim) scrollBy(0, rb.bottom - lim); } }   // not under the phone's bottom bar either
       target.classList.add('clpS-pulse');
       const ev = target.tagName === 'INPUT' || target.tagName === 'SELECT' ? 'input' : 'click';
       const hit = () => { unpulse(); step(p, 'watch'); timer = setTimeout(() => { const w = coach && coach.querySelector('[data-a=what]'); if (w) w.classList.add('pri'); }, 800); };
@@ -1915,6 +1942,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       place();
   }
   S.picks = picks; S.current = () => target; // for tests
+  S.close = () => { closeCard(); closeCoach(); };   // an app's own start screen opening on top (Atom Builder) closes the card and coach so neither is left locked behind it
 
   // ---------- welcome card ----------
   let wrap = null, prevFocus = null;
@@ -2013,8 +2041,14 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       const host = anchor.closest('.sh-help') || anchor; host.parentNode.insertBefore(b, host);
       const hide = () => { b.style.display = inClass() ? 'none' : ''; }; hide(); setInterval(hide, 2000);
     }
-    if (picks().length && !ls.get(KEY) && !ls.get(OFF) && !fromLink()) setTimeout(() => {
-      if (inClass() || document.querySelector('.clpT-card') || document.querySelector('.modal:not(.hidden) .x')) return;
+    let busy = false; const mark = e => { if (e.isTrusted) busy = true; };   // someone already pressing things: do not pop the card over their work
+    ['pointerdown', 'keydown', 'change'].forEach(t => addEventListener(t, mark, { capture: true, once: true }));
+    // an app's own start screen (the Atom Builder opener) makes the rest of the page inert: wait until it closes, never stack on it (Dec 14: the card under it could not be clicked)
+    const splash = () => !!document.getElementById('asOpen') || [...document.body.children].some(n => n.inert && !n.classList.contains('clpS-wrap'));
+    let waited = 0;
+    if (picks().length && !ls.get(KEY) && !ls.get(OFF) && !fromLink()) setTimeout(function tryOpen() {
+      if (splash()) { if ((waited += 1) < 600) setTimeout(tryOpen, 1000); return; }
+      if (busy || inClass() || document.querySelector('.clpT-card') || document.querySelector('.modal:not(.hidden) .x')) return;
       S.open();
     }, 1500);
   }
@@ -4965,7 +4999,7 @@ M.STONG = {"10":{"a":[23.103133894068243,4.235926547584307,1.1850593688522986,0.
 </script>
 <script>
 /* Generated by validation/bonding.js */
-(function (G) { const B = ((G.CLP = G.CLP || {}).BOND = G.CLP.BOND || {}); B.ACCURACY = {"date":"2026-12-14","pass":61,"total":63,"checks":[{"group":"Ligand field","name":"[Cr(H₂O)₆]³⁺: Δo = f × g (cm⁻¹)","got":"17400","want":"17400","ok":true},{"group":"Ligand field","name":"[Co(NH₃)₆]³⁺: Δo = f × g (cm⁻¹)","got":"22750","want":"22870","ok":true},{"group":"Ligand field","name":"[Co(NH₃)₆]³⁺: spin state from measured Δo and pairing energy","got":"low","want":"low","ok":true},{"group":"Ligand field","name":"[Rh(NH₃)₆]³⁺: Δo = f × g (cm⁻¹)","got":"33750","want":"34100","ok":true},{"group":"Ligand field","name":"[Rh(NH₃)₆]³⁺: spin state from measured Δo and pairing energy","got":"low","want":"low","ok":true},{"group":"Ligand field","name":"[Ir(NH₃)₆]³⁺: Δo = f × g (cm⁻¹)","got":"40000","want":"41200","ok":true},{"group":"Ligand field","name":"[Ir(NH₃)₆]³⁺: spin state from measured Δo and pairing energy","got":"low","want":"low","ok":true},{"group":"Ligand field","name":"[Co(H₂O)₆]²⁺: Δo = f × g (cm⁻¹)","got":"9000","want":"9300","ok":true},{"group":"Ligand field","name":"[Co(H₂O)₆]²⁺: spin state from measured Δo and pairing energy","got":"high","want":"high","ok":true},{"group":"Ligand field","name":"[V(H₂O)₆]²⁺: Δo = f × g (cm⁻¹)","got":"12000","want":"12300","ok":true},{"group":"Ligand field","name":"[Rh(H₂O)₆]³⁺: Δo = f × g (cm⁻¹)","got":"27000","want":"27000","ok":true},{"group":"Ligand field","name":"[Rh(H₂O)₆]³⁺: spin state from measured Δo and pairing energy","got":"low","want":"low","ok":true},{"group":"Ligand field","name":"[RhCl₆]³⁻: Δo = f × g (cm⁻¹)","got":"21060","want":"20300","ok":true},{"group":"Ligand field","name":"[RhCl₆]³⁻: spin state from measured Δo and pairing energy","got":"low","want":"low","ok":true},{"group":"Ligand field","name":"[Fe(H₂O)₆]²⁺: Δo = f × g (cm⁻¹)","got":"10000","want":"10400","ok":true},{"group":"Ligand field","name":"[Fe(H₂O)₆]²⁺: spin state from measured Δo and pairing energy","got":"high","want":"high","ok":true},{"group":"Ligand field","name":"[Fe(CN)₆]⁴⁻: Δo = f × g (cm⁻¹)","got":"17000","want":"33000","ok":false},{"group":"Ligand field","name":"[Fe(CN)₆]⁴⁻: spin state from measured Δo and pairing energy","got":"low","want":"low","ok":true},{"group":"Ligand field","name":"[CoF₆]³⁻: Δo = f × g (cm⁻¹)","got":"16380","want":"13000","ok":false},{"group":"Ligand field","name":"[CoF₆]³⁻: spin state from measured Δo and pairing energy","got":"high","want":"high","ok":true},{"group":"Ligand field","name":"f × g: mean error over the measured complexes","got":"8.4%","want":"≤ 12%","ok":true},{"group":"Ligand field","name":"Angular overlap: octahedral e_g (units of e_σ)","got":"3.000","want":"3","ok":true},{"group":"Ligand field","name":"Angular overlap: Δt / Δo = 4/9","got":"0.444","want":"0.444","ok":true},{"group":"Ligand field","name":"Angular overlap: square planar top level","got":"3.000","want":"3","ok":true},{"group":"Lattice energy","name":"LiF: Born–Landé vs Born–Haber (kJ/mol)","got":"1005 vs 1036","want":"within 7%","ok":true},{"group":"Lattice energy","name":"LiCl: Born–Landé vs Born–Haber (kJ/mol)","got":"810 vs 853","want":"within 7%","ok":true},{"group":"Lattice energy","name":"LiBr: Born–Landé vs Born–Haber (kJ/mol)","got":"765 vs 807","want":"within 7%","ok":true},{"group":"Lattice energy","name":"LiI: Born–Landé vs Born–Haber (kJ/mol)","got":"714 vs 757","want":"within 7%","ok":true},{"group":"Lattice energy","name":"NaF: Born–Landé vs Born–Haber (kJ/mol)","got":"898 vs 923","want":"within 7%","ok":true},{"group":"Lattice energy","name":"NaCl: Born–Landé vs Born–Haber (kJ/mol)","got":"753 vs 786","want":"within 7%","ok":true},{"group":"Lattice energy","name":"NaBr: Born–Landé vs Born–Haber (kJ/mol)","got":"717 vs 747","want":"within 7%","ok":true},{"group":"Lattice energy","name":"NaI: Born–Landé vs Born–Haber (kJ/mol)","got":"671 vs 704","want":"within 7%","ok":true},{"group":"Lattice energy","name":"KF: Born–Landé vs Born–Haber (kJ/mol)","got":"794 vs 821","want":"within 7%","ok":true},{"group":"Lattice energy","name":"KCl: Born–Landé vs Born–Haber (kJ/mol)","got":"686 vs 715","want":"within 7%","ok":true},{"group":"Lattice energy","name":"KBr: Born–Landé vs Born–Haber (kJ/mol)","got":"659 vs 682","want":"within 7%","ok":true},{"group":"Lattice energy","name":"KI: Born–Landé vs Born–Haber (kJ/mol)","got":"622 vs 649","want":"within 7%","ok":true},{"group":"Lattice energy","name":"AgF: Born–Landé vs Born–Haber (kJ/mol)","got":"871 vs 954","want":"model below measured","ok":true},{"group":"Lattice energy","name":"AgCl: Born–Landé vs Born–Haber (kJ/mol)","got":"783 vs 908","want":"model below measured","ok":true},{"group":"Lattice energy","name":"AgBr: Born–Landé vs Born–Haber (kJ/mol)","got":"757 vs 900","want":"model below measured","ok":true},{"group":"Lattice energy","name":"AgI: Born–Landé vs Born–Haber (kJ/mol)","got":"736 vs 883","want":"model below measured","ok":true},{"group":"Lattice energy","name":"Silver halides miss more than alkali halides (covalent character, Fajans)","got":"13.8% vs 4.1%","want":"Ag gap > 2 × alkali gap","ok":true},{"group":"Lattice energy","name":"Gap grows from AgF to AgI (bigger, softer anion)","got":"8.7% → 16.6%","want":"AgI > AgF","ok":true},{"group":"Ion pairs","name":"NaCl: model bond energy vs D₀ (eV)","got":"3.75 vs 4.23","want":"within 25%","ok":true},{"group":"Ion pairs","name":"KCl: model bond energy vs D₀ (eV)","got":"4.02 vs 4.34","want":"within 25%","ok":true},{"group":"Ion pairs","name":"LiF: model bond energy vs D₀ (eV)","got":"5.33 vs 5.97","want":"within 25%","ok":true},{"group":"Bond order","name":"C-C: higher order is shorter and stronger","got":"154 pm/347, 134 pm/614, 120 pm/839","want":"monotonic","ok":true},{"group":"Bond order","name":"C-N: higher order is shorter and stronger","got":"147 pm/305, 128 pm/615, 116 pm/891","want":"monotonic","ok":true},{"group":"Bond order","name":"C-O: higher order is shorter and stronger","got":"143 pm/358, 120 pm/745, 113 pm/1072","want":"monotonic","ok":true},{"group":"Bond order","name":"N-N: higher order is shorter and stronger","got":"145 pm/160, 125 pm/418, 110 pm/945","want":"monotonic","ok":true},{"group":"Bond order","name":"O-O: higher order is shorter and stronger","got":"148 pm/146, 121 pm/498","want":"monotonic","ok":true},{"group":"Two-atom model","name":"H–H, H–I, H–Br, H–Cl, H–F: ionic character rises with Δχ","got":"H 0%, I 5%, Br 20%, Cl 24%, F 63%","want":"increasing, H–H = 0","ok":true},{"group":"Two-atom model","name":"Li–F: nearly a full transfer","got":"99%","want":"> 85%","ok":true},{"group":"Two-atom model","name":"H–F: model % ionic vs measured dipole (μ/er)","got":"61% vs 41%","want":"same side of 50%, within 25 points","ok":true},{"group":"Wavefunction pictures","name":"Water: 2 bond pairs + 2 lone pairs (Boys)","got":"{\"bond\":2,\"lone\":2}","want":"{\"bond\":2,\"lone\":2} (+ core)","ok":true},{"group":"Wavefunction pictures","name":"Water: partial charges add up to the total charge","got":"-0.0000","want":"0","ok":true},{"group":"Wavefunction pictures","name":"NH₄⁺: the dative N–H bond is identical to the other three","got":"4 bonds, volume spread 0.000 Å³","want":"4 equal bonds","ok":true},{"group":"Wavefunction pictures","name":"Diborane: two 3-centre 2-electron pairs","got":"{\"multi\":2,\"bond\":4}","want":"multi = 2","ok":true},{"group":"Wavefunction pictures","name":"N2: Laplacian at the bond critical point (shared < 0)","got":"-1.51","want":"< 0","ok":true},{"group":"Wavefunction pictures","name":"H2: Laplacian at the bond critical point (shared < 0)","got":"-0.83","want":"< 0","ok":true},{"group":"Wavefunction pictures","name":"LiF: Laplacian at the bond critical point (shared vs closed-shell > 0)","got":"0.81","want":"> 0","ok":true},{"group":"Metallic bonding","name":"Ring of 40: band width (eV)","got":"6.000","want":"4|β| = 6.000","ok":true},{"group":"Metallic bonding","name":"Alternating site energies Δ = 2 eV: gap at half filling","got":"2.000","want":"2.000","ok":true},{"group":"f block","name":"Ln³⁺ radii fall from La to Lu","got":"1.032 → 0.861 Å","want":"monotonic","ok":true}]}; })(typeof window !== "undefined" ? window : globalThis);
+(function (G) { const B = ((G.CLP = G.CLP || {}).BOND = G.CLP.BOND || {}); B.ACCURACY = {"date":"2026-12-15","pass":61,"total":63,"checks":[{"group":"Ligand field","name":"[Cr(H₂O)₆]³⁺: Δo = f × g (cm⁻¹)","got":"17400","want":"17400","ok":true},{"group":"Ligand field","name":"[Co(NH₃)₆]³⁺: Δo = f × g (cm⁻¹)","got":"22750","want":"22870","ok":true},{"group":"Ligand field","name":"[Co(NH₃)₆]³⁺: spin state from measured Δo and pairing energy","got":"low","want":"low","ok":true},{"group":"Ligand field","name":"[Rh(NH₃)₆]³⁺: Δo = f × g (cm⁻¹)","got":"33750","want":"34100","ok":true},{"group":"Ligand field","name":"[Rh(NH₃)₆]³⁺: spin state from measured Δo and pairing energy","got":"low","want":"low","ok":true},{"group":"Ligand field","name":"[Ir(NH₃)₆]³⁺: Δo = f × g (cm⁻¹)","got":"40000","want":"41200","ok":true},{"group":"Ligand field","name":"[Ir(NH₃)₆]³⁺: spin state from measured Δo and pairing energy","got":"low","want":"low","ok":true},{"group":"Ligand field","name":"[Co(H₂O)₆]²⁺: Δo = f × g (cm⁻¹)","got":"9000","want":"9300","ok":true},{"group":"Ligand field","name":"[Co(H₂O)₆]²⁺: spin state from measured Δo and pairing energy","got":"high","want":"high","ok":true},{"group":"Ligand field","name":"[V(H₂O)₆]²⁺: Δo = f × g (cm⁻¹)","got":"12000","want":"12300","ok":true},{"group":"Ligand field","name":"[Rh(H₂O)₆]³⁺: Δo = f × g (cm⁻¹)","got":"27000","want":"27000","ok":true},{"group":"Ligand field","name":"[Rh(H₂O)₆]³⁺: spin state from measured Δo and pairing energy","got":"low","want":"low","ok":true},{"group":"Ligand field","name":"[RhCl₆]³⁻: Δo = f × g (cm⁻¹)","got":"21060","want":"20300","ok":true},{"group":"Ligand field","name":"[RhCl₆]³⁻: spin state from measured Δo and pairing energy","got":"low","want":"low","ok":true},{"group":"Ligand field","name":"[Fe(H₂O)₆]²⁺: Δo = f × g (cm⁻¹)","got":"10000","want":"10400","ok":true},{"group":"Ligand field","name":"[Fe(H₂O)₆]²⁺: spin state from measured Δo and pairing energy","got":"high","want":"high","ok":true},{"group":"Ligand field","name":"[Fe(CN)₆]⁴⁻: Δo = f × g (cm⁻¹)","got":"17000","want":"33000","ok":false},{"group":"Ligand field","name":"[Fe(CN)₆]⁴⁻: spin state from measured Δo and pairing energy","got":"low","want":"low","ok":true},{"group":"Ligand field","name":"[CoF₆]³⁻: Δo = f × g (cm⁻¹)","got":"16380","want":"13000","ok":false},{"group":"Ligand field","name":"[CoF₆]³⁻: spin state from measured Δo and pairing energy","got":"high","want":"high","ok":true},{"group":"Ligand field","name":"f × g: mean error over the measured complexes","got":"8.4%","want":"≤ 12%","ok":true},{"group":"Ligand field","name":"Angular overlap: octahedral e_g (units of e_σ)","got":"3.000","want":"3","ok":true},{"group":"Ligand field","name":"Angular overlap: Δt / Δo = 4/9","got":"0.444","want":"0.444","ok":true},{"group":"Ligand field","name":"Angular overlap: square planar top level","got":"3.000","want":"3","ok":true},{"group":"Lattice energy","name":"LiF: Born–Landé vs Born–Haber (kJ/mol)","got":"1005 vs 1036","want":"within 7%","ok":true},{"group":"Lattice energy","name":"LiCl: Born–Landé vs Born–Haber (kJ/mol)","got":"810 vs 853","want":"within 7%","ok":true},{"group":"Lattice energy","name":"LiBr: Born–Landé vs Born–Haber (kJ/mol)","got":"765 vs 807","want":"within 7%","ok":true},{"group":"Lattice energy","name":"LiI: Born–Landé vs Born–Haber (kJ/mol)","got":"714 vs 757","want":"within 7%","ok":true},{"group":"Lattice energy","name":"NaF: Born–Landé vs Born–Haber (kJ/mol)","got":"898 vs 923","want":"within 7%","ok":true},{"group":"Lattice energy","name":"NaCl: Born–Landé vs Born–Haber (kJ/mol)","got":"753 vs 786","want":"within 7%","ok":true},{"group":"Lattice energy","name":"NaBr: Born–Landé vs Born–Haber (kJ/mol)","got":"717 vs 747","want":"within 7%","ok":true},{"group":"Lattice energy","name":"NaI: Born–Landé vs Born–Haber (kJ/mol)","got":"671 vs 704","want":"within 7%","ok":true},{"group":"Lattice energy","name":"KF: Born–Landé vs Born–Haber (kJ/mol)","got":"794 vs 821","want":"within 7%","ok":true},{"group":"Lattice energy","name":"KCl: Born–Landé vs Born–Haber (kJ/mol)","got":"686 vs 715","want":"within 7%","ok":true},{"group":"Lattice energy","name":"KBr: Born–Landé vs Born–Haber (kJ/mol)","got":"659 vs 682","want":"within 7%","ok":true},{"group":"Lattice energy","name":"KI: Born–Landé vs Born–Haber (kJ/mol)","got":"622 vs 649","want":"within 7%","ok":true},{"group":"Lattice energy","name":"AgF: Born–Landé vs Born–Haber (kJ/mol)","got":"871 vs 954","want":"model below measured","ok":true},{"group":"Lattice energy","name":"AgCl: Born–Landé vs Born–Haber (kJ/mol)","got":"783 vs 908","want":"model below measured","ok":true},{"group":"Lattice energy","name":"AgBr: Born–Landé vs Born–Haber (kJ/mol)","got":"757 vs 900","want":"model below measured","ok":true},{"group":"Lattice energy","name":"AgI: Born–Landé vs Born–Haber (kJ/mol)","got":"736 vs 883","want":"model below measured","ok":true},{"group":"Lattice energy","name":"Silver halides miss more than alkali halides (covalent character, Fajans)","got":"13.8% vs 4.1%","want":"Ag gap > 2 × alkali gap","ok":true},{"group":"Lattice energy","name":"Gap grows from AgF to AgI (bigger, softer anion)","got":"8.7% → 16.6%","want":"AgI > AgF","ok":true},{"group":"Ion pairs","name":"NaCl: model bond energy vs D₀ (eV)","got":"3.75 vs 4.23","want":"within 25%","ok":true},{"group":"Ion pairs","name":"KCl: model bond energy vs D₀ (eV)","got":"4.02 vs 4.34","want":"within 25%","ok":true},{"group":"Ion pairs","name":"LiF: model bond energy vs D₀ (eV)","got":"5.33 vs 5.97","want":"within 25%","ok":true},{"group":"Bond order","name":"C-C: higher order is shorter and stronger","got":"154 pm/347, 134 pm/614, 120 pm/839","want":"monotonic","ok":true},{"group":"Bond order","name":"C-N: higher order is shorter and stronger","got":"147 pm/305, 128 pm/615, 116 pm/891","want":"monotonic","ok":true},{"group":"Bond order","name":"C-O: higher order is shorter and stronger","got":"143 pm/358, 120 pm/745, 113 pm/1072","want":"monotonic","ok":true},{"group":"Bond order","name":"N-N: higher order is shorter and stronger","got":"145 pm/160, 125 pm/418, 110 pm/945","want":"monotonic","ok":true},{"group":"Bond order","name":"O-O: higher order is shorter and stronger","got":"148 pm/146, 121 pm/498","want":"monotonic","ok":true},{"group":"Two-atom model","name":"H–H, H–I, H–Br, H–Cl, H–F: ionic character rises with Δχ","got":"H 0%, I 5%, Br 20%, Cl 24%, F 63%","want":"increasing, H–H = 0","ok":true},{"group":"Two-atom model","name":"Li–F: nearly a full transfer","got":"99%","want":"> 85%","ok":true},{"group":"Two-atom model","name":"H–F: model % ionic vs measured dipole (μ/er)","got":"61% vs 41%","want":"same side of 50%, within 25 points","ok":true},{"group":"Wavefunction pictures","name":"Water: 2 bond pairs + 2 lone pairs (Boys)","got":"{\"bond\":2,\"lone\":2}","want":"{\"bond\":2,\"lone\":2} (+ core)","ok":true},{"group":"Wavefunction pictures","name":"Water: partial charges add up to the total charge","got":"-0.0000","want":"0","ok":true},{"group":"Wavefunction pictures","name":"NH₄⁺: the dative N–H bond is identical to the other three","got":"4 bonds, volume spread 0.000 Å³","want":"4 equal bonds","ok":true},{"group":"Wavefunction pictures","name":"Diborane: two 3-centre 2-electron pairs","got":"{\"multi\":2,\"bond\":4}","want":"multi = 2","ok":true},{"group":"Wavefunction pictures","name":"N2: Laplacian at the bond critical point (shared < 0)","got":"-1.51","want":"< 0","ok":true},{"group":"Wavefunction pictures","name":"H2: Laplacian at the bond critical point (shared < 0)","got":"-0.83","want":"< 0","ok":true},{"group":"Wavefunction pictures","name":"LiF: Laplacian at the bond critical point (shared vs closed-shell > 0)","got":"0.81","want":"> 0","ok":true},{"group":"Metallic bonding","name":"Ring of 40: band width (eV)","got":"6.000","want":"4|β| = 6.000","ok":true},{"group":"Metallic bonding","name":"Alternating site energies Δ = 2 eV: gap at half filling","got":"2.000","want":"2.000","ok":true},{"group":"f block","name":"Ln³⁺ radii fall from La to Lu","got":"1.032 → 0.861 Å","want":"monotonic","ok":true}]}; })(typeof window !== "undefined" ? window : globalThis);
 
 </script>
 <script>
@@ -5058,6 +5092,20 @@ M.STONG = {"10":{"a":[23.103133894068243,4.235926547584307,1.1850593688522986,0.
         case 5: seg(left, top); seg(bot, right); break; case 6: case 9: seg(top, bot); break; case 7: case 8: seg(left, top); break; case 10: seg(top, right); seg(left, bot); break; }
     }
     ctx.stroke();
+  };
+  // colour key: rows of [swatch, words]; swatch = colour string (dot), {bar: fn} (gradient), {line: colour}, {arrow: colour}
+  D.key = function (ctx, rows, x, y, o) {
+    o = o || {}; const fs = o.size || 11, rh = fs + 7; ctx.save(); ctx.font = `${fs}px "Segoe UI",system-ui,sans-serif`;
+    const tw = Math.max(...rows.map((r) => ctx.measureText(r[1]).width)) + 44, th = rows.length * rh + 8; const y0 = o.up ? y - th : y; if (o.right) x -= tw;
+    ctx.fillStyle = 'rgba(8,12,26,.82)'; rr(ctx, x, y0, tw, th, 8); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.stroke();
+    rows.forEach(([sw, t], i) => { const cy = y0 + 4 + i * rh + rh / 2, sx = x + 8;
+      if (typeof sw === 'string') { ctx.beginPath(); ctx.arc(sx + 12, cy, 5, 0, Math.PI * 2); ctx.fillStyle = sw; ctx.fill(); }
+      else if (sw.bar) { for (let k = 0; k < 26; k++) { const c = sw.bar(k / 25); ctx.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; ctx.fillRect(sx + k, cy - 5, 1.5, 10); } }
+      else if (sw.line) { ctx.strokeStyle = sw.line; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx, cy); ctx.lineTo(sx + 26, cy); ctx.stroke(); }
+      else if (sw.arrow) { ctx.strokeStyle = sw.arrow; ctx.fillStyle = sw.arrow; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx, cy); ctx.lineTo(sx + 20, cy); ctx.stroke(); ctx.beginPath(); ctx.moveTo(sx + 26, cy); ctx.lineTo(sx + 18, cy - 5); ctx.lineTo(sx + 18, cy + 5); ctx.closePath(); ctx.fill(); }
+      else if (sw.atom) { ctx.beginPath(); ctx.arc(sx + 12, cy, 6, 0, Math.PI * 2); ctx.fillStyle = sw.atom; ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `600 ${fs - 2}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('+', sx + 12, cy + 0.5); ctx.font = `${fs}px "Segoe UI",system-ui,sans-serif`; }
+      ctx.fillStyle = '#dfe5f2'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(t, x + 40, cy); });
+    ctx.restore(); return { w: tw, h: th };
   };
   D.legendBar = function (ctx, x, y, w, h, fn, labels, title) {
     for (let i = 0; i < w; i++) { const c = fn(i / (w - 1)); ctx.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; ctx.fillRect(x + i, y, 1.5, h); }
@@ -5408,11 +5456,11 @@ M.STONG = {"10":{"a":[23.103133894068243,4.235926547584307,1.1850593688522986,0.
   };
   SEE.math = function (st, job) {
     if (!job || !job.R) return '<p>Calculating…</p>'; const R = job.R; const at = job.at;
-    const ch = at.map((a, i) => `<tr><td>${a.el}${i + 1}</td><td class="n">${R.charges[i].toFixed(3)}</td></tr>`).join('');
+    const ch = at.map((a, i) => `<tr><td>${a.el}${i + 1}</td><td class="n">${R.charges[i] < 0 ? '−' : ''}${Math.abs(R.charges[i]).toFixed(3)}</td></tr>`).join('');
     const bo = job.bonds.map(([i, j]) => { const d = Math.hypot(...at[i].xyz.map((v, k) => v - at[j].xyz[k])); return `<tr><td>${at[i].el}${i + 1}–${at[j].el}${j + 1}</td><td class="n">${d.toFixed(3)}</td><td class="n">${R.mayer[i][j].toFixed(2)}</td>${job.bcps ? `<td class="n">${(job.bcps.find((b) => b.i === i && b.j === j) || {}).rho?.toFixed(3) || ''}</td><td class="n">${(job.bcps.find((b) => b.i === i && b.j === j) || {}).lap?.toFixed(2) || ''}</td>` : ''}</tr>`; }).join('');
-    return `<h4>Charges and bond orders (HF/STO-3G)</h4><table class="tbl"><tr><th>Atom</th><th>Mulliken charge</th></tr>${ch}</table>
+    return `<h4>Charges and bond orders (HF/STO-3G)</h4><table class="tbl"><tr><th>Atom</th><th>Mulliken charge (e)</th></tr>${ch}</table>
       <table class="tbl"><tr><th>Bond</th><th>length (Å)</th><th>Mayer order</th>${job.bcps ? '<th>ρ at BCP (a.u.)</th><th>∇²ρ</th>' : ''}</tr>${bo}</table>
-      ${job.bcps ? '<p class="hint">At a bond critical point, ∇²ρ < 0 means charge is concentrated there (shared, covalent); ∇²ρ > 0 means it is depleted (closed-shell: ionic, or very polar). Found here as the density minimum on the straight line between the nuclei, which is close to the true bond path for most bonds.</p>' : '<p class="hint">Turn on bond critical points (Investigate) to add the QTAIM-style columns.</p>'}
+      ${job.bcps ? '<p class="hint">At a bond critical point, ∇²ρ < 0 means charge is concentrated there (shared, covalent); ∇²ρ > 0 means it is depleted (closed-shell: ionic, or very polar). Found here as the density minimum on the straight line between the nuclei, which is close to the true bond path for most bonds.</p>' : `<p class="hint">${['investigate', 'research'].includes(st.mode) ? 'Tick <b>Bond critical points</b> under Show to add the QTAIM-style columns.' : 'Switch to Level 3 (Investigate) and tick Bond critical points to add the QTAIM-style columns.'}</p>`}
       <div class="eq">ρ(r) = Σ<sub>i</sub> n<sub>i</sub> |ψ<sub>i</sub>(r)|² &nbsp;&nbsp; Δρ = ρ<sub>molecule</sub> − Σ ρ<sub>free atoms</sub></div>
       <p class="hint">Mulliken charges split shared density evenly between atoms. Other schemes (Hirshfeld, Bader, natural) give different numbers for the same molecule: partial charges are not measurable, they depend on how you divide space.</p>`;
   };
@@ -5509,16 +5557,16 @@ M.STONG = {"10":{"a":[23.103133894068243,4.235926547584307,1.1850593688522986,0.
   };
   // ------------------------------------------------------------------ controls
   T.controls = function (st, h) {
-    const s = st.tug, opts = ELS.map((e) => [e, `${e} (χ ${(B.allen(e) || 0).toFixed(2)})`]);
-    return `<section><label class="lbl" id="tAtomsLbl">The two atoms</label>
-      <div class="row2"><div>${h.sel('tA', opts, s.A)}</div><div>${h.sel('tB', opts, s.B)}</div></div>
+    const s = st.tug, opts = ELS.filter((e) => B.allen(e) != null).map((e) => [e, `${e} (χ ${B.allen(e).toFixed(2)})`]);
+    return `<section><label class="lbl" id="tAtomsLbl">The two atoms <span class="hint" style="font-weight:400">χ on the Allen scale (textbook Pauling values differ a little: F 3.98, H 2.20)</span></label>
+      <div class="row2"><div>${h.sel('tA', opts, s.A, 'First atom')}</div><div>${h.sel('tB', opts, s.B, 'Second atom')}</div></div>
       <div class="box" id="tugAlien" style="${s.alienA || s.alienB ? '' : 'display:none'}"></div>
       <label class="chk" data-min="honors"><input type="checkbox" id="tCustom"${s.custom ? ' checked' : ''}> Set the pull myself (electronegativity sliders)</label>
       <div id="tCustomRows" style="${s.custom ? '' : 'display:none'}">${h.row('χ of left atom', 'tChiA', 0.6, 6, 0.01, s.chiA)}${h.row('χ of right atom', 'tChiB', 0.6, 6, 0.01, s.chiB)}
       <p class="hint">Allen scale (close to Pauling's for most atoms). Above 4.2 is stronger than any real atom: a thought experiment.</p></div>
-      ${h.row('Distance', 'tR', 0.5, 4.5, 0.01, s.R || 1)}<p class="hint" id="tRhint"></p></section>
+      ${(() => { const M0 = T.model(st), r0 = defaultR(M0.a, M0.b); return h.row('Distance', 'tR', Math.max(0.3, +(0.6 * r0).toFixed(2)), +(1.6 * r0).toFixed(2), 0.01, s.R || r0); })()}<p class="hint" id="tRhint"></p></section>
       <section><label class="lbl">${s.mpath ? 'Slide through alien bonds' : 'Slide through real bonds'}</label>${h.chk('tMorphOn', s.morph != null, s.mpath ? s.mpath.map((x) => x.a.el + '–' + x.b.el).join(' → ') + ' (your universe)' : 'H–H → H–Br → H–Cl → H–F → Li–F → Cs–F')}
-      <div id="tMorphRow" style="${s.morph != null ? '' : 'display:none'}">${h.row('Along the series', 'tMorph', 0, 100, 0.5, Math.round((s.morph || 0) * 100))}<button class="small" id="tMorphPlay">▶ Play the slide</button></div>
+      <div id="tMorphRow" style="${s.morph != null ? '' : 'display:none'}">${h.row('Along the series', 'tMorph', 0, 100, 0.5, Math.round((s.morph || 0) * 100))}<button class="small" id="tMorphPlay">▶ Play the slide</button> <button class="small" id="tMorphPrev" aria-label="Previous real bond">◀ Bond</button> <button class="small" id="tMorphNext" aria-label="Next real bond">Bond ▶</button></div>
       <p class="hint">Watch the cloud, the dots and the charges slide. There is no jump where "covalent" turns into "ionic".</p></section>
       <section><label class="lbl">Show</label>
       ${h.chk('tDens', s.dens, 'Electron cloud (where the pair is likely to be)')}
@@ -5537,11 +5585,13 @@ M.STONG = {"10":{"a":[23.103133894068243,4.235926547584307,1.1850593688522986,0.
     app.slider('tR', (v) => { s.R = v; }, (v) => v.toFixed(2) + ' Å');
     $('tMorphOn').onchange = (e) => { s.morph = e.target.checked ? 0 : null; app.ui.morphPlay = false; app.log(e.target.checked ? 'Sliding through real bonds' : 'Back to two chosen atoms'); app.rebuild(); };
     if ($('tMorph')) app.slider('tMorph', (v) => { s.morph = v / 100; app.ui.morphPlay = false; }, (v) => T.slideLabel(v / 100, s.mpath));
+    const stepTo = (dir) => { const n = (s.mpath && s.mpath.length > 1 ? s.mpath.length : T.MORPH.length) - 1; const k = Math.max(0, Math.min(n, (dir > 0 ? Math.floor(s.morph * n + 1e-6) + 1 : Math.ceil(s.morph * n - 1e-6) - 1))); s.morph = k / n; app.ui.morphPlay = false; const el = $('tMorph'); if (el) { el.value = s.morph * 100; el.closest('.row').querySelector('b').textContent = T.slideLabel(s.morph, s.mpath); } const b = $('tMorphPlay'); if (b) b.textContent = '▶ Play the slide'; app.log('Stopped at ' + morphSpecs(s.morph, s.mpath).label); app.changed(); };
+    if ($('tMorphPrev')) { $('tMorphPrev').onclick = () => stepTo(-1); $('tMorphNext').onclick = () => stepTo(1); }
     if ($('tMorphPlay')) $('tMorphPlay').onclick = () => { app.ui.morphPlay = !app.ui.morphPlay; if (app.ui.morphPlay && s.morph >= 0.999) s.morph = 0; $('tMorphPlay').textContent = app.ui.morphPlay ? '❚❚ Pause' : '▶ Play the slide'; app.changed(); };
     if (s.morph != null) { ['tA', 'tCustom', 'tR'].forEach((id) => { const el = $(id); const box = el && (el.closest('.row2') || el.closest('.row') || el.closest('label')); if (box) box.classList.add('hidden'); }); const hi = $('tRhint'); if (hi) hi.classList.add('hidden'); $('tAtomsLbl').classList.add('hidden'); }
     [['tDens', 'dens'], ['tDots', 'dots'], ['tQ', 'q'], ['tPull', 'pull'], ['tSnap', 'snap'], ['tSym', 'sym']].forEach(([id, k]) => { $(id).onchange = (e) => { s[k] = e.target.checked; app.changed(); }; });
     const M = T.model(app.st); $('tR').value = M.R; $('tR').nextElementSibling && ($('tR').closest('.row').querySelector('b').textContent = M.R.toFixed(2) + ' Å');
-    $('tRhint').textContent = s.R ? 'Your distance.' : 'Starts at the measured or typical bond length.';
+    $('tRhint').textContent = (s.R ? 'Your distance.' : 'Starts at the measured or typical bond length.') + ' Kept near a real bond: to pull atoms fully apart, try Make & break.';
     const al = $('tugAlien'); if (al && s.alienB && s.alienB.cls) al.innerHTML = '<b>Mystery atom X</b> on the right. Its electronegativity is hidden: work it out from where the pair sits and the charges. The Data tab has real H–X bonds to compare.'; else if (al && s.mpath) al.innerHTML = `<b>Xenochem:</b> sliding through your universe's bonds, from ${s.mpath[0].a.el}₂ (shared evenly) to ${s.mpath[s.mpath.length - 1].a.el}–${s.mpath[s.mpath.length - 1].b.el} (the biggest gap). Pick a real atom to go back.`;
     else if (al && (s.alienA || s.alienB)) al.innerHTML = `<b>Xenochem:</b> ${[s.alienA, s.alienB].filter(Boolean).map((x) => `${x.el} (χ ${x.chi.toFixed(2)})`).join(' and ')} from your universe. Pick a real atom to go back.`;
   };
@@ -5561,7 +5611,7 @@ M.STONG = {"10":{"a":[23.103133894068243,4.235926547584307,1.1850593688522986,0.
     const rad = (spec, z) => 14 + Math.min(10, spec.n * 3);
     D.atom(ctx, X(0), Y(0), M.a.el, rad(M.a), {}); D.atom(ctx, X(R), Y(0), M.b.el, rad(M.b), {});
     const ux = X(M.cen * R);
-    if (s.sym) { ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.moveTo(X(R / 2), Y(0) - 70); ctx.lineTo(X(R / 2), Y(0) + 70); ctx.stroke(); ctx.restore(); D.pill(ctx, 'fair share', X(R / 2), Y(0) + 84, { size: 10, bg: 'rgba(10,14,28,.7)' }); }
+    if (s.sym) { ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.moveTo(X(R / 2), Y(0) - 70); ctx.lineTo(X(R / 2), Y(0) + 70); ctx.stroke(); ctx.restore(); const kn = s.key === false ? 0 : (s.dens ? 1 : 0) + (s.dots ? 1 : 0) + (s.pull ? 1 : 0) + (s.q ? 2 : 0), kTop = kn ? H - 8 - kn * ((W < 480 ? 10 : 11) + 7) - 8 : H; D.pill(ctx, 'fair share', X(R / 2), Math.min(Y(0) + ((X(R) - X(0)) < 130 && s.q ? 104 : 84), kTop - 14), { size: 10, bg: 'rgba(10,14,28,.7)' }); }
     if (s.pull) {
       const p = [M.cen * R, 0]; const dA = Math.max(0.25, Math.abs(p[0])), dB = Math.max(0.25, Math.abs(R - p[0]));
       const fA = M.zA / (dA * dA), fB = M.zB / (dB * dB), mx = Math.max(fA, fB); const L = (f) => 24 + 90 * Math.sqrt(f / mx);
@@ -5571,12 +5621,23 @@ M.STONG = {"10":{"a":[23.103133894068243,4.235926547584307,1.1850593688522986,0.
     }
     if (s.dots) { [-1, 1].forEach((k) => { ctx.beginPath(); ctx.arc(ux, Y(0) + k * 7, 5, 0, Math.PI * 2); ctx.fillStyle = '#ffce54'; ctx.fill(); ctx.strokeStyle = '#05070f'; ctx.lineWidth = 1.5; ctx.stroke(); }); }
     if (s.snap && ui.walker) ui.walker.e.forEach((p, i) => { ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), 5, 0, Math.PI * 2); ctx.fillStyle = i ? 'rgba(255,150,60,.95)' : 'rgba(110,200,255,.95)'; ctx.globalAlpha = Math.max(0.4, 1 - Math.abs(p[2]) / 2); ctx.fill(); ctx.globalAlpha = 1; });
-    if (s.q) { const q = [M.qA, M.qB]; [0, R].forEach((x, i) => { const v = q[i]; if (Math.abs(v) < 0.02) { D.pill(ctx, 'δ 0', X(x), Y(0) + 46, { size: 12 }); return; } D.pill(ctx, `δ${v > 0 ? '+' : '−'} ${Math.abs(v).toFixed(2)}`, X(x), Y(0) + 46, { size: 12, color: v > 0 ? '#9cc8ff' : '#ffb27a', bold: true }); }); }
-    D.pill(ctx, `${M.a.el}–${M.b.el}  ·  ${M.b.cls ? 'Δχ hidden' : 'Δχ ' + Math.abs(M.a.chi - M.b.chi).toFixed(2)}  ·  pair sits ${Math.round(M.cen * 100)}% of the way to ${M.b.el}`, W / 2, 22, { size: 13, bold: true });
+    if (s.q) { const q = [M.qA, M.qB]; [0, R].forEach((x, i) => { const v = q[i]; if (Math.abs(v) < 0.02) { D.pill(ctx, 'δ 0', X(x), Y(0) + 46 + (i && (X(R) - X(0)) < 130 ? 26 : 0), { size: 12 }); return; } const close = (X(R) - X(0)) < 130; D.pill(ctx, `δ${v > 0 ? '+' : '−'} ${Math.abs(v).toFixed(2)} e`, X(x) + (close ? (i ? 18 : -18) : 0), Y(0) + 46 + (close && i ? 26 : 0), { size: 12, color: v > 0 ? '#9cc8ff' : '#ffb27a', bold: true }); }); }
+    D.pill(ctx, `${M.morph && M.morph.startsWith('between') ? 'in between' : M.a.el + '–' + M.b.el}  ·  ${M.b.cls ? 'Δχ hidden' : 'Δχ ' + Math.abs(M.a.chi - M.b.chi).toFixed(2)}  ·  pair sits ${Math.round(M.cen * 100)}% of the way to ${M.b.el}`, W / 2, 22, { size: 13, bold: true });
     // scale bar
     ctx.save(); ctx.strokeStyle = '#cfd6e4'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(W - 14 - sx, H - 20); ctx.lineTo(W - 14, H - 20); ctx.stroke(); ctx.font = '11px "Segoe UI",system-ui,sans-serif'; ctx.fillStyle = '#cfd6e4'; ctx.textAlign = 'right'; ctx.fillText('1 Å', W - 14, H - 26); ctx.restore();
     if (M.morph) D.pill(ctx, M.morph, W / 2, 48, { size: 11, color: M.morph.includes('(real)') ? '#9be15d' : M.morph.includes('(alien)') ? '#3fe0c5' : '#ffd08a', clamp: [0, 0, W, H] });
-    return { view: { X, Y, sx, inv: (px, py) => [(px - cx) / sx, (cy - py) / sx], dens: (x, y) => { const p = M.psi(x, Math.abs(y)); return 2 * p * p; }, axis: [X(0), X(R), Y(0)], R } };
+    { const r0 = defaultR(M.a, M.b); if (!M.morph && R < 0.8 * r0) D.pill(ctx, W < 640 ? 'Squeezed: real atoms would repel hard here' : 'Squeezed: real atoms would push apart hard here (no repulsion in this model)', W / 2, 72, { size: 11, color: '#ffd08a', clamp: [0, 0, W, H] }); else if (!M.morph && R > 1.3 * r0) D.pill(ctx, W < 640 ? 'Stretched: the bond is breaking (see Make & break)' : 'Stretched: the bond is breaking. Real atoms separate as neutral atoms (see Make & break)', W / 2, 72, { size: 11, color: '#ffd08a', clamp: [0, 0, W, H] }); }
+    if (M.morph && st.tug.morph < 0.01 && !(CLP.BAPP && CLP.BAPP.ui.morphPlay)) D.pill(ctx, 'Start: both atoms the same. Press ▶ Play the slide, or drag "Along the series"', W / 2, 72, { size: 11, color: '#9ff5e6', clamp: [0, 0, W, H] });
+    if (s.key !== false) { const rows = [], nw = W < 640; if (s.dens) rows.push([{ bar: D.dens }, nw ? 'cloud: dark = rare, yellow = often' : 'electron cloud: dark = rarely there, yellow = often']); if (s.dots) rows.push(['#ffce54', nw ? 'shared pair' : 'the shared pair (placed by how it is shared)']); if (s.pull) rows.push([{ arrow: D.col(M.b.el) }, nw ? 'pull of each nucleus' : 'pull of each nucleus (arrow colour = its atom)']); if (s.q) { rows.push(['#9cc8ff', nw ? 'δ+ short of electrons' : 'δ+ : short of electrons']); rows.push(['#ffb27a', nw ? 'δ− extra electrons' : 'δ− : extra electrons']); } if (rows.length) D.key(ctx, rows, 8, H - 8, { up: true, size: W < 480 ? 10 : 11 }); }
+    const canDrag = !M.morph && !M.b.cls; if (canDrag && !st.tug.R && !(CLP.BAPP && CLP.BAPP.ui.tugHinted)) D.pill(ctx, '↔ drag an atom to push or pull', W / 2, 48, { size: 11, color: '#9ff5e6', clamp: [0, 0, W, H] });
+    return { hits: canDrag ? [{ kind: 'tugatom', x: X(0), y: Y(0), r: 34 }, { kind: 'tugatom', x: X(R), y: Y(0), r: 34 }] : [], view: { X, Y, sx, inv: (px, py) => [(px - cx) / sx, (cy - py) / sx], dens: (x, y) => { const p = M.psi(x, Math.abs(y)); return 2 * p * p; }, axis: [X(0), X(R), Y(0)], R } };
+  };
+  // drag an atom: the two atoms sit symmetric about the middle of the picture, so the distance follows from how far
+  // the finger is from the middle (the picture's scale grows with the distance, hence the two cases)
+  T.dragTo = function (app, px) {
+    const st = app.st, s = st.tug, cv = app.$('cv'); const W = cv.clientWidth || cv.width; const d = Math.min(0.45, Math.abs(px - W / 2) / W);
+    let R = 13 * d; if (R > 1.3) R = 10.4 * d / (1 - 2 * d); const el = app.$('tR'); const lo = el ? +el.min : 0.3, hi = el ? +el.max : 4.5;
+    s.R = Math.max(lo, Math.min(hi, R)); app.ui.tugHinted = true; if (el) { el.value = s.R; const b = el.closest('.row').querySelector('b'); if (b) b.textContent = s.R.toFixed(2) + ' Å'; } const hn = app.$('tRhint'); if (hn) hn.textContent = 'Your distance. Kept near a real bond: to pull atoms fully apart, try Make & break.';
   };
   // strip: the continuous bond-character meter with the lines people drew on it
   T.strip = function (ctx, W, H, st) {
@@ -5589,10 +5650,10 @@ M.STONG = {"10":{"a":[23.103133894068243,4.235926547584307,1.1850593688522986,0.
     if (st.tug.lines !== false) [[0.04, 'nonpolar │ polar (Δχ ≈ 0.4)'], [0.5, 'polar │ ionic (Δχ ≈ 1.8)']].forEach(([f, t], k) => { const xx = X(T.lineAt(k ? 1.8 : 0.4)); ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.moveTo(xx, y - 4); ctx.lineTo(xx, y + h + 4); ctx.stroke(); ctx.restore(); D.pill(ctx, t, xx, y + h + 22 + k * 0, { size: 10, bg: 'rgba(20,24,44,.9)', clamp: [0, 0, W, H] }); });
     const xm = X(Math.min(1, M.ionic)); ctx.beginPath(); ctx.moveTo(xm, y - 2); ctx.lineTo(xm - 9, y - 16); ctx.lineTo(xm + 9, y - 16); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill();
     ctx.beginPath(); ctx.arc(xm, y + h / 2, 7, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#000'; ctx.stroke();
-    D.pill(ctx, `${M.a.el}–${M.b.el}: ${Math.round(M.ionic * 100)}%`, xm, y + h + 52, { size: 12, bold: true, clamp: [0, 0, W, H] });
-    ctx.fillStyle = '#9aa3b8'; ctx.font = '11px "Segoe UI",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText('The dashed lines are labels people agreed on. The bar itself has no gaps: every bond sits somewhere on it.', W / 2, H - 12);
+    D.pill(ctx, `${M.a.el}–${M.b.el}: ${Math.round(M.ionic * 100)}% ionic`, xm, y + h + 50, { size: 12, bold: true, clamp: [0, 0, W, H] });
+    ctx.fillStyle = '#9aa3b8'; ctx.font = '11px "Segoe UI",system-ui,sans-serif'; ctx.textAlign = 'center'; const fy = Math.max(H - 10, y + h + 78); if (fy < H) ctx.fillText(W < 560 ? 'Dashed lines: labels people agreed on. The bar has no gaps.' : 'The dashed lines are labels people agreed on. The bar itself has no gaps: every bond sits somewhere on it.', W / 2, fy);
   };
-  T.readout = function (st) { const M = T.model(st); return `${M.b.cls ? 'mystery atom X · ' : `Δχ <b>${Math.abs(M.a.chi - M.b.chi).toFixed(2)}</b> · `}pair at <b>${Math.round(M.cen * 100)}%</b> toward ${M.b.el} · charges <b>${M.qA >= 0 ? '+' : '−'}${Math.abs(M.qA).toFixed(2)}</b> / <b>${M.qB >= 0 ? '+' : '−'}${Math.abs(M.qB).toFixed(2)}</b> · bond length <b>${M.R.toFixed(2)} Å</b>`; };
+  T.readout = function (st) { const M = T.model(st); const sg = (v) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2); return `${M.b.cls ? 'mystery atom X · ' : `Δχ <b>${Math.abs(M.a.chi - M.b.chi).toFixed(2)}</b> · `}pair <b>${Math.round(M.cen * 100)}%</b> of the way to ${M.morph && M.morph.startsWith('between') ? 'atom B' : M.b.el} · charges <b>${sg(M.qA)} e</b> / <b>${sg(M.qB)} e</b> · <b>${M.R.toFixed(2)} Å</b>`; };
   T.math = function (st) {
     const M = T.model(st); const f = (v, d) => v.toFixed(d == null ? 2 : d);
     if (M.b.cls) return '<p>The working is hidden until you lock in your answer: it would give away atom X\'s electronegativity.</p>';
@@ -5603,10 +5664,11 @@ M.STONG = {"10":{"a":[23.103133894068243,4.235926547584307,1.1850593688522986,0.
 overlap S = ${f(M.S, 3)}   coupling β = 1.75·S·(εA+εB)/2 = ${f(M.beta)} eV
 bonding orbital ψ = ${f(M.ca, 3)}·φ(${M.a.el}) + ${f(M.cb, 3)}·φ(${M.b.el})   energy ${f(M.E1)} eV
 electrons on ${M.a.el} = 2(cA² + cA·cB·S) = ${f(1 - M.qA)}   on ${M.b.el} = ${f(1 - M.qB)}
-partial charges δ(${M.a.el}) = ${f(M.qA)}, δ(${M.b.el}) = ${f(M.qB)}   ionic character = ${f(M.ionic * 100, 0)}%
+partial charges δ(${M.a.el}) = ${f(M.qA)} e, δ(${M.b.el}) = ${f(M.qB)} e   ionic character = ${f(M.ionic * 100, 0)}% (the charge as a share of a full ±1 e)
 share of the pair on ${M.b.el} = (electrons on ${M.b.el}) / 2 = ${f(M.cen * 100, 0)}%   (the dots sit this far along)
 centre of the cloud itself: ${f(M.cloud * 100, 0)}% of the way (a big, spread-out orbital pulls this back)</div>
       <button class="copyb" data-copy=".calc">Copy calculation</button>
+      <p class="hint">Charges depend on the model. This two-atom toy gives H–F ±0.61 e; the full calculation in <i>Inside a bond</i> (Mulliken charges, HF/STO-3G) gives about ±0.21 e, and fits to the measured dipole give about ±0.41 e. Compare the trend, not one number.</p>
       <h4>Pulls on the pair</h4><div class="eq">pull ∝ Z<sub>eff</sub> / r²</div>
       <p>${M.a.el}: Z<sub>eff</sub> = ${f(M.zA)} · ${M.b.el}: Z<sub>eff</sub> = ${f(M.zB)} (${M.a.alien || M.b.alien ? 'from the orbital energy' : 'Clementi–Raimondi effective charges'}). The pair settles where the two pulls, the electrons' own repulsion and their motion balance; the model finds that point by solving for the lowest-energy orbital, not by balancing arrows.</p>`;
   };
@@ -5618,7 +5680,7 @@ centre of the cloud itself: ${f(M.cloud * 100, 0)}% of the way (a big, spread-ou
   };
   T.data = function (st) {
     const rows = ['H', 'Li', 'Na', 'K', 'Cs', 'C', 'N', 'O', 'F', 'Cl', 'Br', 'I'].map((b) => { const a = T.atomSpec('H'), bb = T.atomSpec(b); const M = B.tam(a, bb, defaultR(a, bb)); const cen = (1 - M.qB) / 2; return [`H–${b}`, Math.abs(a.chi - bb.chi), M.ionic, cen, M.qB]; });
-    const html = `<p>Hydrogen bonded to each atom in the two-atom model. Compare the order with the strength of the pull.</p><table class="tbl"><tr><th>Bond</th><th>Δχ</th><th>ionic %</th><th>share on partner</th><th>δ on partner</th></tr>${rows.map((r) => `<tr><td>${r[0]}</td><td class="n">${r[1].toFixed(2)}</td><td class="n">${Math.round(r[2] * 100)}</td><td class="n">${Math.round(r[3] * 100)}%</td><td class="n">${r[4].toFixed(2)}</td></tr>`).join('')}</table>`;
+    const html = `<p>Hydrogen bonded to each atom in the two-atom model. Compare the order with the strength of the pull.</p><p class="hint">The ionic % follows the gap between the two orbital energies and how much they overlap, not Δχ alone: big, soft metal orbitals (Li, Cs) overlap hydrogen's poorly, so H–Li comes out more ionic than H–F even with a smaller Δχ.</p><table class="tbl"><tr><th>Bond</th><th>Δχ</th><th>ionic %</th><th>share on partner</th><th>δ on partner</th></tr>${rows.map((r) => `<tr><td>${r[0]}</td><td class="n">${r[1].toFixed(2)}</td><td class="n">${Math.round(r[2] * 100)}</td><td class="n">${Math.round(r[3] * 100)}%</td><td class="n">${r[4].toFixed(2)}</td></tr>`).join('')}</table>`;
     return { html, csv: [['bond', 'delta chi', 'ionic %', 'share of pair on partner %', 'charge on partner']].concat(rows.map((r) => [r[0], r[1].toFixed(3), (r[2] * 100).toFixed(1), (r[3] * 100).toFixed(1), r[4].toFixed(3)])) };
   };
   T.zoom = function (ctx, W, H, st) {
@@ -5632,7 +5694,7 @@ centre of the cloud itself: ${f(M.cloud * 100, 0)}% of the way (a big, spread-ou
       const rv = 16 + (shells + 1) * 14 + 6; ctx.beginPath(); ctx.arc(x, y, rv, 0, Math.PI * 2); ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(255,206,84,.8)'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]);
       ctx.beginPath(); ctx.arc(x + rv, y, 5, 0, Math.PI * 2); ctx.fillStyle = '#ffce54'; ctx.fill();
       D.pill(ctx, `${s.el}: feels +${z.toFixed(1)}`, x, y - rv - 18, { size: 12, bold: true });
-      D.pill(ctx, s.alien ? 'alien atom' : `${Z} protons, ${Z - Math.round(valenceCount(s.el))} inner e⁻`, x, y + rv + 18, { size: 10 });
+      D.pill(ctx, s.alien ? 'alien atom' : `${Z} proton${Z === 1 ? '' : 's'}, ${Z - Math.round(valenceCount(s.el))} inner e⁻`, x, y + rv + 18, { size: 10 });
     });
     return `<p><b>Effective nuclear charge.</b> The yellow electron is a valence electron. The grey rings are the inner electrons that shield it. What is left over is the pull it feels. A bigger pull, closer in, means a higher electronegativity.</p>`;
     function valenceCount(el) { const M = At(); const z = M.zOf(el); const C = M.config(z); const k = M.outermost(C); const n = +k[0]; return Object.keys(C).filter((q) => +q[0] === n).reduce((t, q) => t + C[q], 0); }
@@ -5661,6 +5723,7 @@ centre of the cloud itself: ${f(M.cloud * 100, 0)}% of the way (a big, spread-ou
     const s = st.make;
     return `<section><label class="lbl">Molecule</label>${h.sel('mMol', B.DATA.DIATOMIC.map((d) => [d[0], `${d[1]}${d[1] === d[2] ? '₂' : d[2]} (order ${d[6]})`]), s.mol)}<p class="hint" id="mNote"></p></section>
       <section><label class="lbl">Move the atoms</label>${h.row('Distance', 'mR', 0.3, 6, 0.005, s.r)}
+      <button class="small" id="mSnap">Snap to bond length</button>
       <div class="seg"><button id="mApart">Pull apart</button><button id="mMeet">Let them meet</button><button id="mStop">Stop</button></div>
       ${h.chk('mThird', s.third, 'A third molecule bumps in and carries energy away')}
       <p class="hint">Without a third body the energy released by bond formation has nowhere to go, so the atoms fly apart again.</p></section>
@@ -5672,20 +5735,36 @@ centre of the cloud itself: ${f(M.cloud * 100, 0)}% of the way (a big, spread-ou
     $('mMol').onchange = (e) => { s.mol = e.target.value; const c = K.cur(app.st); s.r = c.re; s.v = 0; s.run = null; K.hfCurve = null; app.rebuild(); };
     app.slider('mR', (v) => { s.r = v; s.v = 0; s.run = null; }, (v) => v.toFixed(2) + ' Å');
     $('mApart').onclick = () => { s.run = 'apart'; s.v = 0; app.play(true); app.log(`Pulled ${K.cur(app.st).id} apart`); };
-    $('mMeet').onclick = () => { const c = K.cur(app.st); s.r = Math.max(c.re * 3.2, c.re + 3); s.v = -0.6; s.run = 'meet'; s.E0 = null; app.play(true); app.log(`Let ${c.A} and ${c.B} meet${s.third ? ' with a third body' : ''}`); };
-    $('mStop').onclick = () => { s.run = null; s.v = 0; app.play(false); };
+    $('mMeet').onclick = () => { const c = K.cur(app.st); s.r = Math.max(c.re * 3.2, c.re + 3); s.v = -K.approach(c); s.run = 'meet'; s.E0 = null; s.wait = 0; app.play(true); app.log(`Let ${c.A} and ${c.B} meet${s.third ? ' with a third body' : ''}`); };
+    $('mStop').onclick = () => { s.run = null; s.v = 0; app.play(false); }; $('mSnap').onclick = () => { const c = K.cur(app.st); s.r = c.re; s.v = 0; s.run = null; app.play(false); K.sync(app); app.changed(); app.log(`Snapped ${c.id} to its bond length, ${c.re.toFixed(3)} Å`); };
     [['mThird', 'third'], ['mCloud', 'cloud'], ['mBall', 'ball'], ['mHF', 'hf']].forEach(([id, k]) => { $(id).onchange = (e) => { s[k] = e.target.checked; app.changed(); }; });
     $('mNote').textContent = K.cur(app.st).note || '';
   };
-  // simple dynamics on the Morse curve (reduced mass, angstrom, fs); damping models the third body
-  K.anim = function (app, dt) {
+  // drag an atom (top band) or the curve: r follows the finger (Dec 14 audit: the atoms didn't respond to drags)
+  K.dragR = function (st, x, y) {
+    const g = K.geom; if (!g) return null;
+    const r = y < g.top ? 2 * Math.abs(x - g.cx) / g.sx : (x - g.box.x) / g.box.w * g.rmax;
+    return Math.max(0.3, Math.min(6, r));
+  };
+  // approach speed: the mean relative speed of the two atoms at room temperature, sqrt(8kT/(pi mu)), in angstrom/fs
+  K.approach = (c) => Math.sqrt(8 * 0.025852 / (Math.PI * c.mu * 103.6427));
+  // simple dynamics on the Morse curve (reduced mass, angstrom, fs). Each frame runs about 3 fs of real time in small
+  // steps, so the fall into the well and the bounces are visible. The third body takes energy away as friction while
+  // the atoms are close (it is a collision partner, not a magic brake), so they settle into the well.
+  K.anim = function (app) {
     const s = app.st.make, c = K.cur(app.st); if (!s.run) return;
-    if (s.run === 'apart') { s.r += 0.012 * Math.max(0.6, s.r); if (s.r > Math.max(6, c.re * 4)) { s.run = null; app.play(false); app.log(`${c.id} is broken: it took ${(c.D0 * EVKJ).toFixed(0)} kJ/mol (measured D₀)`); } return; }
+    const rmax = Math.max(6, c.re * 4);
+    if (s.run === 'apart') { s.r += 0.012 * Math.max(0.6, s.r); if (s.r > rmax) { s.r = rmax; s.run = null; app.play(false); app.log(`${c.id} is broken: it took ${(c.D0 * EVKJ).toFixed(0)} kJ/mol (measured D₀)`); } K.sync(app); return; }
     const F = (r) => -(c.mo.V(r + 1e-4) - c.mo.V(r - 1e-4)) / 2e-4; // eV/angstrom
     const m = c.mu * 103.6427; // amu -> eV fs^2/angstrom^2
-    const h = 0.25; for (let k = 0; k < 24; k++) { const a = F(s.r) / m; s.v += a * h; if (s.third && s.r < c.re * 1.6) s.v *= 0.992; s.r += s.v * h; if (s.r < 0.25) { s.r = 0.25; s.v = Math.abs(s.v); } }
-    if (s.r > Math.max(6, c.re * 4) && s.v > 0) { s.run = null; app.play(false); app.log(`${c.A} and ${c.B} bounced off each other: no third body took the energy away`, 'warn'); }
+    const h = 0.05; for (let k = 0; k < 60; k++) { const a = F(s.r) / m; s.v += a * h; if (s.third && s.r < c.re * 1.6) s.v *= Math.exp(-0.025 * h); s.r += s.v * h; if (s.r < 0.25) { s.r = 0.25; s.v = Math.abs(s.v); } }
+    const E = c.mo.V(s.r) + 0.5 * m * s.v * s.v; // eV, relative to the separated atoms
+    if (s.run === 'meet' && s.third && E < -0.9 * c.mo.De) { s.run = null; s.v = 0; s.r = c.re; app.play(false); app.log(`${c.A}–${c.B} bond formed: the third molecule carried away about ${(c.mo.De * EVKJ).toFixed(0)} kJ/mol as heat`); }
+    else if (s.r > rmax && s.v > 0) { s.r = rmax; s.v = 0; s.run = null; app.play(false); app.log(`${c.A} and ${c.B} bounced off each other: no third body took the energy away`, 'warn'); }
+    K.sync(app);
   };
+  // keep the Distance slider on the atoms while they move
+  K.sync = function (app) { const el = app.$('mR'); if (!el) return; el.value = app.st.make.r; const b = el.closest('.row') && el.closest('.row').querySelector('b'); if (b) b.textContent = app.st.make.r.toFixed(2) + ' Å'; };
   K.draw = function (ctx, W, H, st) {
     const s = st.make, c = K.cur(st); ctx.fillStyle = '#0b1020'; ctx.fillRect(0, 0, W, H);
     // ---- atoms (top band)
@@ -5698,10 +5777,12 @@ centre of the cloud itself: ${f(M.cloud * 100, 0)}% of the way (a big, spread-ou
       const off = K._off || (K._off = document.createElement('canvas')); off.width = nx; off.height = ny; off.getContext('2d').putImageData(img, 0, 0); ctx.drawImage(off, 0, 0, W, top);
     }
     D.atom(ctx, cx - r / 2 * sx, top / 2, c.A, 15); D.atom(ctx, cx + r / 2 * sx, top / 2, c.B, 15);
-    const bonded = r < c.re * 1.7 && c.order > 0; D.pill(ctx, bonded ? `bonded · r = ${r.toFixed(2)} Å` : `r = ${r.toFixed(2)} Å`, cx, top - 16, { size: 12 });
+    const bonded = r >= c.re * 0.8 && r < c.re * 1.7 && c.order > 0; D.pill(ctx, r < c.re * 0.8 ? `pushed too close · r = ${r.toFixed(2)} Å: the atoms repel` : bonded ? `bonded · r = ${r.toFixed(2)} Å` : `r = ${r.toFixed(2)} Å`, cx, top - 16, { size: 12, color: r < c.re * 0.8 ? '#ffd08a' : undefined });
     // ---- energy curve
     const box = { x: 70, y: top + 26, w: W - 100, h: H - top - 72 }; const De = c.mo.De; const rmax = Math.max(6, c.re * 4);
-    const ylo = -De * 1.15, yhi = De * 0.9; const ax = D.axes(ctx, box, [0, rmax], [ylo * EVKJ, yhi * EVKJ], { xl: 'distance between nuclei r (Å)', yl: 'energy (kJ/mol)', ylOff: 52 });
+    K.geom = { top, sx, cx, box, rmax }; // for dragging the atoms or the point on the curve (app.js)
+    const ylo = -De * 1.32, yhi = De * 0.9; const ax = D.axes(ctx, box, [0, rmax], [ylo * EVKJ, yhi * EVKJ], { xl: 'distance between nuclei r (Å)', yl: 'energy (kJ/mol)', ylOff: 52 });
+    { const rows = []; if (s.cloud) rows.push([{ bar: D.dens }, W < 640 ? 'cloud: dark = rare, yellow = often' : 'electron cloud: dark = rarely there, yellow = often']); if (s.ball) rows.push(['#ff6b6b', W < 640 ? 'red dot: energy now' : 'red-ringed dot on the curve: energy right now']); rows.push([{ line: '#9be15d' }, W < 640 ? 'green arrow: energy to break it' : 'green arrow: energy to break the bond']); D.key(ctx, rows, box.x + box.w - 6, box.y + 6, { right: true, size: W < 480 ? 10 : 11 }); }
     ctx.save(); ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip();
     ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(box.x, ax.Y(0)); ctx.lineTo(box.x + box.w, ax.Y(0)); ctx.stroke(); ctx.setLineDash([]);
     ctx.strokeStyle = '#ffce54'; ctx.lineWidth = 2.6; ctx.beginPath(); let first = true; for (let i = 0; i <= 400; i++) { const rr = 0.25 + (rmax - 0.25) * i / 400; const E = c.mo.V(rr) * EVKJ; const y = ax.Y(Math.min(yhi * EVKJ * 1.2, E)); if (first) { ctx.moveTo(ax.X(rr), y); first = false; } else ctx.lineTo(ax.X(rr), y); } ctx.stroke();
@@ -5712,9 +5793,10 @@ centre of the cloud itself: ${f(M.cloud * 100, 0)}% of the way (a big, spread-ou
     // labels outside the curve
     D.arrow(ctx, ax.X(c.re) + 60, ax.Y(-De * EVKJ) + 4, ax.X(c.re) + 60, ax.Y(0) - 3, { color: '#9be15d', w: 2 });
     D.pill(ctx, `bond energy ≈ ${(c.D0 * EVKJ).toFixed(0)} kJ/mol (D₀, measured)`, ax.X(c.re) + 70, (ax.Y(-De * EVKJ) + ax.Y(0)) / 2, { size: 11, align: 'left', clamp: [0, 0, W, H] });
-    D.pill(ctx, `bond length ${c.re.toFixed(3)} Å`, ax.X(c.re), ax.Y(-De * EVKJ) + 18, { size: 11 });
+    D.pill(ctx, `bond length ${c.re.toFixed(3)} Å`, ax.X(c.re) + 16, ax.Y(-De * EVKJ) + 10, { size: 11, align: 'left', clamp: [0, 0, W, H] });
     if (s.ball) { const E = c.mo.V(r) * EVKJ; const y = ax.Y(Math.min(yhi * EVKJ, E)); ctx.beginPath(); ctx.arc(ax.X(r), y, 8, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#ff6b6b'; ctx.lineWidth = 3; ctx.stroke(); }
     if (s.hf && K.hfCurve && K.hfCurve.id === c.id) D.pill(ctx, 'dashed blue: HF/STO-3G (restricted). It never reaches zero: it wrongly ends as half ions, half atoms.', box.x + box.w - 4, box.y + 14, { size: 10, align: 'right' });
+    if (!s.run && !K._dragged && Math.abs(s.r - c.re) < 0.002) D.pill(ctx, '↔ drag an atom (or the dot on the curve) to change the distance', cx, 14, { size: 11, color: '#9ff5e6', clamp: [0, 0, W, H] });
     return {};
   };
   // HF curve relative to HF free atoms (computed once per molecule)
@@ -5734,10 +5816,10 @@ centre of the cloud itself: ${f(M.cloud * 100, 0)}% of the way (a big, spread-ou
     const a1 = D.axes(ctx, bx, [0.5, 3.5], [100, 160], { xt: [1, 2, 3], xl: 'bond order', yl: 'length (pm)', ylOff: 40 });
     const a2 = D.axes(ctx, bx2, [0.5, 3.5], [0, 1100], { xt: [1, 2, 3], xl: 'bond order', yl: 'energy (kJ/mol)', ylOff: 44 });
     Object.keys(groups).forEach((g) => { const pts = rows.filter((r) => keyOf(r[0]) === g); [[a1, 2], [a2, 3]].forEach(([ax, k]) => { ctx.strokeStyle = groups[g]; ctx.lineWidth = 1.6; ctx.beginPath(); pts.forEach((p, i) => { const x = ax.X(p[1]), y = ax.Y(p[k]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke(); pts.forEach((p) => { ctx.beginPath(); ctx.arc(ax.X(p[1]), ax.Y(p[k]), 3.5, 0, Math.PI * 2); ctx.fillStyle = groups[g]; ctx.fill(); }); }); });
-    ctx.font = '11px "Segoe UI",system-ui,sans-serif'; let lx = bx.x; Object.keys(groups).forEach((g) => { ctx.fillStyle = groups[g]; ctx.fillRect(lx, 8, 10, 10); ctx.fillStyle = '#cfd6e4'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(g, lx + 14, 13); lx += 58; });
-    ctx.fillStyle = '#9aa3b8'; ctx.textAlign = 'right'; ctx.fillText('Average bond enthalpies and typical lengths', W - 12, 13);
+    ctx.font = '11px "Segoe UI",system-ui,sans-serif'; let lx = bx.x; Object.keys(groups).forEach((g) => { ctx.fillStyle = groups[g]; ctx.fillRect(lx, 8, 10, 10); ctx.fillStyle = '#cfd6e4'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(g, lx + 14, 13); lx += ctx.measureText(g).width + 30; });
+    if (lx + 260 < W) { ctx.fillStyle = '#9aa3b8'; ctx.textAlign = 'right'; ctx.fillText('Average bond enthalpies and typical lengths', W - 12, 13); }
   };
-  K.readout = function (st) { const c = K.cur(st), s = st.make; return `r = <b>${s.r.toFixed(3)} Å</b> · energy <b>${(c.mo.V(s.r) * EVKJ).toFixed(0)} kJ/mol</b> · bond order <b>${c.order}</b> · D₀ <b>${(c.D0 * EVKJ).toFixed(0)} kJ/mol</b>`; };
+  K.readout = function (st) { const c = K.cur(st), s = st.make; return `r = <b>${s.r.toFixed(3)} Å</b> · energy <b>${(Math.round(c.mo.V(s.r) * EVKJ) || 0)} kJ/mol</b> · bond order <b>${c.order}</b> · D₀ <b>${(c.D0 * EVKJ).toFixed(0)} kJ/mol</b>`; };
   K.math = function (st) {
     const c = K.cur(st); const f = (v, d) => (+v).toFixed(d == null ? 3 : d);
     return `<h4>Morse curve from measured constants</h4><div class="eq">V(r) = D<sub>e</sub> (1 − e<sup>−a(r − r<sub>e</sub>)</sup>)² − D<sub>e</sub></div>
@@ -5808,6 +5890,28 @@ force constant k = 2·De·a² = ${f(c.mo.k, 0)} N/m</div><button class="copyb" d
     return { metal: a / t, cov: b / t, ion: c / t, outside: out };
   };
   S.cornerText = (w) => `${Math.round(100 * w.metal)}% metallic · ${Math.round(100 * w.cov)}% covalent · ${Math.round(100 * w.ion)}% ionic corner${w.outside ? ' (outside our triangle)' : ''}`;
+  // ---- zoom and pan on the triangle: ui.specZoom holds the visible data ranges, null = the whole map
+  S.view = (ui, F) => ui.specZoom || F;
+  S.zoomAt = function (ui, px, py, f) { // px, py in canvas pixels; f < 1 zooms in
+    const A = ui.specAx; if (!A) return; const { box, F } = A; const V = S.view(ui, F);
+    const dx = V.x[0] + (px - box.x) / box.w * (V.x[1] - V.x[0]), dy = V.y[0] + (box.y + box.h - py) / box.h * (V.y[1] - V.y[0]);
+    let w = (V.x[1] - V.x[0]) * f, h = (V.y[1] - V.y[0]) * f; const W0 = F.x[1] - F.x[0], H0 = F.y[1] - F.y[0];
+    if (w >= W0 * 0.999) { ui.specZoom = null; return; } w = Math.max(W0 / 40, w); h = Math.max(H0 / 40, h);
+    const fx = (dx - V.x[0]) / (V.x[1] - V.x[0]), fy = (dy - V.y[0]) / (V.y[1] - V.y[0]);
+    ui.specZoom = S.clampView({ x: [dx - fx * w, dx - fx * w + w], y: [dy - fy * h, dy - fy * h + h] }, F);
+  };
+  S.panBy = function (ui, V0, dpx, dpy) { const A = ui.specAx; if (!A || !V0) return; const { box, F } = A; const sx = (V0.x[1] - V0.x[0]) / box.w, sy = (V0.y[1] - V0.y[0]) / box.h;
+    ui.specZoom = S.clampView({ x: [V0.x[0] - dpx * sx, V0.x[1] - dpx * sx], y: [V0.y[0] + dpy * sy, V0.y[1] + dpy * sy] }, F); };
+  S.clampView = function (V, F) { const sh = (r, R) => { const w = r[1] - r[0]; let a = Math.max(R[0], Math.min(R[1] - w, r[0])); return [a, a + w]; }; return { x: sh(V.x, F.x), y: sh(V.y, F.y) }; };
+  // labels: most important first, each tries four spots beside its point and is skipped if it would cover another
+  S.placeLabels = function (ctx, L, box, size) {
+    const placed = []; L.sort((a, b) => a.pri - b.pri);
+    L.forEach((l) => { ctx.font = `${l.bold || l.sel ? '600 ' : ''}${size}px "Segoe UI",system-ui,sans-serif`; const w = ctx.measureText(l.t).width, h = size + 2;
+      const spots = [[7, -h / 2 - 5, 'left'], [-7, -h / 2 - 5, 'right'], [7, h / 2 + 5, 'left'], [-7, h / 2 + 5, 'right'], [-w / 2, -h - 6, 'left']];
+      for (const [ox, oy, al] of spots) { const x0 = al === 'left' ? l.x + ox : l.x + ox - w, y0 = l.y + oy - h / 2; const r = [x0 - 2, y0, w + 4, h];
+        const fits = r[0] >= box.x && r[0] + r[2] <= box.x + box.w && r[1] >= box.y && r[1] + r[3] <= box.y + box.h && !placed.some((q) => r[0] < q[0] + q[2] && r[0] + r[2] > q[0] && r[1] < q[1] + q[3] && r[1] + r[3] > q[1]);
+        if (fits || (l.sel && ox === 7 && oy < 0)) { placed.push(r); ctx.fillStyle = 'rgba(11,16,32,.72)'; ctx.fillRect(r[0], r[1], r[2], r[3]); ctx.fillStyle = l.col; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(l.t, x0, y0 + h / 2 + 0.5); return; } } });
+  };
   S.pauling = (d) => 1 - Math.exp(-d * d / 4);
   S.controls = function (st, h) {
     const s = st.spec;
@@ -5832,7 +5936,9 @@ force constant k = 2·De·a² = ${f(c.mo.k, 0)} N/m</div><button class="copyb" d
     if (s.view === 'dipole') return drawDipole(ctx, W, H, st);
     if (s.view === 'fajans') return drawFajans(ctx, W, H, st);
     const box = { x: 70, y: 30, w: W - 100, h: H - 90 }; const XA0 = s.alien && s.alien.pts; const xMax = Math.max(4.4, ...(XA0 || []).map((p) => p.avg + 0.25)), xMin = Math.min(0.5, ...(XA0 || []).map((p) => p.avg - 0.25)), yMax = Math.max(3.9, ...(XA0 || []).map((p) => p.diff + 0.3));
-    const ax = D.axes(ctx, box, [xMin, xMax], [0, yMax], { xl: 'average electronegativity (Allen)', yl: 'electronegativity difference Δχ', ylOff: 44 });
+    const F = { x: [xMin, xMax], y: [0, yMax] }, V = S.view(ui, F), zoomed = V.x[1] - V.x[0] < (F.x[1] - F.x[0]) * 0.97;
+    const ax = D.axes(ctx, box, V.x, V.y, { xl: 'average electronegativity (Allen)', yl: 'electronegativity difference Δχ', ylOff: 44 });
+    ui.specAx = { box, F }; ctx.save(); ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip();
     // soft corner colours: no hard borders unless asked
     const lo = chiOf('Cs'), hi = chiOf('F'); const cMet = [ax.X(lo), ax.Y(0)], cCov = [ax.X(hi), ax.Y(0)], cIon = [ax.X((lo + hi) / 2), ax.Y(hi - lo)]; // corners: Cs, F2 and CsF
     ctx.save(); ctx.globalAlpha = 0.24;
@@ -5843,14 +5949,20 @@ force constant k = 2·De·a² = ${f(c.mo.k, 0)} N/m</div><button class="copyb" d
       const mid = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; const base = mid(cMet, cCov, 0.5), e1 = mid(cMet, cIon, 0.55), e2 = mid(cCov, cIon, 0.55), c = [(cMet[0] + cCov[0] + cIon[0]) / 3, (cMet[1] + cCov[1] + cIon[1]) / 3];
       [[base, c], [e1, c], [e2, c]].forEach(([p, q]) => { ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q); ctx.stroke(); }); ctx.restore();
       D.pill(ctx, 'dashed lines: one common way to draw the borders', box.x + box.w - 4, box.y + 12, { size: 10, align: 'right' }); }
-    const hits = [];
+    const hits = [], labels = [];
     S.points().forEach((p, i) => { const x = ax.X(p.avg), y = ax.Y(p.diff); const sel = ui.specSel === i;
       ctx.beginPath(); ctx.arc(x, y, sel ? 7 : 4.6, 0, Math.PI * 2); ctx.fillStyle = KCOL[p.kind]; ctx.fill(); ctx.strokeStyle = sel ? '#fff' : '#05070f'; ctx.lineWidth = sel ? 2.5 : 1; ctx.stroke(); hits.push({ kind: 'spec', k: i, x, y, r: 9 });
-      if (s.labels || sel) { ctx.font = '10px "Segoe UI",system-ui,sans-serif'; ctx.fillStyle = '#dfe5f2'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(p.f, x + 7, y - 6); } });
+      if (s.labels || sel || zoomed) labels.push({ t: p.f, x, y, sel, col: '#dfe5f2', pri: sel ? 0 : 2 }); });
     const XA = s.alien && s.alien.pts; if (XA) XA.forEach((p, i) => { const x = ax.X(p.avg), y = ax.Y(p.diff); const sel = ui.specSel === 'x' + i; const r = sel ? 8 : 6;
       ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fillStyle = sel ? '#3fe0c5' : 'rgba(63,224,197,.25)'; ctx.fill(); ctx.strokeStyle = '#3fe0c5'; ctx.lineWidth = sel ? 2.5 : 1.6; ctx.stroke(); hits.push({ kind: 'spec', k: 'x' + i, x, y, r: 10 });
-      if (s.labels || sel || XA.length <= 24) { ctx.font = '600 10.5px "Segoe UI",system-ui,sans-serif'; ctx.fillStyle = '#9ff5e6'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(p.f, x - 9, y + 8); } });
-    D.pill(ctx, 'METALLIC', cMet[0] + 34, cMet[1] - 28, { size: 11, bold: true, color: '#9cc8ff' }); D.pill(ctx, 'COVALENT', cCov[0] - 40, cCov[1] - 28, { size: 11, bold: true, color: '#ffe08a' }); D.pill(ctx, 'IONIC', cIon[0], cIon[1] - 22, { size: 11, bold: true, color: '#ffa3b5' });
+      if (s.labels || sel || zoomed || XA.length <= 24) labels.push({ t: p.f, x, y, sel, col: '#9ff5e6', pri: sel ? 0 : 1, bold: true }); });
+    S.placeLabels(ctx, labels, box, zoomed ? 11.5 : 10);
+    ctx.restore();
+    const inBox = (x, y) => x > box.x + 30 && x < box.x + box.w - 30 && y > box.y + 10 && y < box.y + box.h + 2;
+    if (inBox(...cMet)) D.pill(ctx, 'METALLIC', cMet[0] + 34, cMet[1] - 28, { size: 11, bold: true, color: '#9cc8ff' }); if (inBox(...cCov)) D.pill(ctx, 'COVALENT', cCov[0] - 40, cCov[1] - 28, { size: 11, bold: true, color: '#ffe08a' }); if (inBox(...cIon)) D.pill(ctx, 'IONIC', cIon[0], cIon[1] - 22, { size: 11, bold: true, color: '#ffa3b5' });
+    // zoom buttons (top right of the map) and a hint
+    const bs = 40, bx = box.x + box.w - bs - 6; [['+', 'in'], ['−', 'out']].concat(zoomed ? [['⤢', 'reset']] : []).forEach(([t, op], k) => { const by = box.y + 6 + k * (bs + 6); ctx.fillStyle = 'rgba(255,255,255,.92)'; D.rr(ctx, bx, by, bs, bs, 8); ctx.fill(); ctx.strokeStyle = '#0f766e'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.fillStyle = '#0f766e'; ctx.font = '600 22px "Segoe UI",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, bx + bs / 2, by + bs / 2 + 1); hits.push({ kind: 'specz', op, rect: [bx, by, bs, bs] }); });
+    if (!XA) D.pill(ctx, zoomed ? 'Drag to move around · ⤢ shows the whole map' : 'Zoom: scroll, pinch or + · then drag to move around', W / 2, H - 13, { size: 10, color: '#9ff5e6' });
     if (XA && (xMax > 4.4 || yMax > 3.9)) D.pill(ctx, 'Axes stretched to fit this universe', box.x, H - 13, { size: 10, align: 'left', color: '#9ff5e6' });
     if (XA) D.pill(ctx, '◆ alien bonds (made up, same rules)', box.x + box.w, H - 13, { size: 10, align: 'right', color: '#9ff5e6' });
     if (typeof ui.specSel === 'string' && XA) { const p = XA[+ui.specSel.slice(1)]; if (p) D.pill(ctx, `${p.f} (alien): χ avg ${p.avg.toFixed(2)}, Δχ ${p.diff.toFixed(2)} · ${S.cornerText(S.corners(p.avg, p.diff))}`, box.x + 8, box.y + 14, { size: 12, align: 'left', bold: true, color: '#9ff5e6' }); }
@@ -5960,7 +6072,7 @@ force constant k = 2·De·a² = ${f(c.mo.k, 0)} N/m</div><button class="copyb" d
     $('ioGo').onclick = () => { s.r = 15.5; s.run = true; s.jumped = false; app.play(true); }; $('ioStop').onclick = () => { s.run = false; app.play(false); };
     $('ioCov').onchange = (e) => { s.cov = e.target.checked; app.changed(); }; $('ioPct').onchange = (e) => { s.pct = e.target.checked; app.changed(); };
   };
-  I.anim = function (app) { const s = app.st.ionic; if (!s.run) return; const P = I.pair(app.st); s.r -= 0.04 * Math.max(0.5, s.r / 4); if (!s.jumped && s.r < P.ip.rc) { s.jumped = true; app.log(`Electron jumped from ${P.cat} to ${P.an} at ${P.ip.rc.toFixed(1)} Å (harpoon)`); } if (s.r <= P.re) { s.r = P.re; s.run = false; app.play(false); } };
+  I.anim = function (app) { const s = app.st.ionic; if (!s.run) return; const P = I.pair(app.st); s.r -= 0.04 * Math.max(0.5, s.r / 4); if (!s.jumped && s.r < P.ip.rc) { s.jumped = true; app.log(`Electron jumped from ${P.cat} to ${P.an} at ${P.ip.rc.toFixed(1)} Å (harpoon)`); } if (s.r <= P.re) { s.r = P.re; s.run = false; app.play(false); } const el = app.$('ioR'); if (el) { el.value = s.r; const b = el.closest('.row') && el.closest('.row').querySelector('b'); if (b) b.textContent = s.r.toFixed(2) + ' Å'; } };
   // neutral pair: nearly flat with a hard wall (illustrative)
   const neutral = (r, re) => 3.2 * Math.exp(-(r - re * 1.35) / 0.32) - 0.05 * Math.exp(-Math.pow((r - re * 1.6) / 1.2, 2));
   I.draw = function (ctx, W, H, st, ui) {
@@ -5976,6 +6088,7 @@ force constant k = 2·De·a² = ${f(c.mo.k, 0)} N/m</div><button class="copyb" d
     // curves
     const box = { x: 70, y: top + 20, w: W - 100, h: H - top - 70 }; const yl = [-P.ip.De * 1.3 * EVKJ, (P.IE - P.EA) * 1.8 * EVKJ];
     const ax = D.axes(ctx, box, [0, 16], yl, { xl: 'distance (Å)', yl: 'energy (kJ/mol, 0 = neutral atoms apart)', ylOff: 54 });
+    D.key(ctx, [['#6ec8ff', 'the outer electron that jumps (the harpoon)'], [{ atom: D.col(P.cat) }, `${P.cat}: gives up an electron`], [{ atom: D.col(P.an) }, `${P.an}: takes it`]], box.x + box.w - 6, box.y + box.h - 6, { up: true, right: true, size: W < 480 ? 10 : 11 });
     ctx.save(); ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip();
     ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(box.x, ax.Y(0)); ctx.lineTo(box.x + box.w, ax.Y(0)); ctx.stroke(); ctx.setLineDash([]);
     const curve = (f, col, w) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); for (let i = 0; i <= 500; i++) { const rr = 0.8 + 15.2 * i / 500; const y = ax.Y(Math.max(yl[0], Math.min(yl[1] * 1.1, f(rr) * EVKJ))); i ? ctx.lineTo(ax.X(rr), y) : ctx.moveTo(ax.X(rr), y); } ctx.stroke(); };
@@ -6048,7 +6161,7 @@ model bond energy (to neutral atoms) = ${f(P.ip.De)} eV = ${f(P.ip.De * EVKJ, 0)
     const pop = new Array(s.N).fill(0); for (let k2 = 0; k2 < nocc; k2++) { const o = Math.min(2, ne - 2 * k2); for (let i = 0; i < s.N; i++) pop[i] += o * r.v[i][k2] * r.v[i][k2]; }
     MT._c = { k, e: r.e, v: r.v, ne, nocc, homo, lumo, gap, pop, width: r.e[r.e.length - 1] - r.e[0] }; return MT._c;
   };
-  MT.kind = (c, s) => (c.gap == null || c.gap < 0.05 + 2.5 / s.N * 0.2) && !(c.ne >= 2 * s.N) ? 'metal' : c.gap > 1.5 ? (s.delta > 1.2 * Math.abs(BETA) * s.dimer * 4 ? 'ionic insulator' : 'covalent insulator') : 'semiconductor';
+  MT.kind = (c, s) => c.ne >= 2 * s.N ? 'full band: insulator (in this one-band model)' : (c.gap == null || c.gap < 0.05 + 2.5 / s.N * 0.2) && !(c.ne >= 2 * s.N) ? 'metal' : c.gap > 1.5 ? (s.delta > 1.2 * Math.abs(BETA) * s.dimer * 4 ? 'ionic insulator' : 'covalent insulator') : 'semiconductor';
   MT.controls = function (st, h) {
     const s = st.metal;
     return `<section><label class="lbl">Chain of atoms (a ring)</label>${h.row('Atoms', 'mtN', 2, 60, 1, s.N)}${h.row('e⁻ per atom', 'mtNe', 1, 2, 1, s.ne)}
@@ -6067,7 +6180,7 @@ model bond energy (to neutral atoms) = ${f(P.ip.De)} eV = ${f(P.ip.De * EVKJ, 0)
     const s = st.metal, c = MT.calc(st); ctx.fillStyle = '#0b1020'; ctx.fillRect(0, 0, W, H);
     // ---- ring of atoms (left)
     if (s.sea && (!ui.sea || ui.sea.N !== s.N || ui.sea.n !== c.ne)) MT.anim({ st }, ui);
-    const cx = W * 0.31, cy = H * 0.5, R = Math.min(W * 0.22, H * 0.36); const N = s.N; const pos = []; for (let i = 0; i < N; i++) { const a = -Math.PI / 2 + 2 * Math.PI * i / N; pos.push([cx + R * Math.cos(a), cy + R * Math.sin(a)]); }
+    const nw = W < 640; const cx = W * 0.31, cy = nw ? H * 0.42 : H * 0.5, R = nw ? Math.min(W * 0.2, H * 0.3) : Math.min(W * 0.22, H * 0.36); const N = s.N; const pos = []; for (let i = 0; i < N; i++) { const a = -Math.PI / 2 + 2 * Math.PI * i / N; pos.push([cx + R * Math.cos(a), cy + R * Math.sin(a)]); }
     // bonds (thickness by alternation)
     for (let i = 0; i < N; i++) { if (N === 2 && i === 1) break; const j = (i + 1) % N; const strong = s.dimer > 0 ? (i % 2 === 0) : true; ctx.strokeStyle = `rgba(255,206,84,${strong ? 0.55 : 0.18})`; ctx.lineWidth = strong ? 3 : 1.2; ctx.beginPath(); ctx.moveTo(...pos[i]); ctx.lineTo(...pos[j]); ctx.stroke(); }
     // electron population glow
@@ -6083,7 +6196,8 @@ model bond energy (to neutral atoms) = ${f(P.ip.De)} eV = ${f(P.ip.De * EVKJ, 0)
       if (occ && N <= 24) for (let q = 0; q < occ; q++) { ctx.beginPath(); ctx.arc(bx.x + bx.w / 2 + (q ? 7 : -7), Y(e), 3.2, 0, Math.PI * 2); ctx.fillStyle = q ? '#ff9a3c' : '#6ec8ff'; ctx.fill(); } });
     if (c.lumo != null) { ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = '#ff6b6b'; const yf = Y((c.homo + c.lumo) / 2); ctx.beginPath(); ctx.moveTo(bx.x - 8, yf); ctx.lineTo(bx.x + bx.w + 8, yf); ctx.stroke(); ctx.restore(); D.pill(ctx, 'top of the filled levels', bx.x + bx.w / 2, yf - 13, { size: 10 }); }
     D.pill(ctx, 'energy levels', bx.x + bx.w / 2, bx.y - 20, { size: 11 });
-    const kind = MT.kind(c, s); D.pill(ctx, c.gap == null ? 'every level full' : `gap ${c.gap.toFixed(2)} eV → ${kind}`, bx.x + bx.w / 2, bx.y + bx.h + 26, { size: 12, bold: true, color: kind === 'metal' ? '#9be15d' : '#ffb27a' });
+    D.key(ctx, [[{ atom: D.col('Na') }, nw ? 'metal ion (nucleus + inner electrons)' : 'metal ion: nucleus + inner electrons'], ['rgba(160,220,255,.95)', nw ? 'valence electron' : 'valence electron (one snapshot)'], [{ line: '#ffce54' }, nw ? 'filled level' : 'filled energy level'], [{ line: 'rgba(200,210,235,.55)' }, nw ? 'empty level' : 'empty energy level'], ['#6ec8ff', nw ? 'blue + orange: a spin pair' : 'blue + orange: the two electrons in a level (opposite spins)']], 8, H - 8, { up: true, size: nw ? 10 : 11 });
+    const kind = MT.kind(c, s); D.pill(ctx, c.gap == null ? (nw ? 'every level full' : 'every level full: no empty level to move into') : `gap ${c.gap.toFixed(2)} eV → ${kind}`, bx.x + bx.w / 2, bx.y + bx.h + 26, { size: 12, bold: true, clamp: [0, 0, W, H], color: kind === 'metal' ? '#9be15d' : '#ffb27a' });
     if (s.push) D.pill(ctx, kind === 'metal' ? 'electrons near the top level move into empty levels just above: current flows →' : 'no empty level close above the filled ones: almost no current', cx, H - 18, { size: 11, color: kind === 'metal' ? '#9be15d' : '#ffb27a', clamp: [0, 0, W, H] });
     return {};
   };
@@ -6100,7 +6214,7 @@ model bond energy (to neutral atoms) = ${f(P.ip.De)} eV = ${f(P.ip.De * EVKJ, 0)
     for (let N = 1; N <= 40; N++) { const r = B.chain(N, BETA, s.delta, s.dimer); r.e.forEach((e) => { ctx.fillStyle = N === s.N ? '#ffce54' : 'rgba(200,210,235,.6)'; ctx.fillRect(ax.X(N) - 4, ax.Y(e) - 0.6, 8, 1.4); }); }
     ctx.font = '11px "Segoe UI",system-ui,sans-serif'; ctx.fillStyle = '#9aa3b8'; ctx.textAlign = 'center'; ctx.fillText('One atom: one level. Many atoms: so many levels so close together that they form a band.', box.x + box.w / 2, 14);
   };
-  MT.readout = function (st) { const c = MT.calc(st), s = st.metal; return `band width <b>${c.width.toFixed(2)} eV</b> · gap <b>${c.gap == null ? '—' : c.gap.toFixed(2) + ' eV'}</b> · ${MT.kind(c, s)}`; };
+  MT.readout = function (st) { const c = MT.calc(st), s = st.metal; return `band width <b>${c.width.toFixed(2)} eV</b> · gap <b>${c.gap == null ? 'none (band full)' : c.gap.toFixed(2) + ' eV'}</b> · ${MT.kind(c, s)}`; };
   MT.math = function (st) {
     const s = st.metal, c = MT.calc(st);
     return `<h4>Tight-binding (Hückel) ring</h4><div class="eq">H<sub>ii</sub> = ±Δ/2, &nbsp; H<sub>i,i+1</sub> = β(1 ± δ), &nbsp; β = −1.5 eV</div>
@@ -6431,7 +6545,7 @@ LFSE = ${Math.round(F.lfse)} cm⁻¹ = ${(F.lfse * 0.01196).toFixed(0)} kJ/mol</
     return toB32(b).replace(/(.{6})(?=.)/g, '$1-');
   }
   function unpackCode(code, app) {
-    const b = fromB32(String(code || ''), 11); if (!b) return { err: 'That code is too short. It has 18 letters and numbers.' };
+    const b = fromB32(String(code || ''), 11); if (!b) return { err: 'That code is too short: class codes have 18 letters and numbers. Check it with your teacher.' };
     if ((h32(b.slice(0, 10).join(',')) & 255) !== b[10]) return { err: 'That code has a typo. Check it letter by letter.' };
     const v = b[0] >>> 5; if (v !== 1 && v !== 2) return { err: 'That code is from a newer version of this page.' };
     if (b[9] !== (h32(app) & 255)) return { err: 'That code is for a different playground.' };
@@ -6494,6 +6608,14 @@ LFSE = ${Math.round(F.lfse)} cm⁻¹ = ${(F.lfse * 0.01196).toFixed(0)} kJ/mol</
     return { mode: 2, s, code: XU.code(s), name: n.name + (x.names && XU.code(s) !== XU.code(XU.norm(n.s)) ? ' (own alien names)' : ''), mystery: !!x.mystery };
   }
   if (TESTING) { CLASS._packFull = packFull; CLASS._unpackFull = unpackFull; CLASS._xqFor = xqFor; }
+  // teacher sign-in for pages with their own teacher tools (Xenochem Lab demo mode and answer key). It answers only after the class
+  // name and password rebuild the code's key, so it hands out nothing a student without the password could not already see.
+  // (Dec 14: the lab called the test-only unpackers, which pages no longer get, so "Open every chapter for a demo" said "needs class mode".)
+  CLASS.teacherCheck = function (code, app, cls, pass) {
+    const s = unpackFull(code, app); if (s.err) return { err: s.err };
+    if (classKey(cls, pass, s.v) !== s.K) return { err: 'That class name and password do not match this class code. Capitals matter in the password.' };
+    return { K: s.K, xq: s.xq ? JSON.parse(JSON.stringify(s.xq)) : null };
+  };
 
   // ------------------------------------------------------------------ init
   CLASS.init = function (spec) {
@@ -7151,13 +7273,22 @@ html #clpModal .box.clp-cm h2,html #clpModal .box.clp-cm h3,html #clpModal .box.
 
   // ------------------------------------------------------------------ small HTML builders
   const h = {
-    row: (lab, id, min, max, step, val) => `<div class="row"><span>${lab}</span><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}"><b></b></div>`,
-    sel: (id, opts, val) => `<select id="${id}">${opts.map((o) => `<option value="${o[0]}"${String(o[0]) === String(val) ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>`,
+    row: (lab, id, min, max, step, val) => `<div class="row"><div class="rowh"><span>${lab}</span><b></b></div><button type="button" class="stepb" data-step="-1" data-for="${id}" aria-label="${String(lab).replace(/<[^>]+>/g, '').replace(/"/g, '')}: smaller step">◀</button><input type="range" id="${id}" aria-label="${String(lab).replace(/<[^>]+>/g, '').replace(/"/g, '')}" min="${min}" max="${max}" step="${step}" value="${val}"><button type="button" class="stepb" data-step="1" data-for="${id}" aria-label="${String(lab).replace(/<[^>]+>/g, '').replace(/"/g, '')}: bigger step">▶</button></div>`,
+    sel: (id, opts, val, name) => `<select id="${id}"${name ? ` aria-label="${name}"` : ''}>${opts.map((o) => `<option value="${o[0]}"${String(o[0]) === String(val) ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>`,
     chk: (id, on, txt, min) => `<label class="chk"${min ? ` data-min="${min}"` : ''}><input type="checkbox" id="${id}"${on ? ' checked' : ''}> <span>${txt}</span></label>`
   };
   function slider(id, set, fmt, after) {
     const el = $(id); if (!el) return; const lab = el.closest('.row').querySelector('b'); const show = () => { lab.textContent = fmt ? fmt(+el.value) : el.value; };
     show(); let t = null; el.oninput = () => { set(+el.value); show(); changed(); if (after) { clearTimeout(t); t = setTimeout(after, 140); } };
+    // ◀ ▶ arrows: one fine step per tap (about 1/600 of the range, rounded to 1, 2 or 5), hold to repeat
+    const lo = +el.min, hi = +el.max, raw = (hi - lo) / 600; const p10 = Math.pow(10, Math.floor(Math.log10(raw))); const inc = Math.max(+el.step || 0, [1, 2, 5, 10].map((k) => k * p10).find((v) => v >= raw * 0.999));
+    el.closest('.row').querySelectorAll('.stepb').forEach((b) => {
+      const go = () => { const d = +b.dataset.step; const v = Math.min(hi, Math.max(lo, Math.round((+el.value + d * inc) / inc) * inc)); el.value = +v.toFixed(6); el.dispatchEvent(new Event('input', { bubbles: true })); };
+      let rep = null, wait = null; const stop = () => { clearTimeout(wait); clearInterval(rep); wait = rep = null; };
+      b.onpointerdown = (e) => { e.preventDefault(); go(); wait = setTimeout(() => { rep = setInterval(go, 70); }, 380); };
+      b.onpointerup = b.onpointerleave = b.onpointercancel = stop;
+      b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+    });
   }
   // ------------------------------------------------------------------ log (mirrors into the class notebook)
   const CLX = () => CLP.CLASS;
@@ -7181,7 +7312,7 @@ html #clpModal .box.clp-cm h2,html #clpModal .box.clp-cm h3,html #clpModal .box.
       Object.entries(x.set || {}).forEach(([k, v]) => { if (k === 'see') { const o = Object.assign({}, v); if (o.molId) { st.see.mol[x.ws] = o.molId; delete o.molId; } Object.assign(st.see, o); } else Object.assign(st[k], v); });
       if (x.ws === 'make') { const c = CLP.BMAKE.cur(st); st.make.r = c.re; if (st.make.hf) CLP.BMAKE.computeHF(st); }
     }
-    Object.assign(ui, { probe: null, selPair: null, berlinBond: null, specSel: null, expo: null, pred: null, hover: null, morphPlay: false }); play(false);
+    Object.assign(ui, { specZoom: null, probe: null, selPair: null, berlinBond: null, specSel: null, expo: null, pred: null, hover: null, morphPlay: false }); play(false);
     log(`Experiment: ${x.name}`); rebuild(); if (wsDef(st.ws).slice) recompute();
     if (st.see.berlin && wsDef(st.ws).slice) setTimeout(() => { if (job && job.bonds && job.bonds.length) { ui.berlinBond = job.bonds[0]; changed(); } }, 400);
     if (st.see.forces && wsDef(st.ws).slice) setTimeout(() => { if (job && job.pairs && job.pairs.list && job.pairs.list[0]) { const bd = job.bonds && job.bonds[0]; if (bd) { const a = job.at[bd[0]].xyz, b = job.at[bd[1]].xyz; ui.probe = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.45, 0]; } else ui.probe = job.pairs.list[0].c.slice(); changed(); } }, 600);
@@ -7215,7 +7346,9 @@ html #clpModal .box.clp-cm h2,html #clpModal .box.clp-cm h3,html #clpModal .box.
     }, 20);
   }
   // ------------------------------------------------------------------ drawing
-  function changed() { dirty = true; }
+  // the Look closer tabs (Math, Data, Why?, Pairs) follow every change: re-rendered once the changes stop for a moment
+  let tabT = null;
+  function changed() { dirty = true; if (st.tab && st.tab !== 'zoom') { clearTimeout(tabT); tabT = setTimeout(() => { try { renderTab(); } catch (e) { /* tab not ready */ } }, 260); } }
   function draw() {
     const W = wsDef(st.ws), M = W.mod(); const cv = $('cv'); const f = D.fit(cv); let res = {};
     const P = ui.pred && ui.pred.ws === st.ws ? ui.pred : null; const hide = P && P.phase === 'draw';
@@ -7224,7 +7357,7 @@ html #clpModal .box.clp-cm h2,html #clpModal .box.clp-cm h3,html #clpModal .box.
     else if (hide && st.ws === 'tug') { res = M.draw(f.ctx, f.W, f.H, Object.assign({}, st, { tug: Object.assign({}, st.tug, { dens: false, dots: false, q: false, pull: false, snap: false }) }), ui) || {}; }
     else if (W.slice) { if (job && job.grid && !computing) { const r = cv.getBoundingClientRect(); if (job.grid.box && Math.abs(S.box(job, f.W, f.H).x0 - job.grid.box.x0) > 1e-6) { SEEMOD().finish(app, job, r.width, r.height); } } res = M.draw(f.ctx, f.W, f.H, st, ui, job) || {}; }
     else res = M.draw(f.ctx, f.W, f.H, st, ui) || {};
-    ui.hits = res.hits || []; ui.view = res.view || null;
+    ui.hits = res.hits || []; ui.view = res.view || null; cv.classList.toggle('bench-scroll', !(ui.pred && ui.pred.phase === 'draw') && !(wsDef(st.ws).slice && st.see.forces) && !(st.ws === 'spectrum' && ui.specZoom)); // phones: an up/down slide on the bench scrolls the page unless painting or dragging the probe
     if (P && ui.view) drawStrokes(f.ctx, f.W, f.H, P);
     const strip = $('strip'); if (M.strip && !W.slice) { strip.classList.remove('hidden'); const g = D.fit($('cv2')); M.strip(g.ctx, g.W, g.H, st, ui); } else strip.classList.add('hidden');
     $('readout').innerHTML = hide ? '<b>Predict first:</b> paint where you think the electrons are. Then press <b>Reveal</b>.' : (W.slice ? M.readout(st, job) : M.readout(st));
@@ -7240,7 +7373,7 @@ html #clpModal .box.clp-cm h2,html #clpModal .box.clp-cm h3,html #clpModal .box.
   function frame(t) {
     const dt0 = t - (ui.t || t); ui.t = t; const W = wsDef(st.ws), M = W.mod();
     const zc = st.tab === 'zoom' ? ZCL() : null; const dt = zc ? zc.dt(dt0 / 1000) * 1000 : dt0; const nT = zc ? zc.ticks() : 1;
-    if (ui.morphPlay && st.ws === 'tug' && st.tug.morph != null) { st.tug.morph = Math.min(1, st.tug.morph + Math.min(50, dt) * 0.00006); const el = $('tMorph'); if (el) { el.value = st.tug.morph * 100; el.oninput && el.closest('.row') && (el.closest('.row').querySelector('b').textContent = CLP.BTUG.slideLabel(st.tug.morph, st.tug.mpath)); } if (st.tug.morph >= 1) { ui.morphPlay = false; const b = $('tMorphPlay'); if (b) b.textContent = '▶ Play the slide'; } dirty = true; }
+    if (ui.morphPlay && st.ws === 'tug' && st.tug.morph != null) { st.tug.morph = Math.min(1, st.tug.morph + Math.min(50, dt) * 0.000028); const el = $('tMorph'); if (el) { el.value = st.tug.morph * 100; el.oninput && el.closest('.row') && (el.closest('.row').querySelector('b').textContent = CLP.BTUG.slideLabel(st.tug.morph, st.tug.mpath)); } if (st.tug.morph >= 1) { ui.morphPlay = false; const b = $('tMorphPlay'); if (b) b.textContent = '▶ Play the slide'; } dirty = true; }
     if (ui.playing && nT > 0) {
       if (W.slice && st.see.snaps && ui.snap) { ui.snap.step(1); if (st.see.exposure && ui.view) expose(); dirty = true; }
       else if (st.ws === 'tug') { if (!ui.walker || ui.walkerFor !== CLP.BTUG.model(st)) { ui.walker = CLP.BTUG.walker(CLP.BTUG.model(st)); ui.walkerFor = CLP.BTUG.model(st); } ui.walker.step(3); dirty = true; }
@@ -7300,16 +7433,22 @@ html #clpModal .box.clp-cm h2,html #clpModal .box.clp-cm h3,html #clpModal .box.
   }
   // ------------------------------------------------------------------ pointer
   function wire() {
-    const cv = $('cv'); let drag = false;
+    const cv = $('cv'); let drag = false, specPan = null, tugDrag = false;
+    // the spectrum map zooms with the mouse wheel or a pinch (core/mobile.js turns pinches into wheel events)
+    cv.addEventListener('wheel', (e) => { if (st.ws !== 'spectrum' || st.spec.view !== 'triangle' || !ui.specAx) return; e.preventDefault(); const r = cv.getBoundingClientRect(); CLP.BSPEC.zoomAt(ui, e.clientX - r.left, e.clientY - r.top, Math.exp(Math.max(-1, Math.min(1, e.deltaY / 300)))); changed(); }, { passive: false });
     const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
     cv.onpointerdown = (e) => {
       const [x, y] = pos(e);
       if (ui.pred && ui.pred.phase === 'draw') { ui.pred.down = true; cv.setPointerCapture(e.pointerId); predPaint(e); return; }
       if (wsDef(st.ws).slice && st.see.gallery) { const g = galleryAt(x, y); if (g) openPanel(g.k); return; } const hit = ui.hits.slice().reverse().find((q) => q.rect ? (x >= q.rect[0] && x <= q.rect[0] + q.rect[2] && y >= q.rect[1] && y <= q.rect[1] + q.rect[3]) : Math.hypot(q.x - x, q.y - y) < q.r);
       const W = wsDef(st.ws);
+      if (st.ws === 'make' && CLP.BMAKE && CLP.BMAKE.dragR) { const r = CLP.BMAKE.dragR(st, x, y); if (r != null) { ui.makeDrag = true; cv.setPointerCapture(e.pointerId); setMakeR(r); return; } }
       if (hit && hit.kind === 'probe') { drag = true; cv.setPointerCapture(e.pointerId); return; }
       if (hit && hit.kind === 'pair') { ui.selPair = ui.selPair === hit.k ? null : hit.k; ui.zoomCache = null; if (ui.selPair != null) { st.tab = st.tab === 'pairs' ? 'pairs' : 'zoom'; selectTab(st.tab); } changed(); renderTab(); return; }
+      if (hit && hit.kind === 'tugatom') { tugDrag = true; cv.setPointerCapture(e.pointerId); CLP.BTUG.dragTo(app, x); changed(); return; }
+      if (hit && hit.kind === 'specz') { const A = ui.specAx; if (hit.op === 'reset') ui.specZoom = null; else if (A) CLP.BSPEC.zoomAt(ui, A.box.x + A.box.w / 2, A.box.y + A.box.h / 2, hit.op === 'in' ? 0.6 : 1 / 0.6); changed(); return; }
       if (hit && hit.kind === 'spec') { ui.specSel = hit.k; changed(); renderTab(); return; }
+      if (st.ws === 'spectrum' && st.spec.view === 'triangle' && ui.specAx) { specPan = { x, y, V0: CLP.BSPEC.view(ui, ui.specAx.F) }; cv.setPointerCapture(e.pointerId); return; }
       if (W.slice && ui.view && job && job.at) {
         const wx = ui.view.box.x0 + x / ui.view.sx, wy = ui.view.box.y1 - y / ui.view.sx;
         if (st.see.berlin) { let best = null, bd = 1e9; job.bonds.forEach(([i, j]) => { const a = job.at[i].xyz, b = job.at[j].xyz; const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; const d = Math.hypot(mx - wx, my - wy); if (d < bd) { bd = d; best = [i, j]; } }); if (best && bd < 1.2) { ui.berlinBond = best; changed(); if (!st.see.forces) return; } }
@@ -7321,8 +7460,12 @@ html #clpModal .box.clp-cm h2,html #clpModal .box.clp-cm h3,html #clpModal .box.
     cv.onpointermove = (e) => {
       if (ui.pred && ui.pred.phase === 'draw' && ui.pred.down) { predPaint(e); return; }
       if (wsDef(st.ws).slice && st.see.gallery) { const [x, y] = pos(e); const g = galleryAt(x, y); const v = g && g.view; ui.hover = v ? [v.box.x0 + (x - g.x) / v.sx, v.box.y1 - (y - g.y) / v.sx] : null; ui.hoverPanel = g ? g.k : null; changed(); return; }
+      if (ui.makeDrag) { const [x, y] = pos(e); const r = CLP.BMAKE.dragR(st, x, y); if (r != null) setMakeR(r); return; }
+      if (tugDrag) { CLP.BTUG.dragTo(app, pos(e)[0]); changed(); return; }
+      if (specPan) { const [x, y] = pos(e); if (Math.hypot(x - specPan.x, y - specPan.y) > 3 && specPan.V0 !== ui.specAx.F) { CLP.BSPEC.panBy(ui, specPan.V0, x - specPan.x, y - specPan.y); changed(); } return; }
       if (!drag || !ui.view) return; const [x, y] = pos(e); ui.probe = [ui.view.box.x0 + x / ui.view.sx, ui.view.box.y1 - y / ui.view.sx, 0]; changed(); };
-    cv.onpointerup = () => { if (ui.pred && ui.pred.down) { ui.pred.down = false; ui.pred.strokes.push(null); } if (drag && ui.probe) log(`Probe electron placed at (${ui.probe[0].toFixed(2)}, ${ui.probe[1].toFixed(2)}) Å`); drag = false; };
+    const setMakeR = (r) => { const m = st.make; m.r = +r.toFixed(3); m.v = 0; m.run = null; const el = $('mR'); if (el) { el.value = m.r; el.dispatchEvent(new Event('input', { bubbles: true })); } changed(); };
+    cv.onpointerup = () => { specPan = null; if (tugDrag) { tugDrag = false; const M = CLP.BTUG.model(st); log(`Dragged ${M.a.el}–${M.b.el} to ${M.R.toFixed(2)} Å: pair ${Math.round(M.cen * 100)}% of the way to ${M.b.el}`); } if (ui.makeDrag) { ui.makeDrag = false; const c = CLP.BMAKE.cur(st); log(`Dragged ${c.A}–${c.B} to r = ${st.make.r.toFixed(2)} Å: ${Math.round(c.mo.V(st.make.r) * 96.485) || 0} kJ/mol`); } if (ui.pred && ui.pred.down) { ui.pred.down = false; ui.pred.strokes.push(null); } if (drag && ui.probe) log(`Probe electron placed at (${ui.probe[0].toFixed(2)}, ${ui.probe[1].toFixed(2)}) Å`); drag = false; };
     document.querySelectorAll('[data-setmode]').forEach((b) => (b.onclick = () => setMode(b.dataset.setmode)));
     $('experiment').onchange = (e) => (e.target.value === 'free' ? (st.exp = 'free', $('intro').textContent = 'Free play: change anything.') : loadExperiment(e.target.value));
     $('btnPlay').onclick = () => play();
@@ -7429,7 +7572,7 @@ html #clpModal .box.clp-cm h2,html #clpModal .box.clp-cm h3,html #clpModal .box.
   function xSpec(el) { const T = CLP.BTUG.atomSpec(el); return { el: 'X', chi: T.chi, n: T.n, l: T.l, zeff: T.zeff, alien: true, cls: true, r: (CLP.ATOM.M.el(CLP.ATOM.M.zOf(el)).rCov || 100) / 100 }; }
   function classMask() {
     const U = unk(); if (!U) return; const commit = $('clxCommit');
-    if (U.def.id === 'bonden' && !U.u.revealed) { if (st.ws !== 'tug') return; st.tug.custom = false; st.tug.A = 'H'; st.tug.alienA = null; st.tug.alienB = xSpec(U.u.el); const sel = $('tB'); if (sel) { sel.innerHTML = '<option>X (hidden)</option>'; sel.disabled = true; } const rr = $('tR'); if (rr) { const T = CLP.BTUG; const R = T.model(st).R; rr.value = R; rr.closest('.row').querySelector('b').textContent = R.toFixed(2) + ' Å'; } const c = $('tCustom'); if (c) c.closest('label').classList.add('hidden'); }
+    if (U.def.id === 'bonden' && !U.u.revealed) { if (st.ws !== 'tug') return; st.tug.custom = false; st.tug.A = 'H'; st.tug.alienA = null; st.tug.alienB = xSpec(U.u.el); st.tug.R = 1.3; /* neutral distance while X is hidden: the real H–X length would give X away */ const sel = $('tB'); if (sel) { sel.innerHTML = '<option>X (hidden)</option>'; sel.disabled = true; } const rr = $('tR'); if (rr) { const T = CLP.BTUG; const R = T.model(st).R; rr.value = R; rr.closest('.row').querySelector('b').textContent = R.toFixed(2) + ' Å'; } const c = $('tCustom'); if (c) c.closest('label').classList.add('hidden'); if (rr) rr.closest('.row').classList.add('hidden'); const rh = $('tRhint'); if (rh) rh.textContent = 'Distance fixed at 1.30 Å while X is hidden.'; }
     if (!commit && !U.u.revealed) { const b = document.createElement('button'); b.id = 'clxCommit'; b.className = 'small primary'; b.textContent = '🔒 Lock in my answer'; $('btnShare').insertAdjacentElement('beforebegin', b); b.onclick = () => CLX().gate({ key: 'unk' }, reveal); }
   }
   function reveal() {
@@ -10107,7 +10250,10 @@ CLP.SHELL.init({
       const max = Math.max(...nums);
       return it && num(it) ? `Experiment ${num(it)} of ${max}` : `${max} experiments`;
     }
-    return i >= 0 ? `Experiment ${i + 1} of ${L.length}` : `${L.length} experiments`;
+    const free = x => /^free\b/i.test(x.title || ''), K = L.filter(x => !free(x));   // "Free play" is not a numbered experiment (Dec 14 audit: "13 of 13 Free play")
+    if (it && free(it)) return `Free play · ${K.length} experiments`;
+    const k = it ? K.indexOf(it) : -1;
+    return k >= 0 ? `Experiment ${k + 1} of ${K.length}` : `${K.length} experiments`;
   }
   function refresh() {
     if (!N.bar) return;
@@ -10279,11 +10425,17 @@ CLP.SHELL.init({
       count(d);
     } finally { if (obs) obs.takeRecords(); busy = false; }
   }
+  // a section counts only if it still has a control showing (Dec 14: "More options 1" opened to an empty SHOW heading)
+  const CTRL = 'input,select,textarea,button,canvas,svg,img,table,output,[role=button],[contenteditable]';
+  const up = (el, stop) => { for (let e = el; e && e !== stop; e = e.parentElement) { if (e.hidden || getComputedStyle(e).display === 'none' || getComputedStyle(e).visibility === 'hidden') return false; } return true; };
+  const filled = s => shown(s) && [...s.querySelectorAll(CTRL)].some(c => (c.type !== 'hidden') && up(c, s));
   function count(d) {
-    const vis = [...d.querySelectorAll(':scope > section')].filter(shown);
-    d.hidden = !vis.length;
-    const b = d.querySelector('summary b'), sm = d.querySelector('summary small');
-    if (b) b.textContent = vis.length; if (sm) sm.textContent = vis.map(label).filter(Boolean).join(' · ');
+    d.querySelectorAll(':scope > section.l-empty').forEach(s => s.classList.remove('l-empty'));   // measure with every section in place
+    const secs = [...d.querySelectorAll(':scope > section')], vis = secs.filter(filled);
+    secs.forEach(s => { if (shown(s) && !vis.includes(s)) s.classList.add('l-empty'); });
+    if (d.hidden !== !vis.length) d.hidden = !vis.length;
+    const b = d.querySelector('summary b'), sm = d.querySelector('summary small'), n = String(vis.length), t = vis.map(label).filter(Boolean).join(' · ');
+    if (b && b.textContent !== n) b.textContent = n; if (sm && sm.textContent !== t) sm.textContent = t;
   }
   function recount() { const d = D.querySelector(HOST + ' > details.l-more'); if (d) count(d); }
 
@@ -10353,8 +10505,13 @@ CLP.SHELL.init({
     if (box) {
       obs = new MutationObserver(() => { if (!busy) fold(); });
       obs.observe(box, { childList: true }); fold();
+      // controls inside a folded section appear and disappear with the view: recount (and hide an empty drawer) when they do
+      let rt = 0; new MutationObserver(recs => { if (busy || rt || !recs.some(r => r.target.closest && r.target.closest('details.l-more') && !(r.attributeName === 'class' && r.target.tagName === 'SECTION') && !(r.target === r.target.closest('details.l-more') && r.attributeName === 'hidden') && !(r.target.closest('summary')))) return; rt = setTimeout(() => { rt = 0; recount(); }, 60); }).observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
       // a level switch shows/hides sections by CSS (data-min), so recount and refold after it
       new MutationObserver(() => setTimeout(() => { fold(); recount(); }, 0)).observe(D.body, { attributes: true, attributeFilter: ['data-mode'] });
+      // views also hide sections from body/html attributes (e.g. body[data-view=spring]): recount on those too
+      let bt = 0; const late = () => { if (!bt) bt = setTimeout(() => { bt = 0; recount(); }, 60); };
+      new MutationObserver(late).observe(D.body, { attributes: true }); new MutationObserver(late).observe(D.documentElement, { attributes: true });
     }
     D.addEventListener('change', onChange, true);
     D.addEventListener('click', onClick, true);
