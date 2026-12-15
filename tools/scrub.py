@@ -360,9 +360,17 @@ class Scanner(object):
         base = real.rsplit("/", 1)[-1]
         ext = os.path.splitext(base)[1].lower()
 
+        if ext == ".pdf" and pdf_has_twin(real):
+            # A printable PDF made from a web page in the same folder (teacher-guide.pdf beside
+            # teacher-guide.html). The web page holds the same words and is fully checked, so the PDF's
+            # compressed bytes (which only give chance matches) are skipped. Its info fields
+            # (title, author, subject, keywords, creator) are still checked. Andrew approved 2026-12-15.
+            self.scan_lines(pdf_info(data), path + " (PDF info)", builtins=True)
+            return
         if ext in BLOCKED_EXTENSIONS:
             self.add("BLOCK", path, "file type not allowed (%s)" % ext,
-                     "rewrite the content from scratch in Markdown instead")
+                     "rewrite the content from scratch in Markdown instead"
+                     + (" (a PDF is allowed only beside a web page of the same name)" if ext == ".pdf" else ""))
         magic = sniff(data)
         if magic and ext not in IMAGE_EXTENSIONS | BLOCKED_EXTENSIONS:
             self.add("BLOCK", path, "file is really a %s" % magic)
@@ -428,6 +436,29 @@ class Scanner(object):
 
 
 # ------------------------------------------------------------ file helpers
+
+def pdf_has_twin(path):
+    """True if a .html file with the same name sits next to this .pdf in the repository folder."""
+    twin = path[:-4] + ".html"
+    root = repo_root() or "."
+    return os.path.isfile(os.path.join(root, twin))
+
+
+def pdf_info(data):
+    """The readable info fields of a PDF (title, author, subject, keywords, creator, producer)."""
+    s = data.decode("latin-1", "ignore")
+    out = []
+    for key in ("Title", "Author", "Subject", "Keywords", "Creator", "Producer"):
+        for m in re.finditer(r"/" + key + r"\s*\(((?:[^()\\]|\\.)*)\)", s):
+            out.append(m.group(1))
+        for m in re.finditer(r"/" + key + r"\s*<([0-9A-Fa-f\s]+)>", s):
+            try:
+                raw = bytes.fromhex(re.sub(r"\s", "", m.group(1)))
+                out.append(raw.decode("utf-16") if raw[:2] in (b"\xfe\xff", b"\xff\xfe") else raw.decode("latin-1"))
+            except ValueError:
+                pass
+    return out
+
 
 def as_text(data):
     if b"\0" in data[:8000]:
