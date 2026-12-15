@@ -10307,12 +10307,12 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     let stash = $('.sh-stash', tb); if (!stash) stash = el('span', 'sh-stash');
     let help = $('.sh-help', tb); if (!help) help = helpMenu();
     let sep = $('.sh-sep', tb); if (!sep) sep = el('span', 'sh-sep');
-    const pin = $('.pinbtn', tb), xeno = $('#btnXeno', tb) || $('.xl-btn', tb), cls = $('#btnClass', tb), tch = $('#btnTeacher', tb);
+    const rep = $('#btnReport', tb), pin = $('.pinbtn', tb), xeno = $('#btnXeno', tb) || $('.xl-btn', tb), cls = $('#btnClass', tb), tch = $('#btnTeacher', tb);
     // Model accuracy and Standards live in Help; their buttons stay (hidden) so their own handlers still work
     [$('#btnAccuracy', tb), $('.clpstd-btn', tb), $('#btnHow', tb), $('#btnSources', tb), $('#btnTour', top)].forEach(b => b && stash.appendChild(b));
-    const known = new Set([pin, xeno, cls, tch, help, sep, stash].filter(Boolean));
+    const known = new Set([pin, xeno, cls, tch, rep, help, sep, stash].filter(Boolean));
     const others = Array.from(tb.children).filter(c => !known.has(c));
-    [pin, xeno, ...others, help, sep, cls, tch, stash].filter(Boolean).forEach(c => tb.appendChild(c));
+    [pin, xeno, ...others, rep, help, sep, cls, tch, stash].filter(Boolean).forEach(c => tb.appendChild(c));
     S.sorting = false;
   }
   function helpMenu() {
@@ -10334,6 +10334,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const lv = $('#levelInfo'); if (lv) out.push({ t: 'Which level should I use?', s: 'Courses and what each level adds', f: () => lv.click() });
     const src = $('#btnSources'); if (src) out.push({ t: 'Sources', f: () => src.click() });
     (c.help || []).forEach(h => out.push(h));
+    if (CLP.REPORT && document.getElementById('btnReport') && !document.getElementById('btnReport').hidden) out.push({ t: CLP.REPORT.label(), s: CLP.REPORT.sub(), f: () => CLP.REPORT.open() });
     out.push({ sep: true });
     out.push({ t: 'About: free and offline', s: 'No account, no tracking, no AI. The license', f: () => about() });
     out.push({ t: 'Download for offline use', s: 'One file that opens in any browser, no internet needed', f: () => download() });
@@ -10357,7 +10358,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     w.innerHTML = `<div class="sh-about-box"><button type="button" class="sh-about-x" aria-label="Close">×</button>
       <h2 id="shAboutH">About Chem Lab Playground</h2>${note ? `<p class="sh-about-note">${esc(note)}</p>` : ''}
       <p><b>Free forever.</b> No account, no email, no tracking, no AI.</p>
-      <p><b>Runs on your device and works offline.</b> Nothing you do here is sent anywhere. A few settings, such as the level you picked, stay in this browser on this device.</p>
+      <p><b>Runs on your device and works offline.</b> Nothing you do here is sent anywhere, unless you choose to send a note with <b>Report or fix</b>. A few settings, such as the level you picked, stay in this browser on this device.</p>
       <p><b>Use it, share it, change it, make it your own. Just don't sell it.</b> The code is under the <a href="https://polyformproject.org/licenses/noncommercial/1.0.0/" target="_blank" rel="noopener">PolyForm Noncommercial License 1.0.0</a>; the written materials (guide, worksheets, teacher packs) are under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>. Anyone may use them for teaching and learning; nobody may sell them.</p>
       <p>Made by a high school chemistry teacher, for teachers and students. The models are built from published data; <b>Help ▾ › How it works</b> says what each one gets right and where it stops.</p>
       <p class="sh-about-btns"><button type="button" class="sh-about-dl">Download for offline use</button><span>Saves <i>${esc(fileName())}</i>: one file that opens in any browser.</span></p></div>`;
@@ -10833,6 +10834,270 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     if (document.readyState === 'complete') setTimeout(go, 0); else addEventListener('load', () => setTimeout(go, 0));
   }
   CLP.SHELL = { init, notebook: () => notebook(true), about: () => about(), download: () => download(), fileName };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* Chem Lab Playground "Report or fix" button (CLP.REPORT).
+   Anyone can say what is broken, what chemistry looks wrong, offer better wording, or share an idea.
+   The tool itself never goes online: the report is written here, shown in full, and only leaves when the person
+   taps Send, which is an ordinary link that opens a prefilled Google Form in a new tab. Copy report works offline.
+   No names, no class codes, nothing stored. Hidden while a class lab is running.
+   Load after core/shell.js. Every playground gets a top-bar button and a Help menu line. */
+(function (G) {
+  'use strict';
+  const CLP = G.CLP = G.CLP || {};
+  // The private form. Each key is the form's "entry.N" field name; leave url empty to offer Copy report only.
+  const FORM = CLP.REPORT_FORM || {
+    url: 'https://docs.google.com/forms/d/e/1FAIpQLSf9Pk2d0bp2u9gBeHOFCuAM-cdHEJsuQ-UM4BMmCMJnjIrF5g/viewform',
+    f: { kind: 'entry.2025833492', who: 'entry.295235991', tool: 'entry.1661402189', where: 'entry.998049596', words: 'entry.1796184965', should: 'entry.594320148', msg: 'entry.1682877485', email: 'entry.2132780353' }
+  };
+  const $ = (s, r) => (r || document).querySelector(s);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const T = {
+    en: {
+      btn: 'Report or fix', title: 'Report or fix', menuSub: 'Something wrong? Better wording? Tell the author',
+      s1: 'Step 1 of 3', what: "What's up?",
+      kinds: [['bug', "Something's broken", 'A button, graph or screen misbehaves'], ['chem', 'Chemistry looks wrong', 'A number, model or statement'], ['word', 'Better wording', 'Confusing or wrong words'], ['idea', 'Idea', 'Something you wish it did']],
+      youAre: 'You are a…', who: [['student', 'Student'], ['teacher', 'Teacher'], ['translator', 'Translator or reviewer'], ['other', 'Other']],
+      next: 'Next', back: 'Back', s2: 'Step 2 of 3', point: 'Point at it', pointAgain: 'Point at something else', pointHint: 'Optional. Tap the exact words or number on the screen.',
+      pickBar: 'Tap the words or number that are wrong', cancel: 'Cancel',
+      pointed: 'You pointed at', shouldSay: 'It should say', tell: 'Tell us more',
+      ph: { bug: 'What did you press, and what happened?', chem: 'What looks wrong, and how do you know?', word: 'Why is the new wording better?', idea: 'What would you like it to do?' },
+      email: 'Your email (optional, only if you want a reply)', noNames: "Please don't type your name or any student's name.",
+      s3: 'Step 3 of 3', check: 'This is everything that gets sent',
+      f: { tool: 'Tool', where: 'Where', kind: 'Kind', who: 'From', words: 'Words on screen', should: 'Should say', msg: 'Message', email: 'Email' },
+      nothing: 'Nothing else: no name, no class code, no lab data. Nothing is saved on this device.',
+      send: 'Send', sendNote: 'Opens a short Google Form in a new tab with this filled in. Press Submit there. Needs the internet.',
+      noForm: 'Copy the report and send it to the author any way you like.',
+      copy: 'Copy report', copied: 'Copied. Paste it in an email or message.', copyFail: 'Copy did not work here. Select the list above and copy it.',
+      done: 'Thanks! Press Submit on the form that opened. The author reads every report, and nothing changes until he checks it.', another: 'Send another', close: 'Close',
+      kindName: { bug: 'Broken', chem: 'Chemistry', word: 'Wording', idea: 'Idea' }
+    },
+    es: {
+      btn: 'Reportar o corregir', title: 'Reportar o corregir', menuSub: '¿Algo está mal? ¿Mejor traducción? Avísale al autor',
+      s1: 'Paso 1 de 3', what: '¿Qué pasa?',
+      kinds: [['bug', 'Algo no funciona', 'Un botón, gráfica o pantalla falla'], ['chem', 'La química se ve mal', 'Un número, modelo o afirmación'], ['word', 'Mejor traducción', 'Palabras confusas o mal traducidas'], ['idea', 'Idea', 'Algo que te gustaría que hiciera']],
+      youAre: 'Eres…', who: [['student', 'Estudiante'], ['teacher', 'Docente'], ['translator', 'Traductor o revisor'], ['other', 'Otro']],
+      next: 'Siguiente', back: 'Atrás', s2: 'Paso 2 de 3', point: 'Señálalo', pointAgain: 'Señalar otra cosa', pointHint: 'Opcional. Toca las palabras o el número exactos en la pantalla.',
+      pickBar: 'Toca las palabras o el número que están mal', cancel: 'Cancelar',
+      pointed: 'Señalaste', shouldSay: 'Debería decir', tell: 'Cuéntanos más',
+      ph: { bug: '¿Qué tocaste y qué pasó?', chem: '¿Qué se ve mal y cómo lo sabes?', word: '¿Por qué es mejor tu versión?', idea: '¿Qué te gustaría que hiciera?' },
+      email: 'Tu correo (opcional, solo si quieres respuesta)', noNames: 'Por favor no escribas tu nombre ni el de ningún estudiante.',
+      s3: 'Paso 3 de 3', check: 'Esto es todo lo que se envía',
+      f: { tool: 'Herramienta', where: 'Dónde', kind: 'Tipo', who: 'De', words: 'Texto en pantalla', should: 'Debería decir', msg: 'Mensaje', email: 'Correo' },
+      nothing: 'Nada más: sin nombre, sin código de clase, sin datos del laboratorio. Nada se guarda en este dispositivo.',
+      send: 'Enviar', sendNote: 'Abre un formulario corto de Google en otra pestaña con esto ya escrito. Toca Enviar allí. Necesita internet.',
+      noForm: 'Copia el reporte y envíaselo al autor como prefieras.',
+      copy: 'Copiar reporte', copied: 'Copiado. Pégalo en un correo o mensaje.', copyFail: 'No se pudo copiar aquí. Selecciona la lista de arriba y cópiala.',
+      done: '¡Gracias! Toca Enviar en el formulario que se abrió. El autor lee cada reporte y nada cambia hasta que él lo revise.', another: 'Enviar otro', close: 'Cerrar',
+      kindName: { bug: 'Falla', chem: 'Química', word: 'Traducción', idea: 'Idea' }
+    }
+  };
+  const lang = () => (/^es/i.test(document.documentElement.lang || '') ? 'es' : 'en');
+  const t = () => T[lang()];
+  const S = { step: 1, kind: '', who: '', pick: null, should: '', msg: '', email: '', note: '', panel: null, opener: null };
+  try { const w = localStorage.getItem('clp-who'); if (w === 'student' || w === 'teacher') S.who = w; } catch (_) { /* private mode */ }
+
+  const CSS = `
+.rf-btn{display:inline-flex;align-items:center;gap:5px}
+.rf-btn svg{width:16px;height:16px;flex:none}
+.rf-panel{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);z-index:2147483000;background:#fff;color:#1b2224;border-left:1px solid #c9d1d3;box-shadow:-8px 0 24px rgba(0,0,0,.18);display:flex;flex-direction:column;font:16px/1.5 Verdana,"DejaVu Sans",sans-serif}
+.rf-panel *{box-sizing:border-box}
+@media(max-width:640px){.rf-panel{top:auto;left:0;width:100%;max-height:88vh;border-left:0;border-top:1px solid #c9d1d3;border-radius:16px 16px 0 0}}
+.rf-head{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #d5dcdd}
+.rf-head h2{margin:0 auto 0 0;font-size:18px}
+.rf-x{border:0;background:transparent;width:44px;height:44px;font-size:24px;cursor:pointer;color:inherit}
+.rf-body{padding:14px 16px 20px;overflow:auto;flex:1}
+.rf-steps{font-size:13px;color:#4d5a5d;margin-bottom:8px}
+.rf-body h3{font-size:16px;margin:4px 0 8px}
+.rf-kinds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.rf-kind{border:2px solid #d5dcdd;background:#fff;color:inherit;border-radius:12px;padding:10px;text-align:left;min-height:80px;cursor:pointer;font:inherit}
+.rf-kind b{display:block;font-size:15px}.rf-kind span{font-size:13px;color:#4d5a5d}
+.rf-kind[aria-pressed=true]{border-color:#0b6e66;background:#eef6f5}
+.rf-who{display:flex;flex-wrap:wrap;gap:8px}
+.rf-chip{border:2px solid #d5dcdd;background:#fff;color:inherit;border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer;font:inherit;font-size:14px}
+.rf-chip[aria-pressed=true]{border-color:#0b6e66;color:#0b6e66;font-weight:bold}
+.rf-body label{display:block;font-weight:bold;margin:12px 0 4px;font-size:14px}
+.rf-body textarea,.rf-body input{width:100%;border:1px solid #6b7779;border-radius:8px;padding:10px;font:inherit;font-size:16px;background:#fff;color:inherit}
+.rf-body textarea{min-height:84px}
+.rf-hint{font-size:13px;color:#4d5a5d;margin:4px 0 0}
+.rf-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
+.rf-go{display:inline-flex;align-items:center;background:#0b6e66;color:#fff;border:0;border-radius:10px;padding:12px 18px;min-height:48px;font:inherit;font-weight:bold;cursor:pointer;text-decoration:none}
+.rf-go[aria-disabled=true],.rf-go:disabled{opacity:.45;cursor:not-allowed}
+.rf-ghost{background:#fff;color:inherit;border:2px solid #d5dcdd;border-radius:10px;padding:10px 16px;min-height:48px;font:inherit;cursor:pointer}
+.rf-quote{background:#f1f5f5;border-radius:8px;padding:10px 12px;overflow-wrap:anywhere}
+.rf-quote small{display:block;color:#4d5a5d;font-size:12px}
+.rf-list{border:1px solid #d5dcdd;border-radius:10px;font-size:14px;margin:0}
+.rf-list div{display:grid;grid-template-columns:8em minmax(0,1fr);gap:8px;padding:7px 10px;border-bottom:1px solid #e3e8e9;overflow-wrap:anywhere}
+.rf-list div:last-child{border:0}.rf-list dt{color:#4d5a5d}.rf-list dd{margin:0;white-space:pre-wrap}
+.rf-note{background:#fff4dc;border-radius:8px;padding:10px 12px;font-size:14px;margin-top:12px}
+.rf-done{background:#e6f4ea;color:#1d6b35;border-radius:12px;padding:14px;font-weight:bold}
+.rf-bar{position:fixed;left:0;right:0;top:0;z-index:2147483001;background:#8a5a00;color:#fff;padding:10px 14px;font:bold 16px Verdana,sans-serif;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.rf-bar button{margin-left:auto;background:#fff;color:#000;border:0;border-radius:8px;padding:8px 14px;min-height:44px;font:inherit;cursor:pointer}
+html.rf-picking body *:hover{outline:2px dashed #b07400;cursor:crosshair}
+.rf-panel :focus-visible,.rf-bar :focus-visible{outline:3px solid #0b6e66;outline-offset:2px}`;
+
+  function addCss() { if ($('#rfCss')) return; const s = document.createElement('style'); s.id = 'rfCss'; s.textContent = CSS; document.head.appendChild(s); }
+  const flag = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>';
+  const inClass = () => !!(CLP.CLASS && CLP.CLASS.active && CLP.CLASS.active());
+
+  // ------------------------------------------------------------------ what gets attached (screen facts only)
+  const clip = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+  function tool() {
+    const m = $('meta[name="clp-app"]'); const name = clip((document.title || '').replace(/^\s*Chem Lab Playground\s*[·|–:-]\s*/i, '').replace(/\s*[·|–-]\s*Chem Lab Playground.*$/i, ''), 60);
+    return name + (m && m.content ? ` (${m.content})` : '');
+  }
+  function where() {
+    const bits = [];
+    const lv = $('[data-setmode].on, [data-setmode][aria-pressed="true"], [data-level].on'); if (lv) bits.push(clip(lv.textContent.replace(/^\d/, m => 'Level ' + m + ' '), 30));
+    const ex = $('#experiment'); if (ex && ex.selectedIndex >= 0 && ex.options[ex.selectedIndex]) bits.push(clip(ex.options[ex.selectedIndex].text, 70));
+    const tb = $('.tabs button.on, [role=tab][aria-selected="true"]'); if (tb) bits.push(clip(tb.textContent, 25));
+    bits.push(lang() === 'es' ? 'Español' : 'English');
+    bits.push(`${innerWidth}×${innerHeight}${matchMedia('(pointer:coarse)').matches ? ' touch' : ''}`);
+    return bits.join(' · ');
+  }
+  function locate(el) {
+    const parts = []; let e = el;
+    while (e && e !== document.body && parts.length < 4) {
+      if (e.id) { parts.unshift('#' + e.id); break; }
+      parts.unshift(e.tagName.toLowerCase() + (e.classList[0] ? '.' + e.classList[0] : ''));
+      e = e.parentElement;
+    }
+    return parts.join(' > ');
+  }
+  function rows() {
+    const L = t(), f = L.f, out = [[f.tool, tool()], [f.where, where()], [f.kind, L.kindName[S.kind] || ''], [f.who, (L.who.find(x => x[0] === S.who) || ['', ''])[1]]];
+    if (S.pick) { out.push([f.words, S.pick.text + '\n(' + S.pick.at + ')']); if (S.should && S.should !== S.pick.text) out.push([f.should, S.should]); }
+    if (S.msg) out.push([f.msg, clip(S.msg, 1500)]);
+    if (S.email) out.push([f.email, clip(S.email, 120)]);
+    return out;
+  }
+  function formUrl() {
+    if (!FORM.url) return '';
+    const f = FORM.f, L = t(), q = new URLSearchParams(); q.set('usp', 'pp_url');
+    const put = (k, v) => { if (f[k] && v) q.set(f[k], v); };
+    put('kind', L.kindName[S.kind]); put('who', (L.who.find(x => x[0] === S.who) || ['', ''])[1]); put('tool', tool()); put('where', where());
+    if (S.pick) { put('words', S.pick.text + ' (' + S.pick.at + ')'); if (S.should !== S.pick.text) put('should', S.should); }
+    put('msg', clip(S.msg, 1500)); put('email', clip(S.email, 120));
+    return FORM.url + '?' + q.toString();
+  }
+
+  // ------------------------------------------------------------------ panel
+  function open() {
+    addCss(); if (inClass()) return;
+    if (S.panel) { focusFirst(); return; }
+    S.opener = document.activeElement;
+    const p = document.createElement('div'); p.className = 'rf-panel'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'false'); p.setAttribute('aria-labelledby', 'rfH');
+    p.innerHTML = `<div class="rf-head"><h2 id="rfH"></h2><button type="button" class="rf-x"></button></div><div class="rf-body"></div>`;
+    document.body.appendChild(p); S.panel = p;
+    $('.rf-x', p).onclick = close;
+    $('.rf-body', p).addEventListener('click', onClick);
+    p.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+    render(); focusFirst();
+  }
+  function close() { stopPick(); if (S.panel) { S.panel.remove(); S.panel = null; } const o = S.opener; S.opener = null; if (o && o.focus && document.contains(o)) try { o.focus(); } catch (_) { /* gone */ } }
+  function focusFirst() { const b = S.panel && $('.rf-body button, .rf-body textarea', S.panel); if (b) b.focus(); }
+  function keep() { const p = S.panel; if (!p) return; const m = $('#rfMsg', p), s = $('#rfShould', p), e = $('#rfEmail', p); if (m) S.msg = m.value; if (s) S.should = s.value; if (e) S.email = e.value; }
+  function render() {
+    const p = S.panel; if (!p) return; const L = t();
+    $('#rfH', p).textContent = L.title; const x = $('.rf-x', p); x.textContent = '×'; x.setAttribute('aria-label', L.close);
+    let h = '';
+    if (S.step === 1) {
+      h += `<div class="rf-steps">${L.s1}</div><h3>${L.what}</h3><div class="rf-kinds">` + L.kinds.map(([id, a, b]) => `<button type="button" class="rf-kind" data-kind="${id}" aria-pressed="${S.kind === id}"><b>${a}</b><span>${b}</span></button>`).join('') + '</div>';
+      h += `<h3>${L.youAre}</h3><div class="rf-who">` + L.who.map(([id, a]) => `<button type="button" class="rf-chip" data-who="${id}" aria-pressed="${S.who === id}">${a}</button>`).join('') + '</div>';
+      h += `<div class="rf-row"><button type="button" class="rf-go" data-go="2" ${S.kind && S.who ? '' : 'disabled'}>${L.next}</button></div>`;
+    } else if (S.step === 2) {
+      h += `<div class="rf-steps">${L.s2} · ${esc((L.kinds.find(k => k[0] === S.kind) || [])[1])}</div>`;
+      if (S.kind !== 'idea') {
+        if (S.pick) {
+          h += `<label>${L.pointed}</label><div class="rf-quote">${esc(S.pick.text)}<small>${esc(S.pick.at)}</small></div>`;
+          if (S.kind !== 'bug') h += `<label for="rfShould">${L.shouldSay}</label><textarea id="rfShould" style="min-height:60px">${esc(S.should)}</textarea>`;
+          h += `<div class="rf-row" style="margin-top:8px"><button type="button" class="rf-ghost" data-pick="1">${L.pointAgain}</button></div>`;
+        } else h += `<button type="button" class="rf-go" data-pick="1">${L.point}</button><p class="rf-hint">${L.pointHint}</p>`;
+      }
+      h += `<label for="rfMsg">${L.tell}</label><textarea id="rfMsg" maxlength="1500" placeholder="${esc(L.ph[S.kind])}">${esc(S.msg)}</textarea><p class="rf-hint">${L.noNames}</p>`;
+      if (S.who === 'teacher' || S.who === 'translator') h += `<label for="rfEmail">${L.email}</label><input type="email" id="rfEmail" maxlength="120" autocomplete="email" value="${esc(S.email)}">`;
+      h += `<div class="rf-row"><button type="button" class="rf-ghost" data-go="1">${L.back}</button><button type="button" class="rf-go" data-go="3">${L.next}</button></div>`;
+    } else if (S.step === 3) {
+      h += `<div class="rf-steps">${L.s3}</div><h3>${L.check}</h3><dl class="rf-list">` + rows().map(r => `<div><dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd></div>`).join('') + `</dl><div class="rf-note">${L.nothing}</div>`;
+      const u = formUrl();
+      h += `<div class="rf-row"><button type="button" class="rf-ghost" data-go="2">${L.back}</button>` +
+        (u ? `<a class="rf-go" id="rfSend" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${L.send}</a>` : '') +
+        `<button type="button" class="rf-ghost" data-copy="1">${L.copy}</button></div>` +
+        `<p class="rf-hint">${u ? L.sendNote : L.noForm}</p>` + (S.note ? `<p class="rf-hint" role="status">${esc(S.note)}</p>` : '');
+    } else {
+      h += `<div class="rf-done" role="status">${L.done}</div><div class="rf-row"><button type="button" class="rf-ghost" data-again="1">${L.another}</button><button type="button" class="rf-go" data-close="1">${L.close}</button></div>`;
+    }
+    $('.rf-body', p).innerHTML = h;
+  }
+  function onClick(e) {
+    const b = e.target.closest('button, a'); if (!b) return; const d = b.dataset;
+    if (d.kind) { S.kind = d.kind; render(); const n = $('.rf-kind[data-kind="' + d.kind + '"]', S.panel); if (n) n.focus(); return; }
+    if (d.who) { S.who = d.who; render(); const n = $('.rf-chip[data-who="' + d.who + '"]', S.panel); if (n) n.focus(); return; }
+    keep();
+    if (b.id === 'rfSend') { setTimeout(() => { S.step = 4; render(); focusFirst(); }, 50); return; } // the link opens the form; the tool sends nothing
+    if (d.go) { S.step = +d.go; S.note = ''; }
+    else if (d.pick) { startPick(); return; }
+    else if (d.copy) { copy(); return; }
+    else if (d.again) Object.assign(S, { step: 1, kind: '', pick: null, should: '', msg: '', email: '', note: '' });
+    else if (d.close) { close(); return; }
+    render(); focusFirst();
+  }
+  function copy() {
+    const L = t(), txt = L.title + '\n' + rows().map(r => r[0] + ': ' + r[1]).join('\n');
+    const ok = () => { S.note = L.copied; render(); }, bad = () => { S.note = L.copyFail; render(); };
+    try { navigator.clipboard.writeText(txt).then(ok, bad); } catch (_) { bad(); }
+  }
+
+  // ------------------------------------------------------------------ point at it
+  function startPick() {
+    const L = t(); S.panel.style.display = 'none';
+    const bar = document.createElement('div'); bar.className = 'rf-bar'; bar.setAttribute('role', 'status');
+    bar.innerHTML = `<span>${esc(L.pickBar)}</span><button type="button">${esc(L.cancel)}</button>`;
+    document.body.appendChild(bar); S.bar = bar; $('button', bar).onclick = stopPick;
+    document.documentElement.classList.add('rf-picking');
+    document.addEventListener('click', onPick, true); addEventListener('keydown', onPickKey, true);
+  }
+  function stopPick() {
+    if (!S.bar) return; S.bar.remove(); S.bar = null; document.documentElement.classList.remove('rf-picking');
+    document.removeEventListener('click', onPick, true); removeEventListener('keydown', onPickKey, true);
+    if (S.panel) { S.panel.style.display = ''; render(); focusFirst(); }
+  }
+  function onPickKey(e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); stopPick(); } }
+  function onPick(e) {
+    if (S.bar && S.bar.contains(e.target)) return;
+    e.preventDefault(); e.stopPropagation();
+    let el = e.target, text = '';
+    if (el.tagName === 'CANVAS' || el.tagName === 'svg' || el.closest('svg')) text = '[picture: ' + (el.getAttribute('aria-label') || el.id || 'drawing') + ']';
+    else if (el.tagName === 'SELECT') text = el.selectedIndex >= 0 ? el.options[el.selectedIndex].text : '';
+    else if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') text = (el.labels && el.labels[0] ? el.labels[0].textContent + ': ' : '') + el.value;
+    else text = el.innerText || el.textContent;
+    S.pick = { text: clip(text, 300), at: locate(el) }; S.should = S.pick.text;
+    stopPick();
+  }
+
+  // ------------------------------------------------------------------ the button
+  function place() {
+    const tb = $('header.top .topbtns'); if (!tb) return;
+    let b = $('#btnReport', tb);
+    if (!b) {
+      addCss(); b = document.createElement('button'); b.type = 'button'; b.id = 'btnReport'; b.className = 'rf-btn';
+      b.setAttribute('aria-haspopup', 'dialog'); b.onclick = open;
+      const help = $('.sh-help', tb); if (help) tb.insertBefore(b, help); else tb.appendChild(b);
+    }
+    const L = t(); b.innerHTML = flag + '<span>' + esc(L.btn) + '</span>'; b.title = L.menuSub;
+    b.hidden = inClass();
+  }
+  function init() {
+    place();
+    const tb = $('header.top .topbtns');
+    if (tb) new MutationObserver(() => { if (!$('#btnReport', tb)) place(); }).observe(tb, { childList: true });
+    setInterval(() => { const b = $('#btnReport'); if (b && b.hidden !== inClass()) b.hidden = inClass(); if (inClass() && S.panel) close(); }, 1500);
+  }
+  CLP.REPORT = { open, close, label: () => t().btn, sub: () => t().menuSub };
+  if (typeof document === 'undefined') return; // loaded by the node checks
+  if (document.readyState === 'complete') setTimeout(init, 50); else addEventListener('load', () => setTimeout(init, 50));
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
