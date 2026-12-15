@@ -2163,6 +2163,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     <button data-setmode="research" title="Level 4 · Research: advanced models, corrections, build your own"><span class="lvn">4</span>Research</button>
   </div>
   <div class="topbtns">
+    <a class="lang-switch" href="es/reactions.html" hreflang="es-MX" lang="es-MX" title="Ver esta página en español" style="align-self:center;margin-right:6px;font:600 13px/1 system-ui,sans-serif;color:inherit;opacity:.85">Español</a>
     <button id="btnHow" title="The science behind the models">How it works</button>
     <button id="btnAccuracy" title="Checks against published data">Model accuracy</button>
     <button id="btnTeacher" title="Teacher controls">Teacher</button>
@@ -2899,9 +2900,13 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
     return part(c, nc) + part(a, na);
   };
   W.saltCounts = function (cat, an) { const c = IONS[cat], a = IONS[an], g = gcd(c.z, -a.z); return [-a.z / g, c.z / g]; };
+  // Name templates, so a translation can change the word order ({anion} de {cation} in Spanish).
+  const NAME_IONIC = '{cation} {anion}', NAME_HYD = 'hydrogen {anion}';
+  const ionicName = (cn, an) => NAME_IONIC.replace('{cation}', cn).replace('{anion}', an);
+  W.ionicName = ionicName;
   W.saltName = function (cat, an) {
-    if (cat === 'H') return ACIDNAME[an] || ('hydrogen ' + IONS[an].n);
-    return IONS[cat].n + ' ' + IONS[an].n;
+    if (cat === 'H') return ACIDNAME[an] || NAME_HYD.replace('{anion}', IONS[an].n);
+    return ionicName(IONS[cat].n, IONS[an].n);
   };
   const ACIDNAME = { Cl: 'hydrochloric acid', Br: 'hydrobromic acid', I: 'hydroiodic acid', F: 'hydrofluoric acid', NO3: 'nitric acid', NO2: 'nitrous acid',
     SO4: 'sulfuric acid', SO3: 'sulfurous acid', CO3: 'carbonic acid', PO4: 'phosphoric acid', Ac: 'acetic acid', ClO3: 'chloric acid', ClO4: 'perchloric acid',
@@ -3235,7 +3240,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
     const cat = ionOverride || M_ION[metal], an = NM_ION[nm]; if (!cat || !an) return null;
     const pf = W.saltOf(cat, an);
     const e = bal([S(0, metal, 's'), S(0, W.elemF(nm), W.elemState(W.elemF(nm)))], [S(0, pf, 's')]);
-    if (e) { e.type = 'synthesis'; e.names = { [pf]: IONS[cat].n + ' ' + IONS[an].n }; }
+    if (e) { e.type = 'synthesis'; e.names = { [pf]: ionicName(IONS[cat].n, IONS[an].n) }; }
     return e;
   };
   // decomposition of binary ionic compound into elements
@@ -3416,6 +3421,11 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
     return Object.assign(e, { id: 'L' + i, type, sub, name, ok: !!k });
   });
   W.TYPES = ['synthesis', 'decomposition', 'single replacement', 'double replacement', 'combustion'];
+  // Words shown for each type (the type strings themselves are ids), so a translation can change them.
+  const TYPE_WORD = { synthesis: 'synthesis', decomposition: 'decomposition', 'single replacement': 'single replacement', 'double replacement': 'double replacement', combustion: 'combustion' };
+  const TYPE_GROUP = { synthesis: 'syntheses', decomposition: 'decompositions', 'single replacement': 'single replacements', 'double replacement': 'double replacements', combustion: 'combustions' };
+  W.typeWord = t => TYPE_WORD[t] || t;
+  W.typeGroup = t => TYPE_GROUP[t] || t;
   W.TYPE_INFO = {
     synthesis: { pat: 'A + B → AB', col: '#2b8a3e', txt: 'Two or more substances join into one product.' },
     decomposition: { pat: 'AB → A + B', col: '#c2571a', txt: 'One substance breaks apart into two or more.' },
@@ -3474,9 +3484,9 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
   // one half-reaction: returns {steps:[{title, r:[[c,f]], p:[[c,f]], txt}], final:{r,p}, e, side:'r'|'p'}
   W.halfBalance = function (a, b, medium) {
     const steps = []; const pa = parse(a), pb = parse(b);
-    const snap = (title, R, P, txt) => steps.push({ title, r: R.map(x => x.slice()), p: P.map(x => x.slice()), txt });
+    const snap = (key, title, R, P, txt) => steps.push({ key, title, r: R.map(x => x.slice()), p: P.map(x => x.slice()), txt });
     let R = [[1, a]], P = [[1, b]];
-    snap('Write the skeleton', R, P, 'The species that changes, before and after.');
+    snap('skeleton', 'Write the skeleton', R, P, 'The species that changes, before and after.');
     // 1) balance atoms other than O and H
     const els = new Set([...Object.keys(pa.atoms), ...Object.keys(pb.atoms)].filter(e => e !== 'O' && e !== 'H'));
     if (els.size) {
@@ -3485,7 +3495,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
       let x = 1, y = 1; const row = A.find(r => r[0] && r[1]);
       if (row) { const g = gcd(row[0], -row[1]); x = -row[1] / g; y = row[0] / g; }
       R = [[x, a]]; P = [[y, b]];
-      snap('Balance atoms other than O and H', R, P, [...els].join(', ') + ': ' + [...els].map(e => (x * (pa.atoms[e] || 0)) + ' = ' + (y * (pb.atoms[e] || 0))).join('; ') + '.');
+      snap('main', 'Balance atoms other than O and H', R, P, [...els].join(', ') + ': ' + [...els].map(e => (x * (pa.atoms[e] || 0)) + ' = ' + (y * (pb.atoms[e] || 0))).join('; ') + '.');
     }
     const cnt = (side, e) => side.reduce((s, [c, f]) => s + c * (parse(f).atoms[e] || 0), 0);
     const chg = side => side.reduce((s, [c, f]) => s + c * parse(f).charge, 0);
@@ -3494,16 +3504,16 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
     // 2) O with water
     let dO = cnt(R, 'O') - cnt(P, 'O');
     if (dO > 0) addTo(P, dO, 'H2O'); else if (dO < 0) addTo(R, -dO, 'H2O');
-    snap('Balance O by adding H₂O', R, P, dO ? 'Add ' + Math.abs(dO) + ' H₂O to the ' + (dO > 0 ? 'right' : 'left') + ' side (' + (dO > 0 ? 'left' : 'right') + ' had ' + Math.abs(dO) + ' more O).' : 'O is already balanced.');
+    snap('o', 'Balance O by adding H₂O', R, P, dO ? 'Add ' + Math.abs(dO) + ' H₂O to the ' + (dO > 0 ? 'right' : 'left') + ' side (' + (dO > 0 ? 'left' : 'right') + ' had ' + Math.abs(dO) + ' more O).' : 'O is already balanced.');
     // 3) H with H+
     let dH = cnt(R, 'H') - cnt(P, 'H');
     if (dH > 0) addTo(P, dH, 'H^+'); else if (dH < 0) addTo(R, -dH, 'H^+');
-    snap('Balance H by adding H⁺', R, P, dH ? 'Add ' + Math.abs(dH) + ' H⁺ to the ' + (dH > 0 ? 'right' : 'left') + ' side.' : 'H is already balanced.');
+    snap('h', 'Balance H by adding H⁺', R, P, dH ? 'Add ' + Math.abs(dH) + ' H⁺ to the ' + (dH > 0 ? 'right' : 'left') + ' side.' : 'H is already balanced.');
     // 4) charge with electrons
     const dq = chg(R) - chg(P); // electrons go on the side with more positive charge
     let eSide = 'r', ne = Math.abs(dq);
     if (dq > 0) { addTo(R, dq, 'e-'); eSide = 'r'; } else if (dq < 0) { addTo(P, -dq, 'e-'); eSide = 'p'; }
-    snap('Balance charge by adding electrons', R, P, 'Left charge ' + chg(R.filter(x => x[1] !== 'e-')) + ', right charge ' + chg(P.filter(x => x[1] !== 'e-')) + ': add ' + ne + ' e⁻ to the ' + (eSide === 'r' ? 'left' : 'right') + '.');
+    snap('e', 'Balance charge by adding electrons', R, P, 'Left charge ' + chg(R.filter(x => x[1] !== 'e-')) + ', right charge ' + chg(P.filter(x => x[1] !== 'e-')) + ': add ' + ne + ' e⁻ to the ' + (eSide === 'r' ? 'left' : 'right') + '.');
     return { steps, R, P, ne, eSide, kind: eSide === 'p' ? 'oxidation' : 'reduction' };
   };
   // whole reaction: halves, electron LCM, add, cancel, base conversion
@@ -3516,26 +3526,26 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
     const steps = [];
     const merge = list => { const m = []; list.forEach(([c, f]) => { const t = m.find(x => x[1] === f); if (t) t[0] += c; else m.push([c, f]); }); return m; };
     let R = merge(OR.concat(RR)), P = merge(OP.concat(RP));
-    steps.push({ title: 'Add the halves', r: R.map(x => x.slice()), p: P.map(x => x.slice()), txt: 'Both halves now move ' + L + ' electrons.' });
+    steps.push({ key: 'add', title: 'Add the halves', r: R.map(x => x.slice()), p: P.map(x => x.slice()), txt: 'Both halves now move ' + L + ' electrons.' });
     // cancel same species on both sides
     const cancel = () => { R.forEach(x => { const y = P.find(q => q[1] === x[1]); if (y) { const m = Math.min(x[0], y[0]); x[0] -= m; y[0] -= m; } }); R = R.filter(x => x[0] > 0); P = P.filter(x => x[0] > 0); };
     cancel();
-    steps.push({ title: 'Cancel what appears on both sides', r: R.map(x => x.slice()), p: P.map(x => x.slice()), txt: 'Electrons always cancel completely; extra H₂O and H⁺ cancel too.' });
+    steps.push({ key: 'cancel', title: 'Cancel what appears on both sides', r: R.map(x => x.slice()), p: P.map(x => x.slice()), txt: 'Electrons always cancel completely; extra H₂O and H⁺ cancel too.' });
     if (medium === 'base') {
       const h = (R.find(x => x[1] === 'H^+') || P.find(x => x[1] === 'H^+'));
       if (h) {
         const n = h[0], onR = R.includes(h);
         R.push([n, 'OH^-']); P.push([n, 'OH^-']);
-        steps.push({ title: 'In base: add OH⁻ to both sides', r: merge(R).map(x => x.slice()), p: merge(P).map(x => x.slice()), txt: 'Add ' + n + ' OH⁻ to each side to match the ' + n + ' H⁺.' });
+        steps.push({ key: 'oh', title: 'In base: add OH⁻ to both sides', r: merge(R).map(x => x.slice()), p: merge(P).map(x => x.slice()), txt: 'Add ' + n + ' OH⁻ to each side to match the ' + n + ' H⁺.' });
         const side = onR ? R : P; side.splice(side.indexOf(h), 1); const oh = side.find(x => x[1] === 'OH^-'); side.splice(side.indexOf(oh), 1); side.push([n, 'H2O']);
         R = merge(R); P = merge(P);
-        steps.push({ title: 'H⁺ + OH⁻ make H₂O', r: R.map(x => x.slice()), p: P.map(x => x.slice()), txt: n + ' H⁺ + ' + n + ' OH⁻ → ' + n + ' H₂O.' });
+        steps.push({ key: 'water', title: 'H⁺ + OH⁻ make H₂O', r: R.map(x => x.slice()), p: P.map(x => x.slice()), txt: n + ' H⁺ + ' + n + ' OH⁻ → ' + n + ' H₂O.' });
         cancel();
-        steps.push({ title: 'Cancel water again', r: R.map(x => x.slice()), p: P.map(x => x.slice()), txt: 'Only OH⁻ (and maybe H₂O) are left to show the solution is basic.' });
+        steps.push({ key: 'cancel-water', title: 'Cancel water again', r: R.map(x => x.slice()), p: P.map(x => x.slice()), txt: 'Only OH⁻ (and maybe H₂O) are left to show the solution is basic.' });
       }
     }
     // reduce by gcd
-    let g = 0; R.concat(P).forEach(x => { g = gcd(g, x[0]); }); if (g > 1) { R.forEach(x => x[0] /= g); P.forEach(x => x[0] /= g); steps.push({ title: 'Divide by ' + g, r: R.map(x => x.slice()), p: P.map(x => x.slice()), txt: 'All coefficients share a factor of ' + g + '.' }); }
+    let g = 0; R.concat(P).forEach(x => { g = gcd(g, x[0]); }); if (g > 1) { R.forEach(x => x[0] /= g); P.forEach(x => x[0] /= g); steps.push({ key: 'divide', title: 'Divide by ' + g, r: R.map(x => x.slice()), p: P.map(x => x.slice()), txt: 'All coefficients share a factor of ' + g + '.' }); }
     // check
     const t = (side) => W.tally(side);
     const tr = t(R), tp = t(P); let okA = true; new Set([...Object.keys(tr.atoms), ...Object.keys(tp.atoms)]).forEach(e => { if ((tr.atoms[e] || 0) !== (tp.atoms[e] || 0)) okA = false; });
@@ -5426,7 +5436,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
 
   // ---------------------------------------------------------------- equation HTML helpers
   A.eqHTML = (eq, opt) => '<span class="eq' + (opt && opt.big ? ' big' : '') + '">' + W.eqHTML(eq, opt) + '</span>';
-  A.badge = type => { const t = W.TYPE_INFO[type]; return t ? '<span class="typebadge" style="background:' + t.col + '">' + type + '</span>' : ''; };
+  A.badge = type => { const t = W.TYPE_INFO[type]; return t ? '<span class="typebadge" style="background:' + t.col + '">' + W.typeWord(type) + '</span>' : ''; };
   A.strip = html => { $('eqStrip').innerHTML = html; };
   A.reading = html => { $('reading').innerHTML = html; };
   A.overlay = html => { $('benchOverlay').innerHTML = html || ''; };
@@ -6255,7 +6265,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
     A.molView(ctx, box, { gas });
     const sim = scene.need(box.w, box.h); sim.draw(ctx, { x0: box.x, y0: box.y, k: scene.k, labels: st.labels, dark: true });
     A.molViewEnd(ctx, box, { sim, caption: gas ? 'GAS PARTICLES' : 'MOLECULAR VIEW', max: 6 });
-    if (e && st.shown) { const T = W.TYPE_INFO[e.type]; if (T) { const ph = A.isPhone(); A.text(ctx, e.type + (ph ? '' : ':  ' + T.pat), box.x + 10, box.y + box.h - 16, { size: ph ? 12 : 13, bg: T.col, color: '#fff' }); } }
+    if (e && st.shown) { const T = W.TYPE_INFO[e.type]; if (T) { const ph = A.isPhone(); A.text(ctx, W.typeWord(e.type) + (ph ? '' : ':  ' + T.pat), box.x + 10, box.y + box.h - 16, { size: ph ? 12 : 13, bg: T.col, color: '#fff' }); } }
     if (e && e.none) A.text(ctx, 'No reaction: the particles just bounce', w / 2, h / 2, { align: 'center', size: A.isPhone() ? 14 : 17, weight: 700, bg: 'rgba(6,16,26,.85)', color: '#fca5a5' });
   }
   function counts() { const sim = scene && scene.sim; if (!sim) return null; return sim.counts(); }
@@ -6315,7 +6325,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
     if (hydF()) { const sh = A.section(host, 'Inside the crystal'); const b = document.createElement('button'); b.type = 'button'; b.className = 'primary'; b.textContent = '🔍 See how the water is bonded'; b.onclick = hydPop; sh.appendChild(b); }
     if (st.build) {
       const s = A.section(host, 'Reaction type');
-      A.buttons(s, W.TYPES.map(t => ({ value: t, label: t })), st.type, v => { st.type = v; apply(); A.buildPanel(); });
+      A.buttons(s, W.TYPES.map(t => ({ value: t, label: W.typeWord(t) })), st.type, v => { st.type = v; apply(); A.buildPanel(); });
       const s2 = A.section(host, 'Reactants'); const b = st.b;
       const elOpt = list => list.map(e => ({ value: e, label: e + '  ' + (W.EL[e] ? W.EL[e].n : '') }));
       const ionOpt = list => list.map(([c, a]) => ({ value: c + '|' + a, label: W.uni(W.compF(c, a)) + '  ' + W.saltName(c, a) }));
@@ -6323,7 +6333,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
       if (st.type === 'decomposition') A.select(s2, 'Compound', ionOpt(BINARY), b.c + '|' + b.a, v => { [b.c, b.a] = v.split('|'); apply(); });
       if (st.type === 'single replacement') {
         A.select(s2, 'Element', elOpt(METALS.filter(m => m !== 'Au')).concat([{ value: 'Cl2', label: 'Cl₂  chlorine' }, { value: 'Br2', label: 'Br₂  bromine' }, { value: 'I2', label: 'I₂  iodine' }]), b.halo ? b.halo + '2' : b.m, v => { if (/2$/.test(v)) b.halo = v.slice(0, -1); else { b.halo = null; b.m = v; } apply(); A.buildPanel(); });
-        if (b.halo) A.select(s2, 'Salt', ['Cl', 'Br', 'I', 'F'].filter(y => y !== b.halo).map(y => ({ value: y, label: W.uni('K' + y) + '  potassium ' + W.IONS[y].n })), b.y, v => { b.y = v; apply(); });
+        if (b.halo) A.select(s2, 'Salt', ['Cl', 'Br', 'I', 'F'].filter(y => y !== b.halo).map(y => ({ value: y, label: W.uni('K' + y) + '  ' + W.ionicName('potassium', W.IONS[y].n) })), b.y, v => { b.y = v; apply(); });
         else A.select(s2, 'Compound', ionOpt(SALTS), b.c + '|' + b.a, v => { [b.c, b.a] = v.split('|'); apply(); });
         A.note(s2, 'Uses the activity series to decide whether it goes.');
       }
@@ -6336,7 +6346,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
       if (st.type === 'combustion') { A.select(s2, 'Fuel', W.FUELS.map(([f, n]) => ({ value: f, label: W.uni(f) + '  ' + n })), b.fuel, v => { b.fuel = v; apply(); }); A.check(s2, 'Not enough oxygen (incomplete: CO)', b.incomplete, v => { b.incomplete = v; apply(); }, { min: 'honors' }); }
     } else {
       const s = A.section(host, 'Reaction', W.LIB.length + ' in the library');
-      const opts = W.LIB.map(e => ({ value: e.id, label: e.name, group: e.type + 's' }));
+      const opts = W.LIB.map(e => ({ value: e.id, label: e.name, group: W.typeGroup(e.type) }));
       A.select(s, 'Pick', opts, st.lib, v => { st.lib = v; st.eq = clone(W.LIB.find(x => x.id === v)); reset(); A.refresh(); A.logIt('Reaction: ' + W.eqText(st.eq)); });
     }
     const s3 = A.section(host, 'Show'); A.check(s3, 'Labels on particles', st.labels, v => { st.labels = v; });
@@ -6686,6 +6696,9 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
   let scenes = [], solA = null, solB = null;
   const KIND_LABEL = { sacid: 'Strong acids', wacid: 'Weak acids', sbase: 'Strong bases', wbase: 'Ammonia-type bases (take H⁺)', salt: 'Salts (ionic)', mol: 'Molecular compounds', water: 'Water', tap: 'Water' };
   const STR_COL = { strong: '#15803d', weak: '#b45309', non: '#6b7280' };
+  // Display words, so a translation can change word order (electrolito fuerte).
+  const STR_WORD = { strong: 'strong', weak: 'weak', non: 'non' };
+  const EL_WORD = { strong: 'strong electrolyte', weak: 'weak electrolyte', non: 'non electrolyte', 'strong (but barely dissolves)': 'strong (but barely dissolves) electrolyte' };
   function strengthOf(s) { if (s.insol) return 'strong (but barely dissolves)'; return W.STRENGTH[s.kind]; }
   // ---------------------------------------------------------------- particle scene for one solution
   function nUnits(c) { const f = st.compare ? 0.45 : 1; return Math.max(3, Math.round(f * Math.min(A.isPhone() ? 16 : 28, Math.round((A.isPhone() ? 11 : 16) * Math.pow(c / 0.1, 0.38))))); }
@@ -6882,9 +6895,9 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
     if (st.titr) { const r = titr(st.vAdd); return '<div class="eqrow"><span class="eqlab">Reaction</span><span class="eq">Ba<sup>2+</sup><span class="st">(aq)</span> + 2OH<sup>−</sup><span class="st">(aq)</span> + 2H<sup>+</sup><span class="st">(aq)</span> + SO<sub>4</sub><sup>2−</sup><span class="st">(aq)</span> <span class="arr">→</span> BaSO<sub>4</sub><span class="st">(s)</span> + 2H<sub>2</sub>O<span class="st">(l)</span></span></div><div class="eqrow"><span class="eqlab">Now</span><span>' + st.vAdd.toFixed(1) + ' mL added · conductivity ' + fmtK(r.kappa) + ' · BaSO₄ formed ' + (r.pptMass * 1000).toFixed(1) + ' mg</span></div>'; }
     if (st.ask && st.answer == null) return '<div class="hint">Make your prediction on the picture first.</div>';
     if (!A.st.started) return '<div class="hint">Predict first: will the bulb light up brightly, dimly, or not at all? Then press <b>Start</b> to switch it on.</div>';
-    const one = s => { const so = s.s, str = strengthOf(so); const hidden = st.predict && st.guess == null; return '<div class="eqrow"><span class="eqlab">' + A.esc(so.name) + '</span>' + (hidden ? '<span class="hint">Make your prediction first.</span>' : '<b style="color:' + (STR_COL[W.STRENGTH[so.kind]] || '#333') + '">' + A.esc(str) + ' electrolyte</b>' + (A.atLeast('honors') ? ' <span class="hint">· ' + dissEq(so) + '</span>' : '')) + '</div>'; };
+    const one = s => { const so = s.s, str = strengthOf(so); const hidden = st.predict && st.guess == null; return '<div class="eqrow"><span class="eqlab">' + A.esc(so.name) + '</span>' + (hidden ? '<span class="hint">Make your prediction first.</span>' : '<b style="color:' + (STR_COL[W.STRENGTH[so.kind]] || '#333') + '">' + A.esc(EL_WORD[str] || str + ' electrolyte') + '</b>' + (A.atLeast('honors') ? ' <span class="hint">· ' + dissEq(so) + '</span>' : '')) + '</div>'; };
     let h = verdict() + one(solA); if (st.compare) h += one(solB);
-    if (st.predict && st.guess != null) { const right = W.STRENGTH[solA.s.kind]; h += '<div class="eqrow">' + (st.guess === right ? '<span class="ok">✓ Your prediction (' + st.guess + ') was right.</span>' : '<span class="bad">You predicted ' + st.guess + '; it is ' + right + '.</span>') + '</div>'; }
+    if (st.predict && st.guess != null) { const right = W.STRENGTH[solA.s.kind]; h += '<div class="eqrow">' + (st.guess === right ? '<span class="ok">✓ Your prediction (' + STR_WORD[st.guess] + ') was right.</span>' : '<span class="bad">You predicted ' + STR_WORD[st.guess] + '; it is ' + STR_WORD[right] + '.</span>') + '</div>'; }
     return h;
   }
   function dissEq(so) {
@@ -6984,6 +6997,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
 /* Mixing solutions: precipitates, neutralization, gas forming, no reaction. Molecular → total ionic → net ionic.
    Code: PolyForm Noncommercial 1.0.0. Made with Claude. */
 (function (G) {
+  const SOLID_FORMS = '{colour} {solid} forms'; // template, so a translation can change the word order
   'use strict';
   const A = G.CLP.RXA, W = G.CLP.RXW, P = G.CLP.RXP;
   // reagent solutions: [cation, anion]
@@ -7166,7 +7180,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
     const liquid = mixCol(solCol(st.a), solCol(st.b));
     const liq = A.beaker(ctx, bx, by, bw, bh, { liquid, level: Math.min(0.85, 0.2 + 0.5 * (st.va + st.vb) / 60), ppt: solid ? { col: pp, cloud: pptAmt * 0.85 * tm * (1 - settle * 0.8), settled: pptAmt * settle } : null, label: 'A + B', labelSize: phone ? 11 : 12 });
     if (eq && eq.driver === 'gas') A.bubbles(ctx, bx + 6, by + bh * 0.35, bw - 12, bh * 0.55, Math.round(16 * Math.max(0, 1 - t / 25)), t);
-    const note = !eq || eq.none ? 'Stays clear: no reaction' : solid ? (W.PPT_COL[solid.f] || [0, 'white'])[1] + ' ' + W.uni(solid.f) + ' forms' : eq.driver === 'gas' ? 'Fizzes: a gas bubbles off' : eq.driver === 'water' ? 'Gets warmer: water forms' : 'Reacts: a weak acid forms';
+    const note = !eq || eq.none ? 'Stays clear: no reaction' : solid ? SOLID_FORMS.replace('{colour}', (W.PPT_COL[solid.f] || [0, 'white'])[1]).replace('{solid}', W.uni(solid.f)) : eq.driver === 'gas' ? 'Fizzes: a gas bubbles off' : eq.driver === 'water' ? 'Gets warmer: water forms' : 'Reacts: a weak acid forms';
     if (phone) { const lines = wrap(note, 20); lines.forEach((l, i) => A.text(ctx, l, m.w * 0.72, m.y + m.h * 0.3 + i * 16, { align: 'center', size: 12, weight: 700, color: '#f1f5f9' })); }
     else { const lines = wrap(note, 22); lines.forEach((l, i) => A.text(ctx, l, m.w / 2, by - 30 - (lines.length - 1 - i) * 16, { align: 'center', size: 13, weight: 700, color: '#f1f5f9' })); }
     return { x: liq.x + liq.w / 2, y: liq.y + liq.h * 0.45, r: Math.min(liq.w, liq.h) * 0.28 };
@@ -7476,7 +7490,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
     const ne = W.IONS[st.ion].z;
     if (u > 0.42 && u < 0.6) { for (let e = 0; e < ne; e++) { const v = ease((u - 0.42) / 0.16), x0 = (mid + 2) * d, x = x0 + (tx - x0) * v, y = sy - Math.sin(v * Math.PI) * 30 - e * 10; ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#a16207'; ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill(); ctx.stroke(); A.text(ctx, 'e⁻', x, y - 11, { align: 'center', size: 11, color: '#fde68a' }); } }
     if (u > 0.55) { const v = ease((u - 0.55) / 0.4); P.drawSpecies(ctx, out, (mid + 2) * d + v * w * 0.15, sy - v * h * 0.55, 0, k); }
-    A.text(ctx, u < 0.42 ? W.ionUni(st.ion) + ' drifts to the ' + st.metal + ' surface' : u < 0.6 ? ne + ' electron' + (ne > 1 ? 's' : '') + ' jump across' : W.ionUni(MION[st.metal]) + ' leaves; ' + (st.ion === 'H' ? 'H atoms pair up as H₂' : W.IONS[st.ion].f + ' stays as metal'), w / 2, 16, { align: 'center', size: 12, color: '#e2e8f0', weight: 700 });
+    A.text(ctx, u < 0.42 ? W.ionUni(st.ion) + ' drifts to the ' + st.metal + ' surface' : u < 0.6 ? (ne > 1 ? ne + ' electrons jump across' : '1 electron jumps across') : W.ionUni(MION[st.metal]) + ' leaves; ' + (st.ion === 'H' ? 'H atoms pair up as H₂' : W.IONS[st.ion].f + ' stays as metal'), w / 2, 16, { align: 'center', size: 12, color: '#e2e8f0', weight: 700 });
   }
   // ---------------------------------------------------------------- text
   function strip() {
@@ -7517,7 +7531,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
       const s = A.section(host, 'Halogens');
       const H = ['F', 'Cl', 'Br', 'I'].map(x => ({ value: x, label: W.uni(W.elemF(x)) + '  ' + W.EL[x].n }));
       A.select(s, 'Halogen water', H.filter(o => o.value !== 'F'), st.halo, v => { st.halo = v; if (st.target === v) st.target = v === 'I' ? 'Br' : 'I'; reset(); A.refresh(); A.buildPanel(); });
-      A.select(s, 'Salt', ['Cl', 'Br', 'I'].filter(y => y !== st.halo).map(y => ({ value: y, label: 'K' + y + '  potassium ' + W.IONS[y].n })), st.target, v => { st.target = v; reset(); A.refresh(); });
+      A.select(s, 'Salt', ['Cl', 'Br', 'I'].filter(y => y !== st.halo).map(y => ({ value: y, label: 'K' + y + '  ' + W.ionicName('potassium', W.IONS[y].n) })), st.target, v => { st.target = v; reset(); A.refresh(); });
       A.note(s, 'Halogen series: F₂ > Cl₂ > Br₂ > I₂. A halogen takes electrons from the halide ions below it.');
       return;
     }
@@ -8000,7 +8014,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
     R0 = W.REDOX.find(x => x.id === st.rx) || W.REDOX[0]; B = W.redoxBalance(R0); seq = [];
     B.ox.steps.forEach((s, j) => seq.push({ who: 'ox', j, s }));
     B.red.steps.forEach((s, j) => seq.push({ who: 'red', j, s }));
-    seq.push({ who: 'mult', s: { title: 'Make the electrons match', txt: 'Oxidation loses ' + B.ox.ne + ' e⁻; reduction gains ' + B.red.ne + ' e⁻. Lowest common multiple: ' + B.L + '. Multiply the oxidation half by ' + B.mo + ' and the reduction half by ' + B.mr + '.' } });
+    seq.push({ who: 'mult', s: { key: 'mult', title: 'Make the electrons match', txt: 'Oxidation loses ' + B.ox.ne + ' e⁻; reduction gains ' + B.red.ne + ' e⁻. Lowest common multiple: ' + B.L + '. Multiply the oxidation half by ' + B.mo + ' and the reduction half by ' + B.mr + '.' } });
     B.steps.forEach((s, j) => seq.push({ who: 'sum', j, s }));
     seq.push({ who: 'done', s: { title: 'Check', txt: 'Count every atom and the total charge on each side. Both match.' } });
     st.i = 0; st.revealed = false; st.t = 0; st.work = freshWork();
@@ -8010,17 +8024,18 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
   // drag H₂O / H⁺ / OH⁻ / e⁻ onto a side and type how many; say whether the main atoms balance, then type the coefficient;
   // type the multipliers. Only the reaction writing is interactive; the answer comes from the same balancer the app shows.
   const TOK = ['H2O', 'H^+', 'OH^-', 'e-'];
+  const MEDIUM_WORD = { acid: 'in acid', base: 'in base' }; // display words for the medium id
   const prevSnap = c => c.who === 'sum' ? (c.j ? B.steps[c.j - 1] : null) : c.who === 'ox' || c.who === 'red' ? (c.j ? B[c.who].steps[c.j - 1] : null) : null;
   function task(c) {
     if (!c) return null;
     if (c.who === 'mult') return { kind: 'mult' };
-    const t = c.s.title, prev = prevSnap(c); if (!prev) return null;
-    const drag = /adding H₂O|adding H⁺|adding electrons|OH⁻ to both/.test(t), main = /other than O and H/.test(t);
+    const t = c.s.key, prev = prevSnap(c); if (!prev) return null;
+    const drag = ['o', 'h', 'e', 'oh'].includes(t), main = t === 'main';
     if (!drag && !main) return null;
     const co = (arr, f) => (arr.find(x => x[1] === f) || [0])[0], all = new Set([...prev.r, ...prev.p, ...c.s.r, ...c.s.p].map(x => x[1])), adds = [], changes = [];
     all.forEach(f => ['r', 'p'].forEach(sd => { const a = co(prev[sd], f), b = co(c.s[sd], f); if (a === b) return; if (TOK.includes(f)) adds.push({ f, side: sd, n: b - a, base: a }); else changes.push({ f, side: sd, n: b }); }));
     if (main) return { kind: 'main', changes, prev };
-    return { kind: 'drag', adds, prev, both: /OH⁻ to both/.test(t) };
+    return { kind: 'drag', adds, prev, both: t === 'oh' };
   }
   const freshWork = () => ({ placed: [], coefs: {}, yn: null, msg: '', ok: false, mult: ['', ''] });
   st.work = freshWork();
@@ -8080,10 +8095,10 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
       // on the "Together" row: cross out what the NEXT step cancels, ring what this step added, and say what combines
       const can = {}, hi = {}, pos = {}; let cap = null;
       if (row.sum && c.who === 'sum') {
-        const nx = B.steps[c.j + 1], t = c.s.title;
-        if (nx && /^Cancel/.test(nx.title)) row.r.forEach(([cr, f]) => { const q = row.p.find(x => x[1] === f); if (q) { const mm = Math.min(cr, q[0]); can['r' + f] = mm; can['p' + f] = mm; } });
-        if (/OH⁻ to both/.test(t)) { hi['rOH^-'] = hi['pOH^-'] = '#16a34a'; const sd = row.r.some(x => x[1] === 'H^+') ? 'r' : 'p', n = (row[sd].find(x => x[1] === 'H^+') || [0])[0]; hi[sd + 'H^+'] = '#2563eb'; hi[sd + 'OH^-'] = '#2563eb'; cap = { sd, txt: 'next: ' + n + ' H⁺ + ' + n + ' OH⁻ → ' + n + ' H₂O' }; }
-        if (/make H₂O/.test(t)) { const pr = B.steps[c.j - 1], sd = pr && pr.r.some(x => x[1] === 'H^+') ? 'r' : 'p'; hi[sd + 'H2O'] = '#2563eb'; cap = { sd, txt: 'H⁺ + OH⁻ became this H₂O' }; }
+        const nx = B.steps[c.j + 1], t = c.s.key;
+        if (nx && /^cancel/.test(nx.key)) row.r.forEach(([cr, f]) => { const q = row.p.find(x => x[1] === f); if (q) { const mm = Math.min(cr, q[0]); can['r' + f] = mm; can['p' + f] = mm; } });
+        if (t === 'oh') { hi['rOH^-'] = hi['pOH^-'] = '#16a34a'; const sd = row.r.some(x => x[1] === 'H^+') ? 'r' : 'p', n = (row[sd].find(x => x[1] === 'H^+') || [0])[0]; hi[sd + 'H^+'] = '#2563eb'; hi[sd + 'OH^-'] = '#2563eb'; cap = { sd, txt: 'next: ' + n + ' H⁺ + ' + n + ' OH⁻ → ' + n + ' H₂O' }; }
+        if (t === 'water') { const pr = B.steps[c.j - 1], sd = pr && pr.r.some(x => x[1] === 'H^+') ? 'r' : 'p'; hi[sd + 'H2O'] = '#2563eb'; cap = { sd, txt: 'H⁺ + OH⁻ became this H₂O' }; }
       }
       if (row.work) { st.wbY = y; st.wbSize = size; st.wbLab = row.lab; return; } // the hands-on row is drawn as live boxes over the canvas
       const e = drawRow(ctx, row, x0, y, size, { cancel: can, hi, pos });
@@ -8092,7 +8107,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
     });
     workbench(w, h, size);
     if ((c.who === 'mult' && st.work.ok) || c.who === 'sum' || c.who === 'done') A.text(ctx, 'electrons lost ' + B.ox.ne + ' × ' + B.mo + ' = ' + B.L + '   ·   electrons gained ' + B.red.ne + ' × ' + B.mr + ' = ' + B.L, w / 2, h - 14, { align: 'center', size: Math.max(12, size * 0.38), weight: 700, color: '#a16207', bg: '#fef9c3' });
-    else if (st.wbY == null) A.text(ctx, 'in ' + R0.medium + (R0.medium === 'base' ? ' (balance as if in acid, then add OH⁻)' : ''), w / 2, h - 14, { align: 'center', size: Math.max(12, size * 0.38), color: '#6b7280' });
+    else if (st.wbY == null) A.text(ctx, (MEDIUM_WORD[R0.medium] || 'in ' + R0.medium) + (R0.medium === 'base' ? ' (balance as if in acid, then add OH⁻)' : ''), w / 2, h - 14, { align: 'center', size: Math.max(12, size * 0.38), color: '#6b7280' });
   }
   // ---------------------------------------------------------------- the hands-on row (HTML boxes over the canvas)
   const TF = f => f === 'e-' ? 'e⁻' : W.uni(f);
@@ -8163,15 +8178,15 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
     if (tk.kind === 'main') { const bad = tk.changes.filter(ch => int(W0.coefs[ch.side + '|' + ch.f]) !== ch.n), other = Object.keys(W0.coefs).filter(k => !tk.changes.some(ch => ch.side + '|' + ch.f === k) && String(W0.coefs[k]) !== String((tk.prev[k[0]].find(x => x[1] === k.slice(2)) || [1])[0]));
       if (!bad.length && !other.length) return done(); return wrong('Not yet. Count each atom other than H and O on the left and on the right, then use the smallest whole numbers.'); }
     const P = W0.placed;
-    if (none || !P.length) { if (!tk.adds.length) return done(); return wrong(/H₂O/.test(c.s.title) ? 'Count O: left ' + cntEl(tk.prev.r, 'O') + ', right ' + cntEl(tk.prev.p, 'O') + '. Something is needed.' : /H⁺/.test(c.s.title) ? 'Count H: left ' + cntEl(tk.prev.r, 'H') + ', right ' + cntEl(tk.prev.p, 'H') + '. Something is needed.' : /electrons/.test(c.s.title) ? 'Charge: left ' + chgOf(tk.prev.r) + ', right ' + chgOf(tk.prev.p) + '. Something is needed.' : 'Something is needed here.'); }
+    if (none || !P.length) { if (!tk.adds.length) return done(); return wrong(['o', 'water'].includes(c.s.key) ? 'Count O: left ' + cntEl(tk.prev.r, 'O') + ', right ' + cntEl(tk.prev.p, 'O') + '. Something is needed.' : ['h', 'water'].includes(c.s.key) ? 'Count H: left ' + cntEl(tk.prev.r, 'H') + ', right ' + cntEl(tk.prev.p, 'H') + '. Something is needed.' : /electrons/.test(c.s.title) ? 'Charge: left ' + chgOf(tk.prev.r) + ', right ' + chgOf(tk.prev.p) + '. Something is needed.' : 'Something is needed here.'); }
     if (!tk.adds.length) return wrong('This one is already balanced: nothing needs to be added.');
     const wrongTok = P.find(q => !tk.adds.some(a => a.f === q.f));
-    if (wrongTok) return wrong(TF(wrongTok.f) + ' doesn’t fix this step. ' + (/H₂O/.test(c.s.title) ? 'O is balanced with H₂O.' : /H⁺/.test(c.s.title) ? 'In acid, H is balanced with H⁺.' : /electrons/.test(c.s.title) ? 'Charge is balanced with electrons.' : 'Add OH⁻ to match each H⁺.'));
+    if (wrongTok) return wrong(TF(wrongTok.f) + ' doesn’t fix this step. ' + (['o', 'water'].includes(c.s.key) ? 'O is balanced with H₂O.' : ['h', 'water'].includes(c.s.key) ? 'In acid, H is balanced with H⁺.' : /electrons/.test(c.s.title) ? 'Charge is balanced with electrons.' : 'Add OH⁻ to match each H⁺.'));
     const wrongSide = P.find(q => !tk.adds.some(a => a.f === q.f && a.side === q.side));
     if (wrongSide) return wrong('Right particle, wrong side. ' + (wrongSide.f === 'e-' ? 'Electrons go on the side with more positive charge.' : 'Put it on the side that is short.'));
     const miss = tk.adds.find(a => !P.some(q => q.f === a.f && q.side === a.side)); if (miss) return wrong('Almost: one more particle is needed.');
     const badN = P.find(q => { const a = tk.adds.find(x => x.f === q.f && x.side === q.side); return int(q.n) !== a.n; });
-    if (badN) { const t = c.s.title; return wrong(Number.isNaN(int(badN.n)) ? 'Type how many in the box in front of ' + TF(badN.f) + '.' : 'Right particle and side; check the number. ' + (/H₂O/.test(t) ? 'O: left ' + cntEl(tk.prev.r, 'O') + ', right ' + cntEl(tk.prev.p, 'O') + '.' : /H⁺/.test(t) ? 'H: left ' + cntEl(tk.prev.r, 'H') + ', right ' + cntEl(tk.prev.p, 'H') + '.' : /electrons/.test(t) ? 'Charge: left ' + chgOf(tk.prev.r) + ', right ' + chgOf(tk.prev.p) + '.' : 'One OH⁻ for every H⁺.')); }
+    if (badN) { const t = c.s.key; return wrong(Number.isNaN(int(badN.n)) ? 'Type how many in the box in front of ' + TF(badN.f) + '.' : 'Right particle and side; check the number. ' + (['o', 'water'].includes(t) ? 'O: left ' + cntEl(tk.prev.r, 'O') + ', right ' + cntEl(tk.prev.p, 'O') + '.' : ['h', 'water'].includes(t) ? 'H: left ' + cntEl(tk.prev.r, 'H') + ', right ' + cntEl(tk.prev.p, 'H') + '.' : /electrons/.test(t) ? 'Charge: left ' + chgOf(tk.prev.r) + ', right ' + chgOf(tk.prev.p) + '.' : 'One OH⁻ for every H⁺.')); }
     done();
   }
   function flow(ctx, a, b, n) { // electrons travelling from the oxidation half to the reduction half
@@ -8180,14 +8195,14 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
   function step(dt) { st.t += dt; }
   // ---------------------------------------------------------------- strip (step controls) and panels
   function question(s) { // the step title turned into a question for predict-first
-    const t = s.title;
-    if (/O by adding H₂O/.test(t)) return 'How many H₂O, and on which side?';
-    if (/H by adding H⁺/.test(t)) return 'How many H⁺, and on which side?';
-    if (/charge/.test(t)) return 'How many electrons, and on which side?';
-    if (/other than O and H/.test(t)) return 'Are the atoms other than O and H balanced?';
-    if (/OH⁻ to both/.test(t)) return 'How many OH⁻ go on each side?';
-    if (/Cancel/.test(t)) return 'What cancels?';
-    if (/match/.test(t)) return 'What do you multiply each half by?';
+    const t = s.key;
+    if (t === 'o') return 'How many H₂O, and on which side?';
+    if (t === 'h') return 'How many H⁺, and on which side?';
+    if (t === 'e') return 'How many electrons, and on which side?';
+    if (t === 'main') return 'Are the atoms other than O and H balanced?';
+    if (t === 'oh') return 'How many OH⁻ go on each side?';
+    if (/^cancel/.test(t || '')) return 'What cancels?';
+    if (t === 'mult') return 'What do you multiply each half by?';
     return null;
   }
   function stripHTML() {
@@ -8943,8 +8958,11 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
   }
   const dirCol = d => d === 'high' ? HIGH : d === 'low' ? LOW : SAME;
   const chip = (t, d) => '<span class="echip" style="--ec:' + dirCol(d) + '">' + t + ' <b>' + (d === 'unchanged' ? '= no change' : d === 'high' ? 'HIGH ↑' : d === 'low' ? 'LOW ↓' : d.toUpperCase()) + '</b></span>'; // icon + word, never color alone
+  // templates, so a translation can change the word order
+  const CHAIN_SENT = 'Because {err}, the {m} was {md}, which made the {c} {cd}, so the {f} was {fd}.';
+  const DIR_WORD = { high: 'too high', low: 'too low', unchanged: 'unchanged' };
   function chainRow(c) {
-    const sent = 'Because ' + c.err + ', the ' + c.m[0].split(':')[0] + ' was ' + (c.m[1] === 'unchanged' ? 'unchanged' : 'too ' + c.m[1]) + ', which made the ' + c.c[0] + ' ' + (c.c[1] === 'unchanged' ? 'unchanged' : 'too ' + c.c[1]) + ', so the ' + c.f[0] + ' was ' + (c.f[1] === 'unchanged' ? 'unchanged' : 'too ' + c.f[1]) + '.';
+    const sent = CHAIN_SENT.replace('{err}', c.err).replace('{m}', c.m[0].split(':')[0]).replace('{md}', DIR_WORD[c.m[1]] || c.m[1]).replace('{c}', c.c[0]).replace('{cd}', DIR_WORD[c.c[1]] || c.c[1]).replace('{f}', c.f[0]).replace('{fd}', DIR_WORD[c.f[1]] || c.f[1]);
     return '<div class="echain"><span class="echip err">' + c.err[0].toUpperCase() + c.err.slice(1) + '</span><span class="earr">→</span>' + chip(c.m[0], c.m[1]) + '<span class="earr">→</span>' + chip(c.c[0], c.c[1]) + '<span class="earr">→</span>' + chip(c.f[0], c.f[1]) + '<div class="esent">' + sent + '</div></div>';
   }
   const CHAIN_HEAD = '<p class="hint" style="font-weight:700;color:#064B78">Procedural error → Measured value → Calculated result → Final answer</p>';
@@ -9054,7 +9072,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
   const GEN = {
     type() {
       const e = pick(W.LIB.filter(x => x.ok && !x.none));
-      return mc('What type of reaction is this?<div class="qeq">' + eqH(e) + '</div>', e.type, W.TYPES.slice(), '<b>' + e.type + '</b>: ' + W.TYPE_INFO[e.type].pat + '. ' + W.TYPE_INFO[e.type].txt, { key: e.id });
+      return mc('What type of reaction is this?<div class="qeq">' + eqH(e) + '</div>', W.typeWord(e.type), W.TYPES.map(W.typeWord), '<b>' + W.typeWord(e.type) + '</b>: ' + W.TYPE_INFO[e.type].pat + '. ' + W.TYPE_INFO[e.type].txt, { key: e.id });
     },
     balance() {
       const pool = W.LIB.filter(x => x.ok && !x.none && x.r.concat(x.p).some(t => t.c > 1) && x.r.concat(x.p).every(t => t.c <= (A.atLeast('honors') ? 12 : 6)));
@@ -9082,7 +9100,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
       const pool = Object.values(W.SOLUTES).filter(s => /^(sacid|wacid|sbase|wbase|salt|mol)$/.test(s.kind) && !(s.kind === 'salt' && /^(AgCl|CaCO3|BaSO4|PbI2)$/.test(s.id)));
       const s = pick(pool), right = /^(sacid|sbase|salt)$/.test(s.kind) ? 'Strong electrolyte' : /^(wacid|wbase)$/.test(s.kind) ? 'Weak electrolyte' : 'Non-electrolyte';
       const why = { sacid: 'a strong acid: it ionizes completely.', sbase: 'a strong base: a soluble metal hydroxide that splits completely into ions.', salt: 'a soluble ionic compound: it dissociates completely into ions.', wacid: 'a weak acid: only a few percent of the molecules ionize.', wbase: 'an ammonia-type base: it has no OH⁻ of its own, and only a few percent of the molecules take H⁺ from water to make ions.', mol: 'a molecular compound that dissolves as whole molecules, with no ions.' }[s.kind];
-      return mc('How does <b>' + W.fmt(s.f) + '</b> (' + s.name + ') behave in water?', right, ['Strong electrolyte', 'Weak electrolyte', 'Non-electrolyte'], W.fmt(s.f) + ' is ' + why + ' The bulb glows ' + (right[0] === 'S' ? 'brightly' : right[0] === 'W' ? 'dimly' : 'not at all') + '.');
+      return mc('How does <b>' + W.fmt(s.f) + '</b> (' + s.name + ') behave in water?', right, ['Strong electrolyte', 'Weak electrolyte', 'Non-electrolyte'], W.fmt(s.f) + ' is ' + why + ' The bulb glows ' + (right === 'Strong electrolyte' ? 'brightly' : right === 'Weak electrolyte' ? 'dimly' : 'not at all') + '.');
     },
     netionic() {
       const e = ppt(); if (!e) return GEN.type(); const io = W.ionic(e.e);
@@ -9120,7 +9138,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
       const askE = rng() < 0.4 || !b.R.concat(b.P).some(([, f]) => f === 'H2O' || f === 'H^+' || f === 'OH^-');
       if (askE) return { kind: 'num', prompt: 'Balance ' + r.name.toLowerCase() + ' (in ' + r.medium + '). How many electrons are transferred in the balanced equation?<div class="qeq"><span class="eq">' + W.pairsHTML(b.ox.steps[0].r, b.ox.steps[0].p) + ' ; ' + W.pairsHTML(b.red.steps[0].r, b.red.steps[0].p) + '</span></div>', answer: b.L, explain: 'Oxidation: ' + W.pairsHTML(b.ox.R, b.ox.P) + '<br>Reduction: ' + W.pairsHTML(b.red.R, b.red.P) + '<br>LCM of ' + b.ox.ne + ' and ' + b.red.ne + ' = <b>' + b.L + '</b>. Overall: ' + W.pairsHTML(b.R, b.P), fmtAns: String(b.L) };
       const sp = pick(b.R.concat(b.P).filter(([, f]) => f === 'H2O' || f === 'H^+' || f === 'OH^-')), side = b.R.includes(sp) ? 'left (reactants)' : 'right (products)';
-      return { kind: 'num', prompt: 'Balance in ' + r.medium + ': ' + '<div class="qeq"><span class="eq">' + skeleton(r) + '</span></div>The balanced equation has <b>' + W.uni(sp[1]) + '</b> on the ' + side + '. What is its coefficient?', answer: sp[0], explain: 'Balanced: ' + W.pairsHTML(b.R, b.P), fmtAns: String(sp[0]) };
+      return { kind: 'num', prompt: (r.medium === 'base' ? 'Balance in base: ' : 'Balance in acid: ') + '<div class="qeq"><span class="eq">' + skeleton(r) + '</span></div>The balanced equation has <b>' + W.uni(sp[1]) + '</b> on the ' + side + '. What is its coefficient?', answer: sp[0], explain: 'Balanced: ' + W.pairsHTML(b.R, b.P), fmtAns: String(sp[0]) };
     }
   };
   function skeleton(r) { return W.pairsHTML([[1, r.ox[0]], [1, r.red[0]]], [[1, r.ox[1]], [1, r.red[1]]]); }
@@ -11018,7 +11036,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       btn.textContent = S.all ? 'Show only the main controls' : `Show all controls (${n} more)`;
       btn.setAttribute('aria-expanded', S.all ? 'true' : 'false');
       const name = { explore: 'Explore', honors: 'Build', investigate: 'Investigate' }[m] || m;
-      note.textContent = S.all ? 'Extra controls have a dot. Hidden or not, their settings still count.' : moved ? `${moved} hidden setting${moved > 1 ? 's were' : ' was'} changed at a higher level and still count${moved > 1 ? '' : 's'}. Show all controls to see ${moved > 1 ? 'them' : 'it'}.` : `${name} keeps it simple. Higher levels add more controls.`;
+      note.textContent = S.all ? 'Extra controls have a dot. Hidden or not, their settings still count.' : moved ? (moved > 1 ? `${moved} hidden settings were changed at a higher level and still count. Show all controls to see them.` : '1 hidden setting was changed at a higher level and still counts. Show all controls to see it.') : `${name} keeps it simple. Higher levels add more controls.`;
       busy = false; if (mo) mo.takeRecords();
     };
     btn.onclick = () => { S.all = !S.all; try { sessionStorage.setItem('clp-all-controls', S.all ? '1' : '0'); } catch (e) { } apply(); };
@@ -11052,7 +11070,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       const lead = parts[0], ask = q.map(i => parts[i]).join(' ');
       const rest = parts.filter((x, i) => i > 0 && !q.includes(i)).join(' ');
       card.innerHTML = `<div class="sh-goal-lead">${lead}</div>` + (ask ? `<div class="sh-goal-q"><span aria-hidden="true">?</span><div>${ask}</div></div>` : '') +
-        (think.length ? `<div class="sh-goal-think"><div class="sh-goal-k">Think about</div><ul class="${think.length > 1 ? 'sh-thinkc' : ''}">${think.map(x => `<li>${x}</li>`).join('')}</ul>${think.length > 1 ? `<button type="button" class="sh-thinkbtn sh-inbtn">+ ${think.length - 1} more question${think.length > 2 ? 's' : ''}</button>` : ''}</div>` : '') +
+        (think.length ? `<div class="sh-goal-think"><div class="sh-goal-k">Think about</div><ul class="${think.length > 1 ? 'sh-thinkc' : ''}">${think.map(x => `<li>${x}</li>`).join('')}</ul>${think.length > 1 ? `<button type="button" class="sh-thinkbtn sh-inbtn">${think.length > 2 ? `+ ${think.length - 1} more questions` : '+ 1 more question'}</button>` : ''}</div>` : '') +
         (rest ? `<button type="button" class="sh-goal-more" aria-expanded="${detailsOpen}">More about this</button><div class="sh-goal-rest">${rest}</div>` : '');
       const ib = $('.sh-inbtn', card);
       if (ib) ib.onclick = () => { const u = $('ul', card); u.classList.toggle('sh-open'); ib.textContent = u.classList.contains('sh-open') ? 'Show fewer questions' : `+ ${think.length - 1} more question${think.length > 2 ? 's' : ''}`; };
