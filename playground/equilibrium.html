@@ -1690,6 +1690,20 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         result: 'Each decay moves the nucleus on the map, toward the band of stable nuclei. Too many neutrons: beta decay. Too many protons: positron decay or capture.',
         next: 'Click a different nucleus on the map and watch it decay.' }
     ],
+    'solid-structures': [
+      { exp: 'push', icon: '🔨', title: 'Bend copper, shatter salt', hook: 'Push a block of rock salt sideways and see why it breaks instead of bending.', then: ['#pushMat button[data-v="salt"]'], go: '#pushGo',
+        do: 'Press <b>Push ▶</b>.', watch: 'Watch which ions end up next to each other as the top rows slide.',
+        result: 'Half a step over, Na⁺ sits next to Na⁺ and Cl⁻ next to Cl⁻. Like charges push apart, so the crystal splits. Copper\'s electron sea doesn\'t care who its neighbors are, so copper bends.',
+        next: 'Pick <b>Copper</b> and push again.' },
+      { exp: 'float', icon: '🧊', title: 'Push ice under water', hook: 'Ice floats on its own melt. Most solids sink in theirs. Find out why.', go: '#floatC',
+        do: 'Drag the block of ice down into the water and let go.', watch: 'Watch it bob back up, then turn the two 3D views below.',
+        result: 'Ice\'s hydrogen bonds hold each water molecule in an open cage. Melting collapses part of the cage, so liquid water packs tighter and the solid floats.',
+        next: 'Try <b>Silicon</b> or <b>Gallium</b>: they float too.' },
+      { exp: 'mystery', icon: '🔍', title: 'Name four mystery solids', hook: 'Real lab tests, four unknowns. Is each one molecular, ionic, metallic or network?', go: '#myTests button',
+        do: 'Run a test on Unknown A.', watch: 'Then run a second test and make your call.',
+        result: 'Every kind of solid leaves its own fingerprint: metals conduct as solids, ionic solids only when melted or dissolved, network solids won\'t melt in a school furnace, and molecular solids melt low.',
+        next: 'Solve all four. One of them may break a rule.' }
+    ],
     'periodic-trends': [
       { exp: 'idea-zeff', icon: '➕', title: 'Add a proton', hook: 'Add a proton and an electron and watch the atom shrink.', go: /Add a proton/,
         do: 'Press <b>+ Add a proton and an electron</b> a few times.', watch: 'Watch the size of the atom and the pull arrow.',
@@ -1813,6 +1827,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'molecular-orbitals': { wow: 0, ask: { i: 0, q: 'O₂ has two electrons left for two orbitals of the same energy. How do they sit?', o: ['Paired up in one orbital', 'One in each, unpaired'], a: 1 } },
     'molecular-vibrations': { wow: 0, ask: { i: 0, q: 'A water molecule vibrates. Which atoms move the most?', o: ['The oxygen', 'The hydrogens', 'All the same'], a: 1 } },
     nuclear: { wow: 1, ask: { i: 0, q: 'Each shake removes the coins that land heads. How much of what is left goes each shake?', o: ['About half', 'The same number of coins each time', 'All of it at once'], a: 0 } },
+    'solid-structures': { wow: 0, ask: { i: 0, q: 'You push the top half of a salt crystal sideways. What happens?', o: ['It bends like a metal', 'It shatters', 'Nothing, it is too strong'], a: 1 } },
     'periodic-trends': { wow: 0, ask: { i: 0, q: 'Add a proton (and an electron in the same shell). The atom gets…', o: ['Bigger', 'Smaller', 'No change'], a: 1 } },
     polarity: { wow: 0, ask: { i: 0, q: 'Turn on the electric field. Which end of water turns toward the positive plate?', o: ['The oxygen end', 'The hydrogen end', 'It does not turn'], a: 0 } },
     'quantum-experiments': { wow: 0, ask: { i: 0, q: 'Electrons go through two slits, one at a time. What builds up on the screen?', o: ['Two stripes, one behind each slit', 'Many stripes', 'An even smear'], a: 1 } },
@@ -3927,6 +3942,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     // ---------------------------------------------------------------- teacher setup and answer key
     const T = { v: 2, cls: '', pass: '', level: 0, lock: true, unk: 0, predict: spec.predict ? 1 : 0, check: true, sabMode: 0, sab: 0, mask: 0, control: 1, announce: true, tell: false, xqMode: 0, xqS: null, xqPool: 0, xqNames: true, xqMyst: false, lockSet: [] };
     const XUq = () => G.CLP && G.CLP.XU;
+    // teacher key only: the difficulty tier of a dealt card ("Grand (own alien names)" -> " · Advanced"); never on student screens
+    const xqTier = name => { const XU = XUq(); if (!XU || !XU.TIERS) return ''; const base = String(name || '').replace(/ \(.*$/, ''); const n = XU.NAMED.find(x => x.name === base); const t = n && XU.TIERS.find(([k]) => k === n.tier); return t ? ` <span class="muted">· ${t[1]}</span>` : ''; };
     const setXQ = set => Object.assign(set, { xq: T.xqMode && XUq() ? { mode: T.xqMode, s: T.xqS || XUq().named('trio'), pool: T.xqPool, names: T.xqNames, mystery: T.xqMyst } : null });
     if (!spec.questions) T.check = false;
     function settingsFromT() { return { predict: +T.predict, check: T.check, announce: T.announce, lock: T.lock, level: +T.level, sabMode: +T.sabMode, control: +T.sabMode === 2 ? +T.control : 0, tell: +T.sabMode ? !!T.tell : false, unk: +T.unk, sab: +T.sabMode === 1 ? +T.sab : +T.sabMode >= 2 ? T.mask : 0, K: classKey(T.cls, T.pass, T.v), v: T.v || 2, locks: (T.lockSet || []).map(l => ({ k: l.k, kind: l.kind, v: l.v })) }; }
@@ -4001,13 +4018,16 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       sabBox();
       const xqBox = () => {
         const XU = XUq(), el = $('cmXQBox'); if (!XU || !el) return; const m = +$('cmXQ').value; const named = XU.NAMED.map((n, i) => [n, i]).filter(([n]) => n.id !== 'earth');
-        if (!T.xqPool) named.forEach(([n, i]) => { if (['solo', 'trio', 'flatland', 'lean'].includes(n.id)) T.xqPool |= 1 << i; });
+        const tiers = XU.TIERS || [['beginner', 'Beginner'], ['intermediate', 'Intermediate'], ['advanced', 'Advanced']];
+        const tierWhy = { beginner: 'one simple change: a rule of 4 or 6, flat or straight molecules', intermediate: '3 electrons per orbital, or a narrow table with its own d block', advanced: 'rules of 9 to 18, 5 to 9 electron domains, or two changes at once (AP and college)' };
+        if (!T.xqPool) named.forEach(([n, i]) => { if ((n.tier || '') === 'beginner') T.xqPool |= 1 << i; });
         const cur = T.xqS ? XU.code(XU.norm(T.xqS)) : XU.code(XU.named('trio'));
         let h = '';
-        if (m === 1) h = `<div class="grid"><span>Class universe</span><span><select id="cmXQU" style="width:auto">${named.map(([n]) => `<option value="${XU.code(XU.norm(n.s))}"${XU.code(XU.norm(n.s)) === cur ? ' selected' : ''}>${esc(n.name)}</option>`).join('')}${named.some(([n]) => XU.code(XU.norm(n.s)) === cur) ? '' : `<option value="${cur}" selected>Custom ${cur}</option>`}</select> or a universe code <input type="text" id="cmXQC" placeholder="XQ-7F3AK" style="width:120px" autocomplete="off" spellcheck="false"></span></div><p class="muted">Every student gets this universe in every Xenochem view of this playground, and can't switch it until they leave class mode. Make your own in the Xenochem Lab and paste its code.</p>`;
-        if (m === 2) h = `<div class="sabs">${named.map(([n, i]) => `<label><input type="checkbox" data-xqp="${i}"${T.xqPool & (1 << i) ? ' checked' : ''}> <b>${esc(n.name)}</b> <span class="muted">${esc(n.blurb || '')}</span></label>`).join('')}</div><label class="muted"><input type="checkbox" id="cmXQN"${T.xqNames ? ' checked' : ''}> Give every card its own alien names (same rules, different symbols, so neighbors can't copy element names)</label><p class="muted">Each student is dealt one universe from the ticked ones, picked by their name like their unknown. The key lists every student's card, and you can print the cards.</p>`;
+        if (m === 1) h = `<div class="grid"><span>Class universe</span><span><select id="cmXQU" style="width:auto">${tiers.map(([t, tn]) => `<optgroup label="${tn}">` + named.filter(([n]) => (n.tier || 'advanced') === t).map(([n]) => `<option value="${XU.code(XU.norm(n.s))}"${XU.code(XU.norm(n.s)) === cur ? ' selected' : ''}>${esc(n.name)}</option>`).join('') + '</optgroup>').join('')}${named.some(([n]) => XU.code(XU.norm(n.s)) === cur) ? '' : `<option value="${cur}" selected>Custom ${cur}</option>`}</select> or a universe code <input type="text" id="cmXQC" placeholder="XQ-7F3AK" style="width:120px" autocomplete="off" spellcheck="false"></span></div><p class="muted">Every student gets this universe in every Xenochem view of this playground, and can't switch it until they leave class mode. Make your own in the Xenochem Lab and paste its code.</p>`;
+        if (m === 2) h = `<p class="muted" style="margin:4px 0">Sorted by difficulty for you; students never see these words. Quick picks: ${tiers.map(([t, tn]) => `<button type="button" data-xqt="${t}" style="width:auto;padding:2px 10px">${tn}</button>`).join(' ')} <button type="button" data-xqt="all" style="width:auto;padding:2px 10px">All</button></p><div class="sabs">${tiers.map(([t, tn]) => named.some(([n]) => (n.tier || 'advanced') === t) ? `<p class="muted" style="margin:8px 0 2px"><b>${tn}</b> · ${esc(tierWhy[t] || '')}</p>` + named.filter(([n]) => (n.tier || 'advanced') === t).map(([n, i]) => `<label><input type="checkbox" data-xqp="${i}"${T.xqPool & (1 << i) ? ' checked' : ''}> <b>${esc(n.name)}</b> <span class="muted">${esc(n.blurb || '')}</span></label>`).join('') : '').join('')}</div><p class="muted">Cards are dealt at random from the ticked universes. To give chosen students an Advanced card (Grand, say), make a second class code with only Advanced ticked and give it to just those students.</p><label class="muted"><input type="checkbox" id="cmXQN"${T.xqNames ? ' checked' : ''}> Give every card its own alien names (same rules, different symbols, so neighbors can't copy element names)</label><p class="muted">Each student is dealt one universe from the ticked ones, picked by their name like their unknown. The key lists every student's card, and you can print the cards.</p>`;
         if (m) h += `<label class="muted"><input type="checkbox" id="cmXQM"${T.xqMyst ? ' checked' : ''}> Mystery universe: students are not told which one they have (its name and code stay hidden). They work out its rules in the Xenochem Lab's First Contact mission. Your key shows every answer.</label>`;
         el.innerHTML = h;
+        el.querySelectorAll('[data-xqt]').forEach(b => b.onclick = () => { const t = b.dataset.xqt; el.querySelectorAll('[data-xqp]').forEach(c => { const n = XU.NAMED[+c.dataset.xqp]; c.checked = t === 'all' || (n.tier || 'advanced') === t; }); });
       };
       if ($('cmXQ')) { $('cmXQ').onchange = () => { T.xqMode = +$('cmXQ').value; xqBox(); }; xqBox(); }
       // a changed setting clears the last "Make the class code" message, so a fixed problem doesn't still look broken
@@ -4103,7 +4123,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
             return `<td>${k.epo} / ${k.magic}</td><td>${XU.contactSamples(u).map(e => esc(e.sym) + ' ' + e.v).join(', ')}</td><td>${k.strongestAcids.length ? k.strongestAcids.map(a => esc(a.formula)).join(' or ') : 'none'}</td><td>${k.best ? esc(k.best.anode.red + ' | ' + k.best.cathode.ox) + ' ' + k.best.E.toFixed(2) + ' V (full marks from ' + (k.best.E * 0.9).toFixed(1) + ' V)' : 'none'}</td>`; };
           const fcHead = fc ? '<th>e⁻ per orbital / full-shell number</th><th>Mission 2: valence e⁻</th><th>Strongest acid</th><th>Best battery</th>' : '';
           $('cmKeyOut').insertAdjacentHTML('beforeend', set.xq.mode === 1 ? `<h3>Xenochem universe</h3><p>Whole class: <b>${esc(x0 ? x0.name : '')}</b> <code>${x0 ? x0.code : ''}</code></p>${fc && x0 ? `<table><tr>${fcHead}</tr><tr>${fcCells(x0.code)}</tr></table>` : ''}`
-            : `<h3>Universe cards</h3><table><tr><th>Name</th><th>Tag</th><th>Universe</th><th>Code</th>${fcHead}</tr>${rows.map(r => `<tr><td>${esc(r.name)}</td><td><code>${r.tag}</code></td><td>${r.xq ? esc(r.xq.name) : ''}</td><td><code>${r.xq ? r.xq.code : ''}</code></td>${fc ? (r.xq ? fcCells(r.xq.code) : '<td></td><td></td><td></td><td></td>') : ''}</tr>`).join('')}</table>${fc ? '<p class="muted">First Contact answers (Xenochem Lab capstone). Mission 2 samples are the three elements each student places; any acid tied for the lowest pH counts.</p>' : ''}<div class="btns"><button id="cmXQPrint">Print the universe cards</button></div>`);
+            : `<h3>Universe cards</h3><table><tr><th>Name</th><th>Tag</th><th>Universe</th><th>Code</th>${fcHead}</tr>${rows.map(r => `<tr><td>${esc(r.name)}</td><td><code>${r.tag}</code></td><td>${r.xq ? esc(r.xq.name) + xqTier(r.xq.name) : ''}</td><td><code>${r.xq ? r.xq.code : ''}</code></td>${fc ? (r.xq ? fcCells(r.xq.code) : '<td></td><td></td><td></td><td></td>') : ''}</tr>`).join('')}</table>${fc ? '<p class="muted">First Contact answers (Xenochem Lab capstone). Mission 2 samples are the three elements each student places; any acid tied for the lowest pH counts.</p>' : ''}<div class="btns"><button id="cmXQPrint">Print the universe cards</button></div>`);
           if ($('cmXQPrint')) $('cmXQPrint').onclick = () => printHTML(`<h2>${esc(spec.title)} · universe cards · ${esc(T.cls)}</h2>` + rows.filter(r => r.xq).map(r => xqCardHTML(r, true)).join('')); }
         if (set.locks && set.locks.length) $('cmKeyOut').insertAdjacentHTML('beforeend', `<p class="muted">Locked for students: ${set.locks.map(l => { const f = lockables(true).find(x => x.k === l.k); return f ? esc(f.label) + ' = ' + esc(lockText(f.el, l)) : 'a setting not on this page'; }).join(' · ')}</p>`);
         $('cmKeyOut').insertAdjacentHTML('beforeend', proofCheckHTML()); wireProofCheck(set.K, rows);
@@ -6480,6 +6500,16 @@ molar mass = ${st.solid.m.toFixed(3)} g ÷ (mmol acid ÷ 1000)</div></div>`;
         research: { college: 'Physical chemistry: Lennard-Jones and PC-SAFT models, lattice and hydration energy, mixing' }
       }
     },
+    'solid-structures': {
+      name: 'Solid Structures',
+      uses: 'the types-of-solids unit with real 3D crystals; the properties lab (Mystery solids) without the chemicals; metals, alloys, glass, ceramics, polymers and semiconductors for materials and engineering tie-ins; the questions students ask that textbooks skip.',
+      levels: {
+        explore: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.1', '3.2'], ib: ['S2.4'] },
+        honors: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.1', '2.3', '2.4', '3.1', '3.2'], ib: ['S2.1', 'S2.2', 'S2.3', 'S2.4'] },
+        investigate: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.1', '2.2', '2.3', '2.4', '3.1', '3.2'], ib: ['S2.1', 'S2.2', 'S2.3', 'S2.4'] },
+        research: { college: 'Inorganic and materials chemistry: crystal structures and packing, defect equilibria, band structure and doping, the d-band model of metal cohesion, glass transition (VFT), polymer elasticity, phase diagrams of high-pressure solids, topological materials' }
+      }
+    },
     stoichiometry: {
       name: 'Stoichiometry and limiting reactant',
       uses: 'limiting-reactant practice with particle pictures; hydrate, empirical and molecular formula, percent yield and redox titration labs you can run as a pre-lab, on a sub day or for absent students; copper in brass by color; per-student practice sets and unknowns.',
@@ -7374,15 +7404,19 @@ molar mass = ${st.solid.m.toFixed(3)} g ÷ (mmol acid ÷ 1000)</div></div>`;
   // ---------------------------------------------------------------- named universes (the short list teachers pick from)
   XU.NAMED = [
     { id: 'earth', name: 'Earth', s: { epo: 2, preset: 'earth' }, blurb: 'Our universe. Run it first so students know what normal looks like.' },
-    { id: 'solo', name: 'Solo', s: { epo: 1, preset: 'earth', seed: 11 }, blurb: 'Earth sublevels, but each orbital holds only 1 electron. The octet rule becomes a rule of 4.' },
-    { id: 'trio', name: 'Trio', s: { epo: 3, preset: 'earth', seed: 23 }, blurb: 'Earth sublevels, but each orbital holds 3 electrons. The octet rule becomes a rule of 12.' },
-    { id: 'flatland', name: 'Flatland', s: { epo: 2, preset: 'flatland', seed: 31 }, blurb: 'Two-dimensional sublevels. A rule of 6 and flat molecules.' },
-    { id: 'lineland', name: 'Lineland', s: { epo: 2, preset: 'lineland', seed: 41 }, blurb: 'One orbital per sublevel. A rule of 4 and straight-line molecules.' },
-    { id: 'lean', name: 'Lean', s: { epo: 2, preset: 'lean', seed: 47 }, blurb: 'Small sublevels and a narrow table. A rule of 6, and with only 2 p orbitals its molecules lie flat.' },
-    { id: 'rich', name: 'Rich', s: { epo: 2, preset: 'rich', seed: 53 }, blurb: 'Big sublevels and a wide table. A rule of 10.' },
-    { id: 'grand', name: 'Grand', s: { epo: 2, preset: 'grand', seed: 61 }, blurb: 'Huge p sublevels (8 orbitals). A rule of 18 and molecules with up to 9 electron domains.' },
-    { id: 'flattrio', name: 'Flat Trio', s: { epo: 3, preset: 'flatland', seed: 59 }, blurb: 'Flatland with 3 electrons per orbital: a rule of 9, and still flat.' }
+    { id: 'solo', tier: 'beginner', name: 'Solo', s: { epo: 1, preset: 'earth', seed: 11 }, blurb: 'Earth sublevels, but each orbital holds only 1 electron. The octet rule becomes a rule of 4.' },
+    { id: 'trio', tier: 'intermediate', name: 'Trio', s: { epo: 3, preset: 'earth', seed: 23 }, blurb: 'Earth sublevels, but each orbital holds 3 electrons. The octet rule becomes a rule of 12.' },
+    { id: 'flatland', tier: 'beginner', name: 'Flatland', s: { epo: 2, preset: 'flatland', seed: 31 }, blurb: 'Two-dimensional sublevels. A rule of 6 and flat molecules.' },
+    { id: 'lineland', tier: 'beginner', name: 'Lineland', s: { epo: 2, preset: 'lineland', seed: 41 }, blurb: 'One orbital per sublevel. A rule of 4 and straight-line molecules.' },
+    { id: 'lean', tier: 'intermediate', name: 'Lean', s: { epo: 2, preset: 'lean', seed: 47 }, blurb: 'Small sublevels and a narrow table. A rule of 6, and with only 2 p orbitals its molecules lie flat.' },
+    { id: 'rich', tier: 'advanced', name: 'Rich', s: { epo: 2, preset: 'rich', seed: 53 }, blurb: 'Big sublevels and a wide table. A rule of 10.' },
+    { id: 'grand', tier: 'advanced', name: 'Grand', s: { epo: 2, preset: 'grand', seed: 61 }, blurb: 'Huge p sublevels (8 orbitals). A rule of 18 and molecules with up to 9 electron domains.' },
+    { id: 'flattrio', tier: 'advanced', name: 'Flat Trio', s: { epo: 3, preset: 'flatland', seed: 59 }, blurb: 'Flatland with 3 electrons per orbital: a rule of 9, and still flat.' }
   ];
+  // Difficulty tiers for the teacher's universe-card deck (TEACHER-FACING ONLY: never show these words to students).
+  // beginner: one simple change (a rule of 4 or 6, flat or straight shapes); intermediate: 3-electron orbitals or a narrow
+  // table with its own d block; advanced: 5 to 9 electron domains, rules of 9 to 18, or two changes at once.
+  XU.TIERS = [['beginner', 'Beginner'], ['intermediate', 'Intermediate'], ['advanced', 'Advanced']];
   XU.named = id => { const n = XU.NAMED.find(x => x.id === id); return n ? XU.norm(n.s) : null; };
   XU.nameOf = s => { s = XU.norm(s); const n = XU.NAMED.find(x => XU.code(XU.norm(x.s)) === XU.code(s)); return n ? n.name : null; };
   // the atom's own rules only (electrons per orbital, sublevels, types, force): names, solvent and planet do not change the atoms
@@ -8877,7 +8911,7 @@ molar mass = ${st.solid.m.toFixed(3)} g ÷ (mmol acid ÷ 1000)</div></div>`;
       btn.textContent = S.all ? 'Show only the main controls' : `Show all controls (${n} more)`;
       btn.setAttribute('aria-expanded', S.all ? 'true' : 'false');
       const name = { explore: 'Explore', honors: 'Build', investigate: 'Investigate' }[m] || m;
-      note.textContent = S.all ? 'Extra controls have a dot. Hidden or not, their settings still count.' : moved ? `${moved} hidden setting${moved > 1 ? 's were' : ' was'} changed at a higher level and still count${moved > 1 ? '' : 's'}. Show all controls to see ${moved > 1 ? 'them' : 'it'}.` : `${name} keeps it simple. Higher levels add more controls.`;
+      note.textContent = S.all ? 'Extra controls have a dot. Hidden or not, their settings still count.' : moved ? (moved > 1 ? `${moved} hidden settings were changed at a higher level and still count. Show all controls to see them.` : '1 hidden setting was changed at a higher level and still counts. Show all controls to see it.') : `${name} keeps it simple. Higher levels add more controls.`;
       busy = false; if (mo) mo.takeRecords();
     };
     btn.onclick = () => { S.all = !S.all; try { sessionStorage.setItem('clp-all-controls', S.all ? '1' : '0'); } catch (e) { } apply(); };
@@ -8911,7 +8945,7 @@ molar mass = ${st.solid.m.toFixed(3)} g ÷ (mmol acid ÷ 1000)</div></div>`;
       const lead = parts[0], ask = q.map(i => parts[i]).join(' ');
       const rest = parts.filter((x, i) => i > 0 && !q.includes(i)).join(' ');
       card.innerHTML = `<div class="sh-goal-lead">${lead}</div>` + (ask ? `<div class="sh-goal-q"><span aria-hidden="true">?</span><div>${ask}</div></div>` : '') +
-        (think.length ? `<div class="sh-goal-think"><div class="sh-goal-k">Think about</div><ul class="${think.length > 1 ? 'sh-thinkc' : ''}">${think.map(x => `<li>${x}</li>`).join('')}</ul>${think.length > 1 ? `<button type="button" class="sh-thinkbtn sh-inbtn">+ ${think.length - 1} more question${think.length > 2 ? 's' : ''}</button>` : ''}</div>` : '') +
+        (think.length ? `<div class="sh-goal-think"><div class="sh-goal-k">Think about</div><ul class="${think.length > 1 ? 'sh-thinkc' : ''}">${think.map(x => `<li>${x}</li>`).join('')}</ul>${think.length > 1 ? `<button type="button" class="sh-thinkbtn sh-inbtn">${think.length > 2 ? `+ ${think.length - 1} more questions` : '+ 1 more question'}</button>` : ''}</div>` : '') +
         (rest ? `<button type="button" class="sh-goal-more" aria-expanded="${detailsOpen}">More about this</button><div class="sh-goal-rest">${rest}</div>` : '');
       const ib = $('.sh-inbtn', card);
       if (ib) ib.onclick = () => { const u = $('ul', card); u.classList.toggle('sh-open'); ib.textContent = u.classList.contains('sh-open') ? 'Show fewer questions' : `+ ${think.length - 1} more question${think.length > 2 ? 's' : ''}`; };
