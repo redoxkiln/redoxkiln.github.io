@@ -290,6 +290,7 @@ class Scanner(object):
         self.terms = terms
         self.allow = allow
         self.findings = []
+        self.twin = None  # how to find a PDF's same-name web page (None: the folder on disk)
 
     def add(self, *args, **kw):
         self.findings.append(Finding(*args, **kw))
@@ -360,7 +361,7 @@ class Scanner(object):
         base = real.rsplit("/", 1)[-1]
         ext = os.path.splitext(base)[1].lower()
 
-        if ext == ".pdf" and pdf_has_twin(real):
+        if ext == ".pdf" and (self.twin or pdf_has_twin)(real):
             # A printable PDF made from a web page in the same folder (teacher-guide.pdf beside
             # teacher-guide.html). The web page holds the same words and is fully checked, so the PDF's
             # compressed bytes (which only give chance matches) are skipped. Its info fields
@@ -438,7 +439,9 @@ class Scanner(object):
 # ------------------------------------------------------------ file helpers
 
 def pdf_has_twin(path):
-    """True if a .html file with the same name sits next to this .pdf in the repository folder."""
+    """True if a .html file with the same name sits next to this .pdf in the repository folder.
+    (Used for 'check' on the folder. Commits and history look in git itself: see twin_in_index and
+    twin_in_commits, so a PDF passes from any working copy, not only the one that holds its page.)"""
     twin = path[:-4] + ".html"
     root = repo_root() or "."
     return os.path.isfile(os.path.join(root, twin))
@@ -608,6 +611,27 @@ class BlobReader(object):
         self.proc.wait()
 
 
+def twin_in_index():
+    """Pre-commit: the twin page counts if it is in the commit being made (the index)."""
+    have = set(p.decode("utf-8", "replace") for p in git("ls-files", "-z").split(b"\0") if p)
+    return lambda path: path[:-4] + ".html" in have
+
+
+def twin_in_commits():
+    """History: the twin page counts if any commit that holds this PDF path also holds the page."""
+    memo = {}
+
+    def has(path):
+        if path not in memo:
+            twin = path[:-4] + ".html"
+            shas = git("log", "--all", "--format=%H", "--", path, check=False).decode().split()
+            memo[path] = any(subprocess.call(["git", "cat-file", "-e", "%s:%s" % (sha, twin)],
+                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0
+                             for sha in shas)
+        return memo[path]
+    return has
+
+
 def staged_files():
     out = git("ls-files", "-s", "-z").split(b"\0")
     reader = BlobReader()
@@ -695,6 +719,7 @@ def cmd_pre_commit(args):
                        ("GIT_COMMITTER_IDENT", "committer")):
         name, email = parse_ident(git("var", var).decode("utf-8", "replace"))
         sc.check_identity(name, email, label)
+    sc.twin = twin_in_index()
     for path, data in staged_files():
         sc.scan_file(path, data)
     return report(sc, "files about to be committed", args.show_terms,
@@ -741,6 +766,7 @@ def cmd_history(args):
         if (cn, ce.lower()) != ("GitHub", "noreply@github.com"):
             sc.check_identity(cn, ce, short + " committer")
         sc.scan_message(body, short + " message")
+    sc.twin = twin_in_commits()
     objs = git("rev-list", "--objects", "--all").decode("utf-8", "replace").splitlines()
     reader = BlobReader()
     done = set()
