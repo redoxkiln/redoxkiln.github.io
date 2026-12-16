@@ -1854,6 +1854,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     <button data-level="research" title="Level 4 · Research: the generalized aufbau rule, Slater shielding, the model's equations and limits"><span class="lvn">4</span>Research</button>
   </div>
   <div class="topbtns">
+    <a class="lang-switch" href="es/xenochem-lab.html" hreflang="es-MX" lang="es-MX" title="Ver esta página en español" style="align-self:center;margin-right:6px;font:600 13px/1 system-ui,sans-serif;color:inherit;opacity:.85">Español</a>
     <button id="btnXeno" class="xq-btn" title="Switch between Earth and your alien universe"><span class="xq-orb" aria-hidden="true"></span><span id="xenoWord">Xenochem</span></button>
     <button id="btnUniverse" title="Pick a universe or enter a universe code">Universe: <b id="uniName">Earth</b></button>
     <button id="btnHow" title="What is rigorous here and what is an approximation">How this universe is modeled</button>
@@ -4217,7 +4218,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   };
   // state symbols for a compound on its universe's planet: (s) (l) (g); an ionic compound is a solid
   L.SS = { solid: 's', liquid: 'l', gas: 'g' };
-  L.stOf = m => { const s = !m ? null : m.ionic ? 'solid' : m.o && m.o.state; return s ? { s: L.SS[s], word: s, T: m.o && m.o.planet ? m.o.planet.T : null } : null; };
+  // the same states as words on screen (the ids above stay in English)
+  L.STATE_NAME = { solid: 'solid', liquid: 'liquid', gas: 'gas' };
+  L.stateName = s => L.STATE_NAME[s] || s;
+  L.stOf = m => { const s = !m ? null : m.ionic ? 'solid' : m.o && m.o.state; return s ? { s: L.SS[s], word: L.stateName(s), T: m.o && m.o.planet ? m.o.planet.T : null } : null; };
   L.fst = (formula, m) => { const t = L.stOf(m); return `<span class="xq-f">${L.esc(formula)}${t ? `<span class="xq-ss" title="${t.word}${t.T ? ' at ' + t.T + ' K on its planet' : ''}">(${t.s})</span>` : ''}</span>`; };
   L.shellCounts = (u, C) => { const by = {}; for (const k in C) { const n = XU.kn(k); by[n] = (by[n] || 0) + C[k]; } return Object.keys(by).sort((a, b) => a - b).map(n => by[n]); };
   L.logEvent = t => { const d = new Date(); S.log.push(d.toLocaleTimeString() + '  ' + t); };
@@ -5216,7 +5220,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     if (p.hb) h += `<p class="hint">Hydrogen bonds: ${p.donors} ${L.pl(p.donors, 'hydrogen-like atom', 'hydrogen-like atoms')} on small, electronegative atoms, and ${p.acceptors} ${L.pl(p.acceptors, 'lone domain', 'lone domains')} to accept them.</p>`;
     if (p.network) h += `<p class="note">Multiple bonds on a metalloid-like atom: real substances like this (Earth's SiO₂) link into a giant network solid instead of separate molecules. The numbers below are for one lone molecule, so they are far too low for the real substance.</p>`;
     h += `<span class="lbl">Boiling point (estimate)</span><div class="kv"><span>At 1 bar</span><b>${K(u, p.bp)}</b>${o.planet.P !== 1 ? `<span>At ${o.planet.P} bar</span><b>${K(u, o.bpP)}</b>` : ''}<span>Melting (rough)</span><b>${K(u, p.mp)}</b></div>`;
-    h += `<span class="lbl">On this universe's planet</span><p style="margin:2px 0">${o.planet.name}, ${K(u, o.planet.T)}: <b>${o.state}</b>. In ${o.solvent.name.toLowerCase()}${u.earth ? '' : ' (the lab\'s reference solvent, a liquid; not this universe\'s own water)'} it <b>${o.solubility}</b>. ${o.why}</p>`;
+    h += `<span class="lbl">On this universe's planet</span><p style="margin:2px 0">${o.planet.name}, ${K(u, o.planet.T)}: <b>${L.stateName(o.state)}</b>. In ${o.solvent.name.toLowerCase()}${u.earth ? '' : ' (the lab\'s reference solvent, a liquid; not this universe\'s own water)'} it <b>${o.solubility}</b>. ${o.why}</p>`;
     const tw = EARTH[Lw.formula]; if (u.earth && tw) h += `<p class="hint">Measured: ${D(tw[0])}, boils at ${tw[1]} K.</p>`;
     h += `<p class="hint" style="margin-top:10px">Estimates from a fitted model: dipoles within about 0.2 D and boiling points within about 30 K for Earth molecules.${u.earth ? '' : ' ' + XU.LABEL}</p>`;
     return h;
@@ -5541,7 +5545,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       rule: c.vo + ' × ' + c.epo + ' = ' + c.magic, magic: c.magic,
       table: c.periods.slice(0, 4).join(', '),
       atom: p ? p.sym + ' ' + p.cfgShort : '—', ie: p ? p.ie : null,
-      bonds: m ? (m.ionic ? 'ionic' : m.bonds + ' bond' + (m.bonds === 1 ? '' : 's') + ', ' + m.lone + ' lone') : '—', formula: m ? m.formula : '—',
+      bonds: m ? (m.ionic ? 'ionic' : m.bonds + L.pl(m.bonds, ' bond', ' bonds') + ', ' + m.lone + ' lone') : '—', formula: m ? m.formula : '—',
       shape: m && m.g ? m.g.shape : m && m.ionic ? 'ionic crystal' : '—', angle: m ? m.angle : null,
       mu: m && !m.ionic ? m.pol.mu : null, polar: m && !m.ionic ? (m.pol.polar ? 'polar' : 'nonpolar') : '—',
       bp: m && m.pol.bp ? m.pol.bp : null, forces: m && !m.ionic ? m.pol.forces.map(f => f.id).join('+') : 'ionic', state: m && m.o.state || '—'
@@ -5600,7 +5604,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   // ---------------------------------------------------------------- sliders (the two main rules)
   const ORDER = ['lineland', 'flatland', 'lean', 'earth', 'rich', 'grand'];
   const EPOW = { 1: 'lonely', 2: 'like Earth', 3: 'crowded' };
-  const epoLabel = v => `<b>${v}</b> electron${v > 1 ? 's' : ''} per orbital <em>${EPOW[v]}</em>`;
+  const epoLabel = v => `<b>${v}</b>${L.pl(v, ' electron', ' electrons')} per orbital <em>${EPOW[v]}</em>`;
   const presetLabel = id => { const P = XU.PRESETS.find(q => q.id === id) || XU.PRESETS[0]; const n = P.list.split(',').map(x => x.trim()); return `<b>${P.name}</b> <span class="wi-sn">${n.map((x, k) => '<i>' + 'spdf'[k] + '</i>' + x).join(' ')}</span>`; };
   function sliders(s, locked, pre) {
     const dis = locked ? 'disabled' : '';
@@ -5720,12 +5724,12 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const facts = m ? (plain ? [
       fact('Shape', L.esc(shapeTxt) + (u.earth && MEAS_ANG[m.formula] && m.angle != null && m.g.bondCount > 1 ? `<small class="wi-meas"> (measured ${MEAS_ANG[m.formula]}°)</small>` : ''), wasShape && wasShape !== shapeTxt ? L.esc(wasShape) + (wEarth && MEAS_ANG[wv.formula] ? ` in the model (measured ${MEAS_ANG[wv.formula]}°)` : '') : null),
       fact('Polar molecule?', m.ionic ? 'ions' : m.pol.polar ? 'yes' : 'no', wv ? (wv.polar === 'polar' ? 'yes' : wv.polar === 'nonpolar' ? 'no' : 'ions') : null),
-      fact('At room temperature', `${stateWord} (${L.SS[stateWord]})`, wv && wv.state !== stateWord && L.SS[wv.state] ? `${wv.state} (${L.SS[wv.state]})` : null, 'st-' + stateWord),
+      fact('At room temperature', `${L.stateName(stateWord)} (${L.SS[stateWord]})`, wv && wv.state !== stateWord && L.SS[wv.state] ? `${L.stateName(wv.state)} (${L.SS[wv.state]})` : null, 'st-' + stateWord),
       fact('Boils at', m.ionic ? 'very high' : `${Math.round(m.pol.bp - 273.15)} °C` + (u.earth && MEAS[m.formula] ? `<small class="wi-meas"> (measured ${MEAS[m.formula][1] - 273} °C)</small>` : ''), wv && wv.bp != null && m.pol.bp && Math.abs(wv.bp - m.pol.bp) >= 2 ? `${Math.round(wv.bp - 273.15)} °C` + (wEarth && MEAS[wv.formula] ? ` in the model (measured ${MEAS[wv.formula][1] - 273} °C)` : '') : null)
     ] : [
       factN('Molecular geometry', L.esc(shapeTxt), m.g ? `${m.g.steric} electron domains${u.earth && MEAS_ANG[m.formula] && m.g.bondCount > 1 ? `; measured ${MEAS_ANG[m.formula]}°` : ''}` : '', wasShape && wasShape !== shapeTxt ? L.esc(wasShape) : null),
       factN('Dipole moment', m.ionic ? 'ionic' : fmtD(m.pol.mu), m.ionic ? '' : (m.pol.polar ? 'polar' : 'nonpolar') + (u.earth && MEAS[m.formula] ? `; measured ${MEAS[m.formula][0].toFixed(2)} D` : ''), wmu && !m.ionic && wmu !== fmtD(m.pol.mu) ? wmu : null),
-      factN(`State at ${m.o.planet.T} K`, stateWord, `written (${L.SS[stateWord]}) after the formula`, wv && wv.state !== stateWord ? wv.state : null, 'st-' + stateWord),
+      factN(`State at ${m.o.planet.T} K`, L.stateName(stateWord), `written (${L.SS[stateWord]}) after the formula`, wv && wv.state !== stateWord ? L.stateName(wv.state) : null, 'st-' + stateWord),
       factN('Normal boiling point', m.ionic ? 'very high' : fmtK(m.pol.bp), m.ionic ? '' : `${Math.round(m.pol.bp - 273.15)} °C, model estimate${u.earth && MEAS[m.formula] ? `; measured ${MEAS[m.formula][1]} K` : ''}`, wv && wv.bp != null && m.pol.bp && Math.abs(wv.bp - m.pol.bp) >= 2 ? fmtK(wv.bp) : null)
     ]).join('') : `<p class="wi-say">${c.probe ? 'These two elements make no stable compound in this universe.' : 'This universe has no period 2 to follow.'}</p>`;
     const hero = `<section class="wi-hero">
@@ -5821,13 +5825,13 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     // 1. the rules
     out.push(card('rules', 1, 'The rules', 'what you set',
       `<div class="wi-eq">${rulePic(c.epo, u.hasP ? u.preset.orbs(1) : 0, 'var(--sc)')}<span class="wi-x">=</span><span class="wi-big wi-magic">${c.magic}</span><span class="wi-op">electrons fill<br>the outer shell</span></div>
-      <p class="wi-say">${c.vo} outer orbitals × ${c.epo} electron${c.epo > 1 ? 's' : ''} each = <b>${c.magic}</b>. ${c.magic === 8 ? 'That is the octet rule.' : `The octet rule becomes a <b>rule of ${c.magic}</b>.`}</p>`,
+      <p class="wi-say">${c.vo} outer orbitals × ${c.epo}${L.pl(c.epo, ' electron', ' electrons')} each = <b>${c.magic}</b>. ${c.magic === 8 ? 'That is the octet rule.' : `The octet rule becomes a <b>rule of ${c.magic}</b>.`}</p>`,
       u.earth ? '' : `4 valence orbitals × 2 = <b>8</b>, the octet rule.`));
     if (!p) { out.push(`<div class="card"><p>This universe has no period 2 to follow.</p></div>`); return out.join(''); }
     // 2. the atom
     out.push(card('atom', 2, 'The atom', 'electrons fill the orbitals the rules allow',
       `<div class="wi-atom">${L.tile(p, { cls: 'wi-bigtile' })}<div><b>${L.esc(p.name)}</b> <span class="hint">Z = ${p.Z}, ${L.KIND_NAME[p.kind]}, ${L.esc(p.family.name)}</span><div class="mono wi-cfg">${L.esc(p.cfgShort)}</div>${boxes(u, p)}</div></div>
-      <p class="wi-say">${p.v} valence electron${p.v === 1 ? '' : 's'}, ${c.kk} short of the ${c.M} that close its shell.${p.unpaired ? ` ${p.unpaired} unpaired.` : ''}</p>`,
+      <p class="wi-say">${p.v}${L.pl(p.v, ' valence electron', ' valence electrons')}, ${c.kk} short of the ${c.M} that close its shell.${p.unpaired ? ` ${p.unpaired} unpaired.` : ''}</p>`,
       Ep ? `<b>${Ep.sym}</b> <span class="mono">${L.esc(Ep.cfgShort)}</span>: ${Ep.v} valence electrons, ${E.kk} short of 8.` : ''));
     // 3. the table
     out.push(card('table', 3, 'The periodic table', 'periods are as long as the sublevels allow',
@@ -5844,10 +5848,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     if (!m) { out.push(card('bonds', 5, 'Bonds', 'atoms share electrons until each counts its full-shell number', `<p class="wi-say">${L.esc(p.sym)} and ${L.esc(u.el(c.part.Z).sym)} make no stable compound in this model.</p>`, '')); return out.join(''); }
     const pz = u.el(c.part.Z);
     // 5. bonds
-    out.push(card('bonds', 5, 'Bonds', `each bond shares ${c.epo} electron${c.epo > 1 ? 's' : ''}, one orbital's worth`,
+    out.push(card('bonds', 5, 'Bonds', `each bond shares ${c.epo}${L.pl(c.epo, ' electron', ' electrons')}, one orbital's worth`,
       `<div class="wi-formula">${L.fst(m.formula, m)}</div>${m.ionic ? `<p class="wi-say">Mostly ionic: ${L.esc(p.sym)} hands its electrons to ${L.esc(pz.sym)} (electronegativity gap ${m.Lw.dEN.toFixed(2)}). Ions stack into a crystal, not separate molecules.</p>`
-        : `<p class="wi-say">${m.bonds} bond${m.bonds === 1 ? '' : 's'}${m.order > m.bonds ? ' (' + m.order + ' shared orbitals: multiple bonds)' : ''} and ${m.lone} ${XU.loneWord(u, m.lone !== 1)} on ${L.esc(p.sym)}. ${m.rule === 'ok' ? 'Every atom counts its full-shell number.' : m.rule === 'deficient' ? `${L.esc(p.sym)} stays short of ${c.M}, like boron in BF₃.` : m.rule === 'expanded' ? `${L.esc(p.sym)} counts more than ${c.M}: an expanded shell.` : 'Not every atom reaches its full-shell number.'}${m.radical ? ' One domain is only partly filled: a radical.' : ''}</p>${domains(m, u)}`}`,
-      Em ? `${Em.formula}: ${EARTH_NOTE[Em.formula] ? EARTH_NOTE[Em.formula] : Em.ionic ? 'ionic' : Em.bonds + ' bond' + (Em.bonds === 1 ? '' : 's') + ', ' + Em.lone + ' lone pair' + (Em.lone === 1 ? '' : 's')}.` : ''));
+        : `<p class="wi-say">${m.bonds}${L.pl(m.bonds, ' bond', ' bonds')}${m.order > m.bonds ? ' (' + m.order + ' shared orbitals: multiple bonds)' : ''} and ${m.lone} ${XU.loneWord(u, m.lone !== 1)} on ${L.esc(p.sym)}. ${m.rule === 'ok' ? 'Every atom counts its full-shell number.' : m.rule === 'deficient' ? `${L.esc(p.sym)} stays short of ${c.M}, like boron in BF₃.` : m.rule === 'expanded' ? `${L.esc(p.sym)} counts more than ${c.M}: an expanded shell.` : 'Not every atom reaches its full-shell number.'}${m.radical ? ' One domain is only partly filled: a radical.' : ''}</p>${domains(m, u)}`}`,
+      Em ? `${Em.formula}: ${EARTH_NOTE[Em.formula] ? EARTH_NOTE[Em.formula] : Em.ionic ? 'ionic' : Em.bonds + L.pl(Em.bonds, ' bond', ' bonds') + ', ' + Em.lone + L.pl(Em.lone, ' lone pair', ' lone pairs')}.` : ''));
     if (m.ionic) {
       out.push(card('shape', 6, 'Shape', 'electron domains spread out', `<p class="wi-say">An ionic crystal has no single molecule to give a shape.</p>`, ''));
       out.push(card('polarity', 7, 'Polarity', 'bond dipoles add up over the shape', `<p class="wi-say">Full charges, not partial ones: ${L.esc(p.sym)} ions and ${L.esc(pz.sym)} ions.</p>`, ''));
@@ -5856,7 +5860,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       const g = m.g, Eg = Em && Em.g;
       out.push(card('shape', 6, 'Shape', 'electron domains spread as far apart as they can',
         `<div class="wi-mol"><svg id="wiMol2" class="wi-molsvg" viewBox="-160 -120 320 240" role="img" aria-label="${L.esc(m.formula + ', ' + g.shape)}"></svg><div class="wi-molkey"><span><i class="b"></i>bond</span><span><i class="l"></i>${XU.loneWord(u)}</span><span><i class="d"></i>dipole</span></div></div>
-        <p class="wi-say"><b>${L.esc(g.shape)}</b>${m.angle != null && g.bondCount > 1 ? `, bond angle ${fmtA(m.angle)}` : ''}. ${g.steric} electron domain${g.steric === 1 ? '' : 's'} around ${L.esc(p.sym)}.${g.dims < 3 ? ` With only ${u.preset.orbs(1)} p orbital${u.preset.orbs(1) > 1 ? 's' : ''}, ${g.dims === 2 ? 'every molecule is flat' : 'every molecule is a straight line'}.` : ''}</p>
+        <p class="wi-say"><b>${L.esc(g.shape)}</b>${m.angle != null && g.bondCount > 1 ? `, bond angle ${fmtA(m.angle)}` : ''}. ${g.steric}${L.pl(g.steric, ' electron domain', ' electron domains')} around ${L.esc(p.sym)}.${g.dims < 3 ? ` With only ${u.preset.orbs(1)}${L.pl(u.preset.orbs(1), ' p orbital', ' p orbitals')}, ${g.dims === 2 ? 'every molecule is flat' : 'every molecule is a straight line'}.` : ''}</p>
         <p class="hint">${g.dims < 3 ? 'Drag to turn it in its plane.' : 'Drag to turn it.'}${XU.dims(u) === 3 && u.preset.orbs(1) > 3 ? ` (${u.preset.orbs(1)} p orbitals would mean ${u.preset.orbs(1)} directions of space; it is drawn on an ordinary sphere.)` : ''}</p>`,
         Eg ? `${Em.formula}: ${Eg.shape}${Em.angle != null && Eg.bondCount > 1 ? ', ' + fmtA(Em.angle) + ' in this model' + (MEAS_ANG[Em.formula] ? ` (measured ${MEAS_ANG[Em.formula]}°)` : '') : ''}.` : ''));
       out.push(card('polarity', 7, 'Polarity', 'bond dipoles and lone domains add up over the shape',
@@ -5864,9 +5868,9 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         <p class="wi-say">${m.pol.polar ? 'The bond and lone-domain dipoles do not cancel in this shape.' : m.pol.bondPolar ? 'Polar bonds, but the shape is symmetric, so they cancel.' : 'The bonds are barely polar and the shape is symmetric.'} ${m.pol.bonds[0] ? `${L.esc(p.sym)}–${L.esc(pz.sym)} electronegativity gap ${Math.abs(m.pol.bonds[0].gap).toFixed(2)}.` : ''}</p>`,
         Em && !Em.ionic ? `${Em.formula}: ${fmtD(Em.pol.mu)}, ${Em.pol.polar ? 'polar' : 'nonpolar'}${MEAS[Em.formula] ? ` (model; measured ${MEAS[Em.formula][0].toFixed(2)} D)` : ''}.` : ''));
       out.push(card('forces', 8, 'Forces between molecules', 'London dispersion from size, dipole–dipole from polarity, hydrogen bonding (an especially strong attraction: a hydrogen on a small, very electronegative atom to a lone pair)',
-        forceBars(m, Em) + `<div class="kv"><span>Boiling point (estimate)</span><b>${fmtK(m.pol.bp)} (${Math.round(m.pol.bp - 273.15)} °C)</b><span>On its planet (${L.esc(m.o.planet.name.split(' (')[0])}, ${m.o.planet.T} K)</span><b>${m.o.state}</b>${m.pol.hb ? `<span>Hydrogen bonds per molecule</span><b>${m.pol.hb}</b>` : ''}</div>
+        forceBars(m, Em) + `<div class="kv"><span>Boiling point (estimate)</span><b>${fmtK(m.pol.bp)} (${Math.round(m.pol.bp - 273.15)} °C)</b><span>On its planet (${L.esc(m.o.planet.name.split(' (')[0])}, ${m.o.planet.T} K)</span><b>${L.stateName(m.o.state)}</b>${m.pol.hb ? `<span>Hydrogen bonds per molecule</span><b>${m.pol.hb}</b>` : ''}</div>
         ${L.at('research') ? `<p class="mono wi-small">bp ≈ ${XU.BP.b0} + ${m.pol.forces.map(f => Math.round(f.size) + ' (' + f.id + ')').join(' + ')} K</p>` : ''}`,
-        Em && !Em.ionic ? `${Em.formula}: boils near ${fmtK(Em.pol.bp)} in this model${MEAS[Em.formula] ? ` (measured ${MEAS[Em.formula][1]} K)` : ''}, ${Em.o.state} at 288 K.` : ''));
+        Em && !Em.ionic ? `${Em.formula}: boils near ${fmtK(Em.pol.bp)} in this model${MEAS[Em.formula] ? ` (measured ${MEAS[Em.formula][1]} K)` : ''}, ${L.stateName(Em.o.state)} at 288 K.` : ''));
     }
     // 9. the whole row
     out.push(card('ladder', 9, 'The big picture: every period-2 compound', `each bonded to ${L.esc(pz.sym)}, sorted by boiling point`, ladderSvg(u, c, E), ''));
@@ -6252,11 +6256,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const P = u.preset, COL = ['#2fe0c8', '#ff6ad5', '#a6f56b'], was = p && p.u ? p.u : null;
     const row = l => { const n = P.orbs(l), wn = was ? was.preset.orbs(l) : n;
       const box = k => `<span class="hm-box${k >= wn ? ' new' : ''}">${Array.from({ length: u.epo }, (_, j) => `<i style="background:${COL[j]}"></i>`).join('')}</span>`;
-      return `<div class="hm-rr"><b class="hm-sl">${'spdf'[l]}</b><span class="hm-boxes">${Array.from({ length: n }, (_, k) => box(k)).join('')}</span><span class="hm-rn">${n} orbital${n === 1 ? '' : 's'}${wn !== n ? ` <s>${wn}</s>` : ''}</span></div>`; };
+      return `<div class="hm-rr"><b class="hm-sl">${'spdf'[l]}</b><span class="hm-boxes">${Array.from({ length: n }, (_, k) => box(k)).join('')}</span><span class="hm-rn">${n}${L.pl(n, ' orbital', ' orbitals')}${wn !== n ? ` <s>${wn}</s>` : ''}</span></div>`; };
     const vo = u.valenceOrbitals, po = P.orbs(1);
     return `<div class="hm-rule" aria-label="This universe's rules in numbers"><span class="hm-fl">The rules in numbers${u.earth ? " (Earth)" : ""}</span>
       ${[0, 1, 2, 3].map(row).join('')}
-      <p class="hm-rx">Each orbital holds <b>${u.epo}</b> electron${u.epo > 1 ? 's' : ''} (one dot per seat). The outer shell is s + p = 1 + ${po} = <b>${vo}</b> orbitals, so it is full at ${vo} × ${u.epo} = <b>${u.magic}</b> electrons: this universe's octet rule.</p></div>`;
+      <p class="hm-rx">Each orbital holds <b>${u.epo}</b>${L.pl(u.epo, ' electron', ' electrons')} (one dot per seat). The outer shell is s + p = 1 + ${po} = <b>${vo}</b> orbitals, so it is full at ${vo} × ${u.epo} = <b>${u.magic}</b> electrons: this universe's octet rule.</p></div>`;
   }
 
   // ---------------------------------------------------------------- the big table (the hook)
