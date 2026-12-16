@@ -962,6 +962,8 @@ html.xq #xqHost h3,html.xq #xqHost .sec h3,html.xq #xqHost .lab,html.xq #xqHost 
   // ---------------------------------------------------------------- elements
   const EL = [null];
   RAW.EL.forEach(row => { const o = {}; RAW.cols.forEach((k, i) => o[k] = row[i]); EL[o.Z] = o; });
+  // Slater (1964) lists no noble gases; the source database fills He, Ne, Ar from other tables. Keep rAt = Slater only.
+  [2, 10, 18, 36, 54, 86].forEach(Z => { if (EL[Z]) EL[Z].rAt = null; });
   // predicted superheavies past the table (data are predictions; flagged)
   EL[119] = { Z: 119, sym: 'Uue', name: 'Ununennium (element 119)', group: 1, period: 8, block: 's', mass: null, config: '[Og] 8s1', series: 'Predicted', predicted: true };
   EL[120] = { Z: 120, sym: 'Ubn', name: 'Unbinilium (element 120)', group: 2, period: 8, block: 's', mass: null, config: '[Og] 8s2', series: 'Predicted', predicted: true };
@@ -4776,7 +4778,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   }
   function displayRadius(S, Rmax) { // proportional to the measured radius (pm): atoms from Slater (1964), ions from Shannon
     const a = S.atom; const el = M.el(a.p); if (!el || !a.e) return { R: 0, pm: null, src: '' };
-    let pm = el.rAt || el.rCov || 150, src = 'atomic radius';
+    let pm = el.rAt || el.rCov || 150, src = el.rAt ? 'atomic radius' : el.rCov ? 'covalent radius (Pyykkö; no Slater value)' : 'rough size';
     const q = a.p - a.e; if (q !== 0) { const ir = M.ionicRadius(a.p, q); if (ir) { pm = ir.r; src = 'ionic radius (Shannon)'; } else { const r0 = M.modelRadius(a.p), r1 = (() => { const C = M.config(a.p, a.e); const k = M.outermost(C); if (!k) return r0; const o = M.orbitalEnergy(a.p, C, k); return (M.FIT.rk || 50) * o.ns * o.ns / o.Zeff; })(); pm = pm * r1 / r0; src = 'estimated from the Coulomb model'; } }
     // each element is drawn to fill the view; its ions are drawn to the same scale, so they visibly shrink or grow
     const pm0 = el.rAt || el.rCov || 150; const R = Math.min(Rmax * 0.98, Rmax * (S._narrow ? 0.8 : 0.62) * pm / pm0); /* phones: the atom fills more of the small picture */ return { R, pm, src, pm0 };
@@ -8195,7 +8197,10 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   };
   // state symbols for a compound on its universe's planet: (s) (l) (g); an ionic compound is a solid
   L.SS = { solid: 's', liquid: 'l', gas: 'g' };
-  L.stOf = m => { const s = !m ? null : m.ionic ? 'solid' : m.o && m.o.state; return s ? { s: L.SS[s], word: s, T: m.o && m.o.planet ? m.o.planet.T : null } : null; };
+  // the same states as words on screen (the ids above stay in English)
+  L.STATE_NAME = { solid: 'solid', liquid: 'liquid', gas: 'gas' };
+  L.stateName = s => L.STATE_NAME[s] || s;
+  L.stOf = m => { const s = !m ? null : m.ionic ? 'solid' : m.o && m.o.state; return s ? { s: L.SS[s], word: L.stateName(s), T: m.o && m.o.planet ? m.o.planet.T : null } : null; };
   L.fst = (formula, m) => { const t = L.stOf(m); return `<span class="xq-f">${L.esc(formula)}${t ? `<span class="xq-ss" title="${t.word}${t.T ? ' at ' + t.T + ' K on its planet' : ''}">(${t.s})</span>` : ''}</span>`; };
   L.shellCounts = (u, C) => { const by = {}; for (const k in C) { const n = XU.kn(k); by[n] = (by[n] || 0) + C[k]; } return Object.keys(by).sort((a, b) => a - b).map(n => by[n]); };
   L.logEvent = t => { const d = new Date(); S.log.push(d.toLocaleTimeString() + '  ' + t); };
@@ -9194,7 +9199,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     if (p.hb) h += `<p class="hint">Hydrogen bonds: ${p.donors} ${L.pl(p.donors, 'hydrogen-like atom', 'hydrogen-like atoms')} on small, electronegative atoms, and ${p.acceptors} ${L.pl(p.acceptors, 'lone domain', 'lone domains')} to accept them.</p>`;
     if (p.network) h += `<p class="note">Multiple bonds on a metalloid-like atom: real substances like this (Earth's SiO₂) link into a giant network solid instead of separate molecules. The numbers below are for one lone molecule, so they are far too low for the real substance.</p>`;
     h += `<span class="lbl">Boiling point (estimate)</span><div class="kv"><span>At 1 bar</span><b>${K(u, p.bp)}</b>${o.planet.P !== 1 ? `<span>At ${o.planet.P} bar</span><b>${K(u, o.bpP)}</b>` : ''}<span>Melting (rough)</span><b>${K(u, p.mp)}</b></div>`;
-    h += `<span class="lbl">On this universe's planet</span><p style="margin:2px 0">${o.planet.name}, ${K(u, o.planet.T)}: <b>${o.state}</b>. In ${o.solvent.name.toLowerCase()}${u.earth ? '' : ' (the lab\'s reference solvent, a liquid; not this universe\'s own water)'} it <b>${o.solubility}</b>. ${o.why}</p>`;
+    h += `<span class="lbl">On this universe's planet</span><p style="margin:2px 0">${o.planet.name}, ${K(u, o.planet.T)}: <b>${L.stateName(o.state)}</b>. In ${o.solvent.name.toLowerCase()}${u.earth ? '' : ' (the lab\'s reference solvent, a liquid; not this universe\'s own water)'} it <b>${o.solubility}</b>. ${o.why}</p>`;
     const tw = EARTH[Lw.formula]; if (u.earth && tw) h += `<p class="hint">Measured: ${D(tw[0])}, boils at ${tw[1]} K.</p>`;
     h += `<p class="hint" style="margin-top:10px">Estimates from a fitted model: dipoles within about 0.2 D and boiling points within about 30 K for Earth molecules.${u.earth ? '' : ' ' + XU.LABEL}</p>`;
     return h;

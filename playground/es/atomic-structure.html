@@ -962,6 +962,8 @@ html.xq #xqHost h3,html.xq #xqHost .sec h3,html.xq #xqHost .lab,html.xq #xqHost 
   // ---------------------------------------------------------------- elements
   const EL = [null];
   RAW.EL.forEach(row => { const o = {}; RAW.cols.forEach((k, i) => o[k] = row[i]); EL[o.Z] = o; });
+  // Slater (1964) lists no noble gases; the source database fills He, Ne, Ar from other tables. Keep rAt = Slater only.
+  [2, 10, 18, 36, 54, 86].forEach(Z => { if (EL[Z]) EL[Z].rAt = null; });
   // predicted superheavies past the table (data are predictions; flagged)
   EL[119] = { Z: 119, sym: 'Uue', name: 'Ununennio (elemento 119)', group: 1, period: 8, block: 's', mass: null, config: '[Og] 8s1', series: 'Predichos', predicted: true };
   EL[120] = { Z: 120, sym: 'Ubn', name: 'Unbinilio (elemento 120)', group: 2, period: 8, block: 's', mass: null, config: '[Og] 8s2', series: 'Predichos', predicted: true };
@@ -4775,7 +4777,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   }
   function displayRadius(S, Rmax) { // proportional to the measured radius (pm): atoms from Slater (1964), ions from Shannon
     const a = S.atom; const el = M.el(a.p); if (!el || !a.e) return { R: 0, pm: null, src: '' };
-    let pm = el.rAt || el.rCov || 150, src = 'radio atómico';
+    let pm = el.rAt || el.rCov || 150, src = el.rAt ? 'radio atómico' : el.rCov ? 'radio covalente (Pyykkö; sin valor de Slater)' : 'tamaño aproximado';
     const q = a.p - a.e; if (q !== 0) { const ir = M.ionicRadius(a.p, q); if (ir) { pm = ir.r; src = 'radio iónico (Shannon)'; } else { const r0 = M.modelRadius(a.p), r1 = (() => { const C = M.config(a.p, a.e); const k = M.outermost(C); if (!k) return r0; const o = M.orbitalEnergy(a.p, C, k); return (M.FIT.rk || 50) * o.ns * o.ns / o.Zeff; })(); pm = pm * r1 / r0; src = 'estimado con el modelo de Coulomb'; } }
     // each element is drawn to fill the view; its ions are drawn to the same scale, so they visibly shrink or grow
     const pm0 = el.rAt || el.rCov || 150; const R = Math.min(Rmax * 0.98, Rmax * (S._narrow ? 0.8 : 0.62) * pm / pm0); /* phones: the atom fills more of the small picture */ return { R, pm, src, pm0 };

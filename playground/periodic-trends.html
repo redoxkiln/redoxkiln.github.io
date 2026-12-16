@@ -918,6 +918,8 @@ html.clp-look.clp-phone:has(body.pin-bench){scroll-padding-top:calc(var(--clp-bh
   // ---------------------------------------------------------------- elements
   const EL = [null];
   RAW.EL.forEach(row => { const o = {}; RAW.cols.forEach((k, i) => o[k] = row[i]); EL[o.Z] = o; });
+  // Slater (1964) lists no noble gases; the source database fills He, Ne, Ar from other tables. Keep rAt = Slater only.
+  [2, 10, 18, 36, 54, 86].forEach(Z => { if (EL[Z]) EL[Z].rAt = null; });
   // predicted superheavies past the table (data are predictions; flagged)
   EL[119] = { Z: 119, sym: 'Uue', name: 'Ununennium (element 119)', group: 1, period: 8, block: 's', mass: null, config: '[Og] 8s1', series: 'Predicted', predicted: true };
   EL[120] = { Z: 120, sym: 'Ubn', name: 'Unbinilium (element 120)', group: 2, period: 8, block: 's', mass: null, config: '[Og] 8s2', series: 'Predicted', predicted: true };
@@ -5150,7 +5152,11 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   // a period-1 row). Counting rule, generalized from Earth: needed N = sum of targets, valence V; bonds B = (N - V) / electrons per bond.
   // Formal charge = valence electrons - lone electrons - (electrons per bond / 2) x bonds. Same steps as the Earth method, nothing else.
   XU.target = e => e.closedPeriodMagic;
+  // singular or plural as whole words (n === 1 picks the first), so a translation can change the whole word
+  XU.pl = (n, one, many) => (n === 1 ? one : many);
   XU.domainWord = u => ({ 1: 'single', 2: 'pair', 3: 'triplet' })[u.epo];
+  // "lone pair(s)" as whole phrases, so a translation can put the adjective after the noun
+  XU.loneWord = (u, plural, cap) => { const s = ({ 1: ['lone single', 'lone singles'], 2: ['lone pair', 'lone pairs'], 3: ['lone triplet', 'lone triplets'] })[u.epo][plural ? 1 : 0]; return cap ? s[0].toUpperCase() + s.slice(1) : s; };
   XU.lewis = function (u, Zc, terms, q) {
     q = q | 0; const epo = u.epo; const A = u.el(Zc); if (!A) return { error: 'No such element.' };
     const X = terms.map(z => u.el(z)); if (X.some(x => !x)) return { error: 'No such element.' };
@@ -5318,10 +5324,10 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   XU.shapeName = function (dims, steric, lone, bondVecs) {
     const nb = steric - lone; if (nb <= 0) return 'no bonds'; if (nb === 1) return 'single bond (a line between two atoms)';
     if (dims === 1) return 'linear';
-    if (dims === 2) { if (!lone) return POLY2[nb] || nb + '-pointed flat star'; if (nb === 2 && !bondVecs) return 'bent (flat)'; if (nb === 2) { const a = angDeg(bondVecs[0], bondVecs[1]); return a > 175 ? 'linear' : 'bent (flat)'; } return 'flat, ' + nb + ' bonds with ' + lone + ' lone domain' + (lone > 1 ? 's' : ''); }
+    if (dims === 2) { if (!lone) return POLY2[nb] || nb + '-pointed flat star'; if (nb === 2 && !bondVecs) return 'bent (flat)'; if (nb === 2) { const a = angDeg(bondVecs[0], bondVecs[1]); return a > 175 ? 'linear' : 'bent (flat)'; } return 'flat, ' + nb + ' bonds with ' + lone + ' ' + XU.pl(lone, 'lone domain', 'lone domains'); }
     const row = SHAPES3[steric]; if (row && row[lone]) return row[lone];
     if (nb === 2) { if (!bondVecs) return 'bent'; const a = angDeg(bondVecs[0], bondVecs[1]); return a > 175 ? 'linear' : 'bent'; }
-    return steric + '-domain shape: ' + nb + ' bonds, ' + lone + ' lone domain' + (lone > 1 ? 's' : '');
+    return steric + '-domain shape: ' + nb + ' bonds, ' + lone + ' ' + XU.pl(lone, 'lone domain', 'lone domains');
   };
   // geometry of a Lewis result: domains around the central atom (atom 0)
   XU.geometry = function (u, Lw, opt) {
@@ -5479,8 +5485,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         'Metal, metalloid and nonmetal labels come from that electronegativity.',
         'Polarity: bond dipoles from the electronegativity gap plus lone-domain dipoles, added as vectors over the shape (fitted to 18 Earth molecules, mean error 0.19 debye).',
         'Boiling point: a fitted sum of dispersion (from atom sizes), dipole–dipole and hydrogen bonding (25 Earth molecules, mean error 28 K). Melting point is a rough 0.7 × boiling point. Treat both as estimates.',
-        'Molecule shapes: electron domains spread out to the lowest repulsion (a points-on-a-sphere version of VSEPR, fitted to Earth so NH₃ and H₂O come out at 106.7° and 104.4°). A lone ' + XU.domainWord(u) + ' pushes harder than a bond, more so the more electrons it holds.' +
-          (XU.dims(u) < 3 ? ' This universe has ' + u.preset.orbs(1) + ' p orbital' + (u.preset.orbs(1) > 1 ? 's' : '') + ', one per direction in space, so molecules are ' + (XU.dims(u) === 2 ? 'flat.' : 'straight lines.') : u.preset.orbs(1) > 3 ? ' This universe has ' + u.preset.orbs(1) + ' p orbitals; in a real universe that would mean ' + u.preset.orbs(1) + ' directions of space. We still draw shapes on an ordinary sphere.' : '')].concat(u.periods.some((p, i) => i > 0 && i < 5 && p.start > 80) ? ['Some periods here start past atomic number 80, where electrons move near light speed. The model adds a rough relativistic boost, which makes ionization energy climb again near the bottom of a group (Earth shows a small version of this at francium). Treat those numbers as the least certain in this universe.'] : []),
+        'Molecule shapes: electron domains spread out to the lowest repulsion (a points-on-a-sphere version of VSEPR, fitted to Earth so NH₃ and H₂O come out at 106.7° and 104.4°). A ' + XU.loneWord(u) + ' pushes harder than a bond, more so the more electrons it holds.' +
+          (XU.dims(u) < 3 ? ' This universe has ' + u.preset.orbs(1) + ' ' + XU.pl(u.preset.orbs(1), 'p orbital', 'p orbitals') + ', one per direction in space, so molecules are ' + (XU.dims(u) === 2 ? 'flat.' : 'straight lines.') : u.preset.orbs(1) > 3 ? ' This universe has ' + u.preset.orbs(1) + ' p orbitals; in a real universe that would mean ' + u.preset.orbs(1) + ' directions of space. We still draw shapes on an ordinary sphere.' : '')].concat(u.periods.some((p, i) => i > 0 && i < 5 && p.start > 80) ? ['Some periods here start past atomic number 80, where electrons move near light speed. The model adds a rough relativistic boost, which makes ionization energy climb again near the bottom of a group (Earth shows a small version of this at francium). Treat those numbers as the least certain in this universe.'] : []),
       label: XU.LABEL
     };
   };
@@ -6018,9 +6024,9 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     const X = P(); const sel = atomsOf(S).map(a => a[0]); const zs = []; for (let z = 1; z <= 86; z++) zs.push(z);
     if (id === 'zeff') { const sl = zs.map(z => [z, TM.slater(z, 0).zeff]), cl = zs.map(z => [z, TM.clementi(z, 0)]); return D.plot(c, W, H, { title: 'Effective nuclear charge on the outermost electron', x: { label: 'Atomic number Z', min: 0, max: 87 }, y: { label: 'Zeff', min: 0 }, series: [{ pts: sl, color: '#0f766e', width: 2 }, { pts: cl, color: '#7c3aed', dash: [5, 3], width: 1.6 }, { pts: sel.map(z => [z, TM.slater(z, 0).zeff]), scatter: true, color: '#e4572e', size: 5 }], legend: [{ label: 'Slater', color: '#0f766e' }, { label: 'Clementi', color: '#7c3aed', dash: [5, 3] }], vlines: [2, 10, 18, 36, 54].map(x => ({ x: x + 0.5, color: '#e2e8f0' })) }); }
     if (id === 'force') { const pts = zs.map(z => { const F = TM.forces(z, 0); return [z, F ? F.net : NaN]; }); return D.plot(c, W, H, { title: 'Net pull on one outer electron at the atomic radius (nN)', x: { label: 'Atomic number Z', min: 0, max: 87 }, y: { label: 'Force (nN)', log: true, min: 3 }, series: [{ pts, color: '#14b8a6' }, { pts: sel.map(z => [z, TM.forces(z, 0).net]), scatter: true, color: '#e4572e', size: 5 }], vlines: [2, 10, 18, 36, 54].map(x => ({ x: x + 0.5, color: '#e2e8f0' })) }); }
-    if (id === 'rad') { const d = zs.map(z => [z, el(z).rAt]), m = zs.map(z => { const s = TM.slater(z, 0); return [z, 52.9 * s.ns * s.ns / s.zeff]; }); return D.plot(c, W, H, { title: 'Atomic radius: measured (Slater 1964) vs the n*²/Zeff model × a₀', x: { label: 'Atomic number Z', min: 0, max: 87 }, y: { label: `Radius (${X.U.lu})`, min: 0 }, series: [{ pts: d.map(p => [p[0], X.U.Lv(p[1])]), color: '#0f766e' }, { pts: m.map(p => [p[0], X.U.Lv(p[1])]), color: '#94a3b8', dash: [5, 3] }, { pts: sel.map(z => [z, X.U.Lv(el(z).rAt)]), scatter: true, color: '#e4572e', size: 5 }], legend: [{ label: 'measured', color: '#0f766e' }, { label: 'model a₀n*²/Zeff', color: '#94a3b8', dash: [5, 3] }] }); }
+    if (id === 'rad') { const d = zs.map(z => [z, el(z).rAt]), m = zs.map(z => { const s = TM.slater(z, 0); return [z, 52.9 * s.ns * s.ns / s.zeff]; }); return D.plot(c, W, H, { title: 'Atomic radius: measured (Slater 1964) vs the n*²/Zeff model × a₀', x: { label: 'Atomic number Z', min: 0, max: 87 }, y: { label: `Radius (${X.U.lu})`, min: 0 }, series: [{ pts: d.map(p => [p[0], p[1] ? X.U.Lv(p[1]) : NaN]), color: '#0f766e' }, { pts: m.map(p => [p[0], X.U.Lv(p[1])]), color: '#94a3b8', dash: [5, 3] }, { pts: sel.filter(z => el(z).rAt).map(z => [z, X.U.Lv(el(z).rAt)]), scatter: true, color: '#e4572e', size: 5 }], legend: [{ label: 'measured', color: '#0f766e' }, { label: 'model a₀n*²/Zeff', color: '#94a3b8', dash: [5, 3] }] }); }
     if (id === 'ieZ' || id === 'ieN') {
-      const pts = []; zs.forEach(z => { if (!MAIN(z) || !M.IE(z)) return; const s = TM.slater(z, 0); const xv = id === 'ieZ' ? s.zeff / (el(z).rAt / 52.92) : s.zeff * s.zeff / (s.ns * s.ns); pts.push([xv, M.IE(z), z]); });
+      const pts = []; zs.forEach(z => { if (!MAIN(z) || !M.IE(z) || (id === 'ieZ' && !el(z).rAt)) return; const s = TM.slater(z, 0); const xv = id === 'ieZ' ? s.zeff / (el(z).rAt / 52.92) : s.zeff * s.zeff / (s.ns * s.ns); pts.push([xv, M.IE(z), z]); });
       const f = D.fitLine(pts.map(p => [p[0], p[1]])); const xmax = Math.max(...pts.map(p => p[0]));
       const ser = [{ pts: pts.map(p => [p[0], X.U.Ev(p[1]), colorBlock(p[2])]), scatter: true, color: '#0f766e', size: 3.6 }];
       if (id === 'ieN') ser.push({ pts: [[0, 0], [xmax, X.U.Ev(13.606 * xmax)]], color: '#94a3b8', dash: [5, 3] }); else if (f) ser.push({ pts: [[0, X.U.Ev(f.b)], [xmax, X.U.Ev(f.b + f.s * xmax)]], color: '#94a3b8', dash: [5, 3] });
