@@ -311,7 +311,7 @@ const persistLocal=()=>LS.put(clone(ST));
 function setSync(t,c){const s=$('#sync');s.textContent=t;s.className=c||''}
 async function waitClaude(){for(let i=0;i<30;i++){if(window.claude&&typeof window.claude.use==='function')return true;await new Promise(r=>setTimeout(r,100))}return false}
 async function startLocal(){
-  mode='local';$('#modeNote').textContent='This copy saves in this browser on this computer. Use Backup and import to keep a copy or move your plants to another computer or phone.';
+  mode='local';$('#modeNote').textContent='Your plants are saved only in this browser on this device. Nothing is sent anywhere, and nobody else can see them. To keep a copy, or to move your plants to another computer or phone, use Backup and import. This copy has no AI: the Claude photo help (identify a plant from a photo, triage a problem) works only in the author’s private copy.';
   let s=null;try{s=await LS.load()}catch(e){toast('This browser blocked local storage, so changes will be lost on reload.')}
   if(!s){s={plants:{},log:{},species:{},meta:{}};let seed=null;try{seed=JSON.parse($('#seed').textContent)}catch(e){}
     if(seed)for(const c of COLS)for(const d of seed[c]||[])s[c][d.id]=d;try{await LS.put(s)}catch(e){}}
@@ -384,7 +384,13 @@ let rT=0;function render(){cancelAnimationFrame(rT);rT=requestAnimationFrame(dra
 function draw(){index();const r=route();$$('.tabs a').forEach(a=>a.toggleAttribute('aria-current',false));
   const t=r.startsWith('plant-')?'plants':r;const a=$('.tabs a[data-t="'+t+'"]');if(a)a.setAttribute('aria-current','page');
   if(mode==='init'||(mode==='cloud'&&!got.has('plants'))){view.innerHTML='<p class="mut">Loading your plants…</p>';return}
-  if(r.startsWith('plant-'))return drawPlant(r.slice(6));if(r==='plants')return drawPlants();if(r==='guide')return drawGuide();drawToday()}
+  if(r.startsWith('plant-'))return drawPlant(r.slice(6));if(r==='guide')return drawGuide();if(r==='plants')drawPlants();else drawToday();sampleBanner()}
+const samples=()=>Object.values(ST.plants).filter(p=>p&&String(p.id).startsWith('p-sample-'));
+function sampleBanner(){if(mode!=='local'||!samples().some(p=>!p.gone))return;const d=document.createElement('div');d.className='note';d.id='sampleNote';
+  d.innerHTML='<p style="margin:0 0 8px"><b>These are two sample plants</b> so you can see how it works. Your plants will be saved only in this browser on this device. Nothing is sent anywhere.</p><button class="btn pri sm" type="button" id="startFresh">Start fresh</button> <span class="small mut">Removes the sample plants so you can add your own.</span>';
+  view.prepend(d);$('#startFresh').onclick=startFresh}
+function startFresh(){const ss=samples();if(!ss.length)return;if(!confirm('Remove the sample plants and their history? Your own plants are not touched.'))return;
+  act(async()=>{const ids=new Set(ss.map(p=>p.id));for(const id of ids)delete ST.plants[id];for(const [k,e] of Object.entries(ST.log))if(e&&ids.has(e.plant))delete ST.log[k];index();render();await persistLocal();location.hash='today'},'Sample plants removed. Press Add a plant to start.')}
 window.addEventListener('hashchange',()=>{closeSheet();window.scrollTo(0,0);render()});
 
 function rowHTML(p,w){const [c,t]=status(w),sp=plantSp(p),name=plantName(p);
@@ -654,9 +660,10 @@ function speciesForm(s0){const s=s0?clone(s0):{id:'sp-'+uid(),name:'',sci:'',gro
      if(!o.name){toast('Give it a name.');return}act(async()=>{await save('species',o);closeSheet()},'Saved to the care guide')}})}
 
 /* ---------- settings, backup ---------- */
-$('#bSettings').onclick=()=>{const s=settings();openSheet('Settings',`<label for="st-home">Home conditions</label><textarea id="st-home" placeholder="e.g. Indoors; dry winter air from the heater; humidifier in the plant room; grow lights on the shelf">${esc(s.home)}</textarea><p class="small mut">Claude reads this with each photo triage.</p>
+$('#bSettings').onclick=()=>{const s=settings();openSheet('Settings',`<label for="st-home">Home conditions</label><textarea id="st-home" placeholder="e.g. Indoors; dry winter air from the heater; humidifier in the plant room; grow lights on the shelf">${esc(s.home)}</textarea><p class="small mut">${mode==='cloud'?'Claude reads this with each photo triage.':'A place for your own notes about your home. (Claude photo help, which reads this, is only in the author’s private copy.)'}</p>
   <label style="display:flex;gap:10px;align-items:center;font-weight:500;margin-top:14px"><input type="checkbox" id="st-w" style="width:22px;min-height:22px" ${s.winter!==false?'checked':''}> Winter pace: from November to February, stretch care-guide watering intervals by 30% until a plant has its own rhythm in the log</label>
-  <div class="row" style="margin-top:16px"><button class="btn pri" type="button" id="st-ok">Save</button></div>`,r=>{$('#st-ok',r).onclick=()=>act(async()=>{await saveSettings({home:$('#st-home',r).value.trim(),winter:$('#st-w',r).checked});closeSheet()},'Settings saved')})};
+  ${mode==='local'&&samples().length?'<p style="margin-top:14px"><button class="btn" type="button" id="st-fresh">Start fresh</button> <span class="small mut">Removes the sample plants and their history.</span></p>':''}
+  <div class="row" style="margin-top:16px"><button class="btn pri" type="button" id="st-ok">Save</button></div>`,r=>{if($('#st-fresh',r))$('#st-fresh',r).onclick=()=>{closeSheet();startFresh()};$('#st-ok',r).onclick=()=>act(async()=>{await saveSettings({home:$('#st-home',r).value.trim(),winter:$('#st-w',r).checked});closeSheet()},'Settings saved')})};
 $('#bBackup').onclick=()=>{openSheet('Backup and import',`<p>${mode==='cloud'?'Your plants are saved to your claude.ai account and stay private to you.':'This copy saves in this browser on this computer.'} Copy a backup to keep a snapshot or to move your data to the other copy.</p>
   <div class="row"><button class="btn" type="button" id="bk-copy">Copy all data</button>${mode==='local'?'<button class="btn" type="button" id="bk-file">Save backup file</button>':''}</div>
   <label for="bk-in">Import: paste a backup here</label><textarea id="bk-in" placeholder="Paste copied data"></textarea><p class="small mut">Import keeps whichever version of each record was edited last. ${mode==='cloud'?'Photos from the local copy are uploaded to your account.':''}</p>
