@@ -1702,7 +1702,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'symmetry': { pick: { title: 'Elige una molécula', text: 'Elige una actividad y luego una molécula de la lista.' },
       run: { find: () => { const o = document.getElementById('ops'); return vis(o) ? o : null; }, title: 'Observa las operaciones de simetría', text: 'Presiona una operación (E, C₂, σᵥ…) para verla actuar sobre la molécula.' },
       reset: { title: 'Restablecer vista', text: 'Restablecer vista regresa la molécula a su posición inicial. Nada más cambia.' } },
-    'vsepr': { pick: { title: 'Elige una molécula', text: 'Elige una molécula de la biblioteca, arma la tuya o prueba un complejo metálico.' },
+    'vsepr': { pick: { title: 'Elige una molécula', text: 'Pick a molecule from the library, build your own, or try a metal complex. From Level 2 on, the Shape kit lets you drag bonds and lone pairs onto an atom by hand.' },
       run: { title: 'Observa cómo se acomoda', text: 'Coloca los dominios de electrones al azar y observa cómo se repelen hasta acomodarse en la forma.' },
       reset: { title: 'Restablecer vista', text: 'Restablecer vista regresa la molécula a su posición inicial. Nada más cambia.' } },
     'molecular-orbitals': { pick: { title: 'Elige una molécula', text: 'Elige una molécula de la biblioteca o arma una diatómica, y escoge el diagrama de OM o el diagrama de Walsh.' },
@@ -2929,18 +2929,20 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     },
     polarity: {
       name: 'Polarity and dipoles',
-      uses: 'polar vs. nonpolar sorting with the vector sum in view; the bending-stream demo myth; predicted vs. measured dipoles.',
+      uses: 'polar vs. nonpolar sorting with the vector sum in view; building molecules atom by atom to break or restore symmetry; draw-the-dipole practice and class checks; the bending-stream demo myth; predicted vs. measured dipoles.',
       levels: {
         explore: { ngss: ['HS-PS1-1', 'HS-PS1-3'], ap: ['2.1', '2.7'], ib: ['S2.2'] },
+        honors: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.1', '2.7'], ib: ['S2.2'] },
         investigate: { ngss: ['HS-PS1-3'], ap: ['2.1', '2.7', '3.1'], ib: ['S2.2'] },
         research: { college: 'Physical chemistry: bond-moment fits, charge equilibration (QEq) and Gasteiger charges, Langevin orientation in a field' }
       }
     },
     vsepr: {
       name: 'VSEPR shapes',
-      uses: 'shape-building warm-ups; absent students; predicted vs. measured angles.',
+      uses: 'shape-building warm-ups with the hands-on Shape kit; absent students; predicted vs. measured angles.',
       levels: {
         explore: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.5', '2.7'], ib: ['S2.2'] },
+        honors: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.5', '2.7'], ib: ['S2.2'] },
         investigate: { ngss: ['HS-PS2-6'], ap: ['2.5', '2.6', '2.7'], ib: ['S2.2'] },
         research: { college: 'Inorganic chemistry: ligand close-packing, point groups, crystal-field splitting, spin states' }
       }
@@ -3334,6 +3336,9 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   };
 
   // ------------------------------------------------------------------ init
+  // Level rank. An app that added a level later appends it to its levels list (the list index is in old class codes),
+  // so compare levels by rank, never by list position.
+  const LVRANK = (l) => ({ explore: 0, honors: 1, investigate: 2, research: 3 })[l] ?? 9;
   CLASS.init = function (spec) {
     const app = spec.app, levels = spec.levels || ['explore', 'honors', 'investigate', 'research'];
     const SS = 'clp-class-' + app;
@@ -3692,7 +3697,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       try { sessionStorage.setItem(SS, JSON.stringify({ code, name })); } catch (e) { /* private mode */ }
       C.restoring = !!W; // apps ask CLASS.restoring() so that showing a locked-in answer again does not log or record it twice
       try {
-        let lv = set.level; if (spec.strictLevel && A.unknown && levels.indexOf(A.unknown.def.level) > lv) lv = levels.indexOf(A.unknown.def.level); // the unknown's lab does not exist below its own level
+        let lv = set.level; if (spec.strictLevel && A.unknown && LVRANK(A.unknown.def.level) > LVRANK(levels[lv])) lv = levels.indexOf(A.unknown.def.level); // the unknown's lab does not exist below its own level
         if (spec.setLevel) spec.setLevel(levels[lv] || levels[0], set.lock);
         if (spec.apply) spec.apply(A);
         xqApply(A.xq);
@@ -3915,8 +3920,8 @@ ${msg ? `<div class="warnbox">${msg}</div>` : ''}
         <span>Contraseña</span><input type="password" id="cmPass" aria-label="Contraseña" value="${esc(T.pass)}" placeholder="una frase corta que vayas a recordar" autocomplete="off"></div>
         <p class="muted">Al menos 8 caracteres; lo mejor es una frase corta. Necesitas otra vez el nombre de la clase y la contraseña para abrir la clave. Ninguno de los dos va en el código que reciben los estudiantes. En la contraseña importan las mayúsculas y los espacios (en el nombre de la clase no).</p>
         <h3>2. Qué hacen los estudiantes</h3>
-        <div class="grid"><span>Nivel</span><span><select id="cmLevel" style="width:auto">${levels.map((l, i) => `<option value="${i}"${+T.level === i ? ' selected' : ''}>${({ explore: 'Explorar', honors: 'Construir', investigate: 'Investigar', research: 'Investigación' })[l] || l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select> <label><input type="checkbox" id="cmLock"${T.lock ? ' checked' : ''}> bloquearlo</label> <span class="muted" id="cmLevelNote"></span>${spec.levelNote ? `<br><span class="muted">${esc(spec.levelNote)}</span>` : ''}</span>
-        <span${spec.unknowns.length ? '' : ' style="display:none"'}>La incógnita propia de cada estudiante</span><select id="cmUnk"${spec.unknowns.length ? '' : ' style="display:none"'}><option value="0">Ninguna (la misma práctica para todos)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)} · ${esc(expName(u.exp))} (${u.level})</option>`).join('')}</select>
+        <div class="grid"><span>Nivel</span><span><select id="cmLevel" style="width:auto">${levels.map((l, i) => [l, i]).sort((x, y) => LVRANK(x[0]) - LVRANK(y[0]) || x[1] - y[1]).map(([l, i]) => `<option value="${i}"${+T.level === i ? ' selected' : ''}>${({ explore: 'Explorar', honors: 'Construir', investigate: 'Investigar', research: 'Investigación' })[l] || l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select> <label><input type="checkbox" id="cmLock"${T.lock ? ' checked' : ''}> bloquearlo</label> <span class="muted" id="cmLevelNote"></span>${spec.levelNote ? `<br><span class="muted">${esc(spec.levelNote)}</span>` : ''}</span>
+        <span${spec.unknowns.length ? '' : ' style="display:none"'}>La incógnita propia de cada estudiante</span><select id="cmUnk"${spec.unknowns.length ? '' : ' style="display:none"'}><option value="0">Ninguna (la misma práctica para todos)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)} · ${esc(expName(u.exp))} (${({explore:'Nivel 1 · Explorar',honors:'Nivel 2 · Construir',investigate:'Nivel 3 · Investigar',research:'Nivel 4 · Investigación',learn:'Aprender'}[u.level]||u.level)})</option>`).join('')}</select>
         <span${spec.predict ? '' : ' style="display:none"'}>Predecir primero</span><select id="cmPred"${spec.predict ? '' : ' style="display:none"'}><option value="0"${+T.predict === 0 ? ' selected' : ''}>Apagado</option><option value="1"${+T.predict === 1 ? ' selected' : ''}>Antes de la primera corrida</option>${spec.autoPredict ? '' : `<option value="2"${+T.predict === 2 ? ' selected' : ''}>Antes de cada corrida</option>`}</select>
         <span${spec.questions ? '' : ' style="display:none"'}>Tarjeta de revisión</span><label${spec.questions ? '' : ' style="display:none"'}><input type="checkbox" id="cmCheck"${T.check ? ' checked' : ''}> tres preguntas sobre la corrida de cada estudiante</label></div>
         <h3>Bloquear ajustes (opcional)</h3>
@@ -3993,7 +3998,7 @@ ${aboutHTML()}`;
       $('cmUnk').addEventListener('change', () => { read(); T.mask &= ~sab.reduce((m, s, i) => (+T.unk && spec.unknowns[+T.unk - 1] && spec.unknowns[+T.unk - 1].exp && s.fits && !s.fits(spec.unknowns[+T.unk - 1].exp) ? m | (1 << i) : m), 0); sabBox(); });
       // an app can mark its unknowns as needing their level (spec.strictLevel): the lab does not exist below it
       const needLevel = () => { const U = +$('cmUnk').value ? spec.unknowns[+$('cmUnk').value - 1] : null, i = U ? levels.indexOf(U.level) : -1;
-        const nt = $('cmLevelNote'); if (i > +$('cmLevel').value) { $('cmLevel').value = i; if (nt) nt.textContent = `Nivel subido a ${({ explore: 'Explorar', honors: 'Construir', investigate: 'Investigar', research: 'Investigación' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: esta incógnita necesita ese nivel.`; } else if (nt && i <= +$('cmLevel').value) nt.textContent = ''; };
+        const nt = $('cmLevelNote'); if (i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value])) { $('cmLevel').value = i; if (nt) nt.textContent = `Nivel subido a ${({ explore: 'Explorar', honors: 'Construir', investigate: 'Investigar', research: 'Investigación' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: esta incógnita necesita ese nivel.`; } else if (nt && !(i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value]))) nt.textContent = ''; };
       $('cmUnk').addEventListener('change', needLevel); $('cmLevel').addEventListener('change', needLevel); needLevel();
       const problems = () => { if (norm(T.cls).length < 1) return 'Ponle nombre a la clase.'; if (String(T.pass).trim().length < 4) return 'Usa una contraseña de al menos 4 caracteres.'; if (T.sabMode >= 2 && !T.mask) return 'Marca al menos un error.'; if (T.xqMode === 1 && T.xqBad) return 'Código de universo: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'Ese código de universo es la Tierra. Elige un universo alienígena, o pon el universo en Tierra.'; if (T.xqMode === 2 && !T.xqPool) return 'Marca al menos un universo para las tarjetas.'; if (T.lockBad) return `Bloquea como máximo ${LOCKMAX} ajustes.`;
         if (!T.unk && !T.predict && !T.check && !T.sabMode && !T.xqMode && !(T.lockSet || []).length) return 'Todavía no hay nada activado. Elige al menos uno: ' + [spec.unknowns.length ? 'una incógnita para cada estudiante' : '', spec.predict ? 'Predecir primero' : '', spec.questions ? 'Tarjeta de revisión' : '', sab.length ? 'un error plantado' : '', XUq() ? 'un universo Xenochem' : ''].filter(Boolean).join(', ') + '.';

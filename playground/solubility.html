@@ -1430,7 +1430,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'symmetry': { pick: { title: 'Pick a molecule', text: 'Pick an activity, then a molecule from the list.' },
       run: { find: () => { const o = document.getElementById('ops'); return vis(o) ? o : null; }, title: 'Watch the symmetry operations', text: 'Press an operation (E, C₂, σᵥ…) to watch it act on the molecule.' },
       reset: { title: 'Reset view', text: 'Reset view turns the molecule back to its starting position. Nothing else changes.' } },
-    'vsepr': { pick: { title: 'Pick a molecule', text: 'Pick a molecule from the library, build your own, or try a metal complex.' },
+    'vsepr': { pick: { title: 'Pick a molecule', text: 'Pick a molecule from the library, build your own, or try a metal complex. From Level 2 on, the Shape kit lets you drag bonds and lone pairs onto an atom by hand.' },
       run: { title: 'Watch it settle', text: 'Start the electron domains at random and watch them push apart until they settle into the shape.' },
       reset: { title: 'Reset view', text: 'Reset view turns the molecule back to its starting position. Nothing else changes.' } },
     'molecular-orbitals': { pick: { title: 'Pick a molecule', text: 'Pick a molecule from the library or build a diatomic, and choose the MO diagram or the Walsh diagram.' },
@@ -1795,7 +1795,11 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       { exp: 'shape', icon: '🔀', title: 'Polar bonds, nonpolar molecule', hook: 'CO₂ has two polar bonds. Is the molecule polar?', go: null,
         do: 'Look at the two bond arrows on CO₂.', watch: 'Look at where the two arrows point.',
         result: 'CO₂ is straight, so its two bond dipoles cancel. SO₂ is bent, so they add up. Shape decides whether a molecule is polar.',
-        next: 'Pick SO₂ from the molecule menu: it is bent, so its arrows add up.' }
+        next: 'Pick SO₂ from the molecule menu: it is bent, so its arrows add up.' },
+      { exp: 'free', icon: '🧩', title: 'Break the symmetry', hook: 'CH₄ has no dipole. Can one atom change that?', then: ['[data-setmode="honors"]', '#buildSrc [data-bsrc="build"]'], go: '[data-bpick="Cl"]',
+        do: 'Click any <b>H</b> on the molecule to make it Cl.', watch: 'Watch the big orange arrow.',
+        result: 'CH₄ → CH₃Cl: one different atom breaks the balance, so the bond dipoles stop cancelling and the molecule becomes polar (about 1.9 D).',
+        next: 'Make all four Cl. Does the arrow stay?' }
     ],
     'quantum-experiments': [
       { exp: 'slits-electrons', icon: '🌊', title: 'One electron at a time', hook: 'Send electrons through two slits, one by one.', go: /^\+1,000$/,
@@ -1873,7 +1877,11 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       { exp: 'big', icon: '✳', title: 'Watch a shape settle', hook: 'Start the electron domains anywhere and let them push apart.', go: '#btnSettle',
         do: 'Press <b>▶ Watch it settle</b>.', watch: 'Watch the domains spread out.',
         result: 'The domains push apart until they are as far from each other as they can get. That shape is what VSEPR predicts.',
-        next: 'Pick SF₄ and watch where the lone pair goes.' }
+        next: 'Pick SF₄ and watch where the lone pair goes.' },
+      { exp: 'free', icon: '✋', title: 'Build a shape by hand', hook: 'Drag bonds and lone pairs onto an atom and watch them push apart.', then: ['[data-setmode="honors"]'], go: '#kitTray [data-kadd="E"]',
+        do: 'Press <b>Lone pair</b> next to the model, or drag it onto the atom.', watch: 'Watch the three bonds and their angles.',
+        result: 'The flat 120° triangle folds into a pyramid, and the angles drop to about 106°: the lone pair takes more room than a bond.',
+        next: 'Grab any bond or lone pair with the mouse, drag it somewhere else, and let go.' }
     ]
   };
   // The Xenochem Lab has its own start screen (it reads the same 'clp-role' answer), so it has no picks here.
@@ -3205,7 +3213,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       intro: 'The bottom row is an unknown metal-ion solution. Test it against each anion and compare its pattern of precipitates and colors with the known rows. Then choose your answer in the sidebar.',
       setup: { rows: ['Ag', 'Pb', 'Ba', 'Ca', 'Cu', 'Ni', 'unk'], cols: ['Cl', 'I', 'SO4', 'CO3', 'OH', 'CrO4', 'PO4'], M: 0.10, drops: 3, unknown: true } },
     { id: 'plate-dilute', ws: 'plate', grp: 'Well-plate surveys', t: '“Insoluble” is not a yes-or-no property', lv: 'investigate', tags: ['misc'], zoom: 'well',
-      intro: 'Solubility rules are drawn at about 0.1 M. Lower the concentration of every solution with the slider: borderline salts like CaSO₄, Ca(OH)₂ and PbCl₂ stop precipitating, while AgI and Fe(OH)₃ precipitate even at 10⁻⁴ M. What decides is Q compared with Ksp.',
+      intro: 'Solubility rules are drawn at about 0.1 M. Move the concentration of every solution with the slider: borderline salts like CaSO₄, Ca(OH)₂ and PbCl₂ precipitate only from the stronger solutions, while AgI and Fe(OH)₃ precipitate even at 10⁻⁴ M. What decides is Q compared with Ksp.',
       setup: { rows: ['Ag', 'Pb', 'Ba', 'Ca', 'Mg', 'Sr'], cols: ['Cl', 'I', 'SO4', 'OH', 'CO3', 'F'], M: 0.010, drops: 3 } },
 
     // ================================================================ GRAVIMETRIC ANALYSIS
@@ -3610,6 +3618,9 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   };
 
   // ------------------------------------------------------------------ init
+  // Level rank. An app that added a level later appends it to its levels list (the list index is in old class codes),
+  // so compare levels by rank, never by list position.
+  const LVRANK = (l) => ({ explore: 0, honors: 1, investigate: 2, research: 3 })[l] ?? 9;
   CLASS.init = function (spec) {
     const app = spec.app, levels = spec.levels || ['explore', 'honors', 'investigate', 'research'];
     const SS = 'clp-class-' + app;
@@ -3968,7 +3979,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       try { sessionStorage.setItem(SS, JSON.stringify({ code, name })); } catch (e) { /* private mode */ }
       C.restoring = !!W; // apps ask CLASS.restoring() so that showing a locked-in answer again does not log or record it twice
       try {
-        let lv = set.level; if (spec.strictLevel && A.unknown && levels.indexOf(A.unknown.def.level) > lv) lv = levels.indexOf(A.unknown.def.level); // the unknown's lab does not exist below its own level
+        let lv = set.level; if (spec.strictLevel && A.unknown && LVRANK(A.unknown.def.level) > LVRANK(levels[lv])) lv = levels.indexOf(A.unknown.def.level); // the unknown's lab does not exist below its own level
         if (spec.setLevel) spec.setLevel(levels[lv] || levels[0], set.lock);
         if (spec.apply) spec.apply(A);
         xqApply(A.xq);
@@ -4191,8 +4202,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         <span>Password</span><input type="password" id="cmPass" aria-label="Password" value="${esc(T.pass)}" placeholder="a short phrase you will remember" autocomplete="off"></div>
         <p class="muted">At least 8 characters; a short phrase is best. You need the class name and password again to open the key. Neither is in the code students get. Capitals and spaces matter in the password (not in the class name).</p>
         <h3>2. What students do</h3>
-        <div class="grid"><span>Level</span><span><select id="cmLevel" style="width:auto">${levels.map((l, i) => `<option value="${i}"${+T.level === i ? ' selected' : ''}>${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[l] || l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select> <label><input type="checkbox" id="cmLock"${T.lock ? ' checked' : ''}> lock it</label> <span class="muted" id="cmLevelNote"></span>${spec.levelNote ? `<br><span class="muted">${esc(spec.levelNote)}</span>` : ''}</span>
-        <span${spec.unknowns.length ? '' : ' style="display:none"'}>Each student's own unknown</span><select id="cmUnk"${spec.unknowns.length ? '' : ' style="display:none"'}><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)} · ${esc(expName(u.exp))} (${u.level})</option>`).join('')}</select>
+        <div class="grid"><span>Level</span><span><select id="cmLevel" style="width:auto">${levels.map((l, i) => [l, i]).sort((x, y) => LVRANK(x[0]) - LVRANK(y[0]) || x[1] - y[1]).map(([l, i]) => `<option value="${i}"${+T.level === i ? ' selected' : ''}>${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[l] || l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select> <label><input type="checkbox" id="cmLock"${T.lock ? ' checked' : ''}> lock it</label> <span class="muted" id="cmLevelNote"></span>${spec.levelNote ? `<br><span class="muted">${esc(spec.levelNote)}</span>` : ''}</span>
+        <span${spec.unknowns.length ? '' : ' style="display:none"'}>Each student's own unknown</span><select id="cmUnk"${spec.unknowns.length ? '' : ' style="display:none"'}><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)} · ${esc(expName(u.exp))} (${({explore:'Level 1 · Explore',honors:'Level 2 · Build',investigate:'Level 3 · Investigate',research:'Level 4 · Research',learn:'Learn'}[u.level]||u.level)})</option>`).join('')}</select>
         <span${spec.predict ? '' : ' style="display:none"'}>Predict first</span><select id="cmPred"${spec.predict ? '' : ' style="display:none"'}><option value="0"${+T.predict === 0 ? ' selected' : ''}>Off</option><option value="1"${+T.predict === 1 ? ' selected' : ''}>Before the first run</option>${spec.autoPredict ? '' : `<option value="2"${+T.predict === 2 ? ' selected' : ''}>Before every run</option>`}</select>
         <span${spec.questions ? '' : ' style="display:none"'}>Check card</span><label${spec.questions ? '' : ' style="display:none"'}><input type="checkbox" id="cmCheck"${T.check ? ' checked' : ''}> three questions about each student's own run</label></div>
         <h3>Lock settings (optional)</h3>
@@ -4270,7 +4281,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       $('cmUnk').addEventListener('change', () => { read(); T.mask &= ~sab.reduce((m, s, i) => (+T.unk && spec.unknowns[+T.unk - 1] && spec.unknowns[+T.unk - 1].exp && s.fits && !s.fits(spec.unknowns[+T.unk - 1].exp) ? m | (1 << i) : m), 0); sabBox(); });
       // an app can mark its unknowns as needing their level (spec.strictLevel): the lab does not exist below it
       const needLevel = () => { const U = +$('cmUnk').value ? spec.unknowns[+$('cmUnk').value - 1] : null, i = U ? levels.indexOf(U.level) : -1;
-        const nt = $('cmLevelNote'); if (i > +$('cmLevel').value) { $('cmLevel').value = i; if (nt) nt.textContent = `Level raised to ${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: this unknown needs that level.`; } else if (nt && i <= +$('cmLevel').value) nt.textContent = ''; };
+        const nt = $('cmLevelNote'); if (i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value])) { $('cmLevel').value = i; if (nt) nt.textContent = `Level raised to ${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: this unknown needs that level.`; } else if (nt && !(i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value]))) nt.textContent = ''; };
       $('cmUnk').addEventListener('change', needLevel); $('cmLevel').addEventListener('change', needLevel); needLevel();
       const problems = () => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a password of at least 4 characters.'; if (T.sabMode >= 2 && !T.mask) return 'Tick at least one error.'; if (T.xqMode === 1 && T.xqBad) return 'Universe code: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'That universe code is Earth. Pick an alien universe, or set the universe to Earth.'; if (T.xqMode === 2 && !T.xqPool) return 'Tick at least one universe for the cards.'; if (T.lockBad) return `Lock at most ${LOCKMAX} settings.`;
         if (!T.unk && !T.predict && !T.check && !T.sabMode && !T.xqMode && !(T.lockSet || []).length) return 'Nothing is turned on yet. Choose at least one: ' + [spec.unknowns.length ? 'an unknown for each student' : '', spec.predict ? 'Predict first' : '', spec.questions ? 'Check card' : '', sab.length ? 'a planted mistake' : '', XUq() ? 'a Xenochem universe' : ''].filter(Boolean).join(', ') + '.';
@@ -5031,9 +5042,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       if (b.pour) { const col = tintOf(b.pour.rg); c.save(); c.strokeStyle = D_rgba(col, 0.8); c.lineWidth = 3; c.beginPath(); c.moveTo(g.bx + Lo.bw * 0.5, g.by - 34); c.quadraticCurveTo(g.bx + Lo.bw * 0.5, g.by, g.bx + Lo.bw * 0.45, geo.top); c.stroke(); c.restore(); DR.bottle(c, g.bx + Lo.bw * 0.5 - 4, g.by - 92, 40, 52, col, shortRg(b.pour.rg), {}); }
       // tags
       const sm = solidMass(b);
-      if (sm > 1e-6 && sed.length) L.tag(g.bx + Lo.bw * 0.5, geo.bot - 4, [`${sm >= 0.01 ? sm.toFixed(2) : (sm * 1000).toFixed(2) + ' m'}g ${a.lvOK('investigate') && Lo.n < 3 ? sedName(b) : 'solid'}`, K.colorName(Object.keys(b.solids)[0]).replace(/ \(.*\)/, '')], { side: 'below', dx: 10, size: 11, dot: K.colorOf(Object.keys(b.solids)[0]) });
+      const solidTxt = sm > 1e-6 && sed.length ? `${sm >= 0.01 ? sm.toFixed(2) : (sm * 1000).toFixed(2) + ' m'}g ${a.lvOK('investigate') && Lo.n < 3 ? sedName(b) : 'solid'}, ${K.colorName(Object.keys(b.solids)[0]).replace(/ \(.*\)/, '')}` : '';
       const dTxt = id && dissolved(b) <= 0 ? 'nothing dissolved yet' : id ? (a.lvOK('investigate') ? `${a.U.fC(dissolved(b), b.cfg.salt ? M.SALT[b.cfg.salt].M : null)} dissolved` : `${(dissolved(b) * b.V * (b.cfg.salt ? M.SALT[b.cfg.salt].M : 1)).toFixed(dissolved(b) * b.V * 100 > 0.01 ? 3 : 5)} g dissolved`) : '';
-      if (dTxt) L.tag(g.bx + 6, geo.top + 10, [dTxt], { side: 'left', size: 11 });
+      // one caption on the bench under its own beaker (dissolved, then any solid), never beside the next beaker
+      const capL = [dTxt, solidTxt].filter(Boolean); if (capL.length) L.tag(g.bx + Lo.bw * 0.5, Lo.benchY, capL, { side: 'below', dx: 2, size: 10.5, noLeader: true, sub: DR.C.ink || '#1e293b', dot: solidTxt ? K.colorOf(Object.keys(b.solids)[0]) : null });
     });
     // dragged item
     if (S.drag && S.drag.last) { const p = S.drag.last, h = S.drag.hit; if (h.kind === 'jar') DR.spatula(c, p.x + 8, p.y, -0.35, K.colorOf(R.bk[h.i].cfg.salt), true); if (h.kind === 'bottle') { c.save(); c.translate(p.x, p.y); c.rotate(-0.6); DR.bottle(c, -20, -26, 40, 52, tintOf(h.rg), shortRg(h.rg), {}); c.restore(); }
@@ -5190,7 +5202,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       h += `<h3>Result, beaker ${last.i + 1}</h3><p>acid used: ${last.V.toFixed(2)} mL × ${S.setup.titrant.toFixed(4)} M HCl = ${(last.V * S.setup.titrant).toFixed(3)} mmol, equal to the hydroxide in the 25.00 mL sample</p><p>[OH⁻] = ${OH.toFixed(4)} M${OH0 ? ` (${OH0} M of it from the added NaOH)` : ''} → s = ${sC.toFixed(4)} M, [Ca²⁺] = ${Ca.toFixed(4)} M</p><p>Ksp = [Ca²⁺][OH⁻]² = <b>${a.expo(Ca * OH * OH, 2)}</b> ${a.errTag(Ca * OH * OH, M.SALT.CaOH2.Ksp)} (table value ${K.fmtKsp(M.SALT.CaOH2.Ksp)}, which uses activities; a value from concentrations is larger because activity coefficients are less than 1).</p>${last.sat ? '' : '<div class="note">This sample was not saturated: undissolved solid should still sit on the bottom when you filter.</div>'}`; }
     if (R.phk && R.phk.length) { h += `<h3>Ksp from pH (no titration)</h3><table class="notebook"><tr><th>Beaker</th><th>pH</th><th>[OH⁻] = 10^(pH − 14)</th><th>dissolved metal</th><th>Ksp</th></tr>${R.phk.slice(-6).map(q => `<tr><td>${q.i + 1}</td><td>${q.pH.toFixed(2)}</td><td>${a.expo(q.OH, 3)}</td><td>${a.expo(q.Mtot, 3)}</td><td>${a.expo(q.Ksp, 2)}</td></tr>`).join('')}</table><p class="hint">The pH meter reads activity, so [OH⁻] from pH is an activity; the metal concentration is not. A 0.02 pH error changes Ksp by about 10%, which is why the titration is more precise.</p>`; }
     if (e.setup.method === 'cond') { const blank = R.bk.find(bb => !bb.cfg.salt), sat = R.bk.find(bb => bb.cfg.salt); if (blank && sat) { const dk = sat.r.kappa - blank.r.kappa; const lam = (D.COMP.Ba.lam + D.COMP.SO4.lam); const sk = dk / lam / 1000; h += `<h3>Kohlrausch method</h3><p>κ(saturated) − κ(blank) = ${sat.r.kappa.toFixed(3)} − ${blank.r.kappa.toFixed(3)} = ${dk.toFixed(3)} µS/cm</p><p>s = Δκ / (λ°Ba²⁺ + λ°SO₄²⁻) = ${dk.toFixed(3)}×10⁻⁶ S/cm ÷ ${lam.toFixed(0)} S·cm²/mol × 1000 cm³/L = <b>${a.expo(sk, 3)} M</b></p><p>Ksp = s² = <b>${a.expo(sk * sk, 3)}</b> ${a.errTag(sk * sk, M.SALT.BaSO4.Ksp)}</p>`; } }
-    if (e.setup.showModel) { const g = M.solubility('Gypsum', {}, { T: T(S) }).S, g1 = M.solubility('Gypsum', {}, { T: T(S), pairs: false }).S, g0 = M.solubility('Gypsum', {}, { T: T(S), pairs: false, act: 'ideal' }).S; h += `<h3>Three models, one salt</h3><table class="mini"><tr><th>Model</th><th>s (mM)</th><th>g/L</th></tr><tr><td>Ksp only (ideal)</td><td>${(g0 * 1000).toFixed(2)}</td><td>${(g0 * 136.14).toFixed(2)}</td></tr><tr><td>+ activity coefficients</td><td>${(g1 * 1000).toFixed(2)}</td><td>${(g1 * 136.14).toFixed(2)}</td></tr><tr><td>+ CaSO₄(aq) ion pair</td><td>${(g * 1000).toFixed(2)}</td><td>${(g * 136.14).toFixed(2)}</td></tr><tr><td>Measured (CRC)</td><td>15.1</td><td>2.05</td></tr></table><p class="hint">The rest of the gap: Davies activity coefficients are too simple above I ≈ 0.05 M; specific-interaction (Pitzer) models close it.</p>`; }
+    if (e.setup.showModel) { const g = M.solubility('Gypsum', {}, { T: T(S) }).S, g1 = M.solubility('Gypsum', {}, { T: T(S), pairs: false }).S, g0 = M.solubility('Gypsum', {}, { T: T(S), pairs: false, act: 'ideal' }).S; const Mg = M.SALT.Gypsum.M, row = (l, v) => `<tr><td>${l}</td><td>${(v * 1000).toFixed(2)}</td><td>${(v * Mg).toFixed(2)}</td><td>${(v * 136.14).toFixed(2)}</td></tr>`;
+      h += `<h3>Three models, one salt</h3><table class="mini"><tr><th>Model</th><th>s (mM)</th><th>g/L as gypsum, CaSO₄·2H₂O</th><th>g/L as CaSO₄ (anhydrous)</th></tr>${row('Ksp only (ideal)', g0)}${row('+ activity coefficients', g1)}${row('+ CaSO₄(aq) ion pair', g)}${row('Measured (CRC, 2.05 g/L as CaSO₄)', 2.05 / 136.14)}</table><p class="hint">The rest of the gap: Davies activity coefficients are too simple above I ≈ 0.05 M; specific-interaction (Pitzer) models close it.</p>`; }
     return h;
   };
   W.why = (S, e) => {
@@ -5446,7 +5459,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const ionConc = (ion, which) => { const comp = D.ION[ion] ? D.ION[ion].comp : { [ion]: 1 }; const k = Object.keys(comp).find(x => x !== 'H') || 'H'; const nu = Math.abs(comp[k] || 1); if (which === 'before') return Math.max(f0[k] || 0, tc[k] || 0) / nu; return (k === 'H' ? Math.max(0, -((f0.H || 0) * st.V0 + (tc.H || 0) * R.V) / V) : ((f0[k] || 0) * st.V0 + (tc[k] || 0) * R.V) / V / nu); };
     if (st.mode === 'pour') { h += `<h3>After mixing</h3><p>Total volume ${st.V0} + ${R.V.toFixed(1)} = ${V.toFixed(1)} mL. Every concentration is diluted: c = c₀·V₀/V.</p>`; const id = mainSolid(S); if (id) { const s = M.SALT[id];
       const Q = Object.keys(s.ions).reduce((p, ion) => p * Math.pow(ionConc(ion), s.ions[ion]), 1); const Qb = Object.keys(s.ions).reduce((p, ion) => p * Math.pow(ionConc(ion, 'before'), s.ions[ion]), 1);
-      h += `<p>For ${s.f}: Q = ${K.kspExpr(id)} = ${Object.keys(s.ions).map(ion => `(${a.expo(ionConc(ion), 2)})${s.ions[ion] > 1 ? K.supN(s.ions[ion]) : ''}`).join('')} = <b>${a.expo(Q, 2)}</b></p><p>Ksp = ${K.fmtKsp(s.Ksp)} → ${Q > s.Ksp ? '<b style="color:#dc2626">Q > Ksp: a precipitate forms</b>' : '<b style="color:#2563eb">Q < Ksp: no precipitate</b>'}</p><div class="note"><b>Common mistake:</b> using the concentrations before mixing. Here that would give Q = ${a.expo(Qb, 2)}${Qb > s.Ksp && Q < s.Ksp ? ', which wrongly predicts a precipitate' : ''}.</div>${a.lvOK('research') ? `<p class="hint">With activities (I = ${a.sig(R.r.I, 2)} M), log(Q/Ksp) = ${(R.r.SI[id] || 0).toFixed(2)}.</p>` : ''}`; } }
+      h += `<p>For ${s.f}: Q = ${K.kspExpr(id)} = ${Object.keys(s.ions).map(ion => `(${a.expo(ionConc(ion), 2)})${s.ions[ion] > 1 ? K.supN(s.ions[ion]) : ''}`).join('')} = <b>${a.expo(Q, 2)}</b></p><p>Ksp = ${K.fmtKsp(s.Ksp)} → ${(() => { const real = (R.r.solids[id] || 0) > 0 || (R.r.SI[id] || 0) > 1e-6; // the bench: activities and ion pairs (a solid that formed sits at log(Q/Ksp) = 0)
+        if (Q > s.Ksp && !real) return `<b style="color:#2563eb">Q > Ksp on paper, but no precipitate forms</b></p><p class="hint">In a real solution each ion is crowded by ions of the opposite charge, and some pair up, so the ions act less concentrated than they are. Corrected for this (ionic strength ${a.sig(R.r.I, 2)} M), log(Q/Ksp) = ${(R.r.SI[id] || 0).toFixed(2)}, below 0. Close to Ksp, this decides the answer.`;
+        if (Q <= s.Ksp && real) return `<b style="color:#dc2626">Q < Ksp on paper, but a precipitate forms</b> (with activities, log(Q/Ksp) = ${(R.r.SI[id] || 0).toFixed(2)})`;
+        return real ? '<b style="color:#dc2626">Q > Ksp: a precipitate forms</b>' : '<b style="color:#2563eb">Q < Ksp: no precipitate</b>'; })()}</p><div class="note"><b>Common mistake:</b> using the concentrations before mixing. Here that would give Q = ${a.expo(Qb, 2)}${Qb > s.Ksp && Q < s.Ksp ? ', which wrongly predicts a precipitate' : ''}.</div>${a.lvOK('research') ? `<p class="hint">With activities (I = ${a.sig(R.r.I, 2)} M), log(Q/Ksp) = ${(R.r.SI[id] || 0).toFixed(2)}.</p>` : ''}`; } }
     else {
       const rg = st.titr[0].rg;
       if (rg === 'AgNO3') { const nX = ((f0.Cl || 0) + (f0.I || 0) + (f0.Br || 0) + (f0.SCN || 0)) * st.V0 / 1000; const Veq = nX / st.titr[0].M * 1000; h += `<h3>Equivalence point</h3><p>mol halide = ${a.expo(nX, 3)} → V(eq) = ${st.unknown && S.teacher.hideTrue ? '(hidden)' : Veq.toFixed(2) + ' mL'} of ${st.titr[0].M} M AgNO₃</p>`;
@@ -5563,7 +5579,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   W.math = (S, e) => { const a = A(); const w = S.R.sel && wellAt(S, S.R.sel.i, S.R.sel.j); if (!w || !w.r) return '<p class="hint">Select a filled well.</p>'; const nd = w.c + w.a; let h = `<h3>${catName(S, w.row)} + ${ANL[w.col]}</h3><p>${w.c} drops + ${w.a} drops of ${a.sig(S.setup.M, 2)} M solutions → each ion is diluted by ${nd}/${w.c || 1} and ${nd}/${w.a || 1}.</p>`;
     const ids = Object.keys(w.r.SI).sort((x, y) => w.r.SI[y] - w.r.SI[x]).slice(0, 3); ids.forEach(id => { const s = M.SALT[id]; const t = w.tot; const conc = ion => { const comp = D.ION[ion] ? D.ION[ion].comp : { [ion]: 1 }; const k = Object.keys(comp).find(x => x !== 'H') || 'H'; return k === 'H' ? Math.max(0, -(t.H || 0)) : (t[k] || 0) / Math.abs(comp[k]); }; const Q = Object.keys(s.ions).reduce((p, ion) => p * Math.pow(conc(ion), s.ions[ion]), 1); h += `<p><b>${s.f}</b>: Q = ${K.kspExpr(id)} = ${a.expo(Q, 2)} vs Ksp ${K.fmtKsp(s.Ksp)} → <b style="color:${Q > s.Ksp ? '#dc2626' : '#2563eb'}">${Q > s.Ksp ? 'precipitates' : 'stays dissolved'}</b></p>`; });
     if (a.lvOK('investigate')) h += `<p>${netIonic(S, w)}</p><p class="hint">Molecular equation and complete ionic equation include the spectators (Na⁺, K⁺, NO₃⁻); the net ionic equation leaves them out.</p>`; return h; };
-  W.why = (S, e) => ({ 'plate-rules': '<h3>Solubility rules are a summary of Ksp</h3><p>The rules (“nitrates, alkali-metal and ammonium salts dissolve; most carbonates, phosphates and hydroxides do not; chlorides except Ag⁺, Pb²⁺ and Hg₂²⁺ dissolve”) describe what you see at about 0.1 M. Behind each rule is a Ksp value. Exceptions like CaSO₄ and Ca(OH)₂ sit right at the border.</p>', 'plate-unknown': '<h3>Identifying ions by their pattern</h3><p>No single test identifies a metal, but the pattern does: Ag⁺ gives white AgCl, yellow AgI and brick-red Ag₂CrO₄; Pb²⁺ gives white PbCl₂, bright yellow PbI₂ and PbCrO₄; Ba²⁺ gives white BaSO₄ but nothing with Cl⁻ or I⁻; Cu²⁺ gives blue Cu(OH)₂ and blue-green carbonate; Ni²⁺ gives green precipitates.</p>', 'plate-dilute': '<h3>“Insoluble” depends on how much</h3><p>Whether a precipitate forms depends on Q compared with Ksp, not on a label. At 10⁻³ M, PbCl₂, CaSO₄, Ca(OH)₂ and MgCO₃ no longer precipitate, but AgI (Ksp 8.5×10⁻¹⁷) and Fe(OH)₃ still do. The “Dilute the selected well” graph shows where each one crosses Q = Ksp.</p>' })[e.id] || '';
+  W.why = (S, e) => ({ 'plate-rules': '<h3>Solubility rules are a summary of Ksp</h3><p>The rules (“nitrates, alkali-metal and ammonium salts dissolve; most carbonates, phosphates and hydroxides do not; chlorides except Ag⁺, Pb²⁺ and Hg₂²⁺ dissolve”) describe what you see at about 0.1 M. Behind each rule is a Ksp value. Exceptions like CaSO₄ and Ca(OH)₂ sit right at the border, and PbCl₂ is just over it: from 0.10 M bottles it stays dissolved, and it needs about 0.16 M of each before a solid forms.</p>', 'plate-unknown': '<h3>Identifying ions by their pattern</h3><p>No single test identifies a metal, but the pattern does: Ag⁺ gives white AgCl, yellow AgI and brick-red Ag₂CrO₄; Pb²⁺ gives bright yellow PbI₂ and PbCrO₄ (its white PbCl₂ needs stronger solutions than these 0.10 M bottles); Ba²⁺ gives white BaSO₄ but nothing with Cl⁻ or I⁻; Cu²⁺ gives blue Cu(OH)₂ and blue-green carbonate; Ni²⁺ gives green precipitates.</p>', 'plate-dilute': '<h3>“Insoluble” depends on how much</h3><p>Whether a precipitate forms depends on Q compared with Ksp, not on a label. At 10⁻³ M, PbCl₂, CaSO₄, Ca(OH)₂ and MgCO₃ no longer precipitate, but AgI (Ksp 8.5×10⁻¹⁷) and Fe(OH)₃ still do. The “Dilute the selected well” graph shows where each one crosses Q = Ksp.</p>' })[e.id] || '';
   W.data = (S) => `<table class="notebook"><tr><th>Metal</th>${S.setup.cols.map(c => `<th>${ANL[c]}</th>`).join('')}</tr>${S.setup.rows.filter(r => r !== 'unk').map(r => `<tr><td>${D.COMP[r].n}</td>${S.setup.cols.map(c => { const id = D.SALTS.find(s => s.ions[r] && s.ions[c] && Object.keys(s.ions).length === 2 && !['CaSO4', 'CaCO3a'].includes(s.id)); return `<td>${id ? K.swatch(id.id) + K.fmtKsp(id.Ksp) : 'soluble'}</td>`; }).join('')}</tr>`).join('')}</table><p class="hint">Ksp at 25 °C (CRC Handbook; a few typed values).</p>`;
   W.legend = (S) => '<span><i style="background:#dc2626"></i>Q &gt; Ksp: precipitates</span><span><i style="background:#2563eb"></i>Q &lt; Ksp: clear</span>';
   SOL.WS = SOL.WS || {}; SOL.WS.plate = W;
@@ -5633,8 +5649,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     if (S.setup.desic === false) R.h = Math.min(5, R.h + 0.04); const m = R.tare + hydMass(R) + noise(); R.hist.push([R.heatMin, m]); R.loc = 'balance'; const k = R.hist.length; const cst = k > 1 && Math.abs(R.hist[k - 1][1] - R.hist[k - 2][1]) < 0.002; R.msg = `Balance reads ${m.toFixed(4)} g after ${R.heatMin} min.${cst ? ' Constant mass: the last two weighings agree.' : ''}`; }
   function hydResult(S) { const R = S.R; if (!R.hist.length || R.w1 == null) return null; const m = R.hist[R.hist.length - 1][1]; const mh = R.w1 - R.w0, ma = m - R.w0, mw = mh - ma; return { mh, ma, mw, x: (mw / MH.w) / (ma / MH.anh) }; }
   function recordH(S) { const r = hydResult(S); if (!r) { A().flash('Weigh after heating first'); return; } A().record({ 'hydrate (g)': r.mh.toFixed(4), 'after heating (g)': r.ma.toFixed(4), 'water lost (g)': r.mw.toFixed(4), 'heat (min)': S.R.heatMin, 'T (°C)': Math.round(S.R.T), x: r.x.toFixed(2) }); }
+  // theoretical yield from the limiting reactant: with less than 1.00× precipitant, Na₂CO₃ runs out first
+  const theo = (r, R, g) => R.mS / 211.63 * Math.min(1, R.v.excess) * g.weighM; // from the weighed Sr(NO₃)₂, as the Math tab shows it
   function record(S) { const R = S.R, a = A(); if (!R.done) { a.flash('Finish the analysis first'); return; } const g = G0(S); const r = R.res; const found = R.weighed * r.gf / R.mS; const row = { method: g.n, 'sample (g)': R.mS.toFixed(4), [`${r.weighForm} (g)`]: R.weighed.toFixed(4) };
-    if (g.yieldLab) { const th = r.nAn * g.weighM; row['theoretical (g)'] = th.toFixed(4); row['% yield'] = (R.weighed / th * 100).toFixed(1); } else { row[`% ${g.analyte}`] = (found * 100).toFixed(2); if (!S.teacher.hideTrue) row['true %'] = (R.frac * 100).toFixed(2); }
+    if (g.yieldLab) { const th = theo(r, R, g); row['theoretical (g)'] = th.toFixed(4); row['% yield'] = (R.weighed / th * 100).toFixed(1); } else { row[`% ${g.analyte}`] = (found * 100).toFixed(2); if (!S.teacher.hideTrue) row['true %'] = (R.frac * 100).toFixed(2); }
     a.record(row); }
   // pouring while dragging the precipitant bottle over the beaker; washing when the wash bottle reaches the funnel
   W.step = (S, e, dt) => { };
@@ -5723,7 +5741,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     SOL.CLOSE.reset(); };
   W.chips = (S) => { const R = S.R, a = A(); if (isH(S)) { const r = hydResult(S); return [{ color: '#2563eb', label: 'Heated', value: `${R.heatMin} min` }, { color: '#16a34a', label: 'x in CuSO₄·xH₂O', value: r ? r.x.toFixed(2) : '—' }]; }
     const g = G0(S); if (!R.done) return [{ color: '#0f766e', label: 'Step', value: `${R.stage + 1} of 6` }]; const found = R.weighed * R.res.gf / R.mS;
-    if (g.yieldLab) { const y = R.weighed / (R.res.nAn * g.weighM) * 100; return [{ color: '#0f766e', label: 'Product', value: `${R.weighed.toFixed(4)} g` }, { color: y > 100.5 ? '#dc2626' : y < 99.5 ? '#2563eb' : '#16a34a', label: 'Percent yield', value: `${y.toFixed(1)}%` }]; }
+    if (g.yieldLab) { const y = R.weighed / theo(R.res, R, g) * 100; return [{ color: '#0f766e', label: 'Product', value: `${R.weighed.toFixed(4)} g` }, { color: y > 100.5 ? '#dc2626' : y < 99.5 ? '#2563eb' : '#16a34a', label: 'Percent yield', value: `${y.toFixed(1)}%` }]; }
     const err = (found - R.frac) / R.frac * 100; const ch = [{ color: '#0f766e', label: `${g.analyte} found`, value: `${(found * 100).toFixed(2)}%` }]; if (!S.teacher.hideTrue) ch.push({ color: err > 0.3 ? '#dc2626' : err < -0.3 ? '#2563eb' : '#16a34a', label: 'Error', value: `${err > 0 ? '+' : ''}${err.toFixed(2)}%` }); return ch; };
   W.reading = (S) => isH(S) ? `${Math.round(S.R.T)} °C` : S.R.done ? `${S.R.weighed.toFixed(4)} g` : STAGES[S.R.stage];
   W.cards = (S) => { const R = S.R, a = A(); if (isH(S)) { const r = hydResult(S); if (!r) return '<div class="card"><div class="t">Hydrate</div><div class="meas">Weigh, heat and weigh again.</div></div>'; return `<div class="card"><div class="t">Water lost</div><div class="nu">${r.mw.toFixed(4)} g</div><div class="meas">${(r.mw / MH.w).toFixed(5)} mol H₂O</div></div><div class="card"><div class="t">Anhydrous solid</div><div class="nu">${r.ma.toFixed(4)} g</div><div class="meas">${(r.ma / MH.anh).toFixed(5)} mol CuSO₄</div></div><div class="card"><div class="t">x = mol H₂O ÷ mol CuSO₄</div><div class="nu" style="color:${Math.abs(r.x - 5) < 0.15 ? '#16a34a' : r.x > 5 ? '#dc2626' : '#2563eb'}">${r.x.toFixed(2)}</div><div class="meas">${S.teacher.hideTrue ? '' : 'true value 5'}</div></div>`; }
@@ -5752,7 +5770,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   W.math = (S, e) => { const a = A(), R = S.R; if (isH(S)) { const r = hydResult(S); if (!r) return '<p class="hint">Weigh the empty crucible, then crucible + hydrate, then heat and weigh.</p>'; return `<h3>Formula of the hydrate</h3><p>Mass of hydrate = ${R.w1.toFixed(4)} − ${R.w0.toFixed(4)} = ${r.mh.toFixed(4)} g</p><p>Mass after heating = ${(r.ma + R.w0).toFixed(4)} − ${R.w0.toFixed(4)} = ${r.ma.toFixed(4)} g</p><p>Water lost = ${r.mw.toFixed(4)} g → ${r.mw.toFixed(4)} ÷ 18.015 = ${(r.mw / MH.w).toFixed(5)} mol</p><p>CuSO₄ = ${r.ma.toFixed(4)} ÷ 159.61 = ${(r.ma / MH.anh).toFixed(5)} mol</p><p><b>x = ${r.x.toFixed(2)}</b>${a.lvOK('investigate') ? `. If heated too little, x is low (water left). If heated above about 650 °C, CuO forms, the solid weighs too little, and x comes out too high. Cooling in open air lets the anhydrous salt pick water back up.` : ''}</p>`; }
     const g = G0(S); if (!R.done) return `<h3>${g.n}</h3><p>Gravimetric factor = ${g.analyteM.toFixed(3)} ÷ ${g.weighM.toFixed(2)} = ${(g.gf).toFixed(5)}</p><p class="hint">Finish the analysis to see your numbers.</p>`;
     const r = R.res; const found = R.weighed * r.gf / R.mS; let h = `<h3>${g.n}</h3>`;
-    if (g.yieldLab) { const th = r.nAn * g.weighM; h += `<p>Sr(NO₃)₂ + Na₂CO₃ → SrCO₃(s) + 2 NaNO₃</p><p>mol Sr(NO₃)₂ = ${R.mS.toFixed(4)} g ÷ 211.63 g/mol = ${(R.mS / 211.63).toFixed(5)} mol</p><p>Theoretical SrCO₃ = ${(R.mS / 211.63).toFixed(5)} × 147.63 = ${th.toFixed(4)} g</p><p>Percent yield = ${R.weighed.toFixed(4)} ÷ ${th.toFixed(4)} × 100 = <b>${(R.weighed / th * 100).toFixed(1)}%</b></p><p class="hint">A yield over 100% means something extra was weighed (usually water that was not dried off, or trapped NaNO₃).</p>`; return h; }
+    if (g.yieldLab) { const th = theo(r, R, g), nSr = R.mS / 211.63, nCO3 = nSr * R.v.excess, lim = R.v.excess < 1 ? 'Na₂CO₃' : 'Sr(NO₃)₂';
+      h += `<p>Sr(NO₃)₂ + Na₂CO₃ → SrCO₃(s) + 2 NaNO₃</p><p>mol Sr(NO₃)₂ = ${R.mS.toFixed(4)} g ÷ 211.63 g/mol = ${nSr.toFixed(5)} mol</p><p>mol Na₂CO₃ added = ${R.v.excess.toFixed(2)} × ${nSr.toFixed(5)} = ${nCO3.toFixed(5)} mol</p><p>Limiting reactant (1 : 1): <b>${lim}</b>${R.v.excess === 1 ? ' (exactly enough of both)' : ''}</p><p>Theoretical SrCO₃ = ${Math.min(nSr, nCO3).toFixed(5)} mol × 147.63 g/mol = ${th.toFixed(4)} g</p><p>Percent yield = ${R.weighed.toFixed(4)} ÷ ${th.toFixed(4)} × 100 = <b>${(R.weighed / th * 100).toFixed(1)}%</b></p><p class="hint">A yield over 100% means something extra was weighed (usually water that was not dried off, or trapped NaNO₃).</p>`; return h; }
     h += `<p>Mass of ${r.weighForm} = ${R.weighed.toFixed(4)} g</p><p>Gravimetric factor = M(${g.analyte}) ÷ M(${r.weighForm}) = ${g.analyteM.toFixed(3)} ÷ ${(g.analyteM / r.gf).toFixed(2)} = ${r.gf.toFixed(5)}</p><p>Mass of ${g.analyte} = ${R.weighed.toFixed(4)} × ${r.gf.toFixed(5)} = ${(R.weighed * r.gf).toFixed(4)} g</p><p>% ${g.analyte} = ${(R.weighed * r.gf).toFixed(4)} ÷ ${R.mS.toFixed(4)} × 100 = <b>${(found * 100).toFixed(2)}%</b>${S.teacher.hideTrue ? '' : ` (true ${(R.frac * 100).toFixed(2)}%)`}</p>`;
     if (a.lvOK('investigate')) h += `<h3>Why the precipitate is not lost</h3><p>The excess precipitant is a common ion. Equilibrium in the mother liquor leaves ${a.expo((1 - r.precipFrac) * r.nAn / r.V, 2)} M of analyte dissolved (${((1 - r.precipFrac) * 100).toExponential(1)}%).</p><p>Relative supersaturation (Q − S)/S ≈ ${r.rss.toFixed(0)} (von Weimarn): ${r.particle}.</p>`;
     if (r.notes.length) h += '<ul>' + r.notes.map(n => `<li>${n}</li>`).join('') + '</ul>'; return h; };
@@ -6949,18 +6968,20 @@ CLP.SOL.APP.start();
     },
     polarity: {
       name: 'Polarity and dipoles',
-      uses: 'polar vs. nonpolar sorting with the vector sum in view; the bending-stream demo myth; predicted vs. measured dipoles.',
+      uses: 'polar vs. nonpolar sorting with the vector sum in view; building molecules atom by atom to break or restore symmetry; draw-the-dipole practice and class checks; the bending-stream demo myth; predicted vs. measured dipoles.',
       levels: {
         explore: { ngss: ['HS-PS1-1', 'HS-PS1-3'], ap: ['2.1', '2.7'], ib: ['S2.2'] },
+        honors: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.1', '2.7'], ib: ['S2.2'] },
         investigate: { ngss: ['HS-PS1-3'], ap: ['2.1', '2.7', '3.1'], ib: ['S2.2'] },
         research: { college: 'Physical chemistry: bond-moment fits, charge equilibration (QEq) and Gasteiger charges, Langevin orientation in a field' }
       }
     },
     vsepr: {
       name: 'VSEPR shapes',
-      uses: 'shape-building warm-ups; absent students; predicted vs. measured angles.',
+      uses: 'shape-building warm-ups with the hands-on Shape kit; absent students; predicted vs. measured angles.',
       levels: {
         explore: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.5', '2.7'], ib: ['S2.2'] },
+        honors: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.5', '2.7'], ib: ['S2.2'] },
         investigate: { ngss: ['HS-PS2-6'], ap: ['2.5', '2.6', '2.7'], ib: ['S2.2'] },
         research: { college: 'Inorganic chemistry: ligand close-packing, point groups, crystal-field splitting, spin states' }
       }
@@ -7203,6 +7224,8 @@ CLP.SOL.APP.start();
   // ---------------------------------------------------------------- elements
   const EL = [null];
   RAW.EL.forEach(row => { const o = {}; RAW.cols.forEach((k, i) => o[k] = row[i]); EL[o.Z] = o; });
+  // Slater (1964) lists no noble gases; the source database fills He, Ne, Ar from other tables. Keep rAt = Slater only.
+  [2, 10, 18, 36, 54, 86].forEach(Z => { if (EL[Z]) EL[Z].rAt = null; });
   // predicted superheavies past the table (data are predictions; flagged)
   EL[119] = { Z: 119, sym: 'Uue', name: 'Ununennium (element 119)', group: 1, period: 8, block: 's', mass: null, config: '[Og] 8s1', series: 'Predicted', predicted: true };
   EL[120] = { Z: 120, sym: 'Ubn', name: 'Unbinilium (element 120)', group: 2, period: 8, block: 's', mass: null, config: '[Og] 8s2', series: 'Predicted', predicted: true };
@@ -7328,14 +7351,14 @@ CLP.SOL.APP.start();
     const sig = M.shielding(C, k, F).s * R.shield; const Zeff = Math.max(0.05, R.qp * Z - sig);
     const ns = n === 1 ? 1 : F['n' + n] || NSTAR[n];
     const rel = l <= 1 ? 1 + F.krel * Math.pow(Z / 137.036 / R.c * R.alpha, 2) * (l === 0 ? 1 : 0.35) : 1;
-    return { E: -F.k * RY * R.alpha * R.alpha * Zeff * Zeff / (ns * ns) * rel, Zeff, ns, sigma: sig };
+    return { E: -F.k * RY * R.alpha * R.alpha * Zeff * Zeff / (ns * ns) * rel, Zeff, ns, sigma: sig, rel };
   };
   M.modelIE = function (Z, N, R, F) { // energy to remove one electron from the species with N electrons
     R = R || M.REAL; F = F || M.FIT; const C = M.config(Z, N, R); const k = M.outermost(C); if (!k) return null;
     const o = M.orbitalEnergy(Z, C, k, R, F); const l = LL.indexOf(k[1]), m = 2 * l + 1;
     const paired = R.pauli !== false && C[k] > m; // the leaving electron shares its orbital
     const pair = paired && l >= 1 ? F.pairP * o.Zeff / o.ns : 0;
-    return { IE: -o.E - pair, k, Zeff: o.Zeff, ns: o.ns, sigma: o.sigma, paired, pair };
+    return { IE: -o.E - pair, k, Zeff: o.Zeff, ns: o.ns, sigma: o.sigma, paired, pair, rel: o.rel };
   };
   M.modelRadius = function (Z, R, F) { // pm, proportional to n*^2 / Zeff (Bohr-like), scaled once to Slater (1964) radii
     F = F || M.FIT; const C = M.config(Z, Z, R); const k = M.outermost(C); if (!k) return null; const o = M.orbitalEnergy(Z, C, k, R, F);
@@ -8191,7 +8214,11 @@ CLP.SOL.APP.start();
   // a period-1 row). Counting rule, generalized from Earth: needed N = sum of targets, valence V; bonds B = (N - V) / electrons per bond.
   // Formal charge = valence electrons - lone electrons - (electrons per bond / 2) x bonds. Same steps as the Earth method, nothing else.
   XU.target = e => e.closedPeriodMagic;
+  // singular or plural as whole words (n === 1 picks the first), so a translation can change the whole word
+  XU.pl = (n, one, many) => (n === 1 ? one : many);
   XU.domainWord = u => ({ 1: 'single', 2: 'pair', 3: 'triplet' })[u.epo];
+  // "lone pair(s)" as whole phrases, so a translation can put the adjective after the noun
+  XU.loneWord = (u, plural, cap) => { const s = ({ 1: ['lone single', 'lone singles'], 2: ['lone pair', 'lone pairs'], 3: ['lone triplet', 'lone triplets'] })[u.epo][plural ? 1 : 0]; return cap ? s[0].toUpperCase() + s.slice(1) : s; };
   XU.lewis = function (u, Zc, terms, q) {
     q = q | 0; const epo = u.epo; const A = u.el(Zc); if (!A) return { error: 'No such element.' };
     const X = terms.map(z => u.el(z)); if (X.some(x => !x)) return { error: 'No such element.' };
@@ -8359,10 +8386,10 @@ CLP.SOL.APP.start();
   XU.shapeName = function (dims, steric, lone, bondVecs) {
     const nb = steric - lone; if (nb <= 0) return 'no bonds'; if (nb === 1) return 'single bond (a line between two atoms)';
     if (dims === 1) return 'linear';
-    if (dims === 2) { if (!lone) return POLY2[nb] || nb + '-pointed flat star'; if (nb === 2 && !bondVecs) return 'bent (flat)'; if (nb === 2) { const a = angDeg(bondVecs[0], bondVecs[1]); return a > 175 ? 'linear' : 'bent (flat)'; } return 'flat, ' + nb + ' bonds with ' + lone + ' lone domain' + (lone > 1 ? 's' : ''); }
+    if (dims === 2) { if (!lone) return POLY2[nb] || nb + '-pointed flat star'; if (nb === 2 && !bondVecs) return 'bent (flat)'; if (nb === 2) { const a = angDeg(bondVecs[0], bondVecs[1]); return a > 175 ? 'linear' : 'bent (flat)'; } return 'flat, ' + nb + ' bonds with ' + lone + ' ' + XU.pl(lone, 'lone domain', 'lone domains'); }
     const row = SHAPES3[steric]; if (row && row[lone]) return row[lone];
     if (nb === 2) { if (!bondVecs) return 'bent'; const a = angDeg(bondVecs[0], bondVecs[1]); return a > 175 ? 'linear' : 'bent'; }
-    return steric + '-domain shape: ' + nb + ' bonds, ' + lone + ' lone domain' + (lone > 1 ? 's' : '');
+    return steric + '-domain shape: ' + nb + ' bonds, ' + lone + ' ' + XU.pl(lone, 'lone domain', 'lone domains');
   };
   // geometry of a Lewis result: domains around the central atom (atom 0)
   XU.geometry = function (u, Lw, opt) {
@@ -8520,8 +8547,8 @@ CLP.SOL.APP.start();
         'Metal, metalloid and nonmetal labels come from that electronegativity.',
         'Polarity: bond dipoles from the electronegativity gap plus lone-domain dipoles, added as vectors over the shape (fitted to 18 Earth molecules, mean error 0.19 debye).',
         'Boiling point: a fitted sum of dispersion (from atom sizes), dipole–dipole and hydrogen bonding (25 Earth molecules, mean error 28 K). Melting point is a rough 0.7 × boiling point. Treat both as estimates.',
-        'Molecule shapes: electron domains spread out to the lowest repulsion (a points-on-a-sphere version of VSEPR, fitted to Earth so NH₃ and H₂O come out at 106.7° and 104.4°). A lone ' + XU.domainWord(u) + ' pushes harder than a bond, more so the more electrons it holds.' +
-          (XU.dims(u) < 3 ? ' This universe has ' + u.preset.orbs(1) + ' p orbital' + (u.preset.orbs(1) > 1 ? 's' : '') + ', one per direction in space, so molecules are ' + (XU.dims(u) === 2 ? 'flat.' : 'straight lines.') : u.preset.orbs(1) > 3 ? ' This universe has ' + u.preset.orbs(1) + ' p orbitals; in a real universe that would mean ' + u.preset.orbs(1) + ' directions of space. We still draw shapes on an ordinary sphere.' : '')].concat(u.periods.some((p, i) => i > 0 && i < 5 && p.start > 80) ? ['Some periods here start past atomic number 80, where electrons move near light speed. The model adds a rough relativistic boost, which makes ionization energy climb again near the bottom of a group (Earth shows a small version of this at francium). Treat those numbers as the least certain in this universe.'] : []),
+        'Molecule shapes: electron domains spread out to the lowest repulsion (a points-on-a-sphere version of VSEPR, fitted to Earth so NH₃ and H₂O come out at 106.7° and 104.4°). A ' + XU.loneWord(u) + ' pushes harder than a bond, more so the more electrons it holds.' +
+          (XU.dims(u) < 3 ? ' This universe has ' + u.preset.orbs(1) + ' ' + XU.pl(u.preset.orbs(1), 'p orbital', 'p orbitals') + ', one per direction in space, so molecules are ' + (XU.dims(u) === 2 ? 'flat.' : 'straight lines.') : u.preset.orbs(1) > 3 ? ' This universe has ' + u.preset.orbs(1) + ' p orbitals; in a real universe that would mean ' + u.preset.orbs(1) + ' directions of space. We still draw shapes on an ordinary sphere.' : '')].concat(u.periods.some((p, i) => i > 0 && i < 5 && p.start > 80) ? ['Some periods here start past atomic number 80, where electrons move near light speed. The model adds a rough relativistic boost, which makes ionization energy climb again near the bottom of a group (Earth shows a small version of this at francium). Treat those numbers as the least certain in this universe.'] : []),
       label: XU.LABEL
     };
   };

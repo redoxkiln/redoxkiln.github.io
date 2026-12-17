@@ -1283,7 +1283,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'symmetry': { pick: { title: 'Pick a molecule', text: 'Pick an activity, then a molecule from the list.' },
       run: { find: () => { const o = document.getElementById('ops'); return vis(o) ? o : null; }, title: 'Watch the symmetry operations', text: 'Press an operation (E, C₂, σᵥ…) to watch it act on the molecule.' },
       reset: { title: 'Reset view', text: 'Reset view turns the molecule back to its starting position. Nothing else changes.' } },
-    'vsepr': { pick: { title: 'Pick a molecule', text: 'Pick a molecule from the library, build your own, or try a metal complex.' },
+    'vsepr': { pick: { title: 'Pick a molecule', text: 'Pick a molecule from the library, build your own, or try a metal complex. From Level 2 on, the Shape kit lets you drag bonds and lone pairs onto an atom by hand.' },
       run: { title: 'Watch it settle', text: 'Start the electron domains at random and watch them push apart until they settle into the shape.' },
       reset: { title: 'Reset view', text: 'Reset view turns the molecule back to its starting position. Nothing else changes.' } },
     'molecular-orbitals': { pick: { title: 'Pick a molecule', text: 'Pick a molecule from the library or build a diatomic, and choose the MO diagram or the Walsh diagram.' },
@@ -1648,7 +1648,11 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       { exp: 'shape', icon: '🔀', title: 'Polar bonds, nonpolar molecule', hook: 'CO₂ has two polar bonds. Is the molecule polar?', go: null,
         do: 'Look at the two bond arrows on CO₂.', watch: 'Look at where the two arrows point.',
         result: 'CO₂ is straight, so its two bond dipoles cancel. SO₂ is bent, so they add up. Shape decides whether a molecule is polar.',
-        next: 'Pick SO₂ from the molecule menu: it is bent, so its arrows add up.' }
+        next: 'Pick SO₂ from the molecule menu: it is bent, so its arrows add up.' },
+      { exp: 'free', icon: '🧩', title: 'Break the symmetry', hook: 'CH₄ has no dipole. Can one atom change that?', then: ['[data-setmode="honors"]', '#buildSrc [data-bsrc="build"]'], go: '[data-bpick="Cl"]',
+        do: 'Click any <b>H</b> on the molecule to make it Cl.', watch: 'Watch the big orange arrow.',
+        result: 'CH₄ → CH₃Cl: one different atom breaks the balance, so the bond dipoles stop cancelling and the molecule becomes polar (about 1.9 D).',
+        next: 'Make all four Cl. Does the arrow stay?' }
     ],
     'quantum-experiments': [
       { exp: 'slits-electrons', icon: '🌊', title: 'One electron at a time', hook: 'Send electrons through two slits, one by one.', go: /^\+1,000$/,
@@ -1726,7 +1730,11 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       { exp: 'big', icon: '✳', title: 'Watch a shape settle', hook: 'Start the electron domains anywhere and let them push apart.', go: '#btnSettle',
         do: 'Press <b>▶ Watch it settle</b>.', watch: 'Watch the domains spread out.',
         result: 'The domains push apart until they are as far from each other as they can get. That shape is what VSEPR predicts.',
-        next: 'Pick SF₄ and watch where the lone pair goes.' }
+        next: 'Pick SF₄ and watch where the lone pair goes.' },
+      { exp: 'free', icon: '✋', title: 'Build a shape by hand', hook: 'Drag bonds and lone pairs onto an atom and watch them push apart.', then: ['[data-setmode="honors"]'], go: '#kitTray [data-kadd="E"]',
+        do: 'Press <b>Lone pair</b> next to the model, or drag it onto the atom.', watch: 'Watch the three bonds and their angles.',
+        result: 'The flat 120° triangle folds into a pyramid, and the angles drop to about 106°: the lone pair takes more room than a bond.',
+        next: 'Grab any bond or lone pair with the mouse, drag it somewhere else, and let go.' }
     ]
   };
   // The Xenochem Lab has its own start screen (it reads the same 'clp-role' answer), so it has no picks here.
@@ -3937,6 +3945,8 @@ M.STONG = {"10":{"a":[23.103133894068243,4.235926547584307,1.1850593688522986,0.
   // ---------------------------------------------------------------- elements
   const EL = [null];
   RAW.EL.forEach(row => { const o = {}; RAW.cols.forEach((k, i) => o[k] = row[i]); EL[o.Z] = o; });
+  // Slater (1964) lists no noble gases; the source database fills He, Ne, Ar from other tables. Keep rAt = Slater only.
+  [2, 10, 18, 36, 54, 86].forEach(Z => { if (EL[Z]) EL[Z].rAt = null; });
   // predicted superheavies past the table (data are predictions; flagged)
   EL[119] = { Z: 119, sym: 'Uue', name: 'Ununennium (element 119)', group: 1, period: 8, block: 's', mass: null, config: '[Og] 8s1', series: 'Predicted', predicted: true };
   EL[120] = { Z: 120, sym: 'Ubn', name: 'Unbinilium (element 120)', group: 2, period: 8, block: 's', mass: null, config: '[Og] 8s2', series: 'Predicted', predicted: true };
@@ -4062,14 +4072,14 @@ M.STONG = {"10":{"a":[23.103133894068243,4.235926547584307,1.1850593688522986,0.
     const sig = M.shielding(C, k, F).s * R.shield; const Zeff = Math.max(0.05, R.qp * Z - sig);
     const ns = n === 1 ? 1 : F['n' + n] || NSTAR[n];
     const rel = l <= 1 ? 1 + F.krel * Math.pow(Z / 137.036 / R.c * R.alpha, 2) * (l === 0 ? 1 : 0.35) : 1;
-    return { E: -F.k * RY * R.alpha * R.alpha * Zeff * Zeff / (ns * ns) * rel, Zeff, ns, sigma: sig };
+    return { E: -F.k * RY * R.alpha * R.alpha * Zeff * Zeff / (ns * ns) * rel, Zeff, ns, sigma: sig, rel };
   };
   M.modelIE = function (Z, N, R, F) { // energy to remove one electron from the species with N electrons
     R = R || M.REAL; F = F || M.FIT; const C = M.config(Z, N, R); const k = M.outermost(C); if (!k) return null;
     const o = M.orbitalEnergy(Z, C, k, R, F); const l = LL.indexOf(k[1]), m = 2 * l + 1;
     const paired = R.pauli !== false && C[k] > m; // the leaving electron shares its orbital
     const pair = paired && l >= 1 ? F.pairP * o.Zeff / o.ns : 0;
-    return { IE: -o.E - pair, k, Zeff: o.Zeff, ns: o.ns, sigma: o.sigma, paired, pair };
+    return { IE: -o.E - pair, k, Zeff: o.Zeff, ns: o.ns, sigma: o.sigma, paired, pair, rel: o.rel };
   };
   M.modelRadius = function (Z, R, F) { // pm, proportional to n*^2 / Zeff (Bohr-like), scaled once to Slater (1964) radii
     F = F || M.FIT; const C = M.config(Z, Z, R); const k = M.outermost(C); if (!k) return null; const o = M.orbitalEnergy(Z, C, k, R, F);
@@ -4515,13 +4525,16 @@ M.STONG = {"10":{"a":[23.103133894068243,4.235926547584307,1.1850593688522986,0.
     const lo = [0, 1, 2].map((d) => Math.min(...at.map((a) => a[d])) - 2.6), hi = [0, 1, 2].map((d) => Math.max(...at.map((a) => a[d])) + 2.6);
     const h = opt.h || 0.16; const dV = h * h * h;
     if (opt.loc === 'boys' && L.length > 1) L = boys(L, bc, lo, hi, h);
-    const m = L.map(() => ({ w: 0, s: [0, 0, 0], ss: [[0, 0, 0], [0, 0, 0], [0, 0, 0]] }));
+    const m = L.map(() => ({ w: 0, s: [0, 0, 0], ss: [[0, 0, 0], [0, 0, 0], [0, 0, 0]], u: [0, 0, 0] }));
+    // home atom of each pair: the atom holding most of it, preferring a heavier atom over H (the centre a VSEPR pair sits on)
+    const own = L.map((o) => { const t = Array.from(o.pop).map((p, a) => [p, a]).sort((x, y) => y[0] - x[0]); const h = t.slice(0, 2).find((q) => q[0] > 0.15 && R.atoms[q[1]].el !== 'H'); return (h || t[0])[1]; });
     for (let x = lo[0]; x <= hi[0]; x += h) for (let y = lo[1]; y <= hi[1]; y += h) for (let z = lo[2]; z <= hi[2]; z += h) {
       aoAt(bc, x * ANG, y * ANG, z * ANG, v);
       for (let k = 0; k < L.length; k++) {
         const c = L[k].c; let psi = 0; for (let i = 0; i < n; i++) psi += c[i] * v[i];
         const w = psi * psi; if (w < 1e-9) continue; const A = m[k]; A.w += w; A.s[0] += w * x; A.s[1] += w * y; A.s[2] += w * z;
         const p = [x, y, z]; for (let a = 0; a < 3; a++) for (let b = a; b < 3; b++) A.ss[a][b] += w * p[a] * p[b];
+        const O = at[own[k]], dx = x - O[0], dy = y - O[1], dz = z - O[2], r = Math.sqrt(dx * dx + dy * dy + dz * dz); if (r > 1e-6) { A.u[0] += w * dx / r; A.u[1] += w * dy / r; A.u[2] += w * dz / r; }
       }
     }
     const list = L.map((o, k) => {
@@ -4529,10 +4542,13 @@ M.STONG = {"10":{"a":[23.103133894068243,4.235926547584307,1.1850593688522986,0.
       const cov = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; for (let a = 0; a < 3; a++) for (let b = a; b < 3; b++) { cov[a][b] = A.ss[a][b] / W - c[a] * c[b]; cov[b][a] = cov[a][b]; }
       const e = eig3(cov); const sd = e.w.map((t) => Math.sqrt(Math.max(t, 1e-6)));
       const vol = 4 / 3 * Math.PI * sd[0] * sd[1] * sd[2];
+      // angular width seen from the home atom: arccos of the mean length of the unit vectors (0 = one direction, 90 = all round).
+      // The volume grows when a bond pair stretches toward its partner; the angle is the room a pair takes around its atom (VSEPR).
+      const spread = Math.acos(Math.min(1, Math.hypot(A.u[0], A.u[1], A.u[2]) / W)) * 180 / Math.PI;
       // pair kind from populations: lone pair (one atom), bond (two atoms), multicentre (three or more atoms over 0.15)
       const pop = Array.from(o.pop); const big = pop.map((p, a) => [p, a]).filter((t) => t[0] > 0.15).sort((x, y) => y[0] - x[0]);
       let kind = (o.type ? o.type === 'lone pair' : !(big.length > 1 && big[1][0] > 0.12)) ? 'lone' : 'bond'; if (big.length >= 3 && big[2][0] > 0.18) kind = 'multi';
-      return { c, cov, axes: e, sd, vol, pop, atoms: kind === 'lone' ? [big[0] ? big[0][1] : o.atoms[0]] : big.slice(0, kind === 'multi' ? 3 : 2).map((t) => t[1]), kind, norm: A.w * dV * Math.pow(ANG, 3), coef: o.c, lpop: o.lpop };
+      return { c, cov, axes: e, sd, vol, pop, atoms: kind === 'lone' ? [big[0] ? big[0][1] : o.atoms[0]] : big.slice(0, kind === 'multi' ? 3 : 2).map((t) => t[1]), kind, home: own[k], spread, norm: A.w * dV * Math.pow(ANG, 3), coef: o.c, lpop: o.lpop };
     });
     R[ck] = { list, loc: opt.loc || 'pm' };
     return R[ck];
@@ -4687,8 +4703,11 @@ M.STONG = {"10":{"a":[23.103133894068243,4.235926547584307,1.1850593688522986,0.
     const ea = B.eps(A.chi), eb = B.eps(Bt.chi);
     const za = A.zeta || Math.sqrt(-ea / 13.6057), zb = Bt.zeta || Math.sqrt(-eb / 13.6057); // Zeff/n with n folded in (hydrogen-like)
     const Rb = R * ANG;
+    // a p-block atom makes its sigma bond with an sp3 hybrid, (s + sqrt3 p)/2 pointing at the partner, not a bare p orbital:
+    // a bare 2p-2p sigma overlap goes to zero near real bond lengths (C-O came out 99% ionic). s atoms keep their s orbital.
+    const orb = (X, z, x, s) => X.l === 0 ? sto(X.n, z, 0, x, s, 0) : 0.5 * sto(X.n, z, 0, x, s, 0) + 0.8660254 * sto(X.n, z, 1, x, s, 0);
     // overlap by quadrature in cylindrical coordinates (x along the bond, s radial)
-    const fa = (x, s) => sto(A.n, za, A.l, x, s, 0), fb = (x, s) => sto(Bt.n, zb, Bt.l, Rb - x, s, 0);
+    const fa = (x, s) => orb(A, za, x, s), fb = (x, s) => orb(Bt, zb, Rb - x, s);
     let S = 0; const x0 = -8, x1 = Rb + 8, nx = 260, ns = 140, smax = 9; const dx = (x1 - x0) / nx, ds = smax / ns;
     for (let i = 0; i < nx; i++) { const x = x0 + (i + 0.5) * dx; for (let j = 0; j < ns; j++) { const s = (j + 0.5) * ds; S += fa(x, s) * fb(x, s) * 2 * Math.PI * s * dx * ds; } }
     const K = 1.75; const beta = K * S * (ea + eb) / 2;
@@ -4700,7 +4719,7 @@ M.STONG = {"10":{"a":[23.103133894068243,4.235926547584307,1.1850593688522986,0.
     const nrm = Math.sqrt(ca * ca + cb * cb + 2 * ca * cb * S); ca /= nrm; cb /= nrm; if (ca + cb < 0) { ca = -ca; cb = -cb; }
     const popA = 2 * (ca * ca + ca * cb * S), popB = 2 * (cb * cb + ca * cb * S);
     return { ea, eb, za, zb, S, beta, E1, E2, ca, cb, qA: 1 - popA, qB: 1 - popB, ionic: Math.abs(popA - popB) / 2, R, A, B: Bt,
-      psi: (x, y) => ca * sto(A.n, za, A.l, x * ANG, y * ANG, 0) + cb * sto(Bt.n, zb, Bt.l, (R - x) * ANG, y * ANG, 0) };
+      psi: (x, y) => ca * orb(A, za, x * ANG, y * ANG) + cb * orb(Bt, zb, (R - x) * ANG, y * ANG) };
   };
   // centroid of the bonding pair along the bond (fraction from A to B) by quadrature
   B.tamCentroid = function (T) {
@@ -4943,6 +4962,12 @@ M.STONG = {"10":{"a":[23.103133894068243,4.235926547584307,1.1850593688522986,0.
     ['[Ir(NH₃)₆]³⁺', 'Ir³⁺', 'NH₃', 41200, 'low'], ['[Co(H₂O)₆]²⁺', 'Co²⁺', 'H₂O', 9300, 'high'], ['[V(H₂O)₆]²⁺', 'V²⁺', 'H₂O', 12300, null],
     ['[Rh(H₂O)₆]³⁺', 'Rh³⁺', 'H₂O', 27000, 'low'], ['[RhCl₆]³⁻', 'Rh³⁺', 'Cl⁻', 20300, 'low'], ['[Fe(H₂O)₆]²⁺', 'Fe²⁺', 'H₂O', 10400, 'high'], ['[Fe(CN)₆]⁴⁻', 'Fe²⁺', 'CN⁻', 33000, 'low'],
     ['[CoF₆]³⁻', 'Co³⁺', 'F⁻', 13000, 'high']];
+  // Pairing energy in a complex: the tabulated P values are free-ion values. In a complex the d electrons spread onto the
+  // ligands and repel each other less (nephelauxetic effect), so P is about 15-30% lower (Huheey); the app uses 75%.
+  D.P_COMPLEX = 0.75;
+  // Cyanide back-bonds much more to 2+ ions than its textbook f = 1.7 says: f x g gives [Fe(CN)6]4- 17,000 cm-1, measured
+  // 33,000. For cyanide on a 2+ ion without a measured value, Delta_o is f x g scaled by that measured ratio.
+  D.cnM2 = function () { const m = D.DELTA_MEAS.find((c) => c[0] === '[Fe(CN)₆]⁴⁻'), g = D.METALS.find((x) => x[0] === 'Fe²⁺')[2], f = D.LIGANDS.find((l) => l[0] === 'CN⁻')[1]; return m[3] / (f * g * 1000); };
   D.LF_PI = { 'pi donor': 0.25, 'weak pi donor': 0.12, 'sigma': 0, 'pi acceptor': -0.15 }; // e_pi / e_sigma used to draw the trend
   // CO stretch in isoelectronic d6 hexacarbonyls (cm-1)
   D.CARBONYLS = [['[Ti(CO)₆]²⁻', -2, 1748], ['[V(CO)₆]⁻', -1, 1859], ['Cr(CO)₆', 0, 2000], ['[Mn(CO)₆]⁺', 1, 2100], ['[Fe(CO)₆]²⁺', 2, 2204]];
@@ -5014,7 +5039,7 @@ M.STONG = {"10":{"a":[23.103133894068243,4.235926547584307,1.1850593688522986,0.
 </script>
 <script>
 /* Generated by validation/bonding.js */
-(function (G) { const B = ((G.CLP = G.CLP || {}).BOND = G.CLP.BOND || {}); B.ACCURACY = {"date":"2026-12-16","pass":61,"total":63,"checks":[{"group":"Ligand field","name":"[Cr(H₂O)₆]³⁺: Δo = f × g (cm⁻¹)","got":"17400","want":"17400","ok":true},{"group":"Ligand field","name":"[Co(NH₃)₆]³⁺: Δo = f × g (cm⁻¹)","got":"22750","want":"22870","ok":true},{"group":"Ligand field","name":"[Co(NH₃)₆]³⁺: spin state from measured Δo and pairing energy","got":"low","want":"low","ok":true},{"group":"Ligand field","name":"[Rh(NH₃)₆]³⁺: Δo = f × g (cm⁻¹)","got":"33750","want":"34100","ok":true},{"group":"Ligand field","name":"[Rh(NH₃)₆]³⁺: spin state from measured Δo and pairing energy","got":"low","want":"low","ok":true},{"group":"Ligand field","name":"[Ir(NH₃)₆]³⁺: Δo = f × g (cm⁻¹)","got":"40000","want":"41200","ok":true},{"group":"Ligand field","name":"[Ir(NH₃)₆]³⁺: spin state from measured Δo and pairing energy","got":"low","want":"low","ok":true},{"group":"Ligand field","name":"[Co(H₂O)₆]²⁺: Δo = f × g (cm⁻¹)","got":"9000","want":"9300","ok":true},{"group":"Ligand field","name":"[Co(H₂O)₆]²⁺: spin state from measured Δo and pairing energy","got":"high","want":"high","ok":true},{"group":"Ligand field","name":"[V(H₂O)₆]²⁺: Δo = f × g (cm⁻¹)","got":"12000","want":"12300","ok":true},{"group":"Ligand field","name":"[Rh(H₂O)₆]³⁺: Δo = f × g (cm⁻¹)","got":"27000","want":"27000","ok":true},{"group":"Ligand field","name":"[Rh(H₂O)₆]³⁺: spin state from measured Δo and pairing energy","got":"low","want":"low","ok":true},{"group":"Ligand field","name":"[RhCl₆]³⁻: Δo = f × g (cm⁻¹)","got":"21060","want":"20300","ok":true},{"group":"Ligand field","name":"[RhCl₆]³⁻: spin state from measured Δo and pairing energy","got":"low","want":"low","ok":true},{"group":"Ligand field","name":"[Fe(H₂O)₆]²⁺: Δo = f × g (cm⁻¹)","got":"10000","want":"10400","ok":true},{"group":"Ligand field","name":"[Fe(H₂O)₆]²⁺: spin state from measured Δo and pairing energy","got":"high","want":"high","ok":true},{"group":"Ligand field","name":"[Fe(CN)₆]⁴⁻: Δo = f × g (cm⁻¹)","got":"17000","want":"33000","ok":false},{"group":"Ligand field","name":"[Fe(CN)₆]⁴⁻: spin state from measured Δo and pairing energy","got":"low","want":"low","ok":true},{"group":"Ligand field","name":"[CoF₆]³⁻: Δo = f × g (cm⁻¹)","got":"16380","want":"13000","ok":false},{"group":"Ligand field","name":"[CoF₆]³⁻: spin state from measured Δo and pairing energy","got":"high","want":"high","ok":true},{"group":"Ligand field","name":"f × g: mean error over the measured complexes","got":"8.4%","want":"≤ 12%","ok":true},{"group":"Ligand field","name":"Angular overlap: octahedral e_g (units of e_σ)","got":"3.000","want":"3","ok":true},{"group":"Ligand field","name":"Angular overlap: Δt / Δo = 4/9","got":"0.444","want":"0.444","ok":true},{"group":"Ligand field","name":"Angular overlap: square planar top level","got":"3.000","want":"3","ok":true},{"group":"Lattice energy","name":"LiF: Born–Landé vs Born–Haber (kJ/mol)","got":"1005 vs 1036","want":"within 7%","ok":true},{"group":"Lattice energy","name":"LiCl: Born–Landé vs Born–Haber (kJ/mol)","got":"810 vs 853","want":"within 7%","ok":true},{"group":"Lattice energy","name":"LiBr: Born–Landé vs Born–Haber (kJ/mol)","got":"765 vs 807","want":"within 7%","ok":true},{"group":"Lattice energy","name":"LiI: Born–Landé vs Born–Haber (kJ/mol)","got":"714 vs 757","want":"within 7%","ok":true},{"group":"Lattice energy","name":"NaF: Born–Landé vs Born–Haber (kJ/mol)","got":"898 vs 923","want":"within 7%","ok":true},{"group":"Lattice energy","name":"NaCl: Born–Landé vs Born–Haber (kJ/mol)","got":"753 vs 786","want":"within 7%","ok":true},{"group":"Lattice energy","name":"NaBr: Born–Landé vs Born–Haber (kJ/mol)","got":"717 vs 747","want":"within 7%","ok":true},{"group":"Lattice energy","name":"NaI: Born–Landé vs Born–Haber (kJ/mol)","got":"671 vs 704","want":"within 7%","ok":true},{"group":"Lattice energy","name":"KF: Born–Landé vs Born–Haber (kJ/mol)","got":"794 vs 821","want":"within 7%","ok":true},{"group":"Lattice energy","name":"KCl: Born–Landé vs Born–Haber (kJ/mol)","got":"686 vs 715","want":"within 7%","ok":true},{"group":"Lattice energy","name":"KBr: Born–Landé vs Born–Haber (kJ/mol)","got":"659 vs 682","want":"within 7%","ok":true},{"group":"Lattice energy","name":"KI: Born–Landé vs Born–Haber (kJ/mol)","got":"622 vs 649","want":"within 7%","ok":true},{"group":"Lattice energy","name":"AgF: Born–Landé vs Born–Haber (kJ/mol)","got":"871 vs 954","want":"model below measured","ok":true},{"group":"Lattice energy","name":"AgCl: Born–Landé vs Born–Haber (kJ/mol)","got":"783 vs 908","want":"model below measured","ok":true},{"group":"Lattice energy","name":"AgBr: Born–Landé vs Born–Haber (kJ/mol)","got":"757 vs 900","want":"model below measured","ok":true},{"group":"Lattice energy","name":"AgI: Born–Landé vs Born–Haber (kJ/mol)","got":"736 vs 883","want":"model below measured","ok":true},{"group":"Lattice energy","name":"Silver halides miss more than alkali halides (covalent character, Fajans)","got":"13.8% vs 4.1%","want":"Ag gap > 2 × alkali gap","ok":true},{"group":"Lattice energy","name":"Gap grows from AgF to AgI (bigger, softer anion)","got":"8.7% → 16.6%","want":"AgI > AgF","ok":true},{"group":"Ion pairs","name":"NaCl: model bond energy vs D₀ (eV)","got":"3.75 vs 4.23","want":"within 25%","ok":true},{"group":"Ion pairs","name":"KCl: model bond energy vs D₀ (eV)","got":"4.02 vs 4.34","want":"within 25%","ok":true},{"group":"Ion pairs","name":"LiF: model bond energy vs D₀ (eV)","got":"5.33 vs 5.97","want":"within 25%","ok":true},{"group":"Bond order","name":"C-C: higher order is shorter and stronger","got":"154 pm/347, 134 pm/614, 120 pm/839","want":"monotonic","ok":true},{"group":"Bond order","name":"C-N: higher order is shorter and stronger","got":"147 pm/305, 128 pm/615, 116 pm/891","want":"monotonic","ok":true},{"group":"Bond order","name":"C-O: higher order is shorter and stronger","got":"143 pm/358, 120 pm/745, 113 pm/1072","want":"monotonic","ok":true},{"group":"Bond order","name":"N-N: higher order is shorter and stronger","got":"145 pm/160, 125 pm/418, 110 pm/945","want":"monotonic","ok":true},{"group":"Bond order","name":"O-O: higher order is shorter and stronger","got":"148 pm/146, 121 pm/498","want":"monotonic","ok":true},{"group":"Two-atom model","name":"H–H, H–I, H–Br, H–Cl, H–F: ionic character rises with Δχ","got":"H 0%, I 5%, Br 20%, Cl 24%, F 63%","want":"increasing, H–H = 0","ok":true},{"group":"Two-atom model","name":"Li–F: nearly a full transfer","got":"99%","want":"> 85%","ok":true},{"group":"Two-atom model","name":"H–F: model % ionic vs measured dipole (μ/er)","got":"61% vs 41%","want":"same side of 50%, within 25 points","ok":true},{"group":"Wavefunction pictures","name":"Water: 2 bond pairs + 2 lone pairs (Boys)","got":"{\"bond\":2,\"lone\":2}","want":"{\"bond\":2,\"lone\":2} (+ core)","ok":true},{"group":"Wavefunction pictures","name":"Water: partial charges add up to the total charge","got":"-0.0000","want":"0","ok":true},{"group":"Wavefunction pictures","name":"NH₄⁺: the dative N–H bond is identical to the other three","got":"4 bonds, volume spread 0.000 Å³","want":"4 equal bonds","ok":true},{"group":"Wavefunction pictures","name":"Diborane: two 3-centre 2-electron pairs","got":"{\"multi\":2,\"bond\":4}","want":"multi = 2","ok":true},{"group":"Wavefunction pictures","name":"N2: Laplacian at the bond critical point (shared < 0)","got":"-1.51","want":"< 0","ok":true},{"group":"Wavefunction pictures","name":"H2: Laplacian at the bond critical point (shared < 0)","got":"-0.83","want":"< 0","ok":true},{"group":"Wavefunction pictures","name":"LiF: Laplacian at the bond critical point (shared vs closed-shell > 0)","got":"0.81","want":"> 0","ok":true},{"group":"Metallic bonding","name":"Ring of 40: band width (eV)","got":"6.000","want":"4|β| = 6.000","ok":true},{"group":"Metallic bonding","name":"Alternating site energies Δ = 2 eV: gap at half filling","got":"2.000","want":"2.000","ok":true},{"group":"f block","name":"Ln³⁺ radii fall from La to Lu","got":"1.032 → 0.861 Å","want":"monotonic","ok":true}]}; })(typeof window !== "undefined" ? window : globalThis);
+(function (G) { const B = ((G.CLP = G.CLP || {}).BOND = G.CLP.BOND || {}); B.ACCURACY = {"date":"2026-12-17","pass":69,"total":71,"checks":[{"group":"Ligand field","name":"[Cr(H₂O)₆]³⁺: Δo = f × g (cm⁻¹)","got":"17400","want":"17400","ok":true},{"group":"Ligand field","name":"[Co(NH₃)₆]³⁺: Δo = f × g (cm⁻¹)","got":"22750","want":"22870","ok":true},{"group":"Ligand field","name":"[Co(NH₃)₆]³⁺: spin state from measured Δo and pairing energy","got":"low","want":"low","ok":true},{"group":"Ligand field","name":"[Rh(NH₃)₆]³⁺: Δo = f × g (cm⁻¹)","got":"33750","want":"34100","ok":true},{"group":"Ligand field","name":"[Rh(NH₃)₆]³⁺: spin state from measured Δo and pairing energy","got":"low","want":"low","ok":true},{"group":"Ligand field","name":"[Ir(NH₃)₆]³⁺: Δo = f × g (cm⁻¹)","got":"40000","want":"41200","ok":true},{"group":"Ligand field","name":"[Ir(NH₃)₆]³⁺: spin state from measured Δo and pairing energy","got":"low","want":"low","ok":true},{"group":"Ligand field","name":"[Co(H₂O)₆]²⁺: Δo = f × g (cm⁻¹)","got":"9000","want":"9300","ok":true},{"group":"Ligand field","name":"[Co(H₂O)₆]²⁺: spin state from measured Δo and pairing energy","got":"high","want":"high","ok":true},{"group":"Ligand field","name":"[V(H₂O)₆]²⁺: Δo = f × g (cm⁻¹)","got":"12000","want":"12300","ok":true},{"group":"Ligand field","name":"[Rh(H₂O)₆]³⁺: Δo = f × g (cm⁻¹)","got":"27000","want":"27000","ok":true},{"group":"Ligand field","name":"[Rh(H₂O)₆]³⁺: spin state from measured Δo and pairing energy","got":"low","want":"low","ok":true},{"group":"Ligand field","name":"[RhCl₆]³⁻: Δo = f × g (cm⁻¹)","got":"21060","want":"20300","ok":true},{"group":"Ligand field","name":"[RhCl₆]³⁻: spin state from measured Δo and pairing energy","got":"low","want":"low","ok":true},{"group":"Ligand field","name":"[Fe(H₂O)₆]²⁺: Δo = f × g (cm⁻¹)","got":"10000","want":"10400","ok":true},{"group":"Ligand field","name":"[Fe(H₂O)₆]²⁺: spin state from measured Δo and pairing energy","got":"high","want":"high","ok":true},{"group":"Ligand field","name":"[Fe(CN)₆]⁴⁻: Δo = f × g (cm⁻¹)","got":"17000","want":"33000","ok":false},{"group":"Ligand field","name":"[Fe(CN)₆]⁴⁻: spin state from measured Δo and pairing energy","got":"low","want":"low","ok":true},{"group":"Ligand field","name":"[CoF₆]³⁻: Δo = f × g (cm⁻¹)","got":"16380","want":"13000","ok":false},{"group":"Ligand field","name":"[CoF₆]³⁻: spin state from measured Δo and pairing energy","got":"high","want":"high","ok":true},{"group":"Ligand field","name":"[Co(H₂O)₆]³⁺: known spin from f × g and P in the complex","got":"low (Δo 18200, P 15750)","want":"low","ok":true},{"group":"Ligand field","name":"[Fe(CN)₆]³⁻: known spin from f × g and P in the complex","got":"low (Δo 23800, P 22500)","want":"low","ok":true},{"group":"Ligand field","name":"[Mn(CN)₆]⁴⁻: known spin from f × g and P in the complex","got":"low (Δo 26400, P 19125)","want":"low","ok":true},{"group":"Ligand field","name":"[Fe(bipy)₃]²⁺: known spin from f × g and P in the complex","got":"low (Δo 13300, P 13200)","want":"low","ok":true},{"group":"Ligand field","name":"[Mn(H₂O)₆]²⁺: known spin from f × g and P in the complex","got":"high (Δo 8000, P 19125)","want":"high","ok":true},{"group":"Ligand field","name":"[Fe(H₂O)₆]³⁺: known spin from f × g and P in the complex","got":"high (Δo 14000, P 22500)","want":"high","ok":true},{"group":"Ligand field","name":"[Co(ox)₃]³⁻: known spin from f × g and P in the complex","got":"low (Δo 18018, P 15750)","want":"low","ok":true},{"group":"Ligand field","name":"[FeF₆]³⁻: known spin from f × g and P in the complex","got":"high (Δo 12600, P 22500)","want":"high","ok":true},{"group":"Ligand field","name":"f × g: mean error over the measured complexes","got":"8.4%","want":"≤ 12%","ok":true},{"group":"Ligand field","name":"Angular overlap: octahedral e_g (units of e_σ)","got":"3.000","want":"3","ok":true},{"group":"Ligand field","name":"Angular overlap: Δt / Δo = 4/9","got":"0.444","want":"0.444","ok":true},{"group":"Ligand field","name":"Angular overlap: square planar top level","got":"3.000","want":"3","ok":true},{"group":"Lattice energy","name":"LiF: Born–Landé vs Born–Haber (kJ/mol)","got":"1005 vs 1036","want":"within 7%","ok":true},{"group":"Lattice energy","name":"LiCl: Born–Landé vs Born–Haber (kJ/mol)","got":"810 vs 853","want":"within 7%","ok":true},{"group":"Lattice energy","name":"LiBr: Born–Landé vs Born–Haber (kJ/mol)","got":"765 vs 807","want":"within 7%","ok":true},{"group":"Lattice energy","name":"LiI: Born–Landé vs Born–Haber (kJ/mol)","got":"714 vs 757","want":"within 7%","ok":true},{"group":"Lattice energy","name":"NaF: Born–Landé vs Born–Haber (kJ/mol)","got":"898 vs 923","want":"within 7%","ok":true},{"group":"Lattice energy","name":"NaCl: Born–Landé vs Born–Haber (kJ/mol)","got":"753 vs 786","want":"within 7%","ok":true},{"group":"Lattice energy","name":"NaBr: Born–Landé vs Born–Haber (kJ/mol)","got":"717 vs 747","want":"within 7%","ok":true},{"group":"Lattice energy","name":"NaI: Born–Landé vs Born–Haber (kJ/mol)","got":"671 vs 704","want":"within 7%","ok":true},{"group":"Lattice energy","name":"KF: Born–Landé vs Born–Haber (kJ/mol)","got":"794 vs 821","want":"within 7%","ok":true},{"group":"Lattice energy","name":"KCl: Born–Landé vs Born–Haber (kJ/mol)","got":"686 vs 715","want":"within 7%","ok":true},{"group":"Lattice energy","name":"KBr: Born–Landé vs Born–Haber (kJ/mol)","got":"659 vs 682","want":"within 7%","ok":true},{"group":"Lattice energy","name":"KI: Born–Landé vs Born–Haber (kJ/mol)","got":"622 vs 649","want":"within 7%","ok":true},{"group":"Lattice energy","name":"AgF: Born–Landé vs Born–Haber (kJ/mol)","got":"871 vs 954","want":"model below measured","ok":true},{"group":"Lattice energy","name":"AgCl: Born–Landé vs Born–Haber (kJ/mol)","got":"783 vs 908","want":"model below measured","ok":true},{"group":"Lattice energy","name":"AgBr: Born–Landé vs Born–Haber (kJ/mol)","got":"757 vs 900","want":"model below measured","ok":true},{"group":"Lattice energy","name":"AgI: Born–Landé vs Born–Haber (kJ/mol)","got":"736 vs 883","want":"model below measured","ok":true},{"group":"Lattice energy","name":"Silver halides miss more than alkali halides (covalent character, Fajans)","got":"13.8% vs 4.1%","want":"Ag gap > 2 × alkali gap","ok":true},{"group":"Lattice energy","name":"Gap grows from AgF to AgI (bigger, softer anion)","got":"8.7% → 16.6%","want":"AgI > AgF","ok":true},{"group":"Ion pairs","name":"NaCl: model bond energy vs D₀ (eV)","got":"3.75 vs 4.23","want":"within 25%","ok":true},{"group":"Ion pairs","name":"KCl: model bond energy vs D₀ (eV)","got":"4.02 vs 4.34","want":"within 25%","ok":true},{"group":"Ion pairs","name":"LiF: model bond energy vs D₀ (eV)","got":"5.33 vs 5.97","want":"within 25%","ok":true},{"group":"Bond order","name":"C-C: higher order is shorter and stronger","got":"154 pm/347, 134 pm/614, 120 pm/839","want":"monotonic","ok":true},{"group":"Bond order","name":"C-N: higher order is shorter and stronger","got":"147 pm/305, 128 pm/615, 116 pm/891","want":"monotonic","ok":true},{"group":"Bond order","name":"C-O: higher order is shorter and stronger","got":"143 pm/358, 120 pm/745, 113 pm/1072","want":"monotonic","ok":true},{"group":"Bond order","name":"N-N: higher order is shorter and stronger","got":"145 pm/160, 125 pm/418, 110 pm/945","want":"monotonic","ok":true},{"group":"Bond order","name":"O-O: higher order is shorter and stronger","got":"148 pm/146, 121 pm/498","want":"monotonic","ok":true},{"group":"Two-atom model","name":"H–H, H–I, H–Br, H–Cl, H–F: ionic character rises with Δχ","got":"H 0%, I 4%, Br 15%, Cl 18%, F 50%","want":"increasing, H–H = 0","ok":true},{"group":"Two-atom model","name":"Li–F: nearly a full transfer","got":"97%","want":"> 85%","ok":true},{"group":"Two-atom model","name":"H–F: model % ionic vs measured dipole (μ/er)","got":"45% vs 41%","want":"same side of 50%, within 25 points","ok":true},{"group":"Wavefunction pictures","name":"Water: 2 bond pairs + 2 lone pairs (Boys)","got":"{\"bond\":2,\"lone\":2}","want":"{\"bond\":2,\"lone\":2} (+ core)","ok":true},{"group":"Wavefunction pictures","name":"Water: partial charges add up to the total charge","got":"-0.0000","want":"0","ok":true},{"group":"Wavefunction pictures","name":"NH₄⁺: the dative N–H bond is identical to the other three","got":"4 bonds, volume spread 0.000 Å³","want":"4 equal bonds","ok":true},{"group":"Wavefunction pictures","name":"Diborane: two 3-centre 2-electron pairs","got":"{\"multi\":2,\"bond\":4}","want":"multi = 2","ok":true},{"group":"Wavefunction pictures","name":"N2: Laplacian at the bond critical point (shared < 0)","got":"-1.51","want":"< 0","ok":true},{"group":"Wavefunction pictures","name":"H2: Laplacian at the bond critical point (shared < 0)","got":"-0.83","want":"< 0","ok":true},{"group":"Wavefunction pictures","name":"LiF: Laplacian at the bond critical point (shared vs closed-shell > 0)","got":"0.81","want":"> 0","ok":true},{"group":"Metallic bonding","name":"Ring of 40: band width (eV)","got":"6.000","want":"4|β| = 6.000","ok":true},{"group":"Metallic bonding","name":"Alternating site energies Δ = 2 eV: gap at half filling","got":"2.000","want":"2.000","ok":true},{"group":"f block","name":"Ln³⁺ radii fall from La to Lu","got":"1.032 → 0.861 Å","want":"monotonic","ok":true}]}; })(typeof window !== "undefined" ? window : globalThis);
 
 </script>
 <script>
@@ -5116,7 +5141,7 @@ M.STONG = {"10":{"a":[23.103133894068243,4.235926547584307,1.1850593688522986,0.
     rows.forEach(([sw, t], i) => { const cy = y0 + 4 + i * rh + rh / 2, sx = x + 8;
       if (typeof sw === 'string') { ctx.beginPath(); ctx.arc(sx + 12, cy, 5, 0, Math.PI * 2); ctx.fillStyle = sw; ctx.fill(); }
       else if (sw.bar) { for (let k = 0; k < 26; k++) { const c = sw.bar(k / 25); ctx.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; ctx.fillRect(sx + k, cy - 5, 1.5, 10); } }
-      else if (sw.line) { ctx.strokeStyle = sw.line; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx, cy); ctx.lineTo(sx + 26, cy); ctx.stroke(); }
+      else if (sw.line) { ctx.strokeStyle = sw.line; ctx.lineWidth = 3; if (sw.dash) ctx.setLineDash(sw.dash); ctx.beginPath(); ctx.moveTo(sx, cy); ctx.lineTo(sx + 26, cy); ctx.stroke(); ctx.setLineDash([]); }
       else if (sw.arrow) { ctx.strokeStyle = sw.arrow; ctx.fillStyle = sw.arrow; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx, cy); ctx.lineTo(sx + 20, cy); ctx.stroke(); ctx.beginPath(); ctx.moveTo(sx + 26, cy); ctx.lineTo(sx + 18, cy - 5); ctx.lineTo(sx + 18, cy + 5); ctx.closePath(); ctx.fill(); }
       else if (sw.atom) { ctx.beginPath(); ctx.arc(sx + 12, cy, 6, 0, Math.PI * 2); ctx.fillStyle = sw.atom; ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `600 ${fs - 2}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('+', sx + 12, cy + 0.5); ctx.font = `${fs}px "Segoe UI",system-ui,sans-serif`; }
       ctx.fillStyle = '#dfe5f2'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(t, x + 40, cy); });
@@ -5459,21 +5484,26 @@ M.STONG = {"10":{"a":[23.103133894068243,4.235926547584307,1.1850593688522986,0.
   SEE.readout = function (st, job) {
     if (!job || !job.R) return 'Calculating…'; const R = job.R; const m = job.m;
     const np = job.pairs && job.pairs.list ? job.pairs.list.length : null; const k = (t) => job.pairs && job.pairs.list ? job.pairs.list.filter((p) => p.kind === t).length : 0;
-    return `${m.f || B.formulaOf(m.atoms)} · <b>${R.ne}</b> electrons · HF/STO-3G energy <b>${R.E.toFixed(4)} Eh</b>${np != null ? ` · valence pairs: <b>${k('bond')}</b> bonding, <b>${k('lone')}</b> lone${k('multi') ? `, <b>${k('multi')}</b> 3-centre` : ''}` : ''}${m.mu != null ? ` · measured dipole <b>${m.mu} D</b>` : ''}`;
+    return `${m.f || B.formulaOf(m.atoms)} · <b>${R.ne}</b> electrons · HF/STO-3G energy <b>${R.E.toFixed(4)} Eh</b>${np != null ? ` · valence pairs: <b>${k('bond')}</b> bonding, <b>${k('lone')}</b> lone${k('multi') ? `, <b>${k('multi')}</b> 3-centre` : ''}` : ''}${m.mu != null ? ` · measured dipole <b>${m.mu} D</b>` : ''}${R.charges && ionicArtefact(job) ? ' · ionic bond: STO-3G charges are far too small (see Math)' : ''}`;
   };
+  // STO-3G has no diffuse functions, so for very polar or ionic bonds it shares too much: charges come out far too small
+  // (LiF ±0.23 e; its dipole says about ±0.84 e) and bond orders too big (LiF 1.35). Flag it wherever those numbers show.
+  function ionicArtefact(job) { return job && job.bonds && job.bonds.some(([i, j]) => { const a = B.pauling(job.at[i].el), b = B.pauling(job.at[j].el); return a != null && b != null && Math.abs(a - b) >= 2; }); }
+  SEE.ionicArtefact = ionicArtefact;
+  const IONIC_NOTE = 'This bond is ionic, and the small STO-3G basis cannot handle that well: it leaves too much of the electron pair shared. The charges here come out much too small (LiF ±0.23 e, while its measured dipole says about ±0.84 e) and the bond order too big (LiF 1.35, where an ionic bond should be well below 1). The method is kept as is; read these numbers as a minimal-basis artefact.';
   function pairName(job, p) { const el = (i) => job.at[i].el + (i + 1); return p.kind === 'lone' ? `lone pair on ${el(p.atoms[0])}` : p.kind === 'multi' ? `3-centre pair ${p.atoms.map(el).join('–')}` : `bond ${p.atoms.map(el).join('–')}`; }
   SEE.pairName = pairName;
   SEE.pairsTab = function (st, job) {
     if (!job || !job.pairs) return '<p>Turn on electron pairs, or wait for the calculation.</p>';
     if (job.pairs.open) return '<p>This molecule has unpaired electrons, so its electrons cannot all be grouped into pairs. The density and difference maps still work.</p>';
     const L = job.pairs.list; const tot = (p) => { const s = Array.from(p.pop).reduce((a, b) => a + Math.max(0, b), 0); return p.atoms.map((i) => `${job.at[i].el}${i + 1} ${Math.round(Math.max(0, p.pop[i]) / s * 100)}%`).join(', '); };
-    return `<p>Each row is one localized electron pair (${st.see.loc === 'boys' ? 'Boys' : 'Pipek–Mezey'} picture). Click a row to highlight it.</p><table class="tbl"><tr><th>Pair</th><th>where its 2 e⁻ are</th><th>volume (Å³)</th></tr>${L.map((p, k) => `<tr class="click${CLP.BAPP.ui.selPair === k ? ' sel' : ''}" data-pair="${k}"><td>${pairName(job, p)}</td><td>${tot(p)}</td><td class="n">${p.vol.toFixed(2)}</td></tr>`).join('')}</table><p class="hint">Volume = 4/3·π·σ₁σ₂σ₃: an ellipsoid one standard deviation of the pair's spread in each direction. Core pairs are not listed.</p>`;
+    return `<p>Each row is one localized electron pair (${st.see.loc === 'boys' ? 'Boys' : 'Pipek–Mezey'} picture). Click a row to highlight it.</p><table class="tbl"><tr><th>Pair</th><th>where its 2 e⁻ are</th><th>volume (Å³)</th><th>width around its atom (°)</th></tr>${L.map((p, k) => `<tr class="click${CLP.BAPP.ui.selPair === k ? ' sel' : ''}" data-pair="${k}"><td>${pairName(job, p)}</td><td>${tot(p)}</td><td class="n">${p.vol.toFixed(2)}</td><td class="n">${p.spread != null ? Math.round(p.spread) : ''}</td></tr>`).join('')}</table><p class="hint">Volume = 4/3·π·σ₁σ₂σ₃: an ellipsoid one standard deviation of the pair's spread in each direction. A bond pair stretches out toward its second atom, so its volume is large. Width = how wide an angle the pair covers as seen from its own atom (for a bond to H, the other atom): this is the room a pair takes up around the central atom, the size VSEPR is about. Core pairs are not listed.</p>`;
   };
   SEE.math = function (st, job) {
     if (!job || !job.R) return '<p>Calculating…</p>'; const R = job.R; const at = job.at;
     const ch = at.map((a, i) => `<tr><td>${a.el}${i + 1}</td><td class="n">${R.charges[i] < 0 ? '−' : ''}${Math.abs(R.charges[i]).toFixed(3)}</td></tr>`).join('');
     const bo = job.bonds.map(([i, j]) => { const d = Math.hypot(...at[i].xyz.map((v, k) => v - at[j].xyz[k])); return `<tr><td>${at[i].el}${i + 1}–${at[j].el}${j + 1}</td><td class="n">${d.toFixed(3)}</td><td class="n">${R.mayer[i][j].toFixed(2)}</td>${job.bcps ? `<td class="n">${(job.bcps.find((b) => b.i === i && b.j === j) || {}).rho?.toFixed(3) || ''}</td><td class="n">${(job.bcps.find((b) => b.i === i && b.j === j) || {}).lap?.toFixed(2) || ''}</td>` : ''}</tr>`; }).join('');
-    return `<h4>Charges and bond orders (HF/STO-3G)</h4><table class="tbl"><tr><th>Atom</th><th>Mulliken charge (e)</th></tr>${ch}</table>
+    return `<h4>Charges and bond orders (HF/STO-3G)</h4>${ionicArtefact(job) ? `<p class="hint"><b>Minimal-basis artefact.</b> ${IONIC_NOTE}</p>` : ''}<table class="tbl"><tr><th>Atom</th><th>Mulliken charge (e)</th></tr>${ch}</table>
       <table class="tbl"><tr><th>Bond</th><th>length (Å)</th><th>Mayer order</th>${job.bcps ? '<th>ρ at BCP (a.u.)</th><th>∇²ρ</th>' : ''}</tr>${bo}</table>
       ${job.bcps ? '<p class="hint">At a bond critical point, ∇²ρ < 0 means charge is concentrated there (shared, covalent); ∇²ρ > 0 means it is depleted (closed-shell: ionic, or very polar). Found here as the density minimum on the straight line between the nuclei, which is close to the true bond path for most bonds.</p>' : `<p class="hint">${['investigate', 'research'].includes(st.mode) ? 'Tick <b>Bond critical points</b> under Show to add the QTAIM-style columns.' : 'Switch to Level 3 (Investigate) and tick Bond critical points to add the QTAIM-style columns.'}</p>`}
       <div class="eq">ρ(r) = Σ<sub>i</sub> n<sub>i</sub> |ψ<sub>i</sub>(r)|² &nbsp;&nbsp; Δρ = ρ<sub>molecule</sub> − Σ ρ<sub>free atoms</sub></div>
@@ -5484,16 +5514,16 @@ M.STONG = {"10":{"a":[23.103133894068243,4.235926547584307,1.1850593688522986,0.
     const base = ws === 'dative' ? `<h4>Coordinate bonds and resonance</h4><p>A coordinate (dative) bond is an ordinary shared pair that happened to come from one atom. Once formed, the electrons do not remember where they came from: in NH₄⁺ all four N–H bonds are identical.</p><div class="myth"><b>Myth:</b> "Resonance structures flip back and forth." The real molecule is one structure all the time, the hybrid. Look at benzene's density: perfectly six-fold, with no single or double bonds to flip.</div><p>Localized pairs are a choice of picture: the Pipek–Mezey method happily draws one Kekulé structure for benzene even though the density is symmetric. Switch to the Boys picture and compare.</p>`
       : ws === 'weird' ? `<h4>When two-electron, two-centre bonds are not enough</h4><p>Lewis structures put each pair between two atoms. Real molecules also use pairs spread over three atoms (B₂H₆), four electrons over three atoms (FHF⁻, KrF₂), bonds bent outside the line between nuclei (cyclopropane), and bonds that hold without piling up density between the atoms (F₂, the "charge-shift" bonds).</p>`
       : `<h4>What a bond looks like from the inside</h4><p>The heat map is the electron density: brightest at the nuclei, with a bridge of density between bonded atoms. The <b>difference map</b> shows what changed when the bond formed: electrons move into the region between the nuclei (covalent) or toward the more electronegative atom (polar, ionic).</p>
-        <div class="myth"><b>Myth:</b> "Lone pairs are little balloons pushing bonds apart." Pairs do have size (turn on pair size): lone pairs are fatter than bond pairs, which is the honest part of VSEPR. But a pair is a cloud, not a solid object.</div>
+        <div class="myth"><b>Myth:</b> "Lone pairs are little balloons pushing bonds apart." Pairs do have size (turn on pair size, and see the Pairs tab). A bond pair stretches out toward the other atom, so its total volume is bigger. But seen from the central atom, a lone pair spreads over a wider angle than a bond pair, because only one nucleus holds it. That wider angle is the honest part of VSEPR. A pair is still a cloud, not a solid object.</div>
         <div class="myth"><b>Myth:</b> "Electrons sit on the orbital surface." Turn on snapshots: electrons are found everywhere in the cloud, most often where the density is high.</div>
         <p data-min="honors"><b>Why do shared electrons hold the nuclei together?</b> An electron between two nuclei pulls both toward the middle (green, binding region). An electron behind a nucleus pulls it away (red). Bonding moves density into the green region.</p>`;
     return base + (m && m.note ? `<h4>${m.f || m.name}</h4><p>${m.note}</p>` : '');
   };
   SEE.data = function (st, job) {
     if (!job || !job.R) return { html: '<p>Calculating…</p>', csv: [] }; const R = job.R; const rows = job.at.map((a, i) => [a.el + (i + 1), a.xyz[0].toFixed(3), a.xyz[1].toFixed(3), a.xyz[2].toFixed(3), R.charges[i].toFixed(4)]);
-    const pr = job.pairs && job.pairs.list ? job.pairs.list.map((p) => [pairName(job, p), p.c.map((v) => v.toFixed(3)).join(' '), p.vol.toFixed(3)]) : [];
-    return { html: `<table class="tbl"><tr><th>Atom</th><th>x</th><th>y</th><th>z (Å)</th><th>charge</th></tr>${rows.map((r) => `<tr>${r.map((c, k) => `<td${k ? ' class="n"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</table>${pr.length ? `<table class="tbl"><tr><th>Pair</th><th>centre (Å)</th><th>volume (Å³)</th></tr>${pr.map((r) => `<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td class="n">${r[2]}</td></tr>`).join('')}</table>` : ''}<p class="hint">Coordinates in the slice frame (x, y in the slice). Geometry source: ${job.m.src}.</p>`,
-      csv: [['atom', 'x (A)', 'y (A)', 'z (A)', 'Mulliken charge']].concat(rows).concat(pr.length ? [[], ['pair', 'centre x y z (A)', 'volume (A^3)']].concat(pr) : []) };
+    const pr = job.pairs && job.pairs.list ? job.pairs.list.map((p) => [pairName(job, p), p.c.map((v) => v.toFixed(3)).join(' '), p.vol.toFixed(3), p.spread != null ? p.spread.toFixed(1) : '']) : [];
+    return { html: `<table class="tbl"><tr><th>Atom</th><th>x</th><th>y</th><th>z (Å)</th><th>charge</th></tr>${rows.map((r) => `<tr>${r.map((c, k) => `<td${k ? ' class="n"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</table>${pr.length ? `<table class="tbl"><tr><th>Pair</th><th>centre (Å)</th><th>volume (Å³)</th><th>width (°)</th></tr>${pr.map((r) => `<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td class="n">${r[2]}</td><td class="n">${r[3]}</td></tr>`).join('')}</table>` : ''}<p class="hint">Coordinates in the slice frame (x, y in the slice). Geometry source: ${job.m.src}.</p>`,
+      csv: [['atom', 'x (A)', 'y (A)', 'z (A)', 'Mulliken charge']].concat(rows).concat(pr.length ? [[], ['pair', 'centre x y z (A)', 'volume (A^3)', 'width around its atom (deg)']].concat(pr) : []) };
   };
   SEE.zoom = function (ctx, W, H, st, ui, job) {
     ctx.fillStyle = '#0b1020'; ctx.fillRect(0, 0, W, H);
@@ -5507,7 +5537,7 @@ M.STONG = {"10":{"a":[23.103133894068243,4.235926547584307,1.1850593688522986,0.
     D.pill(ctx, pairName(job, p), W / 2, 16, { size: 12, bold: true });
     const s = Array.from(p.pop).reduce((a, b) => a + Math.max(0, b), 0); const share = p.atoms.map((i) => `${job.at[i].el}${i + 1}: ${Math.round(Math.max(0, p.pop[i]) / s * 100)}%`).join(' · ');
     const rEq = Math.cbrt(p.vol * 3 / (4 * Math.PI));
-    return `<p><b>${pairName(job, p)}</b>. Its two electrons spend their time ${share}.</p><p>Size: <b>${p.vol.toFixed(2)} Å³</b> (a sphere of radius ${rEq.toFixed(2)} Å). Spread along its three axes: ${p.sd.map((v) => v.toFixed(2)).join(', ')} Å.</p><p class="hint">This is the cloud of this one pair, ψ², in the plane through its centre.</p>`;
+    return `<p><b>${pairName(job, p)}</b>. Its two electrons spend their time ${share}.</p><p>Size: <b>${p.vol.toFixed(2)} Å³</b> (a sphere of radius ${rEq.toFixed(2)} Å). Spread along its three axes: ${p.sd.map((v) => v.toFixed(2)).join(', ')} Å.${p.spread != null ? ` Seen from ${job.at[p.home].el}${p.home + 1}, it covers a width of about <b>${Math.round(p.spread)}°</b>.` : ''}</p><p class="hint">This is the cloud of this one pair, ψ², in the plane through its centre.</p>`;
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -5796,8 +5826,11 @@ centre of the cloud itself: ${f(M.cloud * 100, 0)}% of the way (a big, spread-ou
     // ---- energy curve
     const box = { x: 70, y: top + 26, w: W - 100, h: H - top - 72 }; const De = c.mo.De; const rmax = Math.max(6, c.re * 4);
     K.geom = { top, sx, cx, box, rmax }; // for dragging the atoms or the point on the curve (app.js)
-    const ylo = -De * 1.32, yhi = De * 0.9; const ax = D.axes(ctx, box, [0, rmax], [ylo * EVKJ, yhi * EVKJ], { xl: 'distance between nuclei r (Å)', yl: 'energy (kJ/mol)', ylOff: 52 });
-    { const rows = []; if (s.cloud) rows.push([{ bar: D.dens }, W < 640 ? 'cloud: dark = rare, yellow = often' : 'electron cloud: dark = rarely there, yellow = often']); if (s.ball) rows.push(['#ff6b6b', W < 640 ? 'red dot: energy now' : 'red-ringed dot on the curve: energy right now']); rows.push([{ line: '#9be15d' }, W < 640 ? 'green arrow: energy to break it' : 'green arrow: energy to break the bond']); D.key(ctx, rows, box.x + box.w - 6, box.y + 6, { right: true, size: W < 480 ? 10 : 11 }); }
+    const hfOn = s.hf && K.hfCurve && K.hfCurve.id === c.id && K.hfCurve.pts.length;
+    // with the HF overlay, raise the top of the plot so the whole dashed curve fits (it ends far above zero)
+    const hfTop = hfOn ? Math.max(...K.hfCurve.pts.filter((p) => p[0] >= c.re).map((p) => p[1])) : 0;
+    const ylo = -De * 1.32, yhi = hfOn ? Math.max(De * 0.9, 1.2 * hfTop) : De * 0.9; const ax = D.axes(ctx, box, [0, rmax], [ylo * EVKJ, yhi * EVKJ], { xl: 'distance between nuclei r (Å)', yl: 'energy (kJ/mol)', ylOff: 52 });
+    { const sm = W < 640 || hfOn; const rows = []; if (s.cloud) rows.push([{ bar: D.dens }, sm ? 'cloud: dark = rare, yellow = often' : 'electron cloud: dark = rarely there, yellow = often']); if (s.ball) rows.push(['#ff6b6b', sm ? 'red dot: energy now' : 'red-ringed dot on the curve: energy right now']); rows.push([{ line: '#9be15d' }, sm ? 'green arrow: energy to break it' : 'green arrow: energy to break the bond']); if (hfOn) rows.push([{ line: '#7dd3fc', dash: [6, 4] }, sm ? 'dashed blue: HF/STO-3G (restricted)' : 'dashed blue: HF/STO-3G (restricted), computed live']); D.key(ctx, rows, box.x + box.w - 6, hfOn && hfTop > De * 0.6 ? ax.Y(hfTop * EVKJ) + 18 : box.y + 6, { right: true, size: W < 480 ? 10 : 11 }); }
     ctx.save(); ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip();
     ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(box.x, ax.Y(0)); ctx.lineTo(box.x + box.w, ax.Y(0)); ctx.stroke(); ctx.setLineDash([]);
     ctx.strokeStyle = '#ffce54'; ctx.lineWidth = 2.6; ctx.beginPath(); let first = true; for (let i = 0; i <= 400; i++) { const rr = 0.25 + (rmax - 0.25) * i / 400; const E = c.mo.V(rr) * EVKJ; const y = ax.Y(Math.min(yhi * EVKJ * 1.2, E)); if (first) { ctx.moveTo(ax.X(rr), y); first = false; } else ctx.lineTo(ax.X(rr), y); } ctx.stroke();
@@ -5810,7 +5843,7 @@ centre of the cloud itself: ${f(M.cloud * 100, 0)}% of the way (a big, spread-ou
     D.pill(ctx, `bond energy ≈ ${(c.D0 * EVKJ).toFixed(0)} kJ/mol (D₀, measured)`, ax.X(c.re) + 70, (ax.Y(-De * EVKJ) + ax.Y(0)) / 2, { size: 11, align: 'left', clamp: [0, 0, W, H] });
     D.pill(ctx, `bond length ${c.re.toFixed(3)} Å`, ax.X(c.re) + 16, ax.Y(-De * EVKJ) + 10, { size: 11, align: 'left', clamp: [0, 0, W, H] });
     if (s.ball) { const E = c.mo.V(r) * EVKJ; const y = ax.Y(Math.min(yhi * EVKJ, E)); ctx.beginPath(); ctx.arc(ax.X(r), y, 8, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#ff6b6b'; ctx.lineWidth = 3; ctx.stroke(); }
-    if (s.hf && K.hfCurve && K.hfCurve.id === c.id) D.pill(ctx, 'dashed blue: HF/STO-3G (restricted). It never reaches zero: it wrongly ends as half ions, half atoms.', box.x + box.w - 4, box.y + 14, { size: 10, align: 'right' });
+    if (hfOn) { const last = K.hfCurve.pts[K.hfCurve.pts.length - 1]; D.pill(ctx, 'HF never comes back to zero: it wrongly ends as half ions, half atoms', ax.X(last[0]) - 4, ax.Y(last[1] * EVKJ) - 13, { size: 10, align: 'right', color: '#7dd3fc', clamp: [0, 0, W, H] }); }
     if (!s.run && !K._dragged && Math.abs(s.r - c.re) < 0.002) D.pill(ctx, '↔ drag an atom (or the dot on the curve) to change the distance', cx, 14, { size: 11, color: '#9ff5e6', clamp: [0, 0, W, H] });
     return {};
   };
@@ -6267,21 +6300,21 @@ ${s.delta > 0 ? `Δ alone would open a gap of about Δ = ${s.delta.toFixed(2)} e
   const CLP = G.CLP, B = CLP.BOND, D = CLP.BDRAW, At = () => CLP.ATOM.M;
   const X = CLP.BD = {};
   X.field = function (st) {
-    const s = st.dblk; const Mt = B.DATA.METALS[s.metal], L = B.DATA.LIGANDS[s.lig]; const fg = L[1] * Mt[2] * 1000; const meas = B.DATA.DELTA_MEAS.find((c) => c[1] === Mt[0] && c[2] === L[0]); const Doct = s.geom === 'oct' && meas ? meas[3] : fg; const ratio = B.DATA.LF_PI[L[2]] || 0;
+    const s = st.dblk; const Mt = B.DATA.METALS[s.metal], L = B.DATA.LIGANDS[s.lig]; const meas = B.DATA.DELTA_MEAS.find((c) => c[1] === Mt[0] && c[2] === L[0]); const cn2 = !meas && L[0] === 'CN⁻' && /²⁺/.test(Mt[0]) ? B.DATA.cnM2() : 1; const fg = L[1] * Mt[2] * 1000 * cn2; const Doct = s.geom === 'oct' && meas ? meas[3] : fg; const ratio = B.DATA.LF_PI[L[2]] || 0;
     const esig = Doct / (3 - 4 * ratio), epi = ratio * esig; const lv = B.aom(s.geom, esig, epi);
     const mean = lv.reduce((a, b) => a + b.e, 0) / 5; lv.forEach((l) => { l.e -= mean; }); // barycentre at zero
-    const P = s.Puser || Mt[3] || 20000; const fill = B.fillD(lv, Mt[1], P);
+    const Pfree = Mt[3] || 20000, P = s.Puser || Math.round(B.DATA.P_COMPLEX * Pfree); const fill = B.fillD(lv, Mt[1], P);
     const sorted = fill.levels; const gap = sorted[sorted.length - 1].e - sorted[0].e;
     const lfse = fill.occ.reduce((t, o, i) => t + o * sorted[i].e, 0);
     const lam = 1e7 / Doct; // nm, for an octahedral one-band picture
-    return { Mt, L, Doct, fg, meas: s.geom === 'oct' && meas ? meas : null, esig, epi, lv: sorted, fill, P, Ptab: Mt[3], gap, lfse, lam };
+    return { Mt, L, Doct, fg, meas: s.geom === 'oct' && meas ? meas : null, esig, epi, lv: sorted, fill, P, Pfree, cn2, Ptab: Mt[3], gap, lfse, lam };
   };
   X.controls = function (st, h) {
     const s = st.dblk;
     return `<section><label class="lbl">Topic</label><div class="seg" id="dView"><button data-v="field">Ligand field</button><button data-v="back">Back-bonding</button><button data-v="mm">Metal–metal</button><button data-v="f">f block</button></div></section>
       <section data-dv="field"><label class="lbl">Complex</label>${h.sel('dGeom', Object.keys(B.GEOMS).map((k) => [k, B.GEOMS[k].name]), s.geom)}
       ${h.sel('dMetal', B.DATA.METALS.map((m, i) => [i, `${m[0]} (d${m[1]})`]), s.metal)}${h.sel('dLig', B.DATA.LIGANDS.map((l, i) => [i, `${l[0]} (f = ${l[1]})`]), s.lig)}
-      ${h.row('Pairing energy', 'dP', 8000, 35000, 100, s.Puser || Math.round(X.field(st).P))}${h.chk('dPtab', !s.Puser, 'Use the tabulated pairing energy when there is one')}
+      ${h.row('Pairing energy', 'dP', 8000, 35000, 100, s.Puser || Math.round(X.field(st).P))}${h.chk('dPtab', !s.Puser, 'Use the pairing energy in a complex (0.75 × the free-ion value)')}
       <p class="hint">Ligands listed in spectrochemical order (weak field to strong field).</p></section>
       <section data-dv="back"><label class="lbl">Isoelectronic d⁶ carbonyls M(CO)₆</label>${h.row('Metal charge', 'dQ', -2, 2, 1, s.q)}<p class="hint">Same electrons, different nuclear pull: the more negative the metal, the more it pushes back into CO's π*.</p></section>
       <section data-dv="mm"><label class="lbl">Twist one MCl₄ square</label>${h.row('Twist angle', 'dTw', 0, 90, 1, s.tw)}<p class="hint">σ and π overlap do not care about the twist; δ overlap goes as cos 2θ.</p></section>
@@ -6391,14 +6424,14 @@ ${s.delta > 0 ? `Δ alone would open a gap of about Δ = ${s.delta.toFixed(2)} e
       B.DATA.CARBONYLS.forEach((c) => { ctx.beginPath(); ctx.arc(ax.X(c[1]), ax.Y(c[2]), c[1] === s.q ? 7 : 5, 0, Math.PI * 2); ctx.fillStyle = '#ffce54'; ctx.fill(); ctx.font = '10.5px "Segoe UI",system-ui,sans-serif'; ctx.fillStyle = '#dfe5f2'; ctx.textAlign = 'left'; ctx.fillText(c[0], ax.X(c[1]) + 8, ax.Y(c[2]) + 4); }); return; }
     if (s.view === 'field') { const F = X.field(st); const box = { x: 60, y: 16, w: W - 90, h: H - 48 }; const ax = D.axes(ctx, box, [0.6, 1.8], [0, 45000], { xl: 'ligand f factor (spectrochemical series)', yl: 'Δo (cm⁻¹)', ylOff: 44 });
       ctx.strokeStyle = '#ffce54'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ax.X(0.6), ax.Y(0.6 * F.Mt[2] * 1000)); ctx.lineTo(ax.X(1.8), ax.Y(1.8 * F.Mt[2] * 1000)); ctx.stroke();
-      if (F.Ptab || st.dblk.Puser) { ctx.setLineDash([5, 4]); ctx.strokeStyle = '#ff8fa3'; ctx.beginPath(); ctx.moveTo(box.x, ax.Y(F.P)); ctx.lineTo(box.x + box.w, ax.Y(F.P)); ctx.stroke(); ctx.setLineDash([]); D.pill(ctx, `pairing energy ${F.P.toLocaleString()} cm⁻¹: above it low spin, below it high spin (octahedral)`, box.x + box.w - 4, ax.Y(F.P) - 12, { size: 10, align: 'right' }); }
+      if (F.Ptab || st.dblk.Puser) { ctx.setLineDash([5, 4]); ctx.strokeStyle = '#ff8fa3'; ctx.beginPath(); ctx.moveTo(box.x, ax.Y(F.P)); ctx.lineTo(box.x + box.w, ax.Y(F.P)); ctx.stroke(); ctx.setLineDash([]); D.pill(ctx, `pairing energy in the complex ${F.P.toLocaleString()} cm⁻¹: above it low spin, below it high spin (octahedral)`, box.x + box.w - 4, ax.Y(F.P) - 12, { size: 10, align: 'right' }); }
       B.DATA.DELTA_MEAS.forEach((m) => { const L = B.DATA.LIGANDS.find((l) => l[0] === m[2]); if (!L) return; ctx.beginPath(); ctx.arc(ax.X(L[1]), ax.Y(m[3]), 4, 0, Math.PI * 2); ctx.fillStyle = m[1] === F.Mt[0] ? '#fff' : 'rgba(255,255,255,.35)'; ctx.fill(); });
       D.pill(ctx, 'line: f × g for this metal · dots: measured Δo (white = this metal)', box.x + 8, box.y + 12, { size: 10, align: 'left' }); return; }
     // metal-metal: list
     ctx.font = '12px "Segoe UI",system-ui,sans-serif'; ctx.fillStyle = '#dfe5f2'; ctx.textAlign = 'left'; B.DATA.MM.forEach((m, i) => ctx.fillText(`${m[0]}: ${m[1]} ${m[2] ? m[2] + ' Å' : ''}, order ${m[3]} (${m[4]})`, 16, 26 + i * 30));
   };
   X.readout = function (st) {
-    const s = st.dblk; if (s.view === 'field') { const F = X.field(st); return `${F.meas ? `Δo measured for ${F.meas[0]}` : `Δo = f × g = ${F.L[1]} × ${F.Mt[2]}`} = <b>${Math.round(F.Doct).toLocaleString()} cm⁻¹</b>${F.meas ? ` (f × g estimate ${Math.round(F.fg).toLocaleString()})` : ''} · ${F.fill.unpaired} unpaired · LFSE <b>${Math.round(F.lfse).toLocaleString()} cm⁻¹</b>`; }
+    const s = st.dblk; if (s.view === 'field') { const F = X.field(st); return `${F.meas ? `Δo measured for ${F.meas[0]}` : `Δo = f × g = ${F.L[1]} × ${F.Mt[2]}${F.cn2 !== 1 ? ` × ${F.cn2.toFixed(2)}` : ''}`} = <b>${Math.round(F.Doct).toLocaleString()} cm⁻¹</b>${F.meas ? ` (f × g estimate ${Math.round(F.fg).toLocaleString()})` : ''} · ${F.fill.unpaired} unpaired · LFSE <b>${Math.round(F.lfse).toLocaleString()} cm⁻¹</b>`; }
     if (s.view === 'back') { const C = B.DATA.CARBONYLS.find((c) => c[1] === s.q); return `${C[0]} · ν(CO) <b>${C[2]} cm⁻¹</b> · shift from free CO <b>${C[2] - B.DATA.CO_FREE} cm⁻¹</b>`; }
     if (s.view === 'mm') return `twist <b>${s.tw}°</b> · δ overlap ∝ cos 2θ = <b>${Math.cos(2 * s.tw * Math.PI / 180).toFixed(2)}</b>`;
     const R = X.radials(st); return `${R.el} · ${R.list.map((o) => `${o.k} peak <b>${o.peak.toFixed(2)} Å</b>`).join(' · ')}`;
@@ -6406,12 +6439,13 @@ ${s.delta > 0 ? `Δ alone would open a gap of about Δ = ${s.delta.toFixed(2)} e
   X.math = function (st) {
     const s = st.dblk;
     if (s.view === 'field') { const F = X.field(st); return `<h4>Angular overlap model</h4><div class="eq">E(d<sub>i</sub>) = Σ<sub>ligands</sub> [ e<sub>σ</sub> F<sub>σ</sub>² + e<sub>π</sub> (F<sub>πx</sub>² + F<sub>πy</sub>²) ]</div>
-      <div class="calc">Δo = f(${F.L[0]}) × g(${F.Mt[0]}) = ${F.L[1]} × ${F.Mt[2]}×10³ = ${Math.round(F.fg)} cm⁻¹${F.meas ? `<br>Measured for ${F.meas[0]}: ${F.meas[3]} cm⁻¹ (used in the diagram when it exists)` : ''}
+      <div class="calc">Δo = f(${F.L[0]}) × g(${F.Mt[0]}) = ${F.L[1]} × ${F.Mt[2]}×10³${F.cn2 !== 1 ? ` × ${F.cn2.toFixed(2)} (cyanide on a 2+ ion, see below)` : ''} = ${Math.round(F.fg)} cm⁻¹${F.meas ? `<br>Measured for ${F.meas[0]}: ${F.meas[3]} cm⁻¹ (used in the diagram when it exists)` : ''}
 octahedral: Δo = 3eσ − 4eπ; eπ/eσ = ${(F.epi / F.esig).toFixed(2)} (${F.L[2]}) → eσ = ${Math.round(F.esig)}, eπ = ${Math.round(F.epi)} cm⁻¹
 levels (cm⁻¹, average = 0): ${F.lv.map((l) => 'd' + l.d + ' ' + Math.round(l.e)).join(', ')}
-d${F.Mt[1]}: ${F.fill.unpaired} unpaired with P = ${Math.round(F.P)} cm⁻¹${F.Ptab ? '' : ' (no tabulated value for this ion; using the slider)'}
+d${F.Mt[1]}: ${F.fill.unpaired} unpaired with P = ${Math.round(F.P)} cm⁻¹${st.dblk.Puser ? ' (your slider value)' : ` = ${B.DATA.P_COMPLEX} × ${F.Ptab ? `free-ion P ${F.Pfree}` : `${F.Pfree} (no tabulated free-ion value for this ion)`}`}
 LFSE = ${Math.round(F.lfse)} cm⁻¹ = ${(F.lfse * 0.01196).toFixed(0)} kJ/mol</div><button class="copyb" data-copy=".calc">Copy calculation</button>
-      <p class="hint">Δo comes from Jørgensen's f·g rule (data). The eπ/eσ ratio for each ligand type is chosen to show the trend (π donors shrink Δ, π acceptors grow it); it is not a fitted value. The other geometries then follow from the same eσ and eπ.</p>`; }
+      <p class="hint">Δo comes from Jørgensen's f·g rule (data). The eπ/eσ ratio for each ligand type is chosen to show the trend (π donors shrink Δ, π acceptors grow it); it is not a fitted value. The other geometries then follow from the same eσ and eπ.</p>
+      <p class="hint">Pairing energy: tables give P for the free ion. In a complex the d electrons spread onto the ligands and repel each other less (the nephelauxetic effect), so P is about 15–30% lower; the app uses 0.75 × the free-ion value. Low spin wins when Δo is bigger than P.</p>${F.cn2 !== 1 ? `<p class="hint">Cyanide back-bonds strongly to 2+ ions, which f = 1.7 misses: f × g gives [Fe(CN)₆]⁴⁻ about 17,000 cm⁻¹, but its measured Δo is 33,000. For cyanide on a 2+ ion the app multiplies f × g by that measured ratio (${F.cn2.toFixed(2)}).</p>` : ''}`; }
     if (s.view === 'mm') return `<h4>δ overlap and the twist</h4><div class="eq">S<sub>δ</sub>(θ) = S<sub>δ</sub>(0) cos 2θ</div><p>d<sub>xy</sub> on one metal and d<sub>xy</sub> on the other overlap face to face. Twisting one by θ mixes in d<sub>x²−y²</sub>, which has zero overlap with d<sub>xy</sub>. Bonding energy goes roughly as S², so the δ contribution scales as cos² 2θ.</p>`;
     if (s.view === 'back') return `<h4>Back-bonding bookkeeping</h4><p>Each electron put into CO's π* lowers the C–O bond order by ½. Lower bond order, weaker bond, lower stretching frequency. Same number of d electrons across the series; only the metal's charge changes.</p>`;
     const R = X.radials(st); return `<h4>Slater-type radial functions</h4><div class="eq">P(r) ∝ r<sup>2n*</sup> e<sup>−2 Z<sub>eff</sub> r / n*</sup></div><div class="calc">${R.list.map((o) => `${o.k}: Z_eff = ${o.z.toFixed(2)} (${o.src}), n* = ${B.NSTAR[+o.k[0]]}, peak ${o.peak.toFixed(3)} Å`).join('\n')}</div><button class="copyb" data-copy=".calc">Copy calculation</button><p class="hint">Single-exponent Slater functions; real 4f orbitals (from Dirac–Fock calculations) are a little more compact still.</p>`;
@@ -6455,7 +6489,7 @@ LFSE = ${Math.round(F.lfse)} cm⁻¹ = ${(F.lfse * 0.01196).toFixed(0)} kJ/mol</
     { id: 'see-six', name: 'One molecule, six pictures', ws: 'see', level: 'explore', set: { see: { molId: 'mo_H2O', gallery: true, pairs: true } }, intro: 'The same water molecule drawn six ways. Move over any picture: the crosshair marks the same spot in all six. Which picture shows what best? Click one to open it.' },
     { id: 'see-h2', name: 'Inside H₂: where the pair really is', ws: 'see', level: 'explore', set: { see: { molId: 'mo_H2', layer: 'density', pairs: true } }, intro: 'A real calculation of hydrogen\'s electron cloud. The two dots mark where the shared pair is centred.' },
     { id: 'see-hf', name: 'HF: watch the charge move', ws: 'see', level: 'honors', set: { see: { molId: 'mo_HF', layer: 'diff', pairs: true, charges: true } }, intro: 'The difference map shows where electrons went when the bond formed (gained: warm, lost: cool). Which atom gained?' },
-    { id: 'see-water', name: 'Water: lone pairs and bond pairs', ws: 'see', level: 'honors', set: { see: { molId: 'mo_H2O', layer: 'density', pairs: true, pairVol: true } }, intro: 'Compare the size of water\'s lone pairs with its bond pairs. Which are fatter? How does that bend the molecule?' },
+    { id: 'see-water', name: 'Water: lone pairs and bond pairs', ws: 'see', level: 'honors', set: { see: { molId: 'mo_H2O', layer: 'density', pairs: true, pairVol: true } }, intro: 'Compare water\'s lone pairs with its bond pairs in the Pairs tab. Which has the bigger volume? Which covers a wider angle around O? Which one explains the bent shape?' },
     { id: 'see-snap', name: 'Electron snapshots of water', ws: 'see', level: 'honors', set: { see: { molId: 'mo_H2O', layer: 'density', pairs: false, snaps: true } }, intro: 'Each dot is one electron at one instant (blue spin up, orange spin down). Do electrons sit in fixed spots?' },
     { id: 'see-force', name: 'Why does the pair sit there? Pull arrows', ws: 'see', level: 'honors', set: { see: { molId: 'mo_HF', layer: 'density', forces: true, pairs: true } }, intro: 'Drag the blue probe electron around. Which nucleus pulls harder, and where do the pulls balance?' },
     { id: 'see-ethene', name: 'Double bond: σ + π, or two bananas?', ws: 'see', level: 'investigate', set: { see: { molId: 'mo_C2H4', layer: 'density', pairs: true, pairVol: true, slice: 'side', loc: 'pm' } }, intro: 'Switch between the σ/π and the bent-bond picture. Both describe exactly the same electrons. Which is "right"?' },
@@ -6673,6 +6707,9 @@ LFSE = ${Math.round(F.lfse)} cm⁻¹ = ${(F.lfse * 0.01196).toFixed(0)} kJ/mol</
   };
 
   // ------------------------------------------------------------------ init
+  // Level rank. An app that added a level later appends it to its levels list (the list index is in old class codes),
+  // so compare levels by rank, never by list position.
+  const LVRANK = (l) => ({ explore: 0, honors: 1, investigate: 2, research: 3 })[l] ?? 9;
   CLASS.init = function (spec) {
     const app = spec.app, levels = spec.levels || ['explore', 'honors', 'investigate', 'research'];
     const SS = 'clp-class-' + app;
@@ -7031,7 +7068,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       try { sessionStorage.setItem(SS, JSON.stringify({ code, name })); } catch (e) { /* private mode */ }
       C.restoring = !!W; // apps ask CLASS.restoring() so that showing a locked-in answer again does not log or record it twice
       try {
-        let lv = set.level; if (spec.strictLevel && A.unknown && levels.indexOf(A.unknown.def.level) > lv) lv = levels.indexOf(A.unknown.def.level); // the unknown's lab does not exist below its own level
+        let lv = set.level; if (spec.strictLevel && A.unknown && LVRANK(A.unknown.def.level) > LVRANK(levels[lv])) lv = levels.indexOf(A.unknown.def.level); // the unknown's lab does not exist below its own level
         if (spec.setLevel) spec.setLevel(levels[lv] || levels[0], set.lock);
         if (spec.apply) spec.apply(A);
         xqApply(A.xq);
@@ -7254,8 +7291,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         <span>Password</span><input type="password" id="cmPass" aria-label="Password" value="${esc(T.pass)}" placeholder="a short phrase you will remember" autocomplete="off"></div>
         <p class="muted">At least 8 characters; a short phrase is best. You need the class name and password again to open the key. Neither is in the code students get. Capitals and spaces matter in the password (not in the class name).</p>
         <h3>2. What students do</h3>
-        <div class="grid"><span>Level</span><span><select id="cmLevel" style="width:auto">${levels.map((l, i) => `<option value="${i}"${+T.level === i ? ' selected' : ''}>${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[l] || l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select> <label><input type="checkbox" id="cmLock"${T.lock ? ' checked' : ''}> lock it</label> <span class="muted" id="cmLevelNote"></span>${spec.levelNote ? `<br><span class="muted">${esc(spec.levelNote)}</span>` : ''}</span>
-        <span${spec.unknowns.length ? '' : ' style="display:none"'}>Each student's own unknown</span><select id="cmUnk"${spec.unknowns.length ? '' : ' style="display:none"'}><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)} · ${esc(expName(u.exp))} (${u.level})</option>`).join('')}</select>
+        <div class="grid"><span>Level</span><span><select id="cmLevel" style="width:auto">${levels.map((l, i) => [l, i]).sort((x, y) => LVRANK(x[0]) - LVRANK(y[0]) || x[1] - y[1]).map(([l, i]) => `<option value="${i}"${+T.level === i ? ' selected' : ''}>${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[l] || l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select> <label><input type="checkbox" id="cmLock"${T.lock ? ' checked' : ''}> lock it</label> <span class="muted" id="cmLevelNote"></span>${spec.levelNote ? `<br><span class="muted">${esc(spec.levelNote)}</span>` : ''}</span>
+        <span${spec.unknowns.length ? '' : ' style="display:none"'}>Each student's own unknown</span><select id="cmUnk"${spec.unknowns.length ? '' : ' style="display:none"'}><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)} · ${esc(expName(u.exp))} (${({explore:'Level 1 · Explore',honors:'Level 2 · Build',investigate:'Level 3 · Investigate',research:'Level 4 · Research',learn:'Learn'}[u.level]||u.level)})</option>`).join('')}</select>
         <span${spec.predict ? '' : ' style="display:none"'}>Predict first</span><select id="cmPred"${spec.predict ? '' : ' style="display:none"'}><option value="0"${+T.predict === 0 ? ' selected' : ''}>Off</option><option value="1"${+T.predict === 1 ? ' selected' : ''}>Before the first run</option>${spec.autoPredict ? '' : `<option value="2"${+T.predict === 2 ? ' selected' : ''}>Before every run</option>`}</select>
         <span${spec.questions ? '' : ' style="display:none"'}>Check card</span><label${spec.questions ? '' : ' style="display:none"'}><input type="checkbox" id="cmCheck"${T.check ? ' checked' : ''}> three questions about each student's own run</label></div>
         <h3>Lock settings (optional)</h3>
@@ -7333,7 +7370,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       $('cmUnk').addEventListener('change', () => { read(); T.mask &= ~sab.reduce((m, s, i) => (+T.unk && spec.unknowns[+T.unk - 1] && spec.unknowns[+T.unk - 1].exp && s.fits && !s.fits(spec.unknowns[+T.unk - 1].exp) ? m | (1 << i) : m), 0); sabBox(); });
       // an app can mark its unknowns as needing their level (spec.strictLevel): the lab does not exist below it
       const needLevel = () => { const U = +$('cmUnk').value ? spec.unknowns[+$('cmUnk').value - 1] : null, i = U ? levels.indexOf(U.level) : -1;
-        const nt = $('cmLevelNote'); if (i > +$('cmLevel').value) { $('cmLevel').value = i; if (nt) nt.textContent = `Level raised to ${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: this unknown needs that level.`; } else if (nt && i <= +$('cmLevel').value) nt.textContent = ''; };
+        const nt = $('cmLevelNote'); if (i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value])) { $('cmLevel').value = i; if (nt) nt.textContent = `Level raised to ${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: this unknown needs that level.`; } else if (nt && !(i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value]))) nt.textContent = ''; };
       $('cmUnk').addEventListener('change', needLevel); $('cmLevel').addEventListener('change', needLevel); needLevel();
       const problems = () => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a password of at least 4 characters.'; if (T.sabMode >= 2 && !T.mask) return 'Tick at least one error.'; if (T.xqMode === 1 && T.xqBad) return 'Universe code: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'That universe code is Earth. Pick an alien universe, or set the universe to Earth.'; if (T.xqMode === 2 && !T.xqPool) return 'Tick at least one universe for the cards.'; if (T.lockBad) return `Lock at most ${LOCKMAX} settings.`;
         if (!T.unk && !T.predict && !T.check && !T.sabMode && !T.xqMode && !(T.lockSet || []).length) return 'Nothing is turned on yet. Choose at least one: ' + [spec.unknowns.length ? 'an unknown for each student' : '', spec.predict ? 'Predict first' : '', spec.questions ? 'Check card' : '', sab.length ? 'a planted mistake' : '', XUq() ? 'a Xenochem universe' : ''].filter(Boolean).join(', ') + '.';
@@ -7766,12 +7803,12 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       <li><b>Bond critical points</b>: the density minimum on the line between bonded nuclei and its Laplacian, a quick stand-in for a full QTAIM bond-path search.</li>
       <li><b>Charges</b>: Mulliken populations (basis dependent, as all partial charges are model dependent).</li></ul>
       <p>STO-3G is a minimal basis: densities are qualitatively right; numbers such as charges are rough. HF leaves out electron correlation, which matters for weak bonds (Be₂, He₂) and bond breaking.</p>
-      <h3>Tug of war</h3><p>Two atoms, one valence orbital each (Slater type, s or pσ), orbital energy ε = −χ/0.169 eV from Allen's electronegativity, overlap by numerical integration, Wolfsberg–Helmholz coupling (K = 1.75), both electrons in the lower orbital. It reproduces the trend from shared to transferred smoothly; its % ionic is a model number, not a measurement.</p>
+      <h3>Tug of war</h3><p>Two atoms, one valence orbital each (Slater type: s for H and the s-block, an sp³ hybrid for p-block atoms), orbital energy ε = −χ/0.169 eV from Allen's electronegativity, overlap by numerical integration, Wolfsberg–Helmholz coupling (K = 1.75), both electrons in the lower orbital. It reproduces the trend from shared to transferred smoothly; its % ionic is a model number, not a measurement.</p>
       <h3>Make & break</h3><p>Morse curves built from measured r<sub>e</sub>, D₀ and ω<sub>e</sub>. The dynamics are classical; the third body is a friction term near the well. Research adds a restricted HF curve, which fails at long range (a famous failure).</p>
       <h3>Spectrum</h3><p>van Arkel–Ketelaar triangle with Allen electronegativities. % ionic = μ/(e·r) from measured dipoles; Pauling's curve for comparison. Fajans' index z/r² × α ranks how much a cation distorts an anion; the d¹⁰ factor is illustrative.</p>
       <h3>Ionic</h3><p>Ion pair: (IE − EA) − e²/4πε₀r + Born–Mayer repulsion (ρ = 0.32 Å) set to the measured bond length. Lattice: Born–Landé with Madelung constants and Born exponents, compared with Born–Haber values.</p>
       <h3>Metallic</h3><p>Tight-binding ring with one s orbital per atom (β = −1.5 eV), alternating site energies (ionic) and alternating couplings (covalent pairing).</p>
-      <h3>d & f block</h3><p>Angular overlap model: d-orbital energies from σ and π overlap with each ligand. Δo from Jørgensen's f × g; the eπ/eσ ratio per ligand type only shows the trend. Spin state from the free-ion pairing energy. Back-bonding uses measured ν(CO). The δ twist uses the cos 2θ overlap law. f radial functions are single Slater orbitals with Clementi–Raimondi (or Slater's-rules) effective charges.</p>`);
+      <h3>d & f block</h3><p>Angular overlap model: d-orbital energies from σ and π overlap with each ligand. Δo from Jørgensen's f × g; the eπ/eσ ratio per ligand type only shows the trend. Spin state from the pairing energy in the complex, taken as 0.75 × the free-ion value (nephelauxetic effect). Cyanide on a 2+ ion: f × g scaled by the measured [Fe(CN)₆]⁴⁻ value, since back-bonding makes f much larger there. Back-bonding uses measured ν(CO). The δ twist uses the cos 2θ overlap law. f radial functions are single Slater orbitals with Clementi–Raimondi (or Slater's-rules) effective charges.</p>`);
   }
   function accuracy() {
     const A = B.ACCURACY; if (!A) { modal('<h2>Model accuracy</h2><p>The validation report has not been generated yet.</p>'); return; }
@@ -8080,18 +8117,20 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     },
     polarity: {
       name: 'Polarity and dipoles',
-      uses: 'polar vs. nonpolar sorting with the vector sum in view; the bending-stream demo myth; predicted vs. measured dipoles.',
+      uses: 'polar vs. nonpolar sorting with the vector sum in view; building molecules atom by atom to break or restore symmetry; draw-the-dipole practice and class checks; the bending-stream demo myth; predicted vs. measured dipoles.',
       levels: {
         explore: { ngss: ['HS-PS1-1', 'HS-PS1-3'], ap: ['2.1', '2.7'], ib: ['S2.2'] },
+        honors: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.1', '2.7'], ib: ['S2.2'] },
         investigate: { ngss: ['HS-PS1-3'], ap: ['2.1', '2.7', '3.1'], ib: ['S2.2'] },
         research: { college: 'Physical chemistry: bond-moment fits, charge equilibration (QEq) and Gasteiger charges, Langevin orientation in a field' }
       }
     },
     vsepr: {
       name: 'VSEPR shapes',
-      uses: 'shape-building warm-ups; absent students; predicted vs. measured angles.',
+      uses: 'shape-building warm-ups with the hands-on Shape kit; absent students; predicted vs. measured angles.',
       levels: {
         explore: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.5', '2.7'], ib: ['S2.2'] },
+        honors: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.5', '2.7'], ib: ['S2.2'] },
         investigate: { ngss: ['HS-PS2-6'], ap: ['2.5', '2.6', '2.7'], ib: ['S2.2'] },
         research: { college: 'Inorganic chemistry: ligand close-packing, point groups, crystal-field splitting, spin states' }
       }
@@ -8918,7 +8957,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   // a period-1 row). Counting rule, generalized from Earth: needed N = sum of targets, valence V; bonds B = (N - V) / electrons per bond.
   // Formal charge = valence electrons - lone electrons - (electrons per bond / 2) x bonds. Same steps as the Earth method, nothing else.
   XU.target = e => e.closedPeriodMagic;
+  // singular or plural as whole words (n === 1 picks the first), so a translation can change the whole word
+  XU.pl = (n, one, many) => (n === 1 ? one : many);
   XU.domainWord = u => ({ 1: 'single', 2: 'pair', 3: 'triplet' })[u.epo];
+  // "lone pair(s)" as whole phrases, so a translation can put the adjective after the noun
+  XU.loneWord = (u, plural, cap) => { const s = ({ 1: ['lone single', 'lone singles'], 2: ['lone pair', 'lone pairs'], 3: ['lone triplet', 'lone triplets'] })[u.epo][plural ? 1 : 0]; return cap ? s[0].toUpperCase() + s.slice(1) : s; };
   XU.lewis = function (u, Zc, terms, q) {
     q = q | 0; const epo = u.epo; const A = u.el(Zc); if (!A) return { error: 'No such element.' };
     const X = terms.map(z => u.el(z)); if (X.some(x => !x)) return { error: 'No such element.' };
@@ -9086,10 +9129,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   XU.shapeName = function (dims, steric, lone, bondVecs) {
     const nb = steric - lone; if (nb <= 0) return 'no bonds'; if (nb === 1) return 'single bond (a line between two atoms)';
     if (dims === 1) return 'linear';
-    if (dims === 2) { if (!lone) return POLY2[nb] || nb + '-pointed flat star'; if (nb === 2 && !bondVecs) return 'bent (flat)'; if (nb === 2) { const a = angDeg(bondVecs[0], bondVecs[1]); return a > 175 ? 'linear' : 'bent (flat)'; } return 'flat, ' + nb + ' bonds with ' + lone + ' lone domain' + (lone > 1 ? 's' : ''); }
+    if (dims === 2) { if (!lone) return POLY2[nb] || nb + '-pointed flat star'; if (nb === 2 && !bondVecs) return 'bent (flat)'; if (nb === 2) { const a = angDeg(bondVecs[0], bondVecs[1]); return a > 175 ? 'linear' : 'bent (flat)'; } return 'flat, ' + nb + ' bonds with ' + lone + ' ' + XU.pl(lone, 'lone domain', 'lone domains'); }
     const row = SHAPES3[steric]; if (row && row[lone]) return row[lone];
     if (nb === 2) { if (!bondVecs) return 'bent'; const a = angDeg(bondVecs[0], bondVecs[1]); return a > 175 ? 'linear' : 'bent'; }
-    return steric + '-domain shape: ' + nb + ' bonds, ' + lone + ' lone domain' + (lone > 1 ? 's' : '');
+    return steric + '-domain shape: ' + nb + ' bonds, ' + lone + ' ' + XU.pl(lone, 'lone domain', 'lone domains');
   };
   // geometry of a Lewis result: domains around the central atom (atom 0)
   XU.geometry = function (u, Lw, opt) {
@@ -9247,8 +9290,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         'Metal, metalloid and nonmetal labels come from that electronegativity.',
         'Polarity: bond dipoles from the electronegativity gap plus lone-domain dipoles, added as vectors over the shape (fitted to 18 Earth molecules, mean error 0.19 debye).',
         'Boiling point: a fitted sum of dispersion (from atom sizes), dipole–dipole and hydrogen bonding (25 Earth molecules, mean error 28 K). Melting point is a rough 0.7 × boiling point. Treat both as estimates.',
-        'Molecule shapes: electron domains spread out to the lowest repulsion (a points-on-a-sphere version of VSEPR, fitted to Earth so NH₃ and H₂O come out at 106.7° and 104.4°). A lone ' + XU.domainWord(u) + ' pushes harder than a bond, more so the more electrons it holds.' +
-          (XU.dims(u) < 3 ? ' This universe has ' + u.preset.orbs(1) + ' p orbital' + (u.preset.orbs(1) > 1 ? 's' : '') + ', one per direction in space, so molecules are ' + (XU.dims(u) === 2 ? 'flat.' : 'straight lines.') : u.preset.orbs(1) > 3 ? ' This universe has ' + u.preset.orbs(1) + ' p orbitals; in a real universe that would mean ' + u.preset.orbs(1) + ' directions of space. We still draw shapes on an ordinary sphere.' : '')].concat(u.periods.some((p, i) => i > 0 && i < 5 && p.start > 80) ? ['Some periods here start past atomic number 80, where electrons move near light speed. The model adds a rough relativistic boost, which makes ionization energy climb again near the bottom of a group (Earth shows a small version of this at francium). Treat those numbers as the least certain in this universe.'] : []),
+        'Molecule shapes: electron domains spread out to the lowest repulsion (a points-on-a-sphere version of VSEPR, fitted to Earth so NH₃ and H₂O come out at 106.7° and 104.4°). A ' + XU.loneWord(u) + ' pushes harder than a bond, more so the more electrons it holds.' +
+          (XU.dims(u) < 3 ? ' This universe has ' + u.preset.orbs(1) + ' ' + XU.pl(u.preset.orbs(1), 'p orbital', 'p orbitals') + ', one per direction in space, so molecules are ' + (XU.dims(u) === 2 ? 'flat.' : 'straight lines.') : u.preset.orbs(1) > 3 ? ' This universe has ' + u.preset.orbs(1) + ' p orbitals; in a real universe that would mean ' + u.preset.orbs(1) + ' directions of space. We still draw shapes on an ordinary sphere.' : '')].concat(u.periods.some((p, i) => i > 0 && i < 5 && p.start > 80) ? ['Some periods here start past atomic number 80, where electrons move near light speed. The model adds a rough relativistic boost, which makes ionization energy climb again near the bottom of a group (Earth shows a small version of this at francium). Treat those numbers as the least certain in this universe.'] : []),
       label: XU.LABEL
     };
   };

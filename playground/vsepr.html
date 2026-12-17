@@ -4287,7 +4287,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         <p class="muted">At least 8 characters; a short phrase is best. You need the class name and password again to open the key. Neither is in the code students get. Capitals and spaces matter in the password (not in the class name).</p>
         <h3>2. What students do</h3>
         <div class="grid"><span>Level</span><span><select id="cmLevel" style="width:auto">${levels.map((l, i) => [l, i]).sort((x, y) => LVRANK(x[0]) - LVRANK(y[0]) || x[1] - y[1]).map(([l, i]) => `<option value="${i}"${+T.level === i ? ' selected' : ''}>${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[l] || l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select> <label><input type="checkbox" id="cmLock"${T.lock ? ' checked' : ''}> lock it</label> <span class="muted" id="cmLevelNote"></span>${spec.levelNote ? `<br><span class="muted">${esc(spec.levelNote)}</span>` : ''}</span>
-        <span${spec.unknowns.length ? '' : ' style="display:none"'}>Each student's own unknown</span><select id="cmUnk"${spec.unknowns.length ? '' : ' style="display:none"'}><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)} · ${esc(expName(u.exp))} (${u.level})</option>`).join('')}</select>
+        <span${spec.unknowns.length ? '' : ' style="display:none"'}>Each student's own unknown</span><select id="cmUnk"${spec.unknowns.length ? '' : ' style="display:none"'}><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)} · ${esc(expName(u.exp))} (${({explore:'Level 1 · Explore',honors:'Level 2 · Build',investigate:'Level 3 · Investigate',research:'Level 4 · Research',learn:'Learn'}[u.level]||u.level)})</option>`).join('')}</select>
         <span${spec.predict ? '' : ' style="display:none"'}>Predict first</span><select id="cmPred"${spec.predict ? '' : ' style="display:none"'}><option value="0"${+T.predict === 0 ? ' selected' : ''}>Off</option><option value="1"${+T.predict === 1 ? ' selected' : ''}>Before the first run</option>${spec.autoPredict ? '' : `<option value="2"${+T.predict === 2 ? ' selected' : ''}>Before every run</option>`}</select>
         <span${spec.questions ? '' : ' style="display:none"'}>Check card</span><label${spec.questions ? '' : ' style="display:none"'}><input type="checkbox" id="cmCheck"${T.check ? ' checked' : ''}> three questions about each student's own run</label></div>
         <h3>Lock settings (optional)</h3>
@@ -6211,14 +6211,14 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const sig = M.shielding(C, k, F).s * R.shield; const Zeff = Math.max(0.05, R.qp * Z - sig);
     const ns = n === 1 ? 1 : F['n' + n] || NSTAR[n];
     const rel = l <= 1 ? 1 + F.krel * Math.pow(Z / 137.036 / R.c * R.alpha, 2) * (l === 0 ? 1 : 0.35) : 1;
-    return { E: -F.k * RY * R.alpha * R.alpha * Zeff * Zeff / (ns * ns) * rel, Zeff, ns, sigma: sig };
+    return { E: -F.k * RY * R.alpha * R.alpha * Zeff * Zeff / (ns * ns) * rel, Zeff, ns, sigma: sig, rel };
   };
   M.modelIE = function (Z, N, R, F) { // energy to remove one electron from the species with N electrons
     R = R || M.REAL; F = F || M.FIT; const C = M.config(Z, N, R); const k = M.outermost(C); if (!k) return null;
     const o = M.orbitalEnergy(Z, C, k, R, F); const l = LL.indexOf(k[1]), m = 2 * l + 1;
     const paired = R.pauli !== false && C[k] > m; // the leaving electron shares its orbital
     const pair = paired && l >= 1 ? F.pairP * o.Zeff / o.ns : 0;
-    return { IE: -o.E - pair, k, Zeff: o.Zeff, ns: o.ns, sigma: o.sigma, paired, pair };
+    return { IE: -o.E - pair, k, Zeff: o.Zeff, ns: o.ns, sigma: o.sigma, paired, pair, rel: o.rel };
   };
   M.modelRadius = function (Z, R, F) { // pm, proportional to n*^2 / Zeff (Bohr-like), scaled once to Slater (1964) radii
     F = F || M.FIT; const C = M.config(Z, Z, R); const k = M.outermost(C); if (!k) return null; const o = M.orbitalEnergy(Z, C, k, R, F);

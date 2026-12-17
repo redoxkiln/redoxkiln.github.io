@@ -1377,7 +1377,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'symmetry': { pick: { title: 'Pick a molecule', text: 'Pick an activity, then a molecule from the list.' },
       run: { find: () => { const o = document.getElementById('ops'); return vis(o) ? o : null; }, title: 'Watch the symmetry operations', text: 'Press an operation (E, C₂, σᵥ…) to watch it act on the molecule.' },
       reset: { title: 'Reset view', text: 'Reset view turns the molecule back to its starting position. Nothing else changes.' } },
-    'vsepr': { pick: { title: 'Pick a molecule', text: 'Pick a molecule from the library, build your own, or try a metal complex.' },
+    'vsepr': { pick: { title: 'Pick a molecule', text: 'Pick a molecule from the library, build your own, or try a metal complex. From Level 2 on, the Shape kit lets you drag bonds and lone pairs onto an atom by hand.' },
       run: { title: 'Watch it settle', text: 'Start the electron domains at random and watch them push apart until they settle into the shape.' },
       reset: { title: 'Reset view', text: 'Reset view turns the molecule back to its starting position. Nothing else changes.' } },
     'molecular-orbitals': { pick: { title: 'Pick a molecule', text: 'Pick a molecule from the library or build a diatomic, and choose the MO diagram or the Walsh diagram.' },
@@ -1742,7 +1742,11 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       { exp: 'shape', icon: '🔀', title: 'Polar bonds, nonpolar molecule', hook: 'CO₂ has two polar bonds. Is the molecule polar?', go: null,
         do: 'Look at the two bond arrows on CO₂.', watch: 'Look at where the two arrows point.',
         result: 'CO₂ is straight, so its two bond dipoles cancel. SO₂ is bent, so they add up. Shape decides whether a molecule is polar.',
-        next: 'Pick SO₂ from the molecule menu: it is bent, so its arrows add up.' }
+        next: 'Pick SO₂ from the molecule menu: it is bent, so its arrows add up.' },
+      { exp: 'free', icon: '🧩', title: 'Break the symmetry', hook: 'CH₄ has no dipole. Can one atom change that?', then: ['[data-setmode="honors"]', '#buildSrc [data-bsrc="build"]'], go: '[data-bpick="Cl"]',
+        do: 'Click any <b>H</b> on the molecule to make it Cl.', watch: 'Watch the big orange arrow.',
+        result: 'CH₄ → CH₃Cl: one different atom breaks the balance, so the bond dipoles stop cancelling and the molecule becomes polar (about 1.9 D).',
+        next: 'Make all four Cl. Does the arrow stay?' }
     ],
     'quantum-experiments': [
       { exp: 'slits-electrons', icon: '🌊', title: 'One electron at a time', hook: 'Send electrons through two slits, one by one.', go: /^\+1,000$/,
@@ -1820,7 +1824,11 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       { exp: 'big', icon: '✳', title: 'Watch a shape settle', hook: 'Start the electron domains anywhere and let them push apart.', go: '#btnSettle',
         do: 'Press <b>▶ Watch it settle</b>.', watch: 'Watch the domains spread out.',
         result: 'The domains push apart until they are as far from each other as they can get. That shape is what VSEPR predicts.',
-        next: 'Pick SF₄ and watch where the lone pair goes.' }
+        next: 'Pick SF₄ and watch where the lone pair goes.' },
+      { exp: 'free', icon: '✋', title: 'Build a shape by hand', hook: 'Drag bonds and lone pairs onto an atom and watch them push apart.', then: ['[data-setmode="honors"]'], go: '#kitTray [data-kadd="E"]',
+        do: 'Press <b>Lone pair</b> next to the model, or drag it onto the atom.', watch: 'Watch the three bonds and their angles.',
+        result: 'The flat 120° triangle folds into a pyramid, and the angles drop to about 106°: the lone pair takes more room than a bond.',
+        next: 'Grab any bond or lone pair with the mouse, drag it somewhere else, and let go.' }
     ]
   };
   // The Xenochem Lab has its own start screen (it reads the same 'clp-role' answer), so it has no picks here.
@@ -3008,15 +3016,34 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
     return { f, cls: s.cls, rule: s.rule, ksp: KSP[f] != null ? KSP[f] : null, col: (PPT_COL[f] || ['#f4f4f4', 'white'])[0], colName: (PPT_COL[f] || ['#f4f4f4', 'white'])[1] };
   };
   // amount of solid from mixing: x mol·L⁻¹ formed in a solution with cation c0, anion a0 (mol/L after mixing), stoichiometry nc:na
-  W.pptAmount = function (cat, an, c0, a0) {
+  // opt.Ispec (mol/L): ionic strength of the other (spectator) ions. Given it, the solution is treated as a real one:
+  // Davies activity coefficients and the cation–anion ion pairs/complexes below, the same constants as the Solubility
+  // playground (core/sol-data.js), so both apps agree near the edge (e.g. PbCl₂ from 0.10 M Pb(NO₃)₂ + 0.10 M NaCl stays dissolved).
+  // Without it (the conductivity titration), the plain concentration product is used.
+  const PAIR_LOGB = { 'Pb|Cl': [1.60, 1.80], 'Pb|Br': [1.77, 2.60], 'Pb|I': [1.92, 3.15], 'Ag|Cl': [3.31, 5.25], 'Ag|Br': [4.24, 7.28], 'Ag|I': [6.58, 11.74],
+    'Ca|SO4': [2.31], 'Sr|SO4': [2.30], 'Ba|SO4': [2.30], 'Pb|SO4': [2.75], 'Ag|SO4': [1.30], 'Ca|F': [1.04], 'Mg|F': [1.82], 'Ca|C2O4': [3.00], 'Mg|C2O4': [2.80], 'Cd|Cl': [1.98, 2.60],
+    'Mg|OH': [2.56], 'Ca|OH': [1.22], 'Sr|OH': [0.71], 'Ba|OH': [0.53] }; // M + OH⁻ ⇌ MOH⁺: the hydrolysis constants there plus pKw 14.00
+  const davies = (z, I) => { const sI = Math.sqrt(I); return Math.pow(10, -0.511 * z * z * (sI / (1 + sI) - 0.3 * I)); };
+  function realIAP(cat, an, Mt, Xt, Ispec, nc, na) {
+    const zc = IONS[cat].z, za = IONS[an].z, I = Ispec + 0.5 * (Mt * zc * zc + Xt * za * za);
+    const gc = davies(zc, I), ga = davies(za, I), lb = PAIR_LOGB[cat + '|' + an] || [];
+    const K1 = lb[0] != null ? Math.pow(10, lb[0]) * gc * ga / davies(zc + za, I) : 0, K2 = lb[1] != null ? Math.pow(10, lb[1]) * gc * ga * ga / davies(zc + 2 * za, I) : 0;
+    let m = Mt, l = Xt;
+    for (let i = 0; i < 200; i++) { const m2 = Mt / (1 + K1 * l + K2 * l * l), l2 = Xt / (1 + K1 * m2 + 2 * K2 * m2 * l); const dm = Math.abs(m2 - m) / (m + 1e-30), dl = Math.abs(l2 - l) / (l + 1e-30); m = Math.sqrt(m * m2); l = Math.sqrt(l * l2); if (dm < 1e-10 && dl < 1e-10) break; }
+    return { iap: Math.pow(gc * m, nc) * Math.pow(ga * l, na), gc, ga, I, free: [m, l], pair: lb.length ? W.uni(IONS[cat].f + IONS[an].f, zc + za) + (zc + za ? '' : '(aq)') : null };
+  }
+  W.pptAmount = function (cat, an, c0, a0, opt) {
     const p = W.pptOf(cat, an); if (!p) return { x: 0, Q: 0, ksp: null };
     const [nc, na] = W.saltCounts(cat, an), ksp = p.ksp;
     const Q = Math.pow(c0, nc) * Math.pow(a0, na);
     if (ksp == null) return { x: Math.min(c0 / nc, a0 / na), Q, ksp: null, p };
-    if (Q <= ksp) return { x: 0, Q, ksp, p };
+    const real = opt && opt.Ispec != null;
+    const prod = x => real ? realIAP(cat, an, Math.max(c0 - nc * x, 0), Math.max(a0 - na * x, 0), opt.Ispec, nc, na).iap : Math.pow(Math.max(c0 - nc * x, 0), nc) * Math.pow(Math.max(a0 - na * x, 0), na);
+    const r0 = real ? realIAP(cat, an, c0, a0, opt.Ispec, nc, na) : null, Qa = real ? r0.iap : Q;
+    if (Qa <= ksp) return { x: 0, Q, Qa, ksp, p, real: r0 };
     let lo = 0, hi = Math.min(c0 / nc, a0 / na);
-    for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2, q = Math.pow(Math.max(c0 - nc * m, 0), nc) * Math.pow(Math.max(a0 - na * m, 0), na); if (q > ksp) lo = m; else hi = m; }
-    return { x: (lo + hi) / 2, Q, ksp, p };
+    for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (prod(m) > ksp) lo = m; else hi = m; }
+    return { x: (lo + hi) / 2, Q, Qa, ksp, p, real: r0 };
   };
 
   // ------------------------------------------------------------------ electrolytes: compounds dissolved in water
@@ -4520,7 +4547,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
 </script>
 <script>
 /* generated by validation/reactions.js */
-(function(G){(G.CLP=G.CLP||{}).RXW_REPORT={"date":"2026-12-16","pass":51,"total":51,"lines":["PASS All 95 library reactions balance","PASS Library atom tallies match on both sides  [0 mismatches]","PASS Balance CH4 + O2 -> CO2 + H2O  [1,2,1,2]","PASS Balance C3H8 + O2 -> CO2 + H2O  [1,5,3,4]","PASS Balance C8H18 + O2 -> CO2 + H2O  [2,25,16,18]","PASS Balance Fe + O2 -> Fe2O3  [4,3,2]","PASS Balance Al + CuCl2 -> AlCl3 + Cu  [2,3,2,3]","PASS Balance KClO3 -> KCl + O2  [2,2,3]","PASS Balance Na3PO4 + CaCl2 -> Ca32 + NaCl  [2,3,1,6]","PASS Balance NaHCO3 -> Na2CO3 + H2O + CO2  [2,1,1,1]","PASS Balance C6H12O6 + O2 -> CO2 + H2O  [1,6,6,6]","PASS Balance Al + Fe2O3 -> Al2O3 + Fe  [2,1,1,2]","PASS Solubility rules agree with Ksp (insoluble < 0.02 M, soluble > 0.01 M)","PASS Net ionic: Ag⁺(aq) + Cl⁻(aq) → AgCl(s)  [Ag⁺(aq) + Cl⁻(aq) → AgCl(s)]","PASS Net ionic: H⁺(aq) + OH⁻(aq) → H₂O(l)  [H⁺(aq) + OH⁻(aq) → H₂O(l)]","PASS Net ionic: HC₂H₃O₂(aq) + OH⁻(aq) → C₂H₃O₂⁻(aq) + H₂O(l)  [HC₂H₃O₂(aq) + OH⁻(aq) → C₂H₃O₂⁻(aq) + H₂O(l)]","PASS Net ionic: Pb²⁺(aq) + 2I⁻(aq) → PbI₂(s)  [Pb²⁺(aq) + 2I⁻(aq) → PbI₂(s)]","PASS Net ionic: CO₃²⁻(aq) + 2H⁺(aq) → H₂O(l) + CO₂(g)  [CO₃²⁻(aq) + 2H⁺(aq) → H₂O(l) + CO₂(g)]","PASS Net ionic: 2H⁺(aq) + SO₄²⁻(aq) + Ba²⁺(aq) + 2OH⁻(aq) → BaSO₄(s) + 2H₂O(l)  [2H⁺(aq) + SO₄²⁻(aq) + Ba²⁺(aq) + 2OH⁻(aq) → BaSO₄(s) + 2H₂O(l)]","PASS Net ionic: Zn(s) + Cu²⁺(aq) → Zn²⁺(aq) + Cu(s)  [Zn(s) + Cu²⁺(aq) → Zn²⁺(aq) + Cu(s)]","PASS Net ionic: 2PO₄³⁻(aq) + 3Ca²⁺(aq) → Ca₃(PO₄)₂(s)  [2PO₄³⁻(aq) + 3Ca²⁺(aq) → Ca₃(PO₄)₂(s)]","PASS Net ionic: NR  [NR]","PASS Predict DR Ag/NO3/Na/Cl  [AgCl(s) + NaNO3(aq)]","PASS Predict DR Ba/Cl/Na/SO4  [BaSO4(s) + NaCl(aq)]","PASS Predict DR K/NO3/Na/Cl  [NR]","PASS Predict DR H/Cl/Na/OH  [H2O(l) + NaCl(aq)]","PASS Predict DR Na/CO3/H/Cl  [NaCl(aq) + H2O(l) + CO2(g)]","PASS Predict DR Fe3/Cl/Na/OH  [Fe(OH)3(s) + NaCl(aq)]","PASS Predict DR NH4/Cl/Na/OH  [NH3(g) + H2O(l) + NaCl(aq)]","PASS Oxidation numbers: 31 textbook species","PASS Every explorer species gets a full set of oxidation numbers","PASS All 32 redox reactions balance (atoms and charge)","PASS Redox mno4fe: MnO₄⁻ + 5Fe²⁺ + 8H⁺ → 5Fe³⁺ + Mn²⁺ + 4H₂O  [5Fe²⁺ + MnO₄⁻ + 8H⁺ → 5Fe³⁺ + Mn²⁺ + 4H₂O]","PASS Redox cr2o7fe: 6Fe²⁺ + Cr₂O₇²⁻ + 14H⁺ → 6Fe³⁺ + 2Cr³⁺ + 7H₂O  [6Fe²⁺ + Cr₂O₇²⁻ + 14H⁺ → 6Fe³⁺ + 2Cr³⁺ + 7H₂O]","PASS Redox mno4c2o4: 5C₂O₄²⁻ + 2MnO₄⁻ + 16H⁺ → 10CO₂ + 2Mn²⁺ + 8H₂O  [5C₂O₄²⁻ + 2MnO₄⁻ + 16H⁺ → 10CO₂ + 2Mn²⁺ + 8H₂O]","PASS Redox cuno3: 3Cu + 2NO₃⁻ + 8H⁺ → 3Cu²⁺ + 2NO + 4H₂O  [3Cu + 2NO₃⁻ + 8H⁺ → 3Cu²⁺ + 2NO + 4H₂O]","PASS Redox mno4ib: I⁻ + 2MnO₄⁻ + H₂O → IO₃⁻ + 2MnO₂ + 2OH⁻  [I⁻ + 2MnO₄⁻ + H₂O → IO₃⁻ + 2MnO₂ + 2OH⁻]","PASS Redox cl2dis: 3Cl₂ + 6OH⁻ → ClO₃⁻ + 5Cl⁻ + 3H₂O  [3Cl₂ + 6OH⁻ → ClO₃⁻ + 5Cl⁻ + 3H₂O]","PASS Redox alcu: 2Al + 3Cu²⁺ → 2Al³⁺ + 3Cu  [2Al + 3Cu²⁺ → 2Al³⁺ + 3Cu]","PASS Conductivity KCl 0.01 M ≈ 1413 µS/cm  [1436 (2%)]","PASS Conductivity KCl 0.1 M ≈ 12900 µS/cm  [13227 (3%)]","PASS Conductivity HCl 0.1 M ≈ 39100 µS/cm  [37614 (4%)]","PASS Conductivity NaCl 0.1 M ≈ 10700 µS/cm  [11161 (4%)]","PASS Conductivity HAc 0.1 M ≈ 530 µS/cm  [505 (5%)]","PASS Conductivity NH3 0.1 M ≈ 360 µS/cm  [356 (1%)]","PASS Bulb: strong bright, weak dim, non off (0.1 M HCl / HAc / sucrose)  [0.98 / 0.29 / 0.00]","PASS Zn + Cu²⁺ goes, Cu + Zn²⁺ does not, Cu + Ag⁺ goes","PASS Cu + AgNO3 → Cu(NO3)2 + 2Ag  [1Cu(NO3)2 2Ag]","PASS Shape classifier agrees with library types","PASS Oxidation-number sketches: real bonds, H one bond, C ≤ 4, no overlaps or crossings (92 species)","PASS Ionic solids drawn as charge-neutral ions in the right ratio (65 compounds)"]};})(typeof globalThis!=="undefined"?globalThis:window);
+(function(G){(G.CLP=G.CLP||{}).RXW_REPORT={"date":"2026-12-17","pass":51,"total":51,"lines":["PASS All 95 library reactions balance","PASS Library atom tallies match on both sides  [0 mismatches]","PASS Balance CH4 + O2 -> CO2 + H2O  [1,2,1,2]","PASS Balance C3H8 + O2 -> CO2 + H2O  [1,5,3,4]","PASS Balance C8H18 + O2 -> CO2 + H2O  [2,25,16,18]","PASS Balance Fe + O2 -> Fe2O3  [4,3,2]","PASS Balance Al + CuCl2 -> AlCl3 + Cu  [2,3,2,3]","PASS Balance KClO3 -> KCl + O2  [2,2,3]","PASS Balance Na3PO4 + CaCl2 -> Ca32 + NaCl  [2,3,1,6]","PASS Balance NaHCO3 -> Na2CO3 + H2O + CO2  [2,1,1,1]","PASS Balance C6H12O6 + O2 -> CO2 + H2O  [1,6,6,6]","PASS Balance Al + Fe2O3 -> Al2O3 + Fe  [2,1,1,2]","PASS Solubility rules agree with Ksp (insoluble < 0.02 M, soluble > 0.01 M)","PASS Net ionic: Ag⁺(aq) + Cl⁻(aq) → AgCl(s)  [Ag⁺(aq) + Cl⁻(aq) → AgCl(s)]","PASS Net ionic: H⁺(aq) + OH⁻(aq) → H₂O(l)  [H⁺(aq) + OH⁻(aq) → H₂O(l)]","PASS Net ionic: HC₂H₃O₂(aq) + OH⁻(aq) → C₂H₃O₂⁻(aq) + H₂O(l)  [HC₂H₃O₂(aq) + OH⁻(aq) → C₂H₃O₂⁻(aq) + H₂O(l)]","PASS Net ionic: Pb²⁺(aq) + 2I⁻(aq) → PbI₂(s)  [Pb²⁺(aq) + 2I⁻(aq) → PbI₂(s)]","PASS Net ionic: CO₃²⁻(aq) + 2H⁺(aq) → H₂O(l) + CO₂(g)  [CO₃²⁻(aq) + 2H⁺(aq) → H₂O(l) + CO₂(g)]","PASS Net ionic: 2H⁺(aq) + SO₄²⁻(aq) + Ba²⁺(aq) + 2OH⁻(aq) → BaSO₄(s) + 2H₂O(l)  [2H⁺(aq) + SO₄²⁻(aq) + Ba²⁺(aq) + 2OH⁻(aq) → BaSO₄(s) + 2H₂O(l)]","PASS Net ionic: Zn(s) + Cu²⁺(aq) → Zn²⁺(aq) + Cu(s)  [Zn(s) + Cu²⁺(aq) → Zn²⁺(aq) + Cu(s)]","PASS Net ionic: 2PO₄³⁻(aq) + 3Ca²⁺(aq) → Ca₃(PO₄)₂(s)  [2PO₄³⁻(aq) + 3Ca²⁺(aq) → Ca₃(PO₄)₂(s)]","PASS Net ionic: NR  [NR]","PASS Predict DR Ag/NO3/Na/Cl  [AgCl(s) + NaNO3(aq)]","PASS Predict DR Ba/Cl/Na/SO4  [BaSO4(s) + NaCl(aq)]","PASS Predict DR K/NO3/Na/Cl  [NR]","PASS Predict DR H/Cl/Na/OH  [H2O(l) + NaCl(aq)]","PASS Predict DR Na/CO3/H/Cl  [NaCl(aq) + H2O(l) + CO2(g)]","PASS Predict DR Fe3/Cl/Na/OH  [Fe(OH)3(s) + NaCl(aq)]","PASS Predict DR NH4/Cl/Na/OH  [NH3(g) + H2O(l) + NaCl(aq)]","PASS Oxidation numbers: 31 textbook species","PASS Every explorer species gets a full set of oxidation numbers","PASS All 32 redox reactions balance (atoms and charge)","PASS Redox mno4fe: MnO₄⁻ + 5Fe²⁺ + 8H⁺ → 5Fe³⁺ + Mn²⁺ + 4H₂O  [5Fe²⁺ + MnO₄⁻ + 8H⁺ → 5Fe³⁺ + Mn²⁺ + 4H₂O]","PASS Redox cr2o7fe: 6Fe²⁺ + Cr₂O₇²⁻ + 14H⁺ → 6Fe³⁺ + 2Cr³⁺ + 7H₂O  [6Fe²⁺ + Cr₂O₇²⁻ + 14H⁺ → 6Fe³⁺ + 2Cr³⁺ + 7H₂O]","PASS Redox mno4c2o4: 5C₂O₄²⁻ + 2MnO₄⁻ + 16H⁺ → 10CO₂ + 2Mn²⁺ + 8H₂O  [5C₂O₄²⁻ + 2MnO₄⁻ + 16H⁺ → 10CO₂ + 2Mn²⁺ + 8H₂O]","PASS Redox cuno3: 3Cu + 2NO₃⁻ + 8H⁺ → 3Cu²⁺ + 2NO + 4H₂O  [3Cu + 2NO₃⁻ + 8H⁺ → 3Cu²⁺ + 2NO + 4H₂O]","PASS Redox mno4ib: I⁻ + 2MnO₄⁻ + H₂O → IO₃⁻ + 2MnO₂ + 2OH⁻  [I⁻ + 2MnO₄⁻ + H₂O → IO₃⁻ + 2MnO₂ + 2OH⁻]","PASS Redox cl2dis: 3Cl₂ + 6OH⁻ → ClO₃⁻ + 5Cl⁻ + 3H₂O  [3Cl₂ + 6OH⁻ → ClO₃⁻ + 5Cl⁻ + 3H₂O]","PASS Redox alcu: 2Al + 3Cu²⁺ → 2Al³⁺ + 3Cu  [2Al + 3Cu²⁺ → 2Al³⁺ + 3Cu]","PASS Conductivity KCl 0.01 M ≈ 1413 µS/cm  [1436 (2%)]","PASS Conductivity KCl 0.1 M ≈ 12900 µS/cm  [13227 (3%)]","PASS Conductivity HCl 0.1 M ≈ 39100 µS/cm  [37614 (4%)]","PASS Conductivity NaCl 0.1 M ≈ 10700 µS/cm  [11161 (4%)]","PASS Conductivity HAc 0.1 M ≈ 530 µS/cm  [505 (5%)]","PASS Conductivity NH3 0.1 M ≈ 360 µS/cm  [356 (1%)]","PASS Bulb: strong bright, weak dim, non off (0.1 M HCl / HAc / sucrose)  [0.98 / 0.29 / 0.00]","PASS Zn + Cu²⁺ goes, Cu + Zn²⁺ does not, Cu + Ag⁺ goes","PASS Cu + AgNO3 → Cu(NO3)2 + 2Ag  [1Cu(NO3)2 2Ag]","PASS Shape classifier agrees with library types","PASS Oxidation-number sketches: real bonds, H one bond, C ≤ 4, no overlaps or crossings (92 species)","PASS Ionic solids drawn as charge-neutral ions in the right ratio (65 compounds)"]};})(typeof globalThis!=="undefined"?globalThis:window);
 
 </script>
 <script>
@@ -5670,7 +5697,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
       '<h3>Will it react? Which product?</h3><p>Double replacement: the usual solubility rules, checked against measured K<sub>sp</sub> values (CRC Handbook, 97th ed.), plus water, weak-acid and gas formers (H₂CO₃ → CO₂, H₂SO₃ → SO₂, H₂S, NH₄OH → NH₃). Single replacement: the activity series, ordered by standard reduction potentials E° (CRC). Combustion: complete (CO₂ + H₂O) or incomplete (CO or C) by the oxygen you give it.</p>' +
       '<h3>Ions and the bulb</h3><p>Conductivity κ = Σ cᵢλᵢ with limiting ionic conductivities λ° (CRC) and a Debye–Hückel–Onsager-style correction for crowding. Weak acids and bases ionize by their K<sub>a</sub> or K<sub>b</sub>. The bulb is a 6 V source through the solution between two electrodes; brightness is drawn on a log scale so weak electrolytes still glow a little, as in the classroom demo.</p>' +
       '<h3>Oxidation numbers and half-reactions</h3><p>Oxidation numbers follow the textbook rules in order (elements 0, simple ions = charge, F −1, group 1 and 2, H +1 (−1 with metals), O −2 (peroxides −1, OF₂ +2), halogens −1, then the rest by difference). Mixed-valence species (Fe₃O₄, S₄O₆²⁻, NH₄NO₃) show the average and a note. Redox equations are balanced by the half-reaction method exactly as taught: atoms, then O with H₂O, H with H⁺, charge with e⁻, match electrons, add, cancel; in base, OH⁻ is added to both sides at the end.</p>' +
-      '<h3>What this model leaves out</h3><p>Rates are not real kinetics (see the Kinetics playground). Solubility rules have exceptions at high concentration; activities, complex ions (e.g. AgCl dissolving in excess Cl⁻, amphoteric hydroxides in excess base) and passivating oxide layers (aluminum) are mentioned but not modeled. Colours of precipitates and solutions are typical colours, not computed.</p>');
+      '<h3>What this model leaves out</h3><p>Rates are not real kinetics (see the Kinetics playground). Solubility rules have exceptions at high concentration. When two solutions are mixed, whether a solid really forms is judged with activity coefficients and the main ion pairs (the same constants as the Solubility playground); complex ions in large excess (e.g. AgCl dissolving in excess Cl⁻, amphoteric hydroxides in excess base), hydrolysis and passivating oxide layers (aluminum) are mentioned but not modeled. Colours of precipitates and solutions are typical colours, not computed.</p>');
   };
   A.accuracy = function () {
     const R = CLP.RXW_REPORT; if (!R) { A.modal('<h2>Model accuracy</h2><p>No report found.</p>'); return; }
@@ -7069,7 +7096,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
     if (!eq || eq.none) return;
     const H = A.defIon(sim, 'H');
     eq.p.forEach(x => {
-      if (x.st !== 's') return;
+      if (x.st !== 's' || dissolves()) return;
       const pair = W.saltIons(x.f); if (!pair) return;
       const [nc, na] = W.saltCounts(pair[0], pair[1]); const pp = W.pptOf(pair[0], pair[1]) || { col: '#eee' };
       sim.precip({ cat: A.defIon(sim, pair[0]), an: A.defIon(sim, pair[1]), nc, na, label: x.f, color: pp.col });
@@ -7090,7 +7117,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
   // ---------------------------------------------------------------- one-on-one close-up: hydrated ions joining a crystal
   function closeBuild() {
     const c = { t: 0, kind: 'none' };
-    if (!eq || eq.none) { c.kind = 'bump'; c.cap = 'they bump and bounce apart: nothing new forms'; c.col = P.collide({ a: A.ionKey(st.a[0]) === 'H^+' ? A.hF() : A.ionKey(st.a[0]), b: A.ionKey(st.b[1]), make: [], Ea: 99, energy: 2, forceFail: true }); return c; }
+    if (!eq || eq.none || dissolves()) { c.kind = 'bump'; c.cap = 'they bump and bounce apart: nothing new forms'; c.col = P.collide({ a: A.ionKey(st.a[0]) === 'H^+' ? A.hF() : A.ionKey(st.a[0]), b: A.ionKey(st.b[1]), make: [], Ea: 99, energy: 2, forceFail: true }); return c; }
     const solid = eq.p.find(x => x.st === 's');
     if (solid) { c.kind = 'ppt'; c.pair = W.saltIons(solid.f); c.solid = solid.f; return c; }
     if (eq.driver === 'water' || eq.sub === 'neutralization') { c.kind = 'col'; c.cap = 'H⁺ and OH⁻ join to make water'; c.col = P.collide({ a: A.hF(), b: 'OH^-', make: A.hMake(['H2O', 'H2O']), Ea: 0.2, energy: 2 }); return c; }
@@ -7188,14 +7215,14 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
     }
     const bw = phone ? Math.min(m.w * 0.26, m.h * 0.7) : Math.min(m.w * 0.62, m.h * 0.4), bh = bw * 1.1;
     const bx = (phone ? m.w * 0.24 : m.w / 2) - bw / 2, by = benchY - bh;
-    const tm = Math.min(1, (t) / 3), solid = eq && !eq.none ? eq.p.find(x => x.st === 's') : null;
+    const tm = Math.min(1, (t) / 3), solid = eq && !eq.none && !dissolves() ? eq.p.find(x => x.st === 's') : null;
     const pp = solid ? (W.PPT_COL[solid.f] || ['#eee'])[0] : null;
     const settle = Math.min(1, Math.max(0, (t - 3) / 20));
     const pptAmt = solid ? Math.min(1, 0.35 + 3 * macroX()) : 0;
     const liquid = mixCol(solCol(st.a), solCol(st.b));
     const liq = A.beaker(ctx, bx, by, bw, bh, { liquid, level: Math.min(0.85, 0.2 + 0.5 * (st.va + st.vb) / 60), ppt: solid ? { col: pp, cloud: pptAmt * 0.85 * tm * (1 - settle * 0.8), settled: pptAmt * settle } : null, label: 'A + B', labelSize: phone ? 11 : 12 });
     if (eq && eq.driver === 'gas') A.bubbles(ctx, bx + 6, by + bh * 0.35, bw - 12, bh * 0.55, Math.round(16 * Math.max(0, 1 - t / 25)), t);
-    const note = !eq || eq.none ? 'Stays clear: no reaction' : solid ? SOLID_FORMS.replace('{colour}', (W.PPT_COL[solid.f] || [0, 'white'])[1]).replace('{solid}', W.uni(solid.f)) : eq.driver === 'gas' ? 'Fizzes: a gas bubbles off' : eq.driver === 'water' ? 'Gets warmer: water forms' : 'Reacts: a weak acid forms';
+    const note = !eq || eq.none ? 'Stays clear: no reaction' : dissolves() ? 'Stays clear: too dilute for a solid to form' : solid ? SOLID_FORMS.replace('{colour}', (W.PPT_COL[solid.f] || [0, 'white'])[1]).replace('{solid}', W.uni(solid.f)) : eq.driver === 'gas' ? 'Fizzes: a gas bubbles off' : eq.driver === 'water' ? 'Gets warmer: water forms' : 'Reacts: a weak acid forms';
     if (phone) { const lines = wrap(note, 20); lines.forEach((l, i) => A.text(ctx, l, m.w * 0.72, m.y + m.h * 0.3 + i * 16, { align: 'center', size: 12, weight: 700, color: '#f1f5f9' })); }
     else { const lines = wrap(note, 22); lines.forEach((l, i) => A.text(ctx, l, m.w / 2, by - 30 - (lines.length - 1 - i) * 16, { align: 'center', size: 13, weight: 700, color: '#f1f5f9' })); }
     return { x: liq.x + liq.w / 2, y: liq.y + liq.h * 0.45, r: Math.min(liq.w, liq.h) * 0.28 };
@@ -7203,13 +7230,20 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
   function wrap(s, n) { const out = []; let cur = ''; s.split(' ').forEach(w => { if ((cur + ' ' + w).trim().length > n) { out.push(cur.trim()); cur = w; } else cur += ' ' + w; }); if (cur.trim()) out.push(cur.trim()); return out; }
   function mixCol(a, b) { try { const ha = a.startsWith('rgb') ? a : null; if (ha || b.startsWith('rgb')) return a.includes('205,228') ? b : a; return P.mix(a, b, 0.5); } catch (e) { return a; } }
   function macroX() { const r = solidCalc(); return r ? r.x : 0; }
-  function solidCalc() {
+  // the rules say "insoluble" but at these concentrations the ions stay dissolved (ion product below Ksp)
+  function dissolves() { const r = solidCalc(); return !!(r && r.ksp != null && r.x <= 0); }
+  function solidCalc() { return eq ? solidOf(eq, st.a, st.b, st.ca, st.cb, st.va, st.vb) : null; }
+  function solidOf(eq, ra, rb, ca, cb, va, vb) {
     if (!eq || eq.none) return null; const solid = eq.p.find(x => x.st === 's'); if (!solid) return null;
     const pair = W.saltIons(solid.f); if (!pair) return null;
-    const V = (st.va + st.vb) / 1000, { na, nb } = moles();
-    const amt = (id) => { let n = 0; [[st.a, na], [st.b, nb]].forEach(([r, m]) => { const [c1, a1] = W.saltCounts(r[0], r[1]); if (r[0] === id) n += m * c1; if (r[1] === id) n += m * a1; }); return n / V; };
+    const V = (va + vb) / 1000, na = ca * va / 1000, nb = cb * vb / 1000;
+    const amt = (id) => { let n = 0; [[ra, na], [rb, nb]].forEach(([r, m]) => { const [c1, a1] = W.saltCounts(r[0], r[1]); if (r[0] === id) n += m * c1; if (r[1] === id) n += m * a1; }); return n / V; };
     const c0 = amt(pair[0]), a0 = amt(pair[1]);
-    const res = W.pptAmount(pair[0], pair[1], c0, a0);
+    if (!(c0 > 0 && a0 > 0)) return null; // an ion that only comes from water (Fe³⁺ + carbonate → Fe(OH)₃): no simple Q here
+    // ionic strength of everything else in the beaker (spectators), so the solid is judged in a real solution
+    const ids = []; [ra, rb].forEach(r => r.forEach(id => { if (!ids.includes(id)) ids.push(id); }));
+    const Ispec = ids.filter(id => !pair.includes(id) && W.IONS[id]).reduce((I, id) => I + 0.5 * amt(id) * W.IONS[id].z * W.IONS[id].z, 0);
+    const res = W.pptAmount(pair[0], pair[1], c0, a0, { Ispec });
     return Object.assign(res, { pair, c0, a0, V, f: solid.f, mass: res.x * V * W.molarMass(solid.f) });
   }
 
@@ -7238,19 +7272,26 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
   }
   function math() {
     if (!eq) return '';
-    let h = '<h3>Writing it three ways</h3><ol class="steps">';
+    const ionicOK = A.atLeast('honors'); // Explore stops at the molecular equation, like the strip under the bench
+    let h = '<h3>' + (ionicOK || eq.none ? 'Writing it three ways' : 'Writing the equation') + '</h3><ol class="steps">';
     h += '<li><span class="t">1 · Swap partners and check the solubility rules</span><br>' + [[st.a[0], st.b[1]], [st.b[0], st.a[1]]].map(([c, a]) => { if (c === 'H' && a === 'OH') return 'H⁺ + OH⁻ → H₂O (water)'; const s = W.solubility(c, a); return W.fmt(W.compF(c, a)) + ': ' + (c === 'H' ? 'an acid' : s.cls === 'sol' ? 'soluble' : s.cls === 'slight' ? 'only slightly soluble' : '<b>insoluble</b>') + (s.rule >= 0 ? ' <span class="hint">(rule ' + (s.rule + 1) + ')</span>' : ''); }).join('<br>') + '</li>';
     h += '<li><span class="t">2 · Balance the molecular equation</span><br>' + A.eqHTML(eq) + '</li>';
-    if (!eq.none && ion) {
+    if (!eq.none && ion) { if (ionicOK) {
       h += '<li><span class="t">3 · Split every strong electrolyte that is (aq)</span><br><span class="eq">' + W.sideHTML(ion.total.r) + ' <span class="arr">→</span> ' + W.sideHTML(ion.total.p) + '</span><br><span class="hint">Solids, liquids, gases and weak electrolytes stay whole.</span></li>';
       h += '<li><span class="t">4 · Cross out the spectators</span><br>' + (ion.spectators.map(s => s.c + ' ' + W.fmt(s.f, s.z)).join(', ') || 'none') + ' appear unchanged on both sides.</li>';
       h += '<li><span class="t">5 · Net ionic equation</span><br><span class="eq big">' + W.sideHTML(ion.net.r) + ' <span class="arr">→</span> ' + W.sideHTML(ion.net.p) + '</span></li>';
-    } else h += '<li><span class="t">3 · Look for a driving force</span><br>No precipitate, no water, no gas, no weak acid: no reaction. All four ions are spectators.</li>';
+    } } else h += '<li><span class="t">3 · Look for a driving force</span><br>No precipitate, no water, no gas, no weak acid: no reaction. All four ions are spectators.</li>';
     h += '</ol>';
+    if (!ionicOK && !eq.none && ion) h += '<p class="hint">Total and net ionic equations are added at the next level.</p>';
     const sc = solidCalc();
     if (sc && A.atLeast('investigate')) {
-      h += '<h3>Will it really precipitate? Q vs K<sub>sp</sub></h3><div class="kv"><span>After mixing</span><b>[' + W.ionUni(sc.pair[0]) + '] = ' + sc.c0.toPrecision(3) + ' M, [' + W.ionUni(sc.pair[1]) + '] = ' + sc.a0.toPrecision(3) + ' M</b><span>Q</span><b>' + sc.Q.toExponential(2) + '</b><span>K<sub>sp</sub> (25 °C)</span><b>' + (sc.ksp != null ? sc.ksp.toExponential(2) : 'n/a') + '</b><span>Verdict</span><b>' + (sc.ksp == null ? 'precipitates' : sc.Q > sc.ksp ? 'Q > Ksp: precipitates' : 'Q ≤ Ksp: stays dissolved') + '</b><span>Solid formed</span><b>' + (sc.mass * 1000).toFixed(1) + ' mg ' + sc.f + ' (' + (sc.x * sc.V * 1000).toFixed(3) + ' mmol)</b></div>';
-      if (A.atLeast('research')) h += '<p class="hint">Solved exactly: the amount x that makes [cation − n·x]<sup>n</sup>[anion − m·x]<sup>m</sup> = K<sub>sp</sub>, ignoring activity coefficients and complex ions (e.g. AgCl₂⁻ in excess chloride), which matter at high concentration.</p>';
+      const paperOnly = sc.ksp != null && sc.Q > sc.ksp && sc.x <= 0; // Q beats Ksp on paper, but not in the real solution
+      const verdict = sc.ksp == null ? 'precipitates' : sc.x > 0 ? 'Q > Ksp: precipitates' : paperOnly ? 'Q > Ksp on paper, but the corrected Q < Ksp: stays dissolved' : 'Q ≤ Ksp: stays dissolved';
+      h += '<h3>Will it really precipitate? Q vs K<sub>sp</sub></h3><div class="kv"><span>After mixing</span><b>[' + W.ionUni(sc.pair[0]) + '] = ' + sc.c0.toPrecision(3) + ' M, [' + W.ionUni(sc.pair[1]) + '] = ' + sc.a0.toPrecision(3) + ' M</b><span>Q</span><b>' + sc.Q.toExponential(2) + '</b><span>K<sub>sp</sub> (25 °C)</span><b>' + (sc.ksp != null ? sc.ksp.toExponential(2) : 'n/a') + '</b>' +
+        (sc.real ? '<span>Q corrected for a real solution</span><b>' + sc.Qa.toExponential(2) + '</b>' : '') +
+        '<span>Verdict</span><b>' + verdict + '</b><span>Solid formed</span><b>' + (sc.mass * 1000).toFixed(1) + ' mg ' + sc.f + ' (' + (sc.x * sc.V * 1000).toFixed(3) + ' mmol)</b></div>';
+      if (sc.real) h += '<p class="hint">' + (paperOnly ? '<b>Why the paper answer is wrong here:</b> ' : '') + 'In a real solution each ion is crowded by ions of the opposite charge' + (sc.real.pair ? ', and some of them pair up as ' + sc.real.pair : '') + ', so the ions act less concentrated than they are. Activity coefficients here: ' + W.ionUni(sc.pair[0]) + ' ' + sc.real.gc.toFixed(2) + ', ' + W.ionUni(sc.pair[1]) + ' ' + sc.real.ga.toFixed(2) + ' (ionic strength ' + sc.real.I.toFixed(3) + ' M).' + (paperOnly ? ' Close to K<sub>sp</sub> this decides the answer: real PbCl₂, for example, dissolves to about 11 g/L, more than its K<sub>sp</sub> alone predicts.' : '') + '</p>';
+      if (A.atLeast('research')) h += '<p class="hint">Solved exactly: the amount x that makes the ion activity product (γ₊[free cation])<sup>n</sup>(γ₋[free anion])<sup>m</sup> = K<sub>sp</sub> after x mol/L of solid forms. Davies activity coefficients from the ionic strength; ion pairs and complexes such as PbCl⁺, PbCl₂(aq), CaSO₄(aq), AgCl(aq) and AgCl₂⁻ use the same constants as the Solubility playground. No hydrolysis (carbonate, sulfide and phosphate ions also take H⁺ from water).</p>';
     }
     return h;
   }
@@ -7305,7 +7346,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
   // ---------------------------------------------------------------- well plate: every pair at a glance
   const GRID_ROWS = [['Ag', 'NO3'], ['Pb', 'NO3'], ['Ba', 'Cl'], ['Cu', 'SO4'], ['Fe3', 'Cl'], ['Ni', 'Cl'], ['Ca', 'Cl'], ['Zn', 'SO4']];
   const GRID_COLS = [['Na', 'Cl'], ['K', 'I'], ['Na', 'OH'], ['Na', 'CO3'], ['Na', 'SO4'], ['K', 'CrO4'], ['Na', 'PO4'], ['Na', 'S']];
-  function wellResult(r, c) { const e = W.doubleRep(r[0], r[1], c[0], c[1]); const s = e && !e.none ? e.p.find(x => x.st === 's') : null; return { e, s, col: s ? (W.PPT_COL[s.f] || ['#eee'])[0] : null }; }
+  function wellResult(r, c) { const e = W.doubleRep(r[0], r[1], c[0], c[1]); const sc = solidOf(e, r, c, st.ca, st.cb, 1, 1); const s = e && !e.none && !(sc && sc.ksp != null && sc.x <= 0) ? e.p.find(x => x.st === 's') : null; return { e, s, col: s ? (W.PPT_COL[s.f] || ['#eee'])[0] : null }; }
   function gridPanel(host) {
     const s = A.section(host, 'Well plate', 'tap a well'); const g = document.createElement('div'); g.className = 'wellgrid'; g.style.gridTemplateColumns = 'auto repeat(' + GRID_COLS.length + ',1fr)';
     let h = '<div></div>' + GRID_COLS.map(c => '<div class="h">' + W.fmt(rf(c)) + '</div>').join('');
@@ -7319,7 +7360,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
   function mix() { A.setPlaying(true);
     st.mixed = true; lastBox = null; if (scene && scene.sim) { scene.sim.barrier.on = false; scene.sim.barrier.ghost = false; scene.sim.t = 0; }
     close = closeBuild(); A.refresh();
-    A.logIt('Mixed ' + st.va + ' mL ' + st.ca.toFixed(2) + ' M ' + rf(st.a) + ' with ' + st.vb + ' mL ' + st.cb.toFixed(2) + ' M ' + rf(st.b) + ': ' + (eq.none ? 'no reaction' : eq.p.filter(x => x.st === 's' || x.st === 'g').map(x => x.f + '(' + x.st + ')').join(', ') || 'reaction'));
+    A.logIt('Mixed ' + st.va + ' mL ' + st.ca.toFixed(2) + ' M ' + rf(st.a) + ' with ' + st.vb + ' mL ' + st.cb.toFixed(2) + ' M ' + rf(st.b) + ': ' + (eq.none ? 'no reaction' : dissolves() ? 'stays clear (ion product below Ksp)' : eq.p.filter(x => x.st === 's' || x.st === 'g').map(x => x.f + '(' + x.st + ')').join(', ') || 'reaction'));
   }
   // close-up before mixing: each beaker's ions, separate and jiggling in water
   const pv = { t: 0 };
@@ -8330,7 +8371,13 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
   const ctEff = () => CT * (st.prep.cond ? 1 : 0.94); // a water-rinsed buret dilutes the titrant a little
   const vEq = () => V0 * st.C * S().eq / ctEff();
   const reading = () => st.rd;
-  const endCol = pH => st.ind === 'php' ? pH >= 8.2 : pH >= 6.2; // the first color that counts as the endpoint
+  // HCl from the buret into a base: the pH falls, so the endpoint is the base color going away (pink gone, blue turning green)
+  const down = () => !titrIsBase();
+  const endCol = pH => down() ? (st.ind === 'php' ? pH < 8.2 : pH < 7.4) : (st.ind === 'php' ? pH >= 8.2 : pH >= 6.2); // the first color that counts as the endpoint
+  const pastCol = pH => down() ? pH < 5.8 : (st.ind === 'php' ? pH >= 10 : pH >= 7.8); // clearly past the endpoint color
+  // the drop that first gives the endpoint color IS the endpoint, even when that one drop jumps right past it
+  // (near a strong-acid/strong-base equivalence one 0.05 mL drop moves the pH by several units); only titrant added after it counts as "past"
+  const markFirst = () => { if (st.vFirst == null && endCol(chem(st.vDel).pH)) st.vFirst = st.vDel; };
 
   // ---------------------------------------------------------------- pH: charge balance, solved for [H+]
   function chem(V) {
@@ -8485,7 +8532,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
     if (st.mode === 'titr') {
       const rate = FLOW[st.flow][1];
       if (rate > 0 && reading() < 50) {
-        if (st.flow === 3) { const d = Math.min(50 - st.rd, rate * dt); st.vDel += d; st.rd += d; st.hold = 0; st.flash = 1; st.flashCol = localCol(); }
+        if (st.flow === 3) { const d = Math.min(50 - st.rd, rate * dt); st.vDel += d; st.rd += d; st.hold = 0; st.flash = 1; st.flashCol = localCol(); markFirst(); }
         else { st.acc += rate * dt; while (st.acc >= DROP) { st.acc -= DROP; drop(); } }
       } else if (reading() >= 50 && st.flow) { st.flow = 0; A.logIt('Buret empty at 50.00 mL', 'slip'); A.buildPanel(); }
       const tau = st.stir ? 0.6 : 10;
@@ -8505,7 +8552,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
   function drop() {
     if (reading() + DROP > 50.0001) return;
     if (!st.prep.cond && !st.slips.cond) { st.slips.cond = true; A.logIt('The buret was not conditioned: the water left inside dilutes the titrant a little', 'slip'); }
-    st.vDel += DROP; st.rd += DROP; st.hold = 0; st.drops.push({ t: 0 }); st.flash = 1; st.flashCol = localCol();
+    st.vDel += DROP; st.rd += DROP; st.hold = 0; st.drops.push({ t: 0 }); st.flash = 1; st.flashCol = localCol(); markFirst();
   }
   function addVol(v, label) {
     A.setPlaying(true);
@@ -8808,8 +8855,9 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
   function strip() {
     if (magicV()) { setTimeout(magicWire, 0); return magicStrip(); }
     if (st.mode === 'bl') return blStrip();
-    const e = eqs(), k = st.eqStep;
+    const e = eqs(), ionicOK = A.atLeast('honors'), k = ionicOK ? st.eqStep : 0; // Explore shows the molecular equation only
     let h = (st.lab ? procList() : '') + eqRow('Molecular', e.mol, false, k === 0);
+    if (!ionicOK) return h;
     if (k >= 1) h += eqRow('Complete ionic', e.ci, k >= 2, k === 1 || k === 2);
     if (k >= 3) h += eqRow('Net ionic', e.net, false, true);
     h += '<div class="eqrow acstep"><button type="button" data-acstep="1">' + NEXT[k] + '</button><span class="hint">' + HINTS[k] + '</span></div>';
@@ -8850,7 +8898,8 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
     wb.onclick = () => { st.vw += 3; st.slips.water = true; A.logIt('Rinsed the flask wall with DI water (+3 mL)'); A.buildPanel(); A.refresh(); }; s1.appendChild(wb);
     const s2 = A.section(host, 'Indicator');
     A.buttons(s2, [{ value: 'php', label: 'Phenolphthalein' }, { value: 'btb', label: 'Bromothymol blue' }], st.ind, v => { st.ind = v; A.logIt('Indicator: ' + IND[v].name); A.buildPanel(); A.refresh(); });
-    A.note(s2, st.ind === 'php' ? 'Endpoint: the <b>faintest pink</b> that lasts 30 s of swirling. Dark pink means you went past it.' : 'Endpoint: <b>green</b> that lasts 30 s of swirling (starts yellow). Blue means you went past it.');
+    if (down()) A.note(s2, st.ind === 'php' ? 'The base starts pink. Endpoint: the first drop after which the <b>pink is gone</b> for 30 s of swirling. Extra acid after that cannot be seen, but it still counts.' : 'The base starts blue. Endpoint: <b>green</b> (or the first yellow, if one drop jumps past green) that lasts 30 s of swirling. More drops after that mean you went past it.');
+    else A.note(s2, st.ind === 'php' ? 'Endpoint: the <b>faintest pink</b> that lasts 30 s of swirling. Dark pink means you went past it.' : 'Endpoint: <b>green</b> that lasts 30 s of swirling (starts yellow). Near the end one drop can jump straight from yellow to blue: that drop is the endpoint. More drops after the color changes mean you went past it.');
     if (st.lab) {
       const sp0 = A.section(host, 'Buret prep');
       const pb = (done, l, f) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = (done ? '✓ ' : '') + l; if (done) b.className = 'on'; b.onclick = f; sp0.appendChild(b); };
@@ -8881,7 +8930,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
   function record() {
     const s = S(), V = st.dvPrev + st.rd - st.vi, full = chem(st.vDel).pH, word = IND[st.ind].word(full);
     const n = st.rec.length, name = n === 0 ? 'Rough' : 'Trial ' + n;
-    const r = { name, ind: st.ind, vi: st.vi, vf: st.rd, dv: V, word, pH: full, held: st.hold >= 30, early: !endCol(full), over: (st.ind === 'php' ? full >= 10 : full >= 7.8) && name !== 'Rough', bubble: st.bubOut && !st.bubUsed, cond: !st.prep.cond, water: !!st.slips.water, extra: st.dvPrev > 0 };
+    const r = { name, ind: st.ind, vi: st.vi, vf: st.rd, dv: V, word, pH: full, held: st.hold >= 30, early: !endCol(full), over: pastCol(full) && st.vFirst != null && st.vDel > st.vFirst + 1e-6 && name !== 'Rough', bubble: st.bubOut && !st.bubUsed, cond: !st.prep.cond, water: !!st.slips.water, extra: st.dvPrev > 0 };
     st.bubUsed = st.bubUsed || st.bubOut;
     st.rec.push(r); st.endV = st.rd;
     if (r.held && !r.early && !r.over && name !== 'Rough' && CLP.SKILL) CLP.SKILL.add('titr'); // a clean trial: warnings ease off after a few
@@ -8907,7 +8956,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
   }
   function newFlask() {
     st.overSeen = false; const op = document.getElementById('overPop'); if (op) op.remove();
-    st.flow = 0; st.vDel = 0; st.vMix = 0; st.acc = 0; st.flash = 0; st.drops = []; st.added = 0; st.curve = []; st.endV = null; st.hold = 0; st.vw = VW0; st.slips.water = false;
+    st.flow = 0; st.vDel = 0; st.vMix = 0; st.acc = 0; st.flash = 0; st.drops = []; st.added = 0; st.curve = []; st.endV = null; st.hold = 0; st.vw = VW0; st.slips.water = false; st.vFirst = null;
     st.dvPrev = 0; st.vi = st.rd;
     scene = A.scene(build, { zoom: A.isPhone() ? 1.3 : 1.5 }); /* zoomed so H⁺ and the solid's ions read (Andrew) */
   }
@@ -8961,8 +9010,8 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
   function chainDefs() {
     const s = S(), T = W.uni(s.titr), X = W.uni(s.f), V = 'volume of ' + T + ' used', mol = 'moles of ' + T + ', so moles of ' + X, fin = 'concentration of ' + X;
     return {
-      over: { err: 'I went past the endpoint (' + (st.ind === 'php' ? 'dark pink, not the faintest pink' : 'blue, not green') + ')', m: [V, 'high'], c: [mol, 'high'], f: [fin, 'high'] },
-      early: { err: 'I stopped before the color lasted (it faded on swirling)', m: [V, 'low'], c: [mol, 'low'], f: [fin, 'low'] },
+      over: { err: 'I went past the endpoint (' + (down() ? 'kept adding acid after the color changed' : st.ind === 'php' ? 'dark pink, not the faintest pink' : 'blue, not green') + ')', m: [V, 'high'], c: [mol, 'high'], f: [fin, 'high'] },
+      early: { err: down() ? 'I stopped before the color change lasted (the base color came back on swirling)' : 'I stopped before the color lasted (it faded on swirling)', m: [V, 'low'], c: [mol, 'low'], f: [fin, 'low'] },
       bubble: { err: 'an air bubble in the buret tip came out during the run', m: [V + ' (as recorded)', 'high'], c: [mol, 'high'], f: [fin, 'high'] },
       cond: { err: 'the buret was rinsed with water but not conditioned with ' + T + ', so the ' + T + ' was diluted', m: [V, 'high'], c: [mol + ' (worked out with the label molarity)', 'high'], f: [fin, 'high'] },
       water: { err: 'I added extra DI water to the flask', m: [V + ': the moles of ' + X + ' did not change', 'unchanged'], c: [mol, 'unchanged'], f: [fin, 'unchanged'] },
@@ -9515,6 +9564,9 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
   };
 
   // ------------------------------------------------------------------ init
+  // Level rank. An app that added a level later appends it to its levels list (the list index is in old class codes),
+  // so compare levels by rank, never by list position.
+  const LVRANK = (l) => ({ explore: 0, honors: 1, investigate: 2, research: 3 })[l] ?? 9;
   CLASS.init = function (spec) {
     const app = spec.app, levels = spec.levels || ['explore', 'honors', 'investigate', 'research'];
     const SS = 'clp-class-' + app;
@@ -9873,7 +9925,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       try { sessionStorage.setItem(SS, JSON.stringify({ code, name })); } catch (e) { /* private mode */ }
       C.restoring = !!W; // apps ask CLASS.restoring() so that showing a locked-in answer again does not log or record it twice
       try {
-        let lv = set.level; if (spec.strictLevel && A.unknown && levels.indexOf(A.unknown.def.level) > lv) lv = levels.indexOf(A.unknown.def.level); // the unknown's lab does not exist below its own level
+        let lv = set.level; if (spec.strictLevel && A.unknown && LVRANK(A.unknown.def.level) > LVRANK(levels[lv])) lv = levels.indexOf(A.unknown.def.level); // the unknown's lab does not exist below its own level
         if (spec.setLevel) spec.setLevel(levels[lv] || levels[0], set.lock);
         if (spec.apply) spec.apply(A);
         xqApply(A.xq);
@@ -10096,8 +10148,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         <span>Password</span><input type="password" id="cmPass" aria-label="Password" value="${esc(T.pass)}" placeholder="a short phrase you will remember" autocomplete="off"></div>
         <p class="muted">At least 8 characters; a short phrase is best. You need the class name and password again to open the key. Neither is in the code students get. Capitals and spaces matter in the password (not in the class name).</p>
         <h3>2. What students do</h3>
-        <div class="grid"><span>Level</span><span><select id="cmLevel" style="width:auto">${levels.map((l, i) => `<option value="${i}"${+T.level === i ? ' selected' : ''}>${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[l] || l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select> <label><input type="checkbox" id="cmLock"${T.lock ? ' checked' : ''}> lock it</label> <span class="muted" id="cmLevelNote"></span>${spec.levelNote ? `<br><span class="muted">${esc(spec.levelNote)}</span>` : ''}</span>
-        <span${spec.unknowns.length ? '' : ' style="display:none"'}>Each student's own unknown</span><select id="cmUnk"${spec.unknowns.length ? '' : ' style="display:none"'}><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)} · ${esc(expName(u.exp))} (${u.level})</option>`).join('')}</select>
+        <div class="grid"><span>Level</span><span><select id="cmLevel" style="width:auto">${levels.map((l, i) => [l, i]).sort((x, y) => LVRANK(x[0]) - LVRANK(y[0]) || x[1] - y[1]).map(([l, i]) => `<option value="${i}"${+T.level === i ? ' selected' : ''}>${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[l] || l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select> <label><input type="checkbox" id="cmLock"${T.lock ? ' checked' : ''}> lock it</label> <span class="muted" id="cmLevelNote"></span>${spec.levelNote ? `<br><span class="muted">${esc(spec.levelNote)}</span>` : ''}</span>
+        <span${spec.unknowns.length ? '' : ' style="display:none"'}>Each student's own unknown</span><select id="cmUnk"${spec.unknowns.length ? '' : ' style="display:none"'}><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)} · ${esc(expName(u.exp))} (${({explore:'Level 1 · Explore',honors:'Level 2 · Build',investigate:'Level 3 · Investigate',research:'Level 4 · Research',learn:'Learn'}[u.level]||u.level)})</option>`).join('')}</select>
         <span${spec.predict ? '' : ' style="display:none"'}>Predict first</span><select id="cmPred"${spec.predict ? '' : ' style="display:none"'}><option value="0"${+T.predict === 0 ? ' selected' : ''}>Off</option><option value="1"${+T.predict === 1 ? ' selected' : ''}>Before the first run</option>${spec.autoPredict ? '' : `<option value="2"${+T.predict === 2 ? ' selected' : ''}>Before every run</option>`}</select>
         <span${spec.questions ? '' : ' style="display:none"'}>Check card</span><label${spec.questions ? '' : ' style="display:none"'}><input type="checkbox" id="cmCheck"${T.check ? ' checked' : ''}> three questions about each student's own run</label></div>
         <h3>Lock settings (optional)</h3>
@@ -10175,7 +10227,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       $('cmUnk').addEventListener('change', () => { read(); T.mask &= ~sab.reduce((m, s, i) => (+T.unk && spec.unknowns[+T.unk - 1] && spec.unknowns[+T.unk - 1].exp && s.fits && !s.fits(spec.unknowns[+T.unk - 1].exp) ? m | (1 << i) : m), 0); sabBox(); });
       // an app can mark its unknowns as needing their level (spec.strictLevel): the lab does not exist below it
       const needLevel = () => { const U = +$('cmUnk').value ? spec.unknowns[+$('cmUnk').value - 1] : null, i = U ? levels.indexOf(U.level) : -1;
-        const nt = $('cmLevelNote'); if (i > +$('cmLevel').value) { $('cmLevel').value = i; if (nt) nt.textContent = `Level raised to ${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: this unknown needs that level.`; } else if (nt && i <= +$('cmLevel').value) nt.textContent = ''; };
+        const nt = $('cmLevelNote'); if (i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value])) { $('cmLevel').value = i; if (nt) nt.textContent = `Level raised to ${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: this unknown needs that level.`; } else if (nt && !(i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value]))) nt.textContent = ''; };
       $('cmUnk').addEventListener('change', needLevel); $('cmLevel').addEventListener('change', needLevel); needLevel();
       const problems = () => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a password of at least 4 characters.'; if (T.sabMode >= 2 && !T.mask) return 'Tick at least one error.'; if (T.xqMode === 1 && T.xqBad) return 'Universe code: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'That universe code is Earth. Pick an alien universe, or set the universe to Earth.'; if (T.xqMode === 2 && !T.xqPool) return 'Tick at least one universe for the cards.'; if (T.lockBad) return `Lock at most ${LOCKMAX} settings.`;
         if (!T.unk && !T.predict && !T.check && !T.sabMode && !T.xqMode && !(T.lockSet || []).length) return 'Nothing is turned on yet. Choose at least one: ' + [spec.unknowns.length ? 'an unknown for each student' : '', spec.predict ? 'Predict first' : '', spec.questions ? 'Check card' : '', sab.length ? 'a planted mistake' : '', XUq() ? 'a Xenochem universe' : ''].filter(Boolean).join(', ') + '.';
@@ -10617,18 +10669,20 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     },
     polarity: {
       name: 'Polarity and dipoles',
-      uses: 'polar vs. nonpolar sorting with the vector sum in view; the bending-stream demo myth; predicted vs. measured dipoles.',
+      uses: 'polar vs. nonpolar sorting with the vector sum in view; building molecules atom by atom to break or restore symmetry; draw-the-dipole practice and class checks; the bending-stream demo myth; predicted vs. measured dipoles.',
       levels: {
         explore: { ngss: ['HS-PS1-1', 'HS-PS1-3'], ap: ['2.1', '2.7'], ib: ['S2.2'] },
+        honors: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.1', '2.7'], ib: ['S2.2'] },
         investigate: { ngss: ['HS-PS1-3'], ap: ['2.1', '2.7', '3.1'], ib: ['S2.2'] },
         research: { college: 'Physical chemistry: bond-moment fits, charge equilibration (QEq) and Gasteiger charges, Langevin orientation in a field' }
       }
     },
     vsepr: {
       name: 'VSEPR shapes',
-      uses: 'shape-building warm-ups; absent students; predicted vs. measured angles.',
+      uses: 'shape-building warm-ups with the hands-on Shape kit; absent students; predicted vs. measured angles.',
       levels: {
         explore: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.5', '2.7'], ib: ['S2.2'] },
+        honors: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.5', '2.7'], ib: ['S2.2'] },
         investigate: { ngss: ['HS-PS2-6'], ap: ['2.5', '2.6', '2.7'], ib: ['S2.2'] },
         research: { college: 'Inorganic chemistry: ligand close-packing, point groups, crystal-field splitting, spin states' }
       }

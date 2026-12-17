@@ -429,6 +429,9 @@ html.sh-maxing .sh-max .sto-guide .sg-n{font-size:10.5px}
 html.clp-phone .sto-guide{flex:1 1 100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box;white-space:normal}
 html.clp-phone .stage>.toolbar:has(>.sto-guide),html.clp-phone .sh-max>.toolbar.sh-maxbar:has(>.sto-guide){flex-wrap:wrap!important}
 html.clp-phone .sto-guide .sg-acts button{white-space:normal;text-align:center;max-width:100%}
+/* More options drawer: core look.css also styles every panel summary as list-item with an id-weight selector, which wins over its own flex row and lets the section list run out of the left panel */
+html.clp-look details.l-more>summary{display:flex!important}
+html.clp-look details.l-more>summary>span{white-space:nowrap}
 
 </style>
 <style>
@@ -1452,7 +1455,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'symmetry': { pick: { title: 'Pick a molecule', text: 'Pick an activity, then a molecule from the list.' },
       run: { find: () => { const o = document.getElementById('ops'); return vis(o) ? o : null; }, title: 'Watch the symmetry operations', text: 'Press an operation (E, C₂, σᵥ…) to watch it act on the molecule.' },
       reset: { title: 'Reset view', text: 'Reset view turns the molecule back to its starting position. Nothing else changes.' } },
-    'vsepr': { pick: { title: 'Pick a molecule', text: 'Pick a molecule from the library, build your own, or try a metal complex.' },
+    'vsepr': { pick: { title: 'Pick a molecule', text: 'Pick a molecule from the library, build your own, or try a metal complex. From Level 2 on, the Shape kit lets you drag bonds and lone pairs onto an atom by hand.' },
       run: { title: 'Watch it settle', text: 'Start the electron domains at random and watch them push apart until they settle into the shape.' },
       reset: { title: 'Reset view', text: 'Reset view turns the molecule back to its starting position. Nothing else changes.' } },
     'molecular-orbitals': { pick: { title: 'Pick a molecule', text: 'Pick a molecule from the library or build a diatomic, and choose the MO diagram or the Walsh diagram.' },
@@ -1817,7 +1820,11 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       { exp: 'shape', icon: '🔀', title: 'Polar bonds, nonpolar molecule', hook: 'CO₂ has two polar bonds. Is the molecule polar?', go: null,
         do: 'Look at the two bond arrows on CO₂.', watch: 'Look at where the two arrows point.',
         result: 'CO₂ is straight, so its two bond dipoles cancel. SO₂ is bent, so they add up. Shape decides whether a molecule is polar.',
-        next: 'Pick SO₂ from the molecule menu: it is bent, so its arrows add up.' }
+        next: 'Pick SO₂ from the molecule menu: it is bent, so its arrows add up.' },
+      { exp: 'free', icon: '🧩', title: 'Break the symmetry', hook: 'CH₄ has no dipole. Can one atom change that?', then: ['[data-setmode="honors"]', '#buildSrc [data-bsrc="build"]'], go: '[data-bpick="Cl"]',
+        do: 'Click any <b>H</b> on the molecule to make it Cl.', watch: 'Watch the big orange arrow.',
+        result: 'CH₄ → CH₃Cl: one different atom breaks the balance, so the bond dipoles stop cancelling and the molecule becomes polar (about 1.9 D).',
+        next: 'Make all four Cl. Does the arrow stay?' }
     ],
     'quantum-experiments': [
       { exp: 'slits-electrons', icon: '🌊', title: 'One electron at a time', hook: 'Send electrons through two slits, one by one.', go: /^\+1,000$/,
@@ -1895,7 +1902,11 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       { exp: 'big', icon: '✳', title: 'Watch a shape settle', hook: 'Start the electron domains anywhere and let them push apart.', go: '#btnSettle',
         do: 'Press <b>▶ Watch it settle</b>.', watch: 'Watch the domains spread out.',
         result: 'The domains push apart until they are as far from each other as they can get. That shape is what VSEPR predicts.',
-        next: 'Pick SF₄ and watch where the lone pair goes.' }
+        next: 'Pick SF₄ and watch where the lone pair goes.' },
+      { exp: 'free', icon: '✋', title: 'Build a shape by hand', hook: 'Drag bonds and lone pairs onto an atom and watch them push apart.', then: ['[data-setmode="honors"]'], go: '#kitTray [data-kadd="E"]',
+        do: 'Press <b>Lone pair</b> next to the model, or drag it onto the atom.', watch: 'Watch the three bonds and their angles.',
+        result: 'The flat 120° triangle folds into a pyramid, and the angles drop to about 106°: the lone pair takes more room than a bond.',
+        next: 'Grab any bond or lone pair with the mouse, drag it somewhere else, and let go.' }
     ]
   };
   // The Xenochem Lab has its own start screen (it reads the same 'clp-role' answer), so it has no picks here.
@@ -5038,6 +5049,9 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
   };
 
   // ------------------------------------------------------------------ init
+  // Level rank. An app that added a level later appends it to its levels list (the list index is in old class codes),
+  // so compare levels by rank, never by list position.
+  const LVRANK = (l) => ({ explore: 0, honors: 1, investigate: 2, research: 3 })[l] ?? 9;
   CLASS.init = function (spec) {
     const app = spec.app, levels = spec.levels || ['explore', 'honors', 'investigate', 'research'];
     const SS = 'clp-class-' + app;
@@ -5396,7 +5410,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       try { sessionStorage.setItem(SS, JSON.stringify({ code, name })); } catch (e) { /* private mode */ }
       C.restoring = !!W; // apps ask CLASS.restoring() so that showing a locked-in answer again does not log or record it twice
       try {
-        let lv = set.level; if (spec.strictLevel && A.unknown && levels.indexOf(A.unknown.def.level) > lv) lv = levels.indexOf(A.unknown.def.level); // the unknown's lab does not exist below its own level
+        let lv = set.level; if (spec.strictLevel && A.unknown && LVRANK(A.unknown.def.level) > LVRANK(levels[lv])) lv = levels.indexOf(A.unknown.def.level); // the unknown's lab does not exist below its own level
         if (spec.setLevel) spec.setLevel(levels[lv] || levels[0], set.lock);
         if (spec.apply) spec.apply(A);
         xqApply(A.xq);
@@ -5619,8 +5633,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         <span>Password</span><input type="password" id="cmPass" aria-label="Password" value="${esc(T.pass)}" placeholder="a short phrase you will remember" autocomplete="off"></div>
         <p class="muted">At least 8 characters; a short phrase is best. You need the class name and password again to open the key. Neither is in the code students get. Capitals and spaces matter in the password (not in the class name).</p>
         <h3>2. What students do</h3>
-        <div class="grid"><span>Level</span><span><select id="cmLevel" style="width:auto">${levels.map((l, i) => `<option value="${i}"${+T.level === i ? ' selected' : ''}>${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[l] || l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select> <label><input type="checkbox" id="cmLock"${T.lock ? ' checked' : ''}> lock it</label> <span class="muted" id="cmLevelNote"></span>${spec.levelNote ? `<br><span class="muted">${esc(spec.levelNote)}</span>` : ''}</span>
-        <span${spec.unknowns.length ? '' : ' style="display:none"'}>Each student's own unknown</span><select id="cmUnk"${spec.unknowns.length ? '' : ' style="display:none"'}><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)} · ${esc(expName(u.exp))} (${u.level})</option>`).join('')}</select>
+        <div class="grid"><span>Level</span><span><select id="cmLevel" style="width:auto">${levels.map((l, i) => [l, i]).sort((x, y) => LVRANK(x[0]) - LVRANK(y[0]) || x[1] - y[1]).map(([l, i]) => `<option value="${i}"${+T.level === i ? ' selected' : ''}>${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[l] || l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select> <label><input type="checkbox" id="cmLock"${T.lock ? ' checked' : ''}> lock it</label> <span class="muted" id="cmLevelNote"></span>${spec.levelNote ? `<br><span class="muted">${esc(spec.levelNote)}</span>` : ''}</span>
+        <span${spec.unknowns.length ? '' : ' style="display:none"'}>Each student's own unknown</span><select id="cmUnk"${spec.unknowns.length ? '' : ' style="display:none"'}><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)} · ${esc(expName(u.exp))} (${({explore:'Level 1 · Explore',honors:'Level 2 · Build',investigate:'Level 3 · Investigate',research:'Level 4 · Research',learn:'Learn'}[u.level]||u.level)})</option>`).join('')}</select>
         <span${spec.predict ? '' : ' style="display:none"'}>Predict first</span><select id="cmPred"${spec.predict ? '' : ' style="display:none"'}><option value="0"${+T.predict === 0 ? ' selected' : ''}>Off</option><option value="1"${+T.predict === 1 ? ' selected' : ''}>Before the first run</option>${spec.autoPredict ? '' : `<option value="2"${+T.predict === 2 ? ' selected' : ''}>Before every run</option>`}</select>
         <span${spec.questions ? '' : ' style="display:none"'}>Check card</span><label${spec.questions ? '' : ' style="display:none"'}><input type="checkbox" id="cmCheck"${T.check ? ' checked' : ''}> three questions about each student's own run</label></div>
         <h3>Lock settings (optional)</h3>
@@ -5698,7 +5712,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       $('cmUnk').addEventListener('change', () => { read(); T.mask &= ~sab.reduce((m, s, i) => (+T.unk && spec.unknowns[+T.unk - 1] && spec.unknowns[+T.unk - 1].exp && s.fits && !s.fits(spec.unknowns[+T.unk - 1].exp) ? m | (1 << i) : m), 0); sabBox(); });
       // an app can mark its unknowns as needing their level (spec.strictLevel): the lab does not exist below it
       const needLevel = () => { const U = +$('cmUnk').value ? spec.unknowns[+$('cmUnk').value - 1] : null, i = U ? levels.indexOf(U.level) : -1;
-        const nt = $('cmLevelNote'); if (i > +$('cmLevel').value) { $('cmLevel').value = i; if (nt) nt.textContent = `Level raised to ${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: this unknown needs that level.`; } else if (nt && i <= +$('cmLevel').value) nt.textContent = ''; };
+        const nt = $('cmLevelNote'); if (i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value])) { $('cmLevel').value = i; if (nt) nt.textContent = `Level raised to ${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: this unknown needs that level.`; } else if (nt && !(i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value]))) nt.textContent = ''; };
       $('cmUnk').addEventListener('change', needLevel); $('cmLevel').addEventListener('change', needLevel); needLevel();
       const problems = () => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a password of at least 4 characters.'; if (T.sabMode >= 2 && !T.mask) return 'Tick at least one error.'; if (T.xqMode === 1 && T.xqBad) return 'Universe code: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'That universe code is Earth. Pick an alien universe, or set the universe to Earth.'; if (T.xqMode === 2 && !T.xqPool) return 'Tick at least one universe for the cards.'; if (T.lockBad) return `Lock at most ${LOCKMAX} settings.`;
         if (!T.unk && !T.predict && !T.check && !T.sabMode && !T.xqMode && !(T.lockSet || []).length) return 'Nothing is turned on yet. Choose at least one: ' + [spec.unknowns.length ? 'an unknown for each student' : '', spec.predict ? 'Predict first' : '', spec.questions ? 'Check card' : '', sab.length ? 'a planted mistake' : '', XUq() ? 'a Xenochem universe' : ''].filter(Boolean).join(', ') + '.';
@@ -6055,6 +6069,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     $('expTags').innerHTML = (e.tags || []).map(t => `<span class="tg ${t}">${tg[t] || t}</span>`).join('');
     $('intro').innerHTML = e.intro;
     document.querySelectorAll('.sto-guide').forEach(el => { el.style.display = 'none'; }); document.body.classList.remove('sto-coach');
+    if (!keepSetup) { const news = document.getElementById('lNews'); if (news) news.hidden = true; } // the "Last change" line belongs to the previous experiment
     ws().init(S, e); buildSidebar(); buildZoomSeg(); refreshAll();
   }
   const ws = () => STO.WS[exp().ws];
@@ -8285,7 +8300,7 @@ ${a.lvOK('honors') ? '<h3>What are the ions doing?</h3><p>In water, ionic compou
     if (S.lab.guideOff) h = `<div class="sg-head"><span class="sg-n">Lab steps hidden</span><button class="sg-tog" data-gtoggle>Show steps</button></div>`;
     else {
       const dots = g.st.map((s, i) => `<i class="${i < g.i ? 'd' : i === g.i ? 'c' : ''}"></i>`).join('');
-      const v = g.cur && g.cur.v && V(S, g.cur.v); const warm = acts.some(x => x.k === 'weigh') && v && v.T > 35 ? `<div class="sg-tip warn">The ${vnm(v)} is still warm (${v.T.toFixed(0)} °C). Warm things weigh light: let it cool first, or weigh now and see.</div>` : '';
+      const v = g.cur && g.cur.v && V(S, g.cur.v); const warm = acts.some(x => x.k === 'weigh') && v && v.T > 30 ? /* the balance reads light above 30 °C */ `<div class="sg-tip warn">The ${vnm(v)} is still warm (${v.T.toFixed(0)} °C). Warm things weigh light: let it cool first, or weigh now and see.</div>` : '';
       const tip = g.cur && g.cur.tip ? g.cur.tip(S) : '';
       h = `<div class="sg-head"><span class="sg-n">${g.cur ? `Step ${g.i + 1} of ${g.st.length}` : 'All steps done ✓'}</span><span class="sg-dots">${dots}</span><button class="sg-tog" data-gtoggle>Hide steps</button></div>`
         + (g.cur ? `<div class="sg-t">${g.cur.t(S)}</div><div class="sg-acts">${acts.map((x, i) => `<button data-ga="${i}" class="${i === 0 ? 'go' : ''}">${x.label}</button>`).join('')}</div>${warm}${tip ? `<div class="sg-tip">${tip}</div>` : ''}`
@@ -10057,6 +10072,7 @@ function tick(dtR) {
   else if (c.loc === 'des') tau = 38;
   c.T += (target - c.T) * (1 - Math.exp(-dt / tau));
   if (c.T > 200) S.wasHot = true;
+  if (c.c > 0 && c.loc === 'tri' && S.burner > 0) c.hw = true; // the sample itself has been over the flame
   if (c.loc === 'tri' && S.burner > 0 && c.T > 200) S.cycleHeat += dt;
   if (c.vol > 0 && c.T > 250) c.vol *= Math.exp(-0.02 * (c.T - 250) / 100 * dt);
   if (c.vol > 0 && c.vol < 0.0003) c.vol = 0;
@@ -10470,10 +10486,10 @@ function hidePop() { pop.style.display = 'none'; }
 $('#recBtn').onclick = () => {
   if (!allowed({ tap: 'rec' })) { nudge('Not yet.'); return; }
   const c = S.cru, v = +fmt(S.disp);
-  const kind = c.c === 0 ? 'empty' : (S.cycles === 0 && !(S.burner > 0 && S.wasHot) ? 'before' : 'after');
+  const kind = c.c === 0 ? 'empty' : (S.cycles === 0 && !c.hw ? 'before' : 'after');
   if (kind === 'after' && S.burner > 0) endCycle();
   const n = S.recs.filter(r => r.kind === 'after').length + 1;
-  const label = kind === 'empty' ? 'Empty crucible + lid' : kind === 'before' ? `Crucible + ${S.ch.kind === 'hyd' ? 'hydrate' : 'metal'} (before heating)` : `After heating ${n > 1 ? '(check ' + n + ')' : ''}`;
+  const label = kind === 'empty' ? 'Empty crucible + lid' : kind === 'before' ? `Crucible + ${S.ch.kind === 'hyd' ? 'hydrate' : 'metal'} (before heating)` : (n > 1 ? `After heating (check ${n})` : 'After heating');
   S.recs.push({ kind, label, v, T: c.T, prog: c.prog });
   if (c.T > 40) slip('hot-' + kind, `You weighed it at ${Math.round(c.T)} °C. Hot things read light (rising warm air pushes up), so that mass read ${fmt(hotErr(c.T))} g low.`, { because: 'the crucible was massed while still hot', cause: `The crucible was still ${Math.round(c.T)} °C. Warm air rising off it (convection) pushed up on the pan.`, rec: kind, dir: 'low', mag: hotErr(c.T) });
   if (kind === 'empty') S.volAtEmpty = c.vol;
@@ -11567,7 +11583,7 @@ window.__proto = { pos: () => { const r = cv.getBoundingClientRect(); const T = 
     out.math.push(`${Lb.eq}`);
     if (Lb.find === 'M') out.math.push(`mol Na₂C₂O₄ = ${t.mRead.toFixed(res())} g ÷ 134.00 g/mol = ${(t.mRead / 134.00).toExponential(4)} mol`, `mol KMnO₄ = that × 2/5 = ${(t.mRead / 134.00 * 0.4).toExponential(4)} mol`, `[KMnO₄] = ${(t.mRead / 134.00 * 0.4).toExponential(4)} mol ÷ ${(t.V / 1000).toFixed(5)} L = <b>${value(S, t).toFixed(5)} M</b>`);
     else {
-      out.math.push(`mol ${Lb.tit.nm} = ${t.V.toFixed(2)} mL × ${b.M} mol/L ÷ 1000 = ${n.toExponential(4)} mol`);
+      out.math.push(`mol ${Lb.tit.nm} = ${t.V.toFixed(2)} mL × ${(+b.M).toPrecision(4)} mol/L ÷ 1000 = ${n.toExponential(4)} mol`);
       const per = Lb.r === 1 ? 'same' : Lb.r < 1 ? `× ${Math.round(1 / Lb.r)}${Lb.r === 2 / 5 ? '/2' : ''}` : `÷ ${Lb.r}`;
       const an = n / Lb.r;
       out.math.push(`mol ${Lb.find === 'pctFe' || Lb.find === 'mgFe' ? 'Fe²⁺' : Lb.find === 'pctH2O2' ? 'H₂O₂' : Lb.find === 'mgVitC' ? 'vitamin C' : Lb.find === 'pctOCl' ? 'OCl⁻' : 'Cu²⁺'} = ${per === 'same' ? 'the same' : n.toExponential(4) + ' ' + (Lb.r < 1 ? `× ${(1 / Lb.r).toFixed(1)}` : `÷ ${Lb.r}`)} = ${an.toExponential(4)} mol`);
@@ -11854,7 +11870,7 @@ window.__proto = { pos: () => { const r = cv.getBoundingClientRect(); const T = 
   const sample = S => { const b = R(S); return L(S).liq ? HCLS : L(S).acid ? ACIDS[b.acid] : KHP; };
   const nNeed = S => L(S).n || 2; // careful trials needed (the rough trial does not count)
   // one NaOH bottle per session: what part 1 measures is what part 2 uses
-  const sess = STO._ab = STO._ab || { M: null, std: null };
+  const sess = STO._ab = STO._ab || { M: null, std: null, acid: null, Chcl: null };
 
   // ---------------------------------------------------------------- state
   W.init = function (S, e) {
@@ -11862,9 +11878,12 @@ window.__proto = { pos: () => { const r = cv.getBoundingClientRect(); const T = 
     const u = STO.classUnknown && STO.classUnknown(e.id);
     if (sess.M == null) sess.M = +(0.0950 + r() * 0.0100).toFixed(4);
     if (u && u.M != null) sess.M = u.M;
-    const acid = u && u.acid != null ? u.acid : Lb.unknown ? Math.floor(r() * ACIDS.length) % ACIDS.length : 0;
+    // unknowns stay fixed for the whole session: ↺ Reset or reopening the experiment keeps the same acid and the same HCl
+    if (sess.acid == null) sess.acid = Math.floor(r() * ACIDS.length) % ACIDS.length;
+    if (sess.Chcl == null) sess.Chcl = +(0.100 + r() * 0.150).toFixed(3);
+    const acid = u && u.acid != null ? u.acid : Lb.unknown ? sess.acid : 0;
     S.ab = { id: e.setup.lab, r, msgs: [], t: 0, bur: { read: null, rinsed: false }, flow: 0, acc: 0, drip: null, tr: null, trials: [], aim: Lb.def, acid,
-      ind: 'php', stir: true, rough: null, Chcl: u && u.C != null ? u.C : +(0.100 + r() * 0.150).toFixed(3), lens: true, bubMode: 'none', bubble: 0, bubAt: 0, impure: 0, Muse: null, zp: null };
+      ind: 'php', stir: true, rough: null, Chcl: u && u.C != null ? u.C : sess.Chcl, lens: true, bubMode: 'none', bubble: 0, bubAt: 0, impure: 0, Muse: null, zp: null };
     S.phase = 'running'; S.zoom = 'solid';
   };
   // the NaOH really in the bottle, and what the label (or the student's own standardization) says
@@ -12259,7 +12278,7 @@ window.__proto = { pos: () => { const r = cv.getBoundingClientRect(); const T = 
     STO.SCENE.glass(c, 0, 0, Wd, Hd);
     banner(c, Wd, liq ? (BL ? 'H₃O⁺ + OH⁻ → 2 H₂O' : 'H⁺ + OH⁻ → H₂O') : khp ? (BL ? 'HP⁻ + OH⁻ → P²⁻ + H₂O  (KHP = K⁺ + HP⁻)' : 'HP⁻ gives H⁺;  H⁺ + OH⁻ → H₂O  (KHP = K⁺ + HP⁻)') : (BL ? 'H₂A → HA⁻ → A²⁻: each OH⁻ takes one acidic H⁺' : 'H₂A gives H⁺ (then HA⁻ gives H⁺);  H⁺ + OH⁻ → H₂O'));
     const cnt = k => sc.count(k);
-    const items = (liq ? [[HP, BL ? 'H₃O⁺ (the acid)' : 'H⁺ (the acid)'], ['Cl-', 'Cl⁻ (just watches)']] : khp ? [['C8H5O4-', 'HP⁻ hydrogen phthalate'], ['C8H4O4 2-', 'P²⁻ phthalate'], ['K+', 'K⁺ (just watches)']] : [[H2A, `H₂A ${sp.nm}`], [HA, 'HA⁻'], [A2, 'A²⁻']])
+    const items = (liq ? [[HP, BL ? 'H₃O⁺ (the acid)' : 'H⁺ (the acid)'], ['Cl-', 'Cl⁻ (just watches)']] : khp ? [['C8H5O4-', 'HP⁻ hydrogen phthalate'], ['C8H4O4 2-', 'P²⁻ phthalate'], ['K+', 'K⁺ (just watches)']] : [[H2A, `H₂A ${L(S).unknown ? 'your unknown acid' : sp.nm}`], [HA, 'HA⁻'], [A2, 'A²⁻']])
       .concat([['OH-', 'OH⁻'], ['Na+', 'Na⁺ (just watches)'], ['H2O', 'water (faint)']]);
     zb.lb = legend(c, Wd, Hd, items.map(([k, tx]) => [(x, y) => { const sp2 = P.sprite(k, Math.min(1, 8.5 / Math.max(1, P.layout(k).R))), sz = Math.min(18, sp2.size); c.globalAlpha = k === 'H2O' ? 0.45 : 1; c.drawImage(sp2.cv, x - sz / 2, y - sz / 2, sz, sz); c.globalAlpha = 1; }, k === 'H2O' ? tx : `${tx} ${cnt(k)}`]));
     const freeOH = sc.count('OH-'), solidLeft = sc.parts.some(p => p.fixed && p.k === H2A);
@@ -12899,18 +12918,20 @@ CLP.STO.APP.start();
     },
     polarity: {
       name: 'Polarity and dipoles',
-      uses: 'polar vs. nonpolar sorting with the vector sum in view; the bending-stream demo myth; predicted vs. measured dipoles.',
+      uses: 'polar vs. nonpolar sorting with the vector sum in view; building molecules atom by atom to break or restore symmetry; draw-the-dipole practice and class checks; the bending-stream demo myth; predicted vs. measured dipoles.',
       levels: {
         explore: { ngss: ['HS-PS1-1', 'HS-PS1-3'], ap: ['2.1', '2.7'], ib: ['S2.2'] },
+        honors: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.1', '2.7'], ib: ['S2.2'] },
         investigate: { ngss: ['HS-PS1-3'], ap: ['2.1', '2.7', '3.1'], ib: ['S2.2'] },
         research: { college: 'Physical chemistry: bond-moment fits, charge equilibration (QEq) and Gasteiger charges, Langevin orientation in a field' }
       }
     },
     vsepr: {
       name: 'VSEPR shapes',
-      uses: 'shape-building warm-ups; absent students; predicted vs. measured angles.',
+      uses: 'shape-building warm-ups with the hands-on Shape kit; absent students; predicted vs. measured angles.',
       levels: {
         explore: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.5', '2.7'], ib: ['S2.2'] },
+        honors: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.5', '2.7'], ib: ['S2.2'] },
         investigate: { ngss: ['HS-PS2-6'], ap: ['2.5', '2.6', '2.7'], ib: ['S2.2'] },
         research: { college: 'Inorganic chemistry: ligand close-packing, point groups, crystal-field splitting, spin states' }
       }
