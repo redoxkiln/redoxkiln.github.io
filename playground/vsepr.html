@@ -163,6 +163,18 @@ table.data tr.on{background:#fff4da}
 body[data-src=kit] .canvaswrap{background:radial-gradient(circle at 46% 38%,#ffffff 0,#f3efe6 55%,#e5dfd2 100%)}
 @media (max-width:700px){.kittray{top:auto;bottom:26px;right:6px;left:6px;flex-direction:row;justify-content:center;padding:5px}.kittray button{width:auto;flex:1 1 0;min-width:0;padding:5px 2px}.kittray [data-kdel]{margin-top:0}.kittray svg{width:36px;height:18px}}
 
+body[data-mode=honors] [data-no-l2]{display:none!important}
+body:not([data-mode=honors]) [data-only-l2]{display:none!important}
+.canvaswrap{position:relative}
+.pfcover{position:absolute;inset:0;z-index:5;background:rgba(250,248,243,.97);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center;border-radius:inherit}
+.pfcover.hidden{display:none}
+.pfcover .pff{font-size:28px;font-weight:700}
+.pfcover .pfrow{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center}
+.pfcover .pfrow button{min-width:48px;min-height:44px;font-size:16px}
+.pfcover .pfrow button.on{background:#0f766e;color:#fff}
+.pfcover select{min-height:44px;font-size:16px}
+body[data-pf="1"] #title,body[data-pf="1"] #cards,body[data-pf="1"] #countBox,body[data-pf="1"] #countLbl,body[data-pf="1"] .panel.right .tab,body[data-pf="1"] #tabBody{visibility:hidden}
+
 </style>
 <meta name="clp-touch-drag" content="#view">
 <style>
@@ -1708,7 +1720,11 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       { exp: 'shape', icon: '🔀', title: 'Polar bonds, nonpolar molecule', hook: 'CO₂ has two polar bonds. Is the molecule polar?', go: null,
         do: 'Look at the two bond arrows on CO₂.', watch: 'Look at where the two arrows point.',
         result: 'CO₂ is straight, so its two bond dipoles cancel. SO₂ is bent, so they add up. Shape decides whether a molecule is polar.',
-        next: 'Pick SO₂ from the molecule menu: it is bent, so its arrows add up.' }
+        next: 'Pick SO₂ from the molecule menu: it is bent, so its arrows add up.' },
+      { exp: 'free', icon: '🧩', title: 'Break the symmetry', hook: 'CH₄ has no dipole. Can one atom change that?', then: ['[data-setmode="honors"]', '#buildSrc [data-bsrc="build"]'], go: '[data-bpick="Cl"]',
+        do: 'Click any <b>H</b> on the molecule to make it Cl.', watch: 'Watch the big orange arrow.',
+        result: 'CH₄ → CH₃Cl: one different atom breaks the balance, so the bond dipoles stop cancelling and the molecule becomes polar (about 1.9 D).',
+        next: 'Make all four Cl. Does the arrow stay?' }
     ],
     'quantum-experiments': [
       { exp: 'slits-electrons', icon: '🌊', title: 'One electron at a time', hook: 'Send electrons through two slits, one by one.', go: /^\+1,000$/,
@@ -2163,9 +2179,12 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     </section>
     <section>
       <label class="lbl">Molecule source</label>
-      <div class="seg" id="srcSeg"><button data-src="kit" data-min="honors" title="Click or drag bonds and lone pairs onto an atom and watch the shape change">Shape kit</button><button data-src="lib">Library</button><button data-src="build">Build your own</button><button data-src="tm">Metal complexes</button></div>
+      <div class="seg" id="srcSeg"><button data-src="kit" data-min="honors" title="Click or drag bonds and lone pairs onto an atom and watch the shape change">Shape kit</button><button data-src="lib">Library</button><button data-src="build" data-no-l2>Build your own</button><button data-src="tm" data-no-l2>Metal complexes</button></div>
     </section>
 
+    <section data-only-l2>
+      <label class="chk"><input type="checkbox" id="pfOn"> Predict first: count the domains and name the shape before the 3D model appears</label>
+    </section>
     <section data-src-only="kit" id="kitSec">
       <label class="lbl">Practice</label>
       <div class="seg" id="kitTask"><button data-task="free">Free build</button><button data-task="shape">Make this shape</button><button data-task="build">Build this formula</button><button data-task="name">Name this shape</button></div>
@@ -2260,7 +2279,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       <button id="btnSettle" data-hide-tm class="primary" title="Start the domains at random and watch them push apart">▶ Watch it settle</button>
       <button id="btnReset" class="small">Reset view</button>
     </div>
-    <div class="canvaswrap"><canvas id="view"></canvas></div>
+    <div class="canvaswrap"><canvas id="view"></canvas><div id="pfCover" class="pfcover hidden"></div></div>
     <div class="cards" id="cards"></div>
     <p class="foot" id="foot"></p>
   </section>
@@ -2700,6 +2719,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     N: { atom: 'N', v: 3, label: 'N', name: 'nitrogen (triple bond)' },
     CH2: { atom: 'C', v: 2, label: 'C', name: '=CH₂ (double bond)', sub: ['H', 'H'] },
     CH3: { atom: 'C', v: 1, label: 'C', name: 'methyl, CH₃', sub: ['H', 'H', 'H'] },
+    C2H5: { atom: 'C', v: 1, label: 'C', name: 'ethyl, C₂H₅', sub: ['C', 'H', 'H'] },
+    CHCl: { atom: 'C', v: 2, label: 'C', name: '=CHCl (double bond)', sub: ['H', 'Cl'] },
     OH: { atom: 'O', v: 1, label: 'O', name: 'hydroxyl, OH', sub: ['H'] },
     SiH3: { atom: 'Si', v: 1, label: 'Si', name: 'silyl, SiH₃', sub: ['H', 'H', 'H'] }
   };
@@ -3084,6 +3105,12 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   let k = 0;
   LIB.forEach((m) => { if (m.sym || m.flag) { m.set = m.flag ? 'breakdown' : 'symmetry'; return; } m.set = (k++ % 3 === 2) ? 'test' : 'train'; });
 
+  // ---- shape-only entries (Level 2 class list): no measured angle in this data set, kept out of the fit and the train/test check ----
+  const E = { set: 'extra', noMeas: true };
+  X('C2H4', 'C₂H₄', 'ethylene (one carbon)', 'C', ['H', 'H', 'CH2'], 0, [], null, '', 'D2h', '74-85-1', 'trigonal planar', E);
+  X('Et2O', '(C₂H₅)₂O', 'diethyl ether', 'O', ['C2H5', 'C2H5'], 0, [], null, '', 'C2v', '60-29-7', 'bent', E);
+  X('DCE12', 'C₂H₂Cl₂', '1,2-dichloroethene, cis or trans (one carbon)', 'C', ['H', 'Cl', 'CHCl'], 0, [], null, '', 'Cs', '540-59-0', 'trigonal planar', Object.assign({ note: 'VSEPR looks at one central atom at a time, and from one carbon the cis and trans isomers look the same: trigonal planar, about 120°. The difference is where the two Cl sit across the double bond; the Polarity playground shows both.' }, E));
+
   // ---- guided experiments ----
   M.EXPERIMENTS = [
     { id: 'free', name: 'Free play: the whole library', intro: 'Pick any molecule or build your own. Drag the model to rotate it, scroll to zoom. Cards under the model compare the ideal VSEPR angle with the measured one.', mols: [] },
@@ -3400,6 +3427,96 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       { t: 'Make a <b>bent</b> molecule with a bond angle <b>over 114°</b>.', ok: (d, G) => d.shape === 'bent' && (G.length ? G[0].deg : 0) > 114, real: 1, hint: 'Start from three domains. What happens to the angle if the bonds are double bonds?' }
     ]);
   (root.CLP = root.CLP || {}).VSEPRKIT = K;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* Chem Lab Playground - shared electron-pair drawing (lone pairs and bonding pairs).
+   Used by the VSEPR Shape kit and the Polarity playground so electron pairs look the same everywhere.
+   Everything here is in screen pixels: the app projects its 3D points and passes the results in.
+   Code: PolyForm Noncommercial 1.0.0. Made with Claude. */
+(function (G) {
+  'use strict';
+  const CLP = G.CLP = G.CLP || {};
+  const T0 = (G.performance && G.performance.now()) || 0;
+  const now = () => ((G.performance && G.performance.now()) || 0) - T0;
+
+  // one electron: a small glowing bead
+  function bead(g, x, y, s, d, pal) {
+    const eg = g.createRadialGradient(x - s * 0.35, y - s * 0.35, s * 0.1, x, y, s);
+    eg.addColorStop(0, pal[0]); eg.addColorStop(0.35, pal[1]); eg.addColorStop(0.8, pal[2]); eg.addColorStop(1, pal[3]);
+    g.save(); g.shadowColor = pal[4]; g.shadowBlur = 8 * d; g.beginPath(); g.arc(x, y, s, 0, 7); g.fillStyle = eg; g.fill(); g.restore();
+    g.beginPath(); g.arc(x, y, s, 0, 7); g.lineWidth = 0.9 * d; g.strokeStyle = pal[5]; g.stroke();
+  }
+  const AMBER = ['#fffaf0', '#fbbf24', '#c2410c', '#7c2d12', 'rgba(255,236,170,0.95)', 'rgba(124,45,18,0.85)'];
+  const TEALE = ['#f0fdfa', '#5eead4', '#0f766e', '#134e4a', 'rgba(180,250,235,0.95)', 'rgba(19,78,74,0.85)'];
+
+  // Lone pair: a glowing teardrop from (ox, oy) (the atom side) to (tx, ty) (the tip), W pixels half-wide,
+  // with its electrons (opt.dots, default 2) circling inside. opt.alpha fades it (0.42 = normal), opt.hot outlines it,
+  // opt.seed sets the electrons' phase so neighbouring pairs do not move in step.
+  function cloud(g, ox, oy, tx, ty, W, d, opt) {
+    opt = opt || {};
+    const ax = tx - ox, ay = ty - oy, L2 = Math.hypot(ax, ay), ang = Math.atan2(ay, ax);
+    const Lt = Math.max(L2, W * 1.05), hot = !!opt.hot, a = Math.min(1, (opt.alpha == null ? 0.42 : opt.alpha) / 0.42);
+    if (!(W > 0.5)) return;
+    g.save(); g.translate(ox, oy); g.rotate(ang);
+    const path = () => { g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(Lt * 0.18, -W * 0.5, Lt * 0.42, -W * 1.02, Lt * 0.72, -W * 0.98); g.bezierCurveTo(Lt * 1.1, -W * 0.92, Lt * 1.1, W * 0.92, Lt * 0.72, W * 0.98); g.bezierCurveTo(Lt * 0.42, W * 1.02, Lt * 0.18, W * 0.5, 0, 0); g.closePath(); };
+    g.save(); g.shadowColor = hot ? 'rgba(194,87,26,0.75)' : 'rgba(255,150,50,0.55)'; g.shadowBlur = (hot ? 18 : 12) * d; path();
+    const gr = g.createRadialGradient(Lt * 0.68, -W * 0.28, W * 0.08, Lt * 0.62, 0, W * 1.45);
+    gr.addColorStop(0, `rgba(255,243,214,${0.92 * a})`); gr.addColorStop(0.3, `rgba(255,196,112,${0.78 * a})`); gr.addColorStop(0.72, `rgba(236,132,44,${0.55 * a})`); gr.addColorStop(1, `rgba(196,92,22,${0.3 * a})`);
+    g.fillStyle = gr; g.fill(); g.restore();
+    path(); g.lineWidth = (hot ? 2 : 1.1) * d; g.strokeStyle = hot ? 'rgba(154,63,18,0.9)' : `rgba(176,86,20,${0.55 * a})`; g.stroke();
+    g.save(); path(); g.clip(); const sh = g.createRadialGradient(Lt * 0.55, -W * 0.62, 0, Lt * 0.55, -W * 0.62, W * 0.7); sh.addColorStop(0, 'rgba(255,255,255,0.55)'); sh.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = sh; g.fillRect(0, -W * 1.2, Lt * 1.2, W * 2.4); g.restore();
+    if (opt.dots !== 0) {
+      const n = opt.dots || 2, t = now() / 1000, seed = opt.seed || 0, cxe = Lt * 0.64, R = W * 0.44, r = Math.max(3.2 * d, Math.min(6 * d, W * 0.22)) * (opt.dotScale || 1);
+      const es = []; for (let k = 0; k < n; k++) { const ph = t * 1.3 + seed + k * 2 * Math.PI / n; es.push({ x: cxe + Lt * 0.14 * Math.sin(ph), y: R * Math.cos(ph), z: Math.sin(ph) }); }
+      es.sort((p, q) => p.z - q.z).forEach((e) => bead(g, e.x, e.y, r * (0.85 + 0.15 * e.z), d, AMBER));
+    }
+    g.restore();
+  }
+
+  // Bonding pair: a teal lens between atom centres A and B, centred at fraction f of the way from A to B
+  // (f > 0.5 means the pair leans toward B, the more electronegative atom). W is the half-width in pixels.
+  // opt.n = electrons shown (2 per pair), opt.alpha fades it, opt.seed staggers the motion, opt.off shifts it sideways (pixels).
+  function pair(g, ax, ay, bx, by, f, W, d, opt) {
+    opt = opt || {};
+    const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy); if (L < 2 || !(W > 0.5)) return;
+    const ux = dx / L, uy = dy / L, nx = -uy, ny = ux, off = opt.off || 0;
+    const cx = ax + dx * f + nx * off, cy = ay + dy * f + ny * off, a = opt.alpha == null ? 1 : opt.alpha;
+    const len = L * 0.34; // half-length of the lens along the bond
+    g.save(); g.translate(cx, cy); g.rotate(Math.atan2(uy, ux));
+    // lopsided lens: fatter on the side it leans toward
+    const k = Math.max(-0.45, Math.min(0.45, (f - 0.5) * 1.6));
+    const lens = () => { g.beginPath(); g.moveTo(-len * (1 - k * 0.3), 0); g.bezierCurveTo(-len * 0.6, -W * (1 - k), len * 0.6, -W * (1 + k), len * (1 + k * 0.3), 0); g.bezierCurveTo(len * 0.6, W * (1 + k), -len * 0.6, W * (1 - k), -len * (1 - k * 0.3), 0); g.closePath(); };
+    g.save(); g.shadowColor = 'rgba(45,212,191,0.55)'; g.shadowBlur = 10 * d; lens();
+    const gr = g.createRadialGradient(len * k * 0.6, -W * 0.25, W * 0.1, len * k * 0.4, 0, len * 1.1);
+    gr.addColorStop(0, `rgba(236,254,250,${0.9 * a})`); gr.addColorStop(0.35, `rgba(94,234,212,${0.62 * a})`); gr.addColorStop(1, `rgba(13,148,136,${0.32 * a})`);
+    g.fillStyle = gr; g.fill(); g.restore();
+    lens(); g.lineWidth = 1 * d; g.strokeStyle = `rgba(15,118,110,${0.6 * a})`; g.stroke();
+    if (opt.n !== 0) {
+      const n = opt.n || 2, t = now() / 1000, seed = opt.seed || 0, r = Math.max(2.8 * d, Math.min(5.2 * d, W * 0.4));
+      const es = []; for (let q = 0; q < n; q++) { const ph = t * 1.1 + seed + q * 2 * Math.PI / n; es.push({ x: len * (k * 0.35 + 0.42 * Math.cos(ph)), y: W * 0.4 * Math.sin(ph), z: Math.sin(ph) }); }
+      es.sort((p, q) => p.z - q.z).forEach((e) => bead(g, e.x, e.y, r * (0.85 + 0.15 * e.z), d, TEALE));
+    }
+    g.restore();
+  }
+
+  // Ghost hybrid lobe: a faint dashed teardrop outline from the atom outward (the "orbital hint" layer).
+  function ghostLobe(g, ox, oy, tx, ty, W, d, col) {
+    const ax = tx - ox, ay = ty - oy, Lt = Math.hypot(ax, ay); if (Lt < 2) return;
+    g.save(); g.translate(ox, oy); g.rotate(Math.atan2(ay, ax));
+    g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(Lt * 0.2, -W * 0.6, Lt * 0.5, -W * 1.05, Lt * 0.78, -W * 0.95); g.bezierCurveTo(Lt * 1.08, -W * 0.8, Lt * 1.08, W * 0.8, Lt * 0.78, W * 0.95); g.bezierCurveTo(Lt * 0.5, W * 1.05, Lt * 0.2, W * 0.6, 0, 0); g.closePath();
+    g.fillStyle = col || 'rgba(99,102,241,0.07)'; g.fill();
+    g.setLineDash([3 * d, 3 * d]); g.lineWidth = 1.1 * d; g.strokeStyle = 'rgba(79,70,229,0.55)'; g.stroke(); g.setLineDash([]);
+    g.restore();
+  }
+  // Ghost p orbital: two lobes through the atom along (ux, uy) with screen length L; one lobe shaded (the phase).
+  function ghostP(g, x, y, ux, uy, L, W, d) {
+    if (L < 3) return;
+    [1, -1].forEach((s) => ghostLobe(g, x, y, x + ux * L * s, y + uy * L * s, W, d, s > 0 ? 'rgba(99,102,241,0.13)' : 'rgba(236,72,153,0.08)'));
+  }
+
+  CLP.LP = { cloud, pair, ghostLobe, ghostP };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -4560,7 +4677,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         else if (lg.sub) {
           const [e1, e2] = perp(u); const n = lg.sub.length; const tilt = n === 3 ? 70.5 : n === 2 ? 60 : 72; const t = tilt * Math.PI / 180;
           const len = lg.atom === 'Si' ? 1.48 : lg.atom === 'O' ? 0.96 : lg.atom === 'N' ? 1.01 : 1.09;
-          for (let k = 0; k < n; k++) { const ph = (n === 2 ? Math.PI * k : 2 * Math.PI * k / n) + 0.4; const dir = add(scl(u, Math.cos(t)), add(scl(e1, Math.sin(t) * Math.cos(ph)), scl(e2, Math.sin(t) * Math.sin(ph)))); const hi = atoms.length; atoms.push({ el: 'H', x: add(p, dir, len), subH: true }); bonds.push([ai, hi, 1, -1]); }
+          for (let k = 0; k < n; k++) { const ph = (n === 2 ? Math.PI * k : 2 * Math.PI * k / n) + 0.4; const dir = add(scl(u, Math.cos(t)), add(scl(e1, Math.sin(t) * Math.cos(ph)), scl(e2, Math.sin(t) * Math.sin(ph)))); const se = lg.sub[k] || 'H', sl = se === 'C' ? 1.53 : se === 'Cl' ? 1.73 : len; const hi = atoms.length; atoms.push({ el: se, x: add(p, dir, sl), subH: se === 'H' }); bonds.push([ai, hi, 1, -1]); }
         }
       } else lobes.push({ u, kind: d.kind, s: d.s, i });
     });
@@ -4714,6 +4831,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     LIB.forEach((m) => {
       const a = M.analyze(m.A, m.L, m.q);
       if (unkPoolHidden(m.id)) return;
+      if (st.mode === 'honors' && (a.SN > 4 || m.flag || !a.valid)) return; // Level 2: up to 4 electron domains, no expanded octets
       if (st.filter === 'breakdown' ? !m.flag : (st.filter !== 'all' && a.eShape !== st.filter)) return;
       const k = `${a.AXE} · ${a.shape}`; (groups[k] = groups[k] || { sn: a.SN, n: a.nLP, items: [] }).items.push(m); n++;
     });
@@ -5358,13 +5476,45 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     if (m === 'investigate' && st.model === 'contact') st.model = 'domain';
     if (m === 'explore' || m === 'honors') st.model = 'domain';
     if (m === 'explore' && st.src === 'kit') st.src = 'lib';                            // the Shape kit starts at Level 2
-    if (m === 'honors' && was !== 'honors' && !force && st.src !== 'tm' && window.CLP.vseprKit) st.src = 'kit'; // Level 2 opens on the kit
+    if (m === 'honors' && was !== 'honors' && !force && window.CLP.vseprKit) st.src = 'kit'; // Level 2 opens on the kit
+    if (m === 'honors' && (st.src === 'tm' || st.src === 'build')) st.src = window.CLP.vseprKit ? 'kit' : 'lib'; // no metal complexes or free building past 4 domains at Level 2
     if (m === 'research' && st.tab === 'close') { /* keep */ }
     if ((m === 'explore' || m === 'honors') && (st.tab === 'energy' || st.tab === 'bonds')) st.tab = 'close';
     statCache.key = ''; refreshModeButtons(); fullRefresh();
   }
+  // ---- Level 2 "Predict first": the 3D model stays covered until the student enters the domain count and the shape ----
+  const PF_SHAPES = ['linear', 'trigonal planar', 'bent', 'tetrahedral', 'trigonal pyramidal'];
+  const pf = { key: '', done: {}, sn: null, shape: '' };
+  function pfCurrent() { // the real molecule now on screen, or null
+    if (st.mode !== 'honors' || !$('pfOn') || !$('pfOn').checked) return null;
+    if (st.src === 'kit') { const k = window.CLP.vseprKit && window.CLP.vseprKit.state; const id = k && k.mol; if (!id || k.ch) return null; const m = LIB.find((x) => x.id === id); return m ? { key: 'kit:' + id, m } : null; }
+    if (st.src === 'lib' && st.molId && st.molId !== 'UNK') { const m = LIB.find((x) => x.id === st.molId); return m ? { key: 'lib:' + m.id, m } : null; }
+    return null;
+  }
+  function pfSync() {
+    const box = $('pfCover'); if (!box) return; const c = pfCurrent();
+    if (!c || pf.done[c.key]) { box.classList.add('hidden'); document.body.dataset.pf = ''; return; }
+    document.body.dataset.pf = '1';
+    if (pf.key !== c.key) { pf.key = c.key; pf.sn = null; pf.shape = ''; }
+    const an = M.analyze(c.m.A, c.m.L, c.m.q);
+    box.innerHTML = `<div class="pff">${esc(c.m.f)}</div><div>${esc(c.m.name)}</div>
+      <div class="pfrow"><span>Electron domains around <b>${esc(c.m.A)}</b>:</span>${[2, 3, 4].map((n) => `<button data-pfsn="${n}" class="${pf.sn === n ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <div class="pfrow"><span>Molecular shape:</span><select id="pfShape"><option value="">choose…</option>${PF_SHAPES.map((s) => `<option${s === pf.shape ? ' selected' : ''}>${s}</option>`).join('')}</select></div>
+      <div class="pfrow"><button class="primary" id="pfGo"${pf.sn && pf.shape ? '' : ' disabled'}>Check and show the 3D model</button></div><p class="hint" id="pfMsg">Draw the Lewis structure on paper first if it helps.</p>`;
+    box.classList.remove('hidden');
+    box.querySelectorAll('[data-pfsn]').forEach((b) => { b.onclick = () => { pf.sn = +b.dataset.pfsn; pfSync(); }; });
+    $('pfShape').onchange = (e) => { pf.shape = e.target.value; pfSync(); };
+    $('pfGo').onclick = () => {
+      const okN = pf.sn === an.SN, okS = pf.shape === an.shape; pf.done[c.key] = true;
+      const msg = `${c.m.f}: you said ${pf.sn} domains, ${pf.shape}. It has ${an.SN} domains (${an.nLig} bonded atom${an.nLig === 1 ? '' : 's'}, ${an.nLP} lone pair${an.nLP === 1 ? '' : 's'}): ${an.shape}. ${okN && okS ? '✓ Both right.' : okN ? '✓ Domains right, ✗ shape: name it by the atoms only.' : okS ? '✗ Domains (count each double or triple bond as one, and every lone pair) but ✓ shape.' : '✗ Count again: bonded atoms + lone pairs, a double bond counts once.'}`;
+      if (inClass()) CLX().log('Predict first: ' + msg);
+      box.classList.add('hidden'); document.body.dataset.pf = ''; if (window.CLP.vseprKit && window.CLP.vseprKit.flash) window.CLP.vseprKit.flash(msg);
+      const t = document.createElement('div'); t.className = 'verdict ' + (okN && okS ? 'ok' : 'bad'); t.textContent = msg; t.style.cssText = 'position:absolute;left:8px;right:8px;bottom:8px;z-index:4'; box.parentNode.appendChild(t); setTimeout(() => t.remove(), 7000);
+    };
+  }
   function fullRefresh() { document.body.dataset.src = st.src; fillTm(); fillCentral(); renderLigs(); fillFilter(); fillMolecules(); renderParams(); refresh(); }
   function refresh() {
+    setTimeout(pfSync, 0);
     document.querySelectorAll('#srcSeg button').forEach((b) => b.classList.toggle('on', b.dataset.src === st.src));
     document.querySelectorAll('#styleSeg button').forEach((b) => b.classList.toggle('on', b.dataset.style === st.style));
     document.querySelectorAll('#modelSeg button').forEach((b) => b.classList.toggle('on', b.dataset.model === st.model));
@@ -5387,6 +5537,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     $('srcSeg').onclick = (e) => { const b = e.target.closest('[data-src]'); if (!b) return; st.src = b.dataset.src; if (st.src === 'build' && st.src === 'build') { const m = st.molId !== 'UNK' && libById(st.molId); if (m && m.L.every((l) => M.LIG[l])) st.build = { A: m.A, L: m.L.slice(), q: m.q || 0 }; } st.sel = 0; fullRefresh(); };
     $('filter').onchange = (e) => { st.filter = e.target.value; fillMolecules(); st.molId = $('molecule').value || st.molId; st.sel = 0; refresh(); };
     $('molecule').onchange = (e) => { st.molId = e.target.value; st.sel = 0; refresh(); };
+    if ($('pfOn')) $('pfOn').onchange = () => pfSync();
     $('central').onchange = (e) => { st.build.A = e.target.value; st.sel = 0; refresh(); };
     $('charge').onchange = (e) => { st.build.q = +e.target.value; st.sel = 0; refresh(); };
     $('ligList').onchange = (e) => { const s = e.target.closest('[data-lig]'); if (!s) return; st.build.L[+s.dataset.lig] = s.value; st.sel = 0; refresh(); };
@@ -5432,7 +5583,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     if (KIT()) KIT().frame(); else drawView(); requestAnimationFrame(frame);
   }
   (window.CLP = window.CLP || {}).vseprApp = { st, COL, LIGHT, fullRefresh: () => fullRefresh(), refresh: () => refresh(), renderTabs: () => renderTabs(), setMode: (m, f) => setMode(m, f),
-    log: (t, k) => { if (inClass()) CLX().log(t, k); },
+    log: (t, k) => { if (inClass()) CLX().log(t, k); }, pfSync: () => pfSync(),
     draw: { drawAtom, drawBond, drawLobe, drawLabel, roundRect, fitCanvas, mv, mat, mm, shade, rgba } }; // hook for the Xenochem adapter (xeno.js)
   function start() {
     st.rot = mat(-14, 24); fillExperiments(); wire();
@@ -5454,6 +5605,9 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
    molecule source is "kit". This file also draws every lone pair in the app (CLP.vseprLP). */
 (function () {
   const A = window.CLP && window.CLP.vseprApp, K = window.CLP && window.CLP.VSEPRKIT; if (!A || !K) return;
+  // Level 2 (Build) stops at 4 electron domains: no expanded octets, 5- or 6-domain shapes (those open at Level 3)
+  const L2 = () => document.body.dataset.mode === 'honors';
+  const MAXD = () => (L2() ? 4 : K.MAX);
   const M = window.CLP.VSEPR, st = A.st, D = A.draw;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -5473,31 +5627,9 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   // ---------------- the lone-pair cloud (used everywhere in the app) ----------------
   // A soft glowing teardrop, pinched at the nucleus and round at the far end, with its two electrons (three in a
   // Xenochem universe with three per orbital) circling slowly inside it.
-  const T0 = performance.now();
-  function drawLP(g, proj, u, len, wid, sc, d, opt) {
+  function drawLP(g, proj, u, len, wid, sc, d, opt) { // the glowing cloud lives in core/lonepair.js (shared with Polarity)
     opt = opt || {}; const o = proj(scl(u, len * 0.16)), tip = proj(scl(u, len * 1.04));
-    const ax = tip.x - o.x, ay = tip.y - o.y, L2 = Math.hypot(ax, ay), ang = Math.atan2(ay, ax);
-    const W = wid * sc * tip.f, Lt = Math.max(L2, W * 1.05), hot = !!opt.hot, a = Math.min(1, (opt.alpha == null ? 0.42 : opt.alpha) / 0.42);
-    g.save(); g.translate(o.x, o.y); g.rotate(ang);
-    const path = () => { g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(Lt * 0.18, -W * 0.5, Lt * 0.42, -W * 1.02, Lt * 0.72, -W * 0.98); g.bezierCurveTo(Lt * 1.1, -W * 0.92, Lt * 1.1, W * 0.92, Lt * 0.72, W * 0.98); g.bezierCurveTo(Lt * 0.42, W * 1.02, Lt * 0.18, W * 0.5, 0, 0); g.closePath(); };
-    // outer glow
-    g.save(); g.shadowColor = hot ? 'rgba(194,87,26,0.75)' : 'rgba(255,150,50,0.55)'; g.shadowBlur = (hot ? 18 : 12) * d; path();
-    const gr = g.createRadialGradient(Lt * 0.68, -W * 0.28, W * 0.08, Lt * 0.62, 0, W * 1.45);
-    gr.addColorStop(0, `rgba(255,243,214,${0.92 * a})`); gr.addColorStop(0.3, `rgba(255,196,112,${0.78 * a})`); gr.addColorStop(0.72, `rgba(236,132,44,${0.55 * a})`); gr.addColorStop(1, `rgba(196,92,22,${0.3 * a})`);
-    g.fillStyle = gr; g.fill(); g.restore();
-    path(); g.lineWidth = (hot ? 2 : 1.1) * d; g.strokeStyle = hot ? 'rgba(154,63,18,0.9)' : `rgba(176,86,20,${0.55 * a})`; g.stroke();
-    // a soft sheen on the upper side
-    g.save(); path(); g.clip(); const sh = g.createRadialGradient(Lt * 0.55, -W * 0.62, 0, Lt * 0.55, -W * 0.62, W * 0.7); sh.addColorStop(0, 'rgba(255,255,255,0.55)'); sh.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = sh; g.fillRect(0, -W * 1.2, Lt * 1.2, W * 1.2); g.restore();
-    // electrons
-    const n = opt.dots || 2, t = (performance.now() - T0) / 1000, seed = (u[0] * 7 + u[1] * 13 + u[2] * 3) % 6.283, cxe = Lt * 0.64, R = W * 0.44, r = Math.max(3.2 * d, Math.min(6 * d, W * 0.22));
-    const es = []; for (let k = 0; k < n; k++) { const ph = t * 1.3 + seed + k * 2 * Math.PI / n; es.push({ x: cxe + Lt * 0.14 * Math.sin(ph), y: R * Math.cos(ph), z: Math.sin(ph) }); }
-    es.sort((p, q) => p.z - q.z).forEach((e) => {
-      const s = r * (0.85 + 0.15 * e.z); const eg = g.createRadialGradient(e.x - s * 0.35, e.y - s * 0.35, s * 0.1, e.x, e.y, s);
-      eg.addColorStop(0, '#fffaf0'); eg.addColorStop(0.35, '#fbbf24'); eg.addColorStop(0.8, '#c2410c'); eg.addColorStop(1, '#7c2d12');
-      g.save(); g.shadowColor = 'rgba(255,236,170,0.95)'; g.shadowBlur = 8 * d; g.beginPath(); g.arc(e.x, e.y, s, 0, 7); g.fillStyle = eg; g.fill(); g.restore();
-      g.beginPath(); g.arc(e.x, e.y, s, 0, 7); g.lineWidth = 0.9 * d; g.strokeStyle = 'rgba(124,45,18,0.85)'; g.stroke();
-    });
-    g.restore();
+    window.CLP.LP.cloud(g, o.x, o.y, tip.x, tip.y, wid * sc * tip.f, d, { alpha: opt.alpha, hot: opt.hot, dots: opt.dots, seed: (u[0] * 7 + u[1] * 13 + u[2] * 3) % 6.283 });
   }
   window.CLP.vseprLP = drawLP;
 
@@ -5523,7 +5655,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   function flash(msg) { flashMsg = msg; flashT = performance.now(); }
   function addDomain(kind, dir) {
     if (locked()) return flash('This shape is the question. Press "New shape", or pick Free build to change it.');
-    if (kit.kinds.length >= K.MAX) return flash('Six is the most this kit holds: that makes an octahedron.');
+    if (kit.kinds.length >= MAXD()) return flash(L2() ? 'Level 2 goes up to four domains. Five and six open at Level 3.' : 'Six is the most this kit holds: that makes an octahedron.');
     if (kit.mol) generic();
     kit.kinds.push(kind); kit.U.push(n3(dir || roomiest())); kit.sel = kit.kinds.length - 1;
     if (kit.ch && kit.ch.type === 'build' && kit.ch.tries && !kit.ch.done) kit.ch.got = null;
@@ -5707,7 +5839,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     t.addEventListener('click', (e) => { if (e.target.closest('[data-kdel]')) removeDomain(kit.sel); });
     t.addEventListener('keydown', (e) => { const b = e.target.closest('[data-kadd]'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); addDomain(b.dataset.kadd); } });
   }
-  function trayState() { const full = kit.kinds.length >= K.MAX, lk = locked(); document.querySelectorAll('#kitTray [data-kadd]').forEach((b) => { b.disabled = full || lk; }); const del = document.querySelector('#kitTray [data-kdel]'); if (del) del.disabled = !kit.kinds.length || lk; }
+  function trayState() { const full = kit.kinds.length >= MAXD(), lk = locked(); document.querySelectorAll('#kitTray [data-kadd]').forEach((b) => { b.disabled = full || lk; }); const del = document.querySelector('#kitTray [data-kdel]'); if (del) del.disabled = !kit.kinds.length || lk; }
 
   // ---------------- real molecules ----------------
   const REAL = M.LIB.filter((m) => !m.alien && m.L.every((l) => M.LIG[l] && !M.LIG[l].sub)).map((m) => ({ m, an: M.analyze(m.A, m.L, m.q) }))
@@ -5724,13 +5856,23 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   const minAng = (G) => (G.length ? G[0].deg : null);
   // "Make this shape" goals: d = describe(kinds), G = settled angle groups. Some need lone pairs to take more room.
   const GOALS = K.GOALS;
+  // goals reachable with at most 4 domains (for Level 2), found once by trying every kit of 1–4 domains
+  let G4 = null;
+  function goals4() {
+    if (G4) return G4; const kinds = [], T = ['1', '2', '3', 'E'];
+    const rec = (n, from, cur) => { if (cur.length >= 2) kinds.push(cur.slice()); if (cur.length === n) return; for (let t = from; t < 4; t++) { cur.push(T[t]); rec(n, t, cur); cur.pop(); } };
+    rec(4, 0, []);
+    const cases = []; kinds.forEach((ks) => ['real', 'ideal'].forEach((sz) => { const P = K.best(ks, K.SIZES[sz]); cases.push({ d: K.describe(ks), G: K.angleGroups(P.pos, ks), sz }); }));
+    G4 = [...GOALS.keys()].filter((gi) => cases.some((c) => (GOALS[gi].real ? c.sz === 'real' : true) && GOALS[gi].ok(c.d, c.G)));
+    return G4;
+  }
   function pick(arr, not) { let x; for (let k = 0; k < 10; k++) { x = arr[Math.floor(Math.random() * arr.length)]; if (x !== not) break; } return x; }
   function newChallenge() {
     const prev = kit.ch;
-    if (kit.task === 'shape') { const gi = pick([...GOALS.keys()], prev && prev.type === 'shape' ? prev.gi : -1); kit.ch = { type: 'shape', gi, done: false, tries: 0 }; setKinds([], null, 'A', ''); }
-    else if (kit.task === 'build') { const id = pick(BUILD_POOL, prev && prev.id); const m = M.LIB.find((x) => x.id === id); kit.ch = { type: 'build', id, m, an: M.analyze(m.A, m.L, m.q), done: false, tries: 0 }; setKinds([], null, 'A', ''); }
+    if (kit.task === 'shape') { const gi = pick(L2() ? goals4() : [...GOALS.keys()], prev && prev.type === 'shape' ? prev.gi : -1); kit.ch = { type: 'shape', gi, done: false, tries: 0 }; setKinds([], null, 'A', ''); }
+    else if (kit.task === 'build') { const id = pick(L2() ? BUILD_POOL.filter((x) => (REAL.find((r) => r.m.id === x) || { an: { SN: 9 } }).an.SN <= 4) : BUILD_POOL, prev && prev.id); const m = M.LIB.find((x) => x.id === id); kit.ch = { type: 'build', id, m, an: M.analyze(m.A, m.L, m.q), done: false, tries: 0 }; setKinds([], null, 'A', ''); }
     else if (kit.task === 'name') {
-      const key = pick(NAME_POOL, prev && prev.key); const [nB, nE] = key.split(',').map(Number); const ks = Array(nB).fill('1').concat(Array(nE).fill('E'));
+      const key = pick(L2() ? NAME_POOL.filter((k) => k.split(',').reduce((a, b) => a + +b, 0) <= 4) : NAME_POOL, prev && prev.key); const [nB, nE] = key.split(',').map(Number); const ks = Array(nB).fill('1').concat(Array(nE).fill('E'));
       for (let i = ks.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ks[i], ks[j]] = [ks[j], ks[i]]; }
       kit.ch = { type: 'name', key, nB, nE, done: false, tries: 0, ans: {} }; setKinds(ks, null, 'A', '');
     } else kit.ch = null;
@@ -5784,12 +5926,12 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   // ---------------- panels ----------------
   function realOptions() {
     const g = {}; const hide = kitUnk() && !(kit.ch && kit.ch.done) ? kitUnk().u.id : null;
-    REAL.forEach(({ m, an }) => { if (m.id === hide) return; (g[an.SN] = g[an.SN] || []).push(`<option value="${m.id}">${esc(m.f)} · ${esc(m.name)}</option>`); });
+    REAL.forEach(({ m, an }) => { if (m.id === hide || (L2() && an.SN > 4)) return; (g[an.SN] = g[an.SN] || []).push(`<option value="${m.id}">${esc(m.f)} · ${esc(m.name)}</option>`); });
     return '<option value="">Generic: central atom A, outer atoms X</option>' + Object.keys(g).sort().map((sn) => `<optgroup label="Real molecules · ${sn} electron domains">${g[sn].join('')}</optgroup>`).join('');
   }
   let optKey = '';
   function renderPanel() {
-    const sel = $('kitMol'); if (sel) { const k = REAL.length + '|' + (kitUnk() && !(kit.ch && kit.ch.done) ? kitUnk().u.id : ''); if (optKey !== k) { sel.innerHTML = realOptions(); optKey = k; } sel.value = kit.mol || ''; sel.disabled = locked() || !!(kit.ch && kit.ch.type !== 'free' && !kit.ch.done); }
+    const sel = $('kitMol'); if (sel) { const k = REAL.length + '|' + L2() + '|' + (kitUnk() && !(kit.ch && kit.ch.done) ? kitUnk().u.id : ''); if (optKey !== k) { sel.innerHTML = realOptions(); optKey = k; } sel.value = kit.mol || ''; sel.disabled = locked() || !!(kit.ch && kit.ch.type !== 'free' && !kit.ch.done); }
     if ($('kitReal')) { $('kitReal').checked = kit.real || locked(); $('kitReal').disabled = locked() || !!(kit.ch && kit.ch.cls); }
     document.querySelectorAll('#kitTask [data-task]').forEach((b) => { b.classList.toggle('on', b.dataset.task === kit.task); b.disabled = !!(kit.ch && kit.ch.cls); });
     [['kitLArcs', 'arcs'], ['kitLLP', 'lp'], ['kitLGhost', 'ghost']].forEach(([id, k]) => { if ($(id)) $(id).checked = !!st[k]; });
@@ -5876,10 +6018,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   }
   function dataHtml() {
     let h = '<p class="hint">Every shape the kit can make, with its angles when lone pairs take more room. Click a row to build it.</p><table class="data"><tr><th>Domains</th><th>AXE</th><th>Electron geometry</th><th>Molecular shape</th><th>Kit angles</th></tr>';
-    ['2,0', '3,0', '2,1', '4,0', '3,1', '2,2', '5,0', '4,1', '3,2', '2,3', '6,0', '5,1', '4,2', '3,3', '2,4'].forEach((k) => { const [nB, nE] = k.split(',').map(Number), ks = Array(nB).fill('1').concat(Array(nE).fill('E')), P = K.best(ks, K.SIZES.real).pos, dd = K.describe(ks); h += `<tr class="pick" data-kbuild="${k}"><td>${nB + nE}</td><td>${dd.AXE}</td><td>${dd.eShape}</td><td>${dd.shape}</td><td>${angleGroups(P, ks).map((x) => fmt(x.deg, 1) + '°').join(', ')}</td></tr>`; });
+    ['2,0', '3,0', '2,1', '4,0', '3,1', '2,2', '5,0', '4,1', '3,2', '2,3', '6,0', '5,1', '4,2', '3,3', '2,4'].filter((k) => !L2() || k.split(',').reduce((a, b) => a + +b, 0) <= 4).forEach((k) => { const [nB, nE] = k.split(',').map(Number), ks = Array(nB).fill('1').concat(Array(nE).fill('E')), P = K.best(ks, K.SIZES.real).pos, dd = K.describe(ks); h += `<tr class="pick" data-kbuild="${k}"><td>${nB + nE}</td><td>${dd.AXE}</td><td>${dd.eShape}</td><td>${dd.shape}</td><td>${angleGroups(P, ks).map((x) => fmt(x.deg, 1) + '°').join(', ')}</td></tr>`; });
     return h + '</table>';
   }
-  function render() { if (st.src !== 'kit') return; renderPanel(); renderStage(); if (A.renderTabs) A.renderTabs(); }
+  function render() { if (st.src !== 'kit') return; if (L2() && kit.kinds.length > 4 && !kit.ch) setKinds(['1', '1', '1'], null, 'A', ''); renderPanel(); renderStage(); if (A.renderTabs) A.renderTabs(); if (A.pfSync) A.pfSync(); }
 
   // ---------------- wiring ----------------
   function wire() {
@@ -8141,9 +8283,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     },
     polarity: {
       name: 'Polarity and dipoles',
-      uses: 'polar vs. nonpolar sorting with the vector sum in view; the bending-stream demo myth; predicted vs. measured dipoles.',
+      uses: 'polar vs. nonpolar sorting with the vector sum in view; building molecules atom by atom to break or restore symmetry; draw-the-dipole practice and class checks; the bending-stream demo myth; predicted vs. measured dipoles.',
       levels: {
         explore: { ngss: ['HS-PS1-1', 'HS-PS1-3'], ap: ['2.1', '2.7'], ib: ['S2.2'] },
+        honors: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.1', '2.7'], ib: ['S2.2'] },
         investigate: { ngss: ['HS-PS1-3'], ap: ['2.1', '2.7', '3.1'], ib: ['S2.2'] },
         research: { college: 'Physical chemistry: bond-moment fits, charge equilibration (QEq) and Gasteiger charges, Langevin orientation in a field' }
       }

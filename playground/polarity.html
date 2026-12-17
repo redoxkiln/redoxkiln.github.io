@@ -66,8 +66,8 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .hidden{display:none!important}
 .pass{color:var(--ok);font-weight:600}.fail{color:#b91c1c;font-weight:600}
 .legal{font-size:.74rem;color:var(--muted);text-align:center;padding:0 0 10px}
-body[data-mode=explore] [data-min=investigate],body[data-mode=explore] [data-min=research],body[data-mode=investigate] [data-min=research]{display:none!important}
-body[data-mode=investigate] [data-max=explore],body[data-mode=research] [data-max=explore]{display:none!important}
+body[data-mode=explore] [data-min=honors],body[data-mode=explore] [data-min=investigate],body[data-mode=explore] [data-min=research],body[data-mode=honors] [data-min=investigate],body[data-mode=honors] [data-min=research],body[data-mode=investigate] [data-min=research]{display:none!important}
+body[data-mode=honors] [data-max=explore],body[data-mode=investigate] [data-max=explore],body[data-mode=research] [data-max=explore]{display:none!important}
 @media (max-width:1250px){.layout{grid-template-columns:310px minmax(0,1fr)}.panel.right{grid-column:1/-1;max-height:none}}
 @media (max-width:820px){.layout{grid-template-columns:1fr}.panel{max-height:none}}
 
@@ -106,6 +106,28 @@ body.clx-masked .tab:not(#tab-en):not(#tab-debye):not(#tab-notebook)::before,
 body.clx-masked[data-clx-task="debye"] #tab-en::before,
 body.clx-masked[data-clx-task="polar"] #tab-debye::before { content: "Hidden until you press Lock in my answer. Pick any other molecule to explore this tab."; display: block; padding: 18px; color: #6b7280; }
 .clx-solo select, .clx-solo input { width: 100%; padding: 6px; }
+
+/* Level 2 Build + Practice */
+#buildSrc,#pracSeg{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+.bpick{display:flex;flex-direction:row;gap:4px;flex-wrap:nowrap}
+.bpick button{flex:1 1 0;min-width:0;min-height:48px;padding:2px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;font-size:15px;line-height:1.1}
+.bpick button small{font-weight:400;font-size:11px;opacity:.85;white-space:nowrap}
+.orbrow{display:flex;align-items:center;gap:6px}
+.btnrow{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.btnrow button{min-height:40px}
+.pracq{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0}
+.pracq .streak{margin-left:auto;font-weight:600;color:#b45309}
+.pracq .streak small{font-weight:400;color:#6b7280}
+.verdict{border-radius:8px;padding:8px 10px;margin:6px 0;font-size:14px}
+.verdict.ok{background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46}
+.verdict.bad{background:#fff7ed;border:1px solid #fdba74;color:#9a3412}
+.note.blast{background:#f0fdfa;border-left:4px solid #0f766e}
+a.why{font-size:12px;margin-left:4px}
+body[data-prac=arrow] #rig{cursor:crosshair}
+body[data-build="1"] #rig{cursor:pointer}
+.flatsteps{font-size:14px;line-height:1.5;margin:4px 0}
+body[data-mode=honors] [data-no-l2]{display:none!important}
+body:not([data-mode=honors]) [data-only-l2]{display:none!important}
 
 </style>
 <meta name="clp-touch-drag" content="#rig">
@@ -1288,7 +1310,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'symmetry': { pick: { title: 'Pick a molecule', text: 'Pick an activity, then a molecule from the list.' },
       run: { find: () => { const o = document.getElementById('ops'); return vis(o) ? o : null; }, title: 'Watch the symmetry operations', text: 'Press an operation (E, C₂, σᵥ…) to watch it act on the molecule.' },
       reset: { title: 'Reset view', text: 'Reset view turns the molecule back to its starting position. Nothing else changes.' } },
-    'vsepr': { pick: { title: 'Pick a molecule', text: 'Pick a molecule from the library, build your own, or try a metal complex.' },
+    'vsepr': { pick: { title: 'Pick a molecule', text: 'Pick a molecule from the library, build your own, or try a metal complex. From Level 2 on, the Shape kit lets you drag bonds and lone pairs onto an atom by hand.' },
       run: { title: 'Watch it settle', text: 'Start the electron domains at random and watch them push apart until they settle into the shape.' },
       reset: { title: 'Reset view', text: 'Reset view turns the molecule back to its starting position. Nothing else changes.' } },
     'molecular-orbitals': { pick: { title: 'Pick a molecule', text: 'Pick a molecule from the library or build a diatomic, and choose the MO diagram or the Walsh diagram.' },
@@ -1653,7 +1675,11 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       { exp: 'shape', icon: '🔀', title: 'Polar bonds, nonpolar molecule', hook: 'CO₂ has two polar bonds. Is the molecule polar?', go: null,
         do: 'Look at the two bond arrows on CO₂.', watch: 'Look at where the two arrows point.',
         result: 'CO₂ is straight, so its two bond dipoles cancel. SO₂ is bent, so they add up. Shape decides whether a molecule is polar.',
-        next: 'Pick SO₂ from the molecule menu: it is bent, so its arrows add up.' }
+        next: 'Pick SO₂ from the molecule menu: it is bent, so its arrows add up.' },
+      { exp: 'free', icon: '🧩', title: 'Break the symmetry', hook: 'CH₄ has no dipole. Can one atom change that?', then: ['[data-setmode="honors"]', '#buildSrc [data-bsrc="build"]'], go: '[data-bpick="Cl"]',
+        do: 'Click any <b>H</b> on the molecule to make it Cl.', watch: 'Watch the big orange arrow.',
+        result: 'CH₄ → CH₃Cl: one different atom breaks the balance, so the bond dipoles stop cancelling and the molecule becomes polar (about 1.9 D).',
+        next: 'Make all four Cl. Does the arrow stay?' }
     ],
     'quantum-experiments': [
       { exp: 'slits-electrons', icon: '🌊', title: 'One electron at a time', hook: 'Send electrons through two slits, one by one.', go: /^\+1,000$/,
@@ -1731,7 +1757,11 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       { exp: 'big', icon: '✳', title: 'Watch a shape settle', hook: 'Start the electron domains anywhere and let them push apart.', go: '#btnSettle',
         do: 'Press <b>▶ Watch it settle</b>.', watch: 'Watch the domains spread out.',
         result: 'The domains push apart until they are as far from each other as they can get. That shape is what VSEPR predicts.',
-        next: 'Pick SF₄ and watch where the lone pair goes.' }
+        next: 'Pick SF₄ and watch where the lone pair goes.' },
+      { exp: 'free', icon: '✋', title: 'Build a shape by hand', hook: 'Drag bonds and lone pairs onto an atom and watch them push apart.', then: ['[data-setmode="honors"]'], go: '#kitTray [data-kadd="E"]',
+        do: 'Press <b>Lone pair</b> next to the model, or drag it onto the atom.', watch: 'Watch the three bonds and their angles.',
+        result: 'The flat 120° triangle folds into a pyramid, and the angles drop to about 106°: the lone pair takes more room than a bond.',
+        next: 'Grab any bond or lone pair with the mouse, drag it somewhere else, and let go.' }
     ]
   };
   // The Xenochem Lab has its own start screen (it reads the same 'clp-role' answer), so it has no picks here.
@@ -2083,7 +2113,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   <a class="brand" href="index.html" style="text-decoration:none;color:inherit"><span class="logo">⚗</span><div><b>Chem Lab Playground</b><small>Polarity and Dipoles</small></div></a>
   <div class="modes" role="tablist">
     <button data-setmode="explore" class="on" title="Level 1 · Explore: see it happen, compare, no math needed"><span class="lvn">1</span>Explore</button>
-    <button data-setmode="investigate" title="Level 3 · Investigate: this tool has no level 2, so it goes from 1 to 3. Measure, calculate, fit, find unknowns"><span class="lvn">3</span>Investigate</button>
+    <button data-setmode="honors" title="Level 2 · Build: put atoms on a shape and watch the bond dipoles add up"><span class="lvn">2</span>Build</button>
+    <button data-setmode="investigate" title="Level 3 · Investigate: measure, calculate, fit, find unknowns"><span class="lvn">3</span>Investigate</button>
     <button data-setmode="research" title="Level 4 · Research: advanced models, corrections, build your own"><span class="lvn">4</span>Research</button>
   </div>
   <div class="topbtns">
@@ -2100,13 +2131,24 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       <select id="experiment"></select>
       <p id="intro" class="intro"></p>
     </section>
+    <section data-min="honors" id="buildSec">
+      <label class="lbl">Build a molecule</label>
+      <div class="seg" id="buildSrc"><button data-bsrc="lib" class="on">From the list</button><button data-bsrc="build">Build my own</button></div>
+      <div id="buildBox"></div>
+    </section>
+    <section id="pracSec">
+      <label class="lbl">Practice</label>
+      <div class="seg" id="pracSeg"><button data-prac="off" class="on">Off</button><button data-prac="polar">Polar or not?</button><button data-prac="arrow">Predict the arrow</button><button data-prac="flat">Lewis vs 3D</button></div>
+      <label class="chk" data-only-l2><input type="checkbox" id="pfOn"> Predict first: decide polar or nonpolar before the arrows show</label>
+      <div id="pracBox"></div>
+    </section>
     <section>
       <label class="lbl">Molecule <span class="lblsub" id="libCount"></span></label>
       <input id="search" type="search" placeholder="Search by name or formula">
       <select id="molecule" size="1"></select>
       <div id="countBox" class="countbox"></div>
     </section>
-    <section>
+    <section data-no-l2>
       <label class="lbl">Dipole model</label>
       <div class="seg col" id="modelSeg"></div>
       <p class="hint" id="modelHint"></p>
@@ -2116,10 +2158,13 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     <section>
       <label class="lbl">Show</label>
       <label class="chk"><input type="checkbox" id="optBond" checked> Bond dipoles (one arrow per bond)</label>
+      <label class="chk" style="margin-left:24px"><input type="checkbox" id="optCH"> C–H bond dipoles too (real but tiny; off counts C–H as nonpolar)</label>
       <label class="chk"><input type="checkbox" id="optMol" checked> Molecular dipole (vector sum)</label>
       <label class="chk"><input type="checkbox" id="optCharge" checked> Partial charges δ+ / δ−</label>
       <label class="chk"><input type="checkbox" id="optCloud"> Charge cloud (red δ−, blue δ+)</label>
       <label class="chk"><input type="checkbox" id="optLP" checked> Lone pairs on central atoms</label>
+      <label class="chk"><input type="checkbox" id="optPairs"> Electron pairs: every lone pair and bonding pair</label>
+      <div class="orbrow"><label class="chk"><input type="checkbox" id="optOrb"> Orbital hint (sp, sp², sp³)</label><a href="#" id="orbWhy" class="why">Why?</a></div>
       <label class="chk"><input type="checkbox" id="optLabels" checked> Atom labels</label>
       <label class="chk" data-min="investigate"><input type="checkbox" id="optNums" checked> Numbers on arrows (debye)</label>
     </section>
@@ -2149,14 +2194,14 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     <div class="canvaswrap"><canvas id="rig"></canvas></div>
     <div class="strip">
       <div class="stripbox"><div class="striphead">Adding the bond dipoles head to tail</div><canvas id="sumCv"></canvas></div>
-      <div class="stripbox"><div class="striphead">Model vs measured (debye)</div><canvas id="barCv"></canvas></div>
+      <div class="stripbox" data-no-l2><div class="striphead">Model vs measured (debye)</div><canvas id="barCv"></canvas></div>
     </div>
     <p class="foot">Drag the molecule to turn it; scroll to zoom. With the field on, let go and watch the field turn it back. Model values are labeled with the model's name; measured gas-phase values carry their source. <a href="#" id="howLink">How it works</a></p>
   </section>
 
   <aside class="panel right">
     <div class="tabs">
-      <button data-tab="zoom" class="on">Close-up</button><button data-tab="field">Field</button><button data-tab="en">Δχ</button><button data-tab="stream">Stream</button><button data-tab="debye" data-min="research">Debye</button><button data-tab="data">Data</button>
+      <button data-tab="zoom" class="on">Close-up</button><button data-tab="field">Field</button><button data-tab="en" data-no-l2>Δχ</button><button data-tab="stream">Stream</button><button data-tab="debye" data-min="research">Debye</button><button data-tab="data" data-no-l2>Data</button>
     </div>
     <div class="tab" id="tab-zoom">
       <div class="seg" id="zoomSeg"><button data-zoom="plates" class="on">Many molecules between plates</button><button data-zoom="ion">Around an ion</button></div>
@@ -2854,7 +2899,97 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 </script>
 <script>
 /* Generated by validation/polarity.js */
-(function (G) { const P = (G.CLP = G.CLP || {}).POL = G.CLP.POL || {}; P.REPORT = {"summary":{"nMol":137,"nPolar":110,"date":"2026-12-16"},"models":[{"key":"malone","name":"Electronegativity difference","n":137,"mae":1.1237634205472757,"med":0.37479936859368784,"within":"66/137","cls":"126/137"},{"key":"bond","name":"Fitted bond moments","n":137,"mae":0.13719978250961054,"med":0.05945927995044631,"within":"131/137","cls":"136/137"},{"key":"qeq","name":"Charge equilibration (QEq)","n":130,"mae":1.4815788145835165,"med":1.027681948801734,"within":"51/130","cls":"129/130"},{"key":"gasteiger","name":"Gasteiger–Marsili charges","n":105,"mae":0.4773059977421766,"med":0.35822121059887246,"within":"57/105","cls":"102/105"}],"loo":{"n":85,"mae":0.2984823529411765,"within":"66/85","skipped":46},"checks":[{"name":"Symmetric molecules give exactly zero in every model (tests the geometries)","pass":true,"detail":"27 molecules; largest leftover 0.0004 D in SiF4 (qeq)"},{"name":"Bond lengths 0.7–3.2 Å and no overlapping atoms","pass":true,"detail":"all 137 molecules"},{"name":"Lone pairs on the central atom match VSEPR","pass":true,"detail":"15 molecules (AX₂E₂, AX₃E, AX₂E₃, AX₄E, AX₃E₂, AX₅E, AX₄E₂, …)"},{"name":"Thermal rotor simulation reproduces the Langevin function ⟨cos θ⟩ = coth x − 1/x","pass":true,"detail":"x=0.5: sim 0.162 vs 0.164; x=2: sim 0.545 vs 0.537; x=6: sim 0.834 vs 0.833"},{"name":"Without heat, a dipole swings and settles along the field","pass":true,"detail":"final cos θ = 1.00000"},{"name":"Weak-field limit ⟨cos θ⟩ → x/3 (Debye)","pass":true,"detail":"L(10⁻³)/(10⁻³/3) = 1.000000"},{"name":"Debye analysis of simulated gas permittivity recovers μ and α (NH₃)","pass":true,"detail":"μ 1.4760 vs 1.476 D; α 2.103 vs 2.103 Å³"},{"name":"Water vapor molar polarization at 25 °C is about 75 cm³/mol (3.8 induced + 71 orientation)","pass":true,"detail":"74.2 cm³/mol"},{"name":"Measured ionic character of diatomics rises with Δχ (Spearman ρ)","pass":true,"detail":"ρ = 0.857 over 21 diatomics (CO and NO excluded: reversed polarity)"},{"name":"Bond-moment model gets classic orderings right (cis > trans, o > m > p, NH₃ > NF₃, HF > HCl > HBr > HI, CH₃Cl > CH₂Cl₂ > CHCl₃ > CCl₄, …)","pass":true,"detail":"11/12; wrong: CH3Cl > CH2Cl2"}],"misses":[{"mol":"C₆H₅OH","model":"Bond moments (left out)","v":3.238,"mu":1.45,"why":"C(aromatic)–O bond type appears elsewhere only in furan and esters, so it does not transfer."},{"mol":"PF₃","model":"Bond moments (left out)","v":2.646,"mu":1.03,"why":"Large lone-pair dipole on P opposes the P–F bond dipoles."},{"mol":"SF₄","model":"Bond moments (left out)","v":1.938,"mu":0.632,"why":"Equatorial lone pair on S opposes the S–F bond dipoles."},{"mol":"NO₂","model":"Bond moments (left out)","v":1.513,"mu":0.316,"why":"Radical with delocalized bonding."},{"mol":"C₆H₅CN","model":"Δχ rule","v":0.8399999999999999,"mu":4.18,"why":"Nitrile plus ring conjugation."},{"mol":"CH₃CH₂CN","model":"Δχ rule","v":0.8574507086540293,"mu":4.011,"why":"Nitrile: large lone-pair and π contributions along the C≡N axis."},{"mol":"CH₃CN","model":"Δχ rule","v":0.8439500213442361,"mu":3.919,"why":"Nitrile: large lone-pair and π contributions along the C≡N axis."},{"mol":"1,2-C₆H₄Cl₂","model":"QEq charges","v":9.872421523599508,"mu":2.5,"why":"QEq overestimates charge transfer in gas-phase molecules; no lone-pair dipoles."},{"mol":"PF₃","model":"QEq charges","v":6.771518812513402,"mu":1.03,"why":"QEq overestimates charge transfer in gas-phase molecules; no lone-pair dipoles."},{"mol":"CH₃CCl₃","model":"QEq charges","v":7.305509708331225,"mu":1.755,"why":"QEq overestimates charge transfer in gas-phase molecules; no lone-pair dipoles."},{"mol":"CH₃NO₂","model":"Gasteiger","v":5.57128428833011,"mu":3.46,"why":"Nitro group: formal charges (N⁺, O^½−)."},{"mol":"C₆H₅CN","model":"Gasteiger","v":2.1675032574650195,"mu":4.18,"why":"Nitrile plus ring conjugation."},{"mol":"C₄H₄O","model":"Gasteiger","v":2.552758683387032,"mu":0.66,"why":"Ring oxygen lone pair delocalized into the aromatic π system opposes the C–O bond dipoles."}]}; })(typeof window !== "undefined" ? window : globalThis);
+(function (G) { const P = (G.CLP = G.CLP || {}).POL = G.CLP.POL || {}; P.REPORT = {"summary":{"nMol":137,"nPolar":110,"date":"2026-12-12"},"models":[{"key":"malone","name":"Electronegativity difference","n":137,"mae":1.1237634205472757,"med":0.37479936859368784,"within":"66/137","cls":"126/137"},{"key":"bond","name":"Fitted bond moments","n":137,"mae":0.13719978250961054,"med":0.05945927995044631,"within":"131/137","cls":"136/137"},{"key":"qeq","name":"Charge equilibration (QEq)","n":130,"mae":1.4815788145835165,"med":1.027681948801734,"within":"51/130","cls":"129/130"},{"key":"gasteiger","name":"Gasteiger–Marsili charges","n":105,"mae":0.4773059977421766,"med":0.35822121059887246,"within":"57/105","cls":"102/105"}],"loo":{"n":85,"mae":0.2984823529411765,"within":"66/85","skipped":46},"checks":[{"name":"Symmetric molecules give exactly zero in every model (tests the geometries)","pass":true,"detail":"27 molecules; largest leftover 0.0004 D in SiF4 (qeq)"},{"name":"Bond lengths 0.7–3.2 Å and no overlapping atoms","pass":true,"detail":"all 137 molecules"},{"name":"Lone pairs on the central atom match VSEPR","pass":true,"detail":"15 molecules (AX₂E₂, AX₃E, AX₂E₃, AX₄E, AX₃E₂, AX₅E, AX₄E₂, …)"},{"name":"Thermal rotor simulation reproduces the Langevin function ⟨cos θ⟩ = coth x − 1/x","pass":true,"detail":"x=0.5: sim 0.162 vs 0.164; x=2: sim 0.545 vs 0.537; x=6: sim 0.834 vs 0.833"},{"name":"Without heat, a dipole swings and settles along the field","pass":true,"detail":"final cos θ = 1.00000"},{"name":"Weak-field limit ⟨cos θ⟩ → x/3 (Debye)","pass":true,"detail":"L(10⁻³)/(10⁻³/3) = 1.000000"},{"name":"Debye analysis of simulated gas permittivity recovers μ and α (NH₃)","pass":true,"detail":"μ 1.4760 vs 1.476 D; α 2.103 vs 2.103 Å³"},{"name":"Water vapor molar polarization at 25 °C is about 75 cm³/mol (3.8 induced + 71 orientation)","pass":true,"detail":"74.2 cm³/mol"},{"name":"Measured ionic character of diatomics rises with Δχ (Spearman ρ)","pass":true,"detail":"ρ = 0.857 over 21 diatomics (CO and NO excluded: reversed polarity)"},{"name":"Bond-moment model gets classic orderings right (cis > trans, o > m > p, NH₃ > NF₃, HF > HCl > HBr > HI, CH₃Cl > CH₂Cl₂ > CHCl₃ > CCl₄, …)","pass":true,"detail":"11/12; wrong: CH3Cl > CH2Cl2"}],"misses":[{"mol":"C₆H₅OH","model":"Bond moments (left out)","v":3.238,"mu":1.45,"why":"C(aromatic)–O bond type appears elsewhere only in furan and esters, so it does not transfer."},{"mol":"PF₃","model":"Bond moments (left out)","v":2.646,"mu":1.03,"why":"Large lone-pair dipole on P opposes the P–F bond dipoles."},{"mol":"SF₄","model":"Bond moments (left out)","v":1.938,"mu":0.632,"why":"Equatorial lone pair on S opposes the S–F bond dipoles."},{"mol":"NO₂","model":"Bond moments (left out)","v":1.513,"mu":0.316,"why":"Radical with delocalized bonding."},{"mol":"C₆H₅CN","model":"Δχ rule","v":0.8399999999999999,"mu":4.18,"why":"Nitrile plus ring conjugation."},{"mol":"CH₃CH₂CN","model":"Δχ rule","v":0.8574507086540293,"mu":4.011,"why":"Nitrile: large lone-pair and π contributions along the C≡N axis."},{"mol":"CH₃CN","model":"Δχ rule","v":0.8439500213442361,"mu":3.919,"why":"Nitrile: large lone-pair and π contributions along the C≡N axis."},{"mol":"1,2-C₆H₄Cl₂","model":"QEq charges","v":9.872421523599508,"mu":2.5,"why":"QEq overestimates charge transfer in gas-phase molecules; no lone-pair dipoles."},{"mol":"PF₃","model":"QEq charges","v":6.771518812513402,"mu":1.03,"why":"QEq overestimates charge transfer in gas-phase molecules; no lone-pair dipoles."},{"mol":"CH₃CCl₃","model":"QEq charges","v":7.305509708331225,"mu":1.755,"why":"QEq overestimates charge transfer in gas-phase molecules; no lone-pair dipoles."},{"mol":"CH₃NO₂","model":"Gasteiger","v":5.57128428833011,"mu":3.46,"why":"Nitro group: formal charges (N⁺, O^½−)."},{"mol":"C₆H₅CN","model":"Gasteiger","v":2.1675032574650195,"mu":4.18,"why":"Nitrile plus ring conjugation."},{"mol":"C₄H₄O","model":"Gasteiger","v":2.552758683387032,"mu":0.66,"why":"Ring oxygen lone pair delocalized into the aromatic π system opposes the C–O bond dipoles."}]}; })(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+<script>
+/* Chem Lab Playground - shared electron-pair drawing (lone pairs and bonding pairs).
+   Used by the VSEPR Shape kit and the Polarity playground so electron pairs look the same everywhere.
+   Everything here is in screen pixels: the app projects its 3D points and passes the results in.
+   Code: PolyForm Noncommercial 1.0.0. Made with Claude. */
+(function (G) {
+  'use strict';
+  const CLP = G.CLP = G.CLP || {};
+  const T0 = (G.performance && G.performance.now()) || 0;
+  const now = () => ((G.performance && G.performance.now()) || 0) - T0;
+
+  // one electron: a small glowing bead
+  function bead(g, x, y, s, d, pal) {
+    const eg = g.createRadialGradient(x - s * 0.35, y - s * 0.35, s * 0.1, x, y, s);
+    eg.addColorStop(0, pal[0]); eg.addColorStop(0.35, pal[1]); eg.addColorStop(0.8, pal[2]); eg.addColorStop(1, pal[3]);
+    g.save(); g.shadowColor = pal[4]; g.shadowBlur = 8 * d; g.beginPath(); g.arc(x, y, s, 0, 7); g.fillStyle = eg; g.fill(); g.restore();
+    g.beginPath(); g.arc(x, y, s, 0, 7); g.lineWidth = 0.9 * d; g.strokeStyle = pal[5]; g.stroke();
+  }
+  const AMBER = ['#fffaf0', '#fbbf24', '#c2410c', '#7c2d12', 'rgba(255,236,170,0.95)', 'rgba(124,45,18,0.85)'];
+  const TEALE = ['#f0fdfa', '#5eead4', '#0f766e', '#134e4a', 'rgba(180,250,235,0.95)', 'rgba(19,78,74,0.85)'];
+
+  // Lone pair: a glowing teardrop from (ox, oy) (the atom side) to (tx, ty) (the tip), W pixels half-wide,
+  // with its electrons (opt.dots, default 2) circling inside. opt.alpha fades it (0.42 = normal), opt.hot outlines it,
+  // opt.seed sets the electrons' phase so neighbouring pairs do not move in step.
+  function cloud(g, ox, oy, tx, ty, W, d, opt) {
+    opt = opt || {};
+    const ax = tx - ox, ay = ty - oy, L2 = Math.hypot(ax, ay), ang = Math.atan2(ay, ax);
+    const Lt = Math.max(L2, W * 1.05), hot = !!opt.hot, a = Math.min(1, (opt.alpha == null ? 0.42 : opt.alpha) / 0.42);
+    if (!(W > 0.5)) return;
+    g.save(); g.translate(ox, oy); g.rotate(ang);
+    const path = () => { g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(Lt * 0.18, -W * 0.5, Lt * 0.42, -W * 1.02, Lt * 0.72, -W * 0.98); g.bezierCurveTo(Lt * 1.1, -W * 0.92, Lt * 1.1, W * 0.92, Lt * 0.72, W * 0.98); g.bezierCurveTo(Lt * 0.42, W * 1.02, Lt * 0.18, W * 0.5, 0, 0); g.closePath(); };
+    g.save(); g.shadowColor = hot ? 'rgba(194,87,26,0.75)' : 'rgba(255,150,50,0.55)'; g.shadowBlur = (hot ? 18 : 12) * d; path();
+    const gr = g.createRadialGradient(Lt * 0.68, -W * 0.28, W * 0.08, Lt * 0.62, 0, W * 1.45);
+    gr.addColorStop(0, `rgba(255,243,214,${0.92 * a})`); gr.addColorStop(0.3, `rgba(255,196,112,${0.78 * a})`); gr.addColorStop(0.72, `rgba(236,132,44,${0.55 * a})`); gr.addColorStop(1, `rgba(196,92,22,${0.3 * a})`);
+    g.fillStyle = gr; g.fill(); g.restore();
+    path(); g.lineWidth = (hot ? 2 : 1.1) * d; g.strokeStyle = hot ? 'rgba(154,63,18,0.9)' : `rgba(176,86,20,${0.55 * a})`; g.stroke();
+    g.save(); path(); g.clip(); const sh = g.createRadialGradient(Lt * 0.55, -W * 0.62, 0, Lt * 0.55, -W * 0.62, W * 0.7); sh.addColorStop(0, 'rgba(255,255,255,0.55)'); sh.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = sh; g.fillRect(0, -W * 1.2, Lt * 1.2, W * 2.4); g.restore();
+    if (opt.dots !== 0) {
+      const n = opt.dots || 2, t = now() / 1000, seed = opt.seed || 0, cxe = Lt * 0.64, R = W * 0.44, r = Math.max(3.2 * d, Math.min(6 * d, W * 0.22)) * (opt.dotScale || 1);
+      const es = []; for (let k = 0; k < n; k++) { const ph = t * 1.3 + seed + k * 2 * Math.PI / n; es.push({ x: cxe + Lt * 0.14 * Math.sin(ph), y: R * Math.cos(ph), z: Math.sin(ph) }); }
+      es.sort((p, q) => p.z - q.z).forEach((e) => bead(g, e.x, e.y, r * (0.85 + 0.15 * e.z), d, AMBER));
+    }
+    g.restore();
+  }
+
+  // Bonding pair: a teal lens between atom centres A and B, centred at fraction f of the way from A to B
+  // (f > 0.5 means the pair leans toward B, the more electronegative atom). W is the half-width in pixels.
+  // opt.n = electrons shown (2 per pair), opt.alpha fades it, opt.seed staggers the motion, opt.off shifts it sideways (pixels).
+  function pair(g, ax, ay, bx, by, f, W, d, opt) {
+    opt = opt || {};
+    const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy); if (L < 2 || !(W > 0.5)) return;
+    const ux = dx / L, uy = dy / L, nx = -uy, ny = ux, off = opt.off || 0;
+    const cx = ax + dx * f + nx * off, cy = ay + dy * f + ny * off, a = opt.alpha == null ? 1 : opt.alpha;
+    const len = L * 0.34; // half-length of the lens along the bond
+    g.save(); g.translate(cx, cy); g.rotate(Math.atan2(uy, ux));
+    // lopsided lens: fatter on the side it leans toward
+    const k = Math.max(-0.45, Math.min(0.45, (f - 0.5) * 1.6));
+    const lens = () => { g.beginPath(); g.moveTo(-len * (1 - k * 0.3), 0); g.bezierCurveTo(-len * 0.6, -W * (1 - k), len * 0.6, -W * (1 + k), len * (1 + k * 0.3), 0); g.bezierCurveTo(len * 0.6, W * (1 + k), -len * 0.6, W * (1 - k), -len * (1 - k * 0.3), 0); g.closePath(); };
+    g.save(); g.shadowColor = 'rgba(45,212,191,0.55)'; g.shadowBlur = 10 * d; lens();
+    const gr = g.createRadialGradient(len * k * 0.6, -W * 0.25, W * 0.1, len * k * 0.4, 0, len * 1.1);
+    gr.addColorStop(0, `rgba(236,254,250,${0.9 * a})`); gr.addColorStop(0.35, `rgba(94,234,212,${0.62 * a})`); gr.addColorStop(1, `rgba(13,148,136,${0.32 * a})`);
+    g.fillStyle = gr; g.fill(); g.restore();
+    lens(); g.lineWidth = 1 * d; g.strokeStyle = `rgba(15,118,110,${0.6 * a})`; g.stroke();
+    if (opt.n !== 0) {
+      const n = opt.n || 2, t = now() / 1000, seed = opt.seed || 0, r = Math.max(2.8 * d, Math.min(5.2 * d, W * 0.4));
+      const es = []; for (let q = 0; q < n; q++) { const ph = t * 1.1 + seed + q * 2 * Math.PI / n; es.push({ x: len * (k * 0.35 + 0.42 * Math.cos(ph)), y: W * 0.4 * Math.sin(ph), z: Math.sin(ph) }); }
+      es.sort((p, q) => p.z - q.z).forEach((e) => bead(g, e.x, e.y, r * (0.85 + 0.15 * e.z), d, TEALE));
+    }
+    g.restore();
+  }
+
+  // Ghost hybrid lobe: a faint dashed teardrop outline from the atom outward (the "orbital hint" layer).
+  function ghostLobe(g, ox, oy, tx, ty, W, d, col) {
+    const ax = tx - ox, ay = ty - oy, Lt = Math.hypot(ax, ay); if (Lt < 2) return;
+    g.save(); g.translate(ox, oy); g.rotate(Math.atan2(ay, ax));
+    g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(Lt * 0.2, -W * 0.6, Lt * 0.5, -W * 1.05, Lt * 0.78, -W * 0.95); g.bezierCurveTo(Lt * 1.08, -W * 0.8, Lt * 1.08, W * 0.8, Lt * 0.78, W * 0.95); g.bezierCurveTo(Lt * 0.5, W * 1.05, Lt * 0.2, W * 0.6, 0, 0); g.closePath();
+    g.fillStyle = col || 'rgba(99,102,241,0.07)'; g.fill();
+    g.setLineDash([3 * d, 3 * d]); g.lineWidth = 1.1 * d; g.strokeStyle = 'rgba(79,70,229,0.55)'; g.stroke(); g.setLineDash([]);
+    g.restore();
+  }
+  // Ghost p orbital: two lobes through the atom along (ux, uy) with screen length L; one lobe shaded (the phase).
+  function ghostP(g, x, y, ux, uy, L, W, d) {
+    if (L < 3) return;
+    [1, -1].forEach((s) => ghostLobe(g, x, y, x + ux * L * s, y + uy * L * s, W, d, s > 0 ? 'rgba(99,102,241,0.13)' : 'rgba(236,72,153,0.08)'));
+  }
+
+  CLP.LP = { cloud, pair, ghostLobe, ghostP };
+})(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
 <script>
@@ -3062,6 +3197,9 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   };
 
   // ------------------------------------------------------------------ init
+  // Level rank. An app that added a level later appends it to its levels list (the list index is in old class codes),
+  // so compare levels by rank, never by list position.
+  const LVRANK = (l) => ({ explore: 0, honors: 1, investigate: 2, research: 3 })[l] ?? 9;
   CLASS.init = function (spec) {
     const app = spec.app, levels = spec.levels || ['explore', 'honors', 'investigate', 'research'];
     const SS = 'clp-class-' + app;
@@ -3420,7 +3558,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       try { sessionStorage.setItem(SS, JSON.stringify({ code, name })); } catch (e) { /* private mode */ }
       C.restoring = !!W; // apps ask CLASS.restoring() so that showing a locked-in answer again does not log or record it twice
       try {
-        let lv = set.level; if (spec.strictLevel && A.unknown && levels.indexOf(A.unknown.def.level) > lv) lv = levels.indexOf(A.unknown.def.level); // the unknown's lab does not exist below its own level
+        let lv = set.level; if (spec.strictLevel && A.unknown && LVRANK(A.unknown.def.level) > LVRANK(levels[lv])) lv = levels.indexOf(A.unknown.def.level); // the unknown's lab does not exist below its own level
         if (spec.setLevel) spec.setLevel(levels[lv] || levels[0], set.lock);
         if (spec.apply) spec.apply(A);
         xqApply(A.xq);
@@ -3643,7 +3781,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         <span>Password</span><input type="password" id="cmPass" aria-label="Password" value="${esc(T.pass)}" placeholder="a short phrase you will remember" autocomplete="off"></div>
         <p class="muted">At least 8 characters; a short phrase is best. You need the class name and password again to open the key. Neither is in the code students get. Capitals and spaces matter in the password (not in the class name).</p>
         <h3>2. What students do</h3>
-        <div class="grid"><span>Level</span><span><select id="cmLevel" style="width:auto">${levels.map((l, i) => `<option value="${i}"${+T.level === i ? ' selected' : ''}>${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[l] || l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select> <label><input type="checkbox" id="cmLock"${T.lock ? ' checked' : ''}> lock it</label> <span class="muted" id="cmLevelNote"></span>${spec.levelNote ? `<br><span class="muted">${esc(spec.levelNote)}</span>` : ''}</span>
+        <div class="grid"><span>Level</span><span><select id="cmLevel" style="width:auto">${levels.map((l, i) => [l, i]).sort((x, y) => LVRANK(x[0]) - LVRANK(y[0]) || x[1] - y[1]).map(([l, i]) => `<option value="${i}"${+T.level === i ? ' selected' : ''}>${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[l] || l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select> <label><input type="checkbox" id="cmLock"${T.lock ? ' checked' : ''}> lock it</label> <span class="muted" id="cmLevelNote"></span>${spec.levelNote ? `<br><span class="muted">${esc(spec.levelNote)}</span>` : ''}</span>
         <span${spec.unknowns.length ? '' : ' style="display:none"'}>Each student's own unknown</span><select id="cmUnk"${spec.unknowns.length ? '' : ' style="display:none"'}><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)} · ${esc(expName(u.exp))} (${u.level})</option>`).join('')}</select>
         <span${spec.predict ? '' : ' style="display:none"'}>Predict first</span><select id="cmPred"${spec.predict ? '' : ' style="display:none"'}><option value="0"${+T.predict === 0 ? ' selected' : ''}>Off</option><option value="1"${+T.predict === 1 ? ' selected' : ''}>Before the first run</option>${spec.autoPredict ? '' : `<option value="2"${+T.predict === 2 ? ' selected' : ''}>Before every run</option>`}</select>
         <span${spec.questions ? '' : ' style="display:none"'}>Check card</span><label${spec.questions ? '' : ' style="display:none"'}><input type="checkbox" id="cmCheck"${T.check ? ' checked' : ''}> three questions about each student's own run</label></div>
@@ -3722,7 +3860,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       $('cmUnk').addEventListener('change', () => { read(); T.mask &= ~sab.reduce((m, s, i) => (+T.unk && spec.unknowns[+T.unk - 1] && spec.unknowns[+T.unk - 1].exp && s.fits && !s.fits(spec.unknowns[+T.unk - 1].exp) ? m | (1 << i) : m), 0); sabBox(); });
       // an app can mark its unknowns as needing their level (spec.strictLevel): the lab does not exist below it
       const needLevel = () => { const U = +$('cmUnk').value ? spec.unknowns[+$('cmUnk').value - 1] : null, i = U ? levels.indexOf(U.level) : -1;
-        const nt = $('cmLevelNote'); if (i > +$('cmLevel').value) { $('cmLevel').value = i; if (nt) nt.textContent = `Level raised to ${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: this unknown needs that level.`; } else if (nt && i <= +$('cmLevel').value) nt.textContent = ''; };
+        const nt = $('cmLevelNote'); if (i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value])) { $('cmLevel').value = i; if (nt) nt.textContent = `Level raised to ${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: this unknown needs that level.`; } else if (nt && !(i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value]))) nt.textContent = ''; };
       $('cmUnk').addEventListener('change', needLevel); $('cmLevel').addEventListener('change', needLevel); needLevel();
       const problems = () => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a password of at least 4 characters.'; if (T.sabMode >= 2 && !T.mask) return 'Tick at least one error.'; if (T.xqMode === 1 && T.xqBad) return 'Universe code: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'That universe code is Earth. Pick an alien universe, or set the universe to Earth.'; if (T.xqMode === 2 && !T.xqPool) return 'Tick at least one universe for the cards.'; if (T.lockBad) return `Lock at most ${LOCKMAX} settings.`;
         if (!T.unk && !T.predict && !T.check && !T.sabMode && !T.xqMode && !(T.lockSet || []).length) return 'Nothing is turned on yet. Choose at least one: ' + [spec.unknowns.length ? 'an unknown for each student' : '', spec.predict ? 'Predict first' : '', spec.questions ? 'Check card' : '', sab.length ? 'a planted mistake' : '', XUq() ? 'a Xenochem universe' : ''].filter(Boolean).join(', ') + '.';
@@ -3868,8 +4006,9 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   const $ = (id) => document.getElementById(id);
   const COL = { H: '#f3f3f1', C: '#3c4049', N: '#3a6bd4', O: '#dc4436', F: '#79c95a', S: '#e3bd33', Cl: '#3cae48', Br: '#9a3f27', I: '#7a3d9e', P: '#ef8a2c', B: '#f2b5a0', Si: '#c9b18f', Xe: '#3fa7b8', Se: '#d38b2a', As: '#9b6fc2', Li: '#b07ad8', Na: '#8f6ad6', K: '#7350c4', Cs: '#5a3aa8', Be: '#9ac43a' };
   const NEG = '#d0352b', POS = '#2f62d1', ACC = '#c2571a', TEAL = '#0f6e6e';
-  const LEVELS = ['explore', 'investigate', 'research'];
-  const lv = (m) => LEVELS.indexOf(m);
+  const LEVELS = ['explore', 'investigate', 'research', 'honors']; // class-code order: only append (honors = Level 2 Build)
+  const RANK = { explore: 0, honors: 0.5, investigate: 1, research: 2 }; // Build sits between Explore and Investigate
+  const lv = (m) => (m in RANK ? RANK[m] : -1);
   const fmt = (x, d) => (x == null || isNaN(x) ? '—' : (+x).toFixed(d == null ? 2 : d));
   const sci = (x, d) => { if (!isFinite(x) || x === 0) return '0'; const e = Math.floor(Math.log10(Math.abs(x))), m = x / Math.pow(10, e); return m.toFixed(d == null ? 1 : d) + ' × 10' + sup(e); };
   const FZ = 1.7; const fz = (n, w) => (w ? w + ' ' : '') + Math.round(n * FZ) + 'px Segoe UI, system-ui, sans-serif';
@@ -3877,7 +4016,9 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
 
   const st = {
     mode: 'explore', molId: 'H2O', model: 'malone', scale: 'pauling', conv: 'chem', expId: 'free',
-    opt: { bond: true, mol: true, charge: true, cloud: false, lp: true, labels: true, nums: true },
+    opt: { bond: true, mol: true, charge: true, cloud: false, lp: true, labels: true, nums: true, pairs: false, orb: false, ch: false },
+    build: { on: false, shape: 'tet', center: 'C', outer: ['H', 'H', 'H', 'H'], pick: 'Cl', last: null },
+    prac: { mode: 'off', id: null, done: false, streak: 0, best: 0, tries: 0, arrow: null, msg: '' },
     field: { on: false, logE: 9, T: 298, thermal: false },
     R: ident(), w: [0, 0, 0], playing: true, zoom: 1, tab: 'zoom', zoomMode: 'plates', ion: 1,
     liquid: 'water', rodQ: 0.7, ghost: true, db: { lo: 280, hi: 500, noise: 0.3, seed: 7 },
@@ -3909,10 +4050,19 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   // ---------- computing ----------
   function allowedModels() { return Object.keys(P.MODELS).filter((k) => lv(P.MODELS[k].level) <= lv(st.mode)); }
   function measShown() { return !st.teacher.hideMeas; }
+  // C–H counts as nonpolar unless the C–H switch is on (Andrew: the real, tiny C–H dipole confuses students).
+  // The Δχ rule then drops C–H from its sum; the fitted and charge models keep it (it is part of their fit) but its arrows are hidden.
+  const isCH = (m, p) => { const a = m.atoms[p.i].el, b = m.atoms[p.j].el; return (a === 'C' && b === 'H') || (a === 'H' && b === 'C'); };
+  function dropCH(r, k) {
+    if (st.opt.ch || k !== 'malone' || !r || r.na || !r.parts || !r.parts.some((p) => isCH(mol, p))) return r;
+    const parts = r.parts.map((p) => (isCH(mol, p) ? Object.assign({}, p, { mag: 0, vec: [0, 0, 0], ch: true }) : p));
+    let v = [0, 0, 0]; parts.forEach((p) => { v = V.add(v, p.vec); });
+    return Object.assign({}, r, { parts, vec: v, mag: V.norm(v) });
+  }
   function compute() {
     const opt = { scale: st.scale, table: st.table };
-    const res = P.run(st.model, mol, opt);
-    const all = {}; Object.keys(P.MODELS).forEach((k) => { all[k] = P.run(k, mol, opt); });
+    const res = dropCH(P.run(st.model, mol, opt), st.model);
+    const all = {}; Object.keys(P.MODELS).forEach((k) => { all[k] = dropCH(P.run(k, mol, opt), k); });
     // display charges: from the charge models directly, otherwise from bond dipoles (q = mu / (e r) at each end)
     let charges = null, chargeSrc = '';
     if (!res.na && res.charges) { charges = res.charges; chargeSrc = P.MODELS[st.model].short; }
@@ -3925,9 +4075,9 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     cur.muPhys = physicsMu();
   }
   function physicsMu() { // magnitude for field physics: measured if shown and known, else model
-    if (masked()) return { dir: null, mag: 0 }; // class unknown: the field must not give the answer away
+    if (hid()) return { dir: null, mag: 0 }; // class unknown: the field must not give the answer away
     const r = cur.res; let dir = r.na || r.mag < 1e-3 ? null : V.unit(r.vec);
-    const mag = mol.alien ? (r.na ? 0 : r.mag) : measShown() || r.na ? mol.mu : r.mag; // alien entries: no measured value
+    const mag = (mol.alien || mol.nomeas) ? (r.na ? 0 : r.mag) : measShown() || r.na ? mol.mu : r.mag; // alien entries: no measured value
     if (!dir && mol.mu > 0) dir = null;
     return { dir, mag: dir ? mag : 0 };
   }
@@ -3957,23 +4107,30 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     });
     $('modelHint').textContent = P.MODELS[st.model].desc;
   }
+  // Level 2 (Build) shows arrows and words only: no χ, Δχ or debye numbers anywhere
+  const noNum = () => st.mode === 'honors';
+  const verdictWords = (m, r) => { const pol = m.alien || m.nomeas ? !r.na && r.mag > 0.05 : m.mu > 0.05; return pol ? 'Polar: the bond dipoles do not cancel' : (r.parts || []).some((p) => p.mag > 0.05) ? 'Nonpolar: the bond dipoles cancel' : 'Nonpolar: no polar bonds'; };
   function renderCount() {
+    if (masked() && maskKind() === 'arrow') { $('countBox').innerHTML = '<div><b>Your molecule: ' + unk.f + '</b></div><p class="hint">Dipole arrows, charges and numbers are hidden. Turn the molecule, then drag from its middle toward the ' + (st.conv === 'chem' ? 'δ− end' : 'δ+ end') + ' to draw where the molecular dipole points (or press <b>It cancels</b>). Then press <b>Lock in my arrow</b>.</p>'; return; }
+    if (!masked() && pracHidden()) { $('countBox').innerHTML = '<div><b>' + mol.formula + '</b> <span class="mtag">practice</span></div><p class="hint">' + (noNum() ? 'Name and arrows' : 'Name, numbers and arrows') + ' appear after you answer (Practice, on the left).</p>'; return; }
     if (masked()) { $('countBox').innerHTML = maskKind() === 'polar' ? '<div><b>Your molecule: ' + unk.f + '</b></div><p class="hint">Dipole arrows, charges and numbers are hidden. Turn the molecule, find its polar bonds (the Δχ tab compares two elements) and decide whether their dipoles cancel. Then press <b>Lock in my answer</b>.</p>' : '<div><b>★ Mystery gas</b></div><p class="hint">The gas is sealed in the cell. Use the <b>Debye</b> tab: the slope of P against 1/T gives its dipole moment. Then press <b>Lock in my answer</b>.</p>'; return; }
     const r = cur.res, m = mol;
     let h = '<div><b>' + m.name + '</b> <span class="mtag">' + m.formula + '</span></div>';
+    if (noNum()) { $('countBox').innerHTML = h + '<p><b>' + verdictWords(m, r) + '.</b></p>' + (m.built ? buildCountHTML() : ''); return; }
     h += '<div class="vs"><div><small>Model (' + P.MODELS[st.model].short + ')</small><span class="big">' + (r.na ? '—' : fmt(r.mag)) + '</span> D</div>';
-    h += '<div><small>Measured (gas)</small><span class="big">' + (m.alien ? 'none' : measShown() ? fmt(m.mu, m.mu < 1 && m.mu > 0 ? 3 : 2) : '?') + '</span>' + (m.alien ? '' : ' D') + '</div></div>';
+    h += '<div><small>Measured (gas)</small><span class="big">' + (m.alien || m.nomeas ? 'none' : measShown() ? fmt(m.mu, m.mu < 1 && m.mu > 0 ? 3 : 2) : '?') + '</span>' + (m.alien || m.nomeas ? '' : ' D') + '</div></div>';
     if (r.na) h += '<p class="hint">This model cannot treat ' + m.name + ': ' + r.na + '.</p>';
     else if (m.alien) h += '<p class="hint">Alien molecule: no measured value exists, so the model is all there is.</p>';
     else if (measShown()) {
       const err = r.mag - m.mu;
       h += '<p class="hint">Difference: ' + (err >= 0 ? '+' : '') + fmt(err) + ' D' + (m.mu > 0.2 ? ' (' + (err >= 0 ? '+' : '') + fmt(err / m.mu * 100, 0) + '%)' : '') + '. Source: ' + m.src + '.</p>';
     }
-    const polar = m.alien ? !r.na && r.mag > 0.05 : m.mu > 0.05; // alien entries have no measured value: judge by the model
-    h += '<p class="hint"><b>' + (polar ? 'Polar' : 'Nonpolar') + '</b> molecule' + (measShown() && !m.alien ? '' : ' (according to the model)') + '. ';
+    const polar = m.alien || m.nomeas ? !r.na && r.mag > 0.05 : m.mu > 0.05; // alien entries have no measured value: judge by the model
+    h += '<p class="hint"><b>' + (polar ? 'Polar' : 'Nonpolar') + '</b> molecule' + (measShown() && !m.alien && !m.nomeas ? '' : ' (according to the model)') + '. ';
     if (r.missing && r.missing.length && st.model === 'bond') h += 'No fitted value for ' + r.missing.join(', ') + '; using Δχ instead. ';
     h += '</p>';
     if (m.note) h += '<div class="note">' + m.note + '</div>';
+    if (m.built) h += buildCountHTML();
     $('countBox').innerHTML = h;
   }
   function renderBMEdit() {
@@ -4001,10 +4158,12 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     $('fieldHint').textContent = h;
   }
   function updateReading() {
-    if (masked()) { $('reading').innerHTML = maskKind() === 'polar' ? '<b>' + unk.f + '</b> · dipole hidden until you lock in' : '<b>Mystery gas</b> · sealed cell'; return; }
+    if (pracHidden() && !masked()) { $('reading').innerHTML = '<b>' + mol.formula + '</b> · practice: answer first'; return; }
+    if (masked()) { $('reading').innerHTML = maskKind() !== 'debye' ? '<b>' + unk.f + '</b> · dipole hidden until you lock in' : '<b>Mystery gas</b> · sealed cell'; return; }
     const r = cur.res;
+    if (noNum()) { $('reading').innerHTML = '<b>' + mol.formula + '</b> · ' + verdictWords(mol, r).split(':')[0]; return; }
     let h = '<b>' + mol.formula + '</b> · ' + P.MODELS[st.model].short + ': <b>' + (r.na ? '—' : fmt(r.mag) + ' D') + '</b>';
-    if (measShown() && !mol.alien) h += ' · measured <b>' + fmt(mol.mu, mol.mu < 1 && mol.mu > 0 ? 3 : 2) + ' D</b>';
+    if (measShown() && !mol.alien && !mol.nomeas) h += ' · measured <b>' + fmt(mol.mu, mol.mu < 1 && mol.mu > 0 ? 3 : 2) + ' D</b>';
     if (st.field.on && cur.muPhys.dir) { const n = V.unit(mv(st.R, cur.muPhys.dir)); h += ' · angle to field <b>' + fmt(Math.acos(Math.max(-1, Math.min(1, n[0]))) * 180 / Math.PI, 0) + '°</b>'; }
     $('reading').innerHTML = h;
   }
@@ -4049,14 +4208,16 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   let view = null; // last projection, for clicks
   function drawRig() {
     if (maskKind() === 'debye') { const cv = $('rig'), g = cv.getContext('2d'), { w, h, d } = fitCanvas(cv); g.clearRect(0, 0, w, h); g.strokeStyle = '#64748b'; g.lineWidth = 3 * d; roundRect(g, w * 0.3, h * 0.18, w * 0.4, h * 0.64, 18 * d); g.stroke(); g.fillStyle = '#e2e8f0'; g.fill(); g.fillStyle = '#475569'; g.textAlign = 'center'; g.font = '600 ' + Math.round(54 * d) + 'px Segoe UI, sans-serif'; g.fillText('?', w / 2, h / 2 + 10 * d); g.font = Math.round(14 * d) + 'px Segoe UI, sans-serif'; g.fillText('Sealed cell: mystery gas', w / 2, h * 0.18 - 10 * d); return; }
-    if (masked()) { const o = st.opt; st.opt = Object.assign({}, o, { bond: false, mol: false, charge: false, cloud: false, nums: false }); try { drawRig0(); } finally { st.opt = o; } return; }
+    if (hid()) { const o = st.opt; st.opt = Object.assign({}, o, { bond: false, mol: false, charge: false, cloud: false, nums: false }); try { drawRig0(); } finally { st.opt = o; } return; }
     drawRig0();
   }
   function drawRig0() {
     const cv = $('rig'), g = cv.getContext('2d'), { w, h, d } = fitCanvas(cv);
     g.clearRect(0, 0, w, h);
-    const X = P.X(mol), W = X.map((x) => mv(st.R, x));
+    const X = P.X(mol); let W = X.map((x) => mv(st.R, x));
     let rad = 1.2; X.forEach((x) => { rad = Math.max(rad, V.norm(x) + 0.75); });
+    const FL = flatNow(); // "Lewis vs 3D": the flat drawing, unfolding into the real shape after the answer
+    if (FL) { const t = FL.e; W = W.map((w, i) => [FL.F[i][0] + (w[0] - FL.F[i][0]) * t, FL.F[i][1] + (w[1] - FL.F[i][1]) * t, FL.F[i][2] + (w[2] - FL.F[i][2]) * t]); FL.F.forEach((f) => { rad = Math.max(rad, Math.hypot(f[0], f[1]) + 0.75); }); }
     const plateW = st.field.on ? 64 * d : 0;
     const s = Math.min((w - 2 * plateW - 60 * d) / (2 * rad + 0.6), (h - 60 * d) / (2 * rad + 0.5)) * st.zoom;
     const cx = w / 2, cy = h / 2 + 6 * d;
@@ -4084,19 +4245,24 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const items = [];
     mol.bonds.forEach((b, k) => items.push({ z: (S[b[0]][2] + S[b[1]][2]) / 2 - 0.01, t: 'b', k }));
     mol.atoms.forEach((a, i) => items.push({ z: S[i][2], t: 'a', i }));
-    if (st.opt.lp) cur.lps.forEach((lp, k) => { if (lp.terminal && mol.atoms.length > 2) return; const p = V.add(W[lp.atom], V.sc(mv(st.R, lp.dir), 0.62)); items.push({ z: p[2], t: 'l', k, p: proj(p), dir: mv(st.R, lp.dir), at: lp.atom }); });
+    const pairs = st.opt.pairs;
+    if (st.opt.lp || pairs || FL) cur.lps.forEach((lp, k) => { if (!pairs && lp.terminal && mol.atoms.length > 2 && !FL) return; let dir = mv(st.R, lp.dir); if (FL && FL.L[k]) { const t = FL.e, f = FL.L[k]; dir = V.unit([f[0] + (dir[0] - f[0]) * t, f[1] + (dir[1] - f[1]) * t, f[2] + (dir[2] - f[2]) * t]); } const p = V.add(W[lp.atom], V.sc(dir, 0.62)); items.push({ z: p[2], t: 'l', k, p: proj(p), dir, at: lp.atom }); });
+    if (pairs && !hid() && !mol.ionic) mol.bonds.forEach((b, k) => items.push({ z: (S[b[0]][2] + S[b[1]][2]) / 2 + 0.02, t: 'p', k }));
+    if (st.opt.orb) drawOrbHint(g, S, W, s, d, rA);
     items.sort((a, b) => a.z - b.z);
     for (const it of items) {
       if (it.t === 'b') drawBond(g, S, mol.bonds[it.k], s, d, rA);
       else if (it.t === 'a') drawAtom(g, S[it.i], it.i, rA(it.i), d);
+      else if (it.t === 'p') drawPair(g, mol.bonds[it.k], it.k, S, s, d);
       else drawLP(g, it, S, s, d);
     }
+    if (pairs) pairsLegend(g, d, w);
     S.forEach((p, i) => lab.discs.push({ x: p[0], y: p[1], r: rA(i) + 1 * d }));
     // bond dipoles
     const chem = st.conv === 'chem', r = cur.res;
     if (st.opt.bond && !r.na && r.parts) {
       r.parts.forEach((p) => {
-        if (p.mag < 0.02) return;
+        if (p.mag < 0.02 || (!st.opt.ch && isCH(mol, p))) return;
         const a = S[p.i], b = S[p.j], dx = b[0] - a[0], dy = b[1] - a[1], Ls = Math.hypot(dx, dy); if (Ls < 4 * d) return;
         const ux = dx / Ls, uy = dy / Ls; let nx = -uy, ny = ux; { const mx0 = (a[0] + b[0]) / 2 - cx, my0 = (a[1] + b[1]) / 2 - cy; if (mx0 * nx + my0 * ny < 0) { nx = -nx; ny = -ny; } }
         const off = Math.max(rA(p.i), rA(p.j)) * 0.62 + 7 * d;
@@ -4121,8 +4287,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         g.save(); g.globalAlpha = 0.9; arrow(g, cx - sx * L / 2, cy - sy * L / 2, cx + sx * L / 2, cy + sy * L / 2, '#fff', 9 * d, 21 * d, chem); g.globalAlpha = 1;
         arrow(g, cx - sx * L / 2, cy - sy * L / 2, cx + sx * L / 2, cy + sy * L / 2, ACC, 5 * d, 17 * d, chem); g.restore();
         for (let t = -0.5; t <= 0.5; t += 0.125) lab.discs.push({ x: cx + sx * L * t, y: cy + sy * L * t, r: 7 * d });
-        lab.place('μ = ' + fmt(r.mag) + ' D', cx + sx * L / 2, cy + sy * L / 2, { size: 13, bold: true, color: ACC, r: 10 * d, border: ACC });
-      } else lab.place('μ = 0: the bond dipoles cancel', cx, h - 22 * d, { size: 13, bold: true, color: TEAL, dirs: [[0, 0]] });
+        lab.place(noNum() ? 'net dipole' : 'μ = ' + fmt(r.mag) + ' D', cx + sx * L / 2, cy + sy * L / 2, { size: 13, bold: true, color: ACC, r: 10 * d, border: ACC });
+      } else lab.place(noNum() ? 'no net dipole: the bond dipoles cancel' : 'μ = 0: the bond dipoles cancel', cx, h - 22 * d, { size: 13, bold: true, color: TEAL, dirs: [[0, 0]] });
     }
     // partial charges and atom labels
     S.forEach((p, i) => {
@@ -4138,6 +4304,9 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       const q = cur.charges ? cur.charges[i] : 0;
       lab.place(t, p[0], p[1], { size: 11.5, r: rA(i), color: st.opt.charge && Math.abs(q) >= 0.015 ? (q < 0 ? NEG : POS) : '#1d2430' });
     });
+    if (st.opt.orb && view.hyb) view.hyb.forEach((hb) => lab.place(hb.t, S[hb.i][0], S[hb.i][1], { size: 10.5, bold: true, color: '#4338ca', r: rA(hb.i) * 1.15, border: 'rgba(67,56,202,0.35)', dirs: [[1, 1], [-1, 1], [1, -1], [-1, -1], [0, 1], [0, -1]] }));
+    if (st.prac.arrow && (st.prac.mode === 'arrow' || inArrowClass())) drawGuess(g, d);
+    if (FL && !st.prac.done) drawFlatArrows(g, S, d, rA);
   }
   function drawPlates(g, w, h, d, pw, lab) {
     const E = fieldE();
@@ -4178,27 +4347,80 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     g.fillStyle = gr; g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fill();
     g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = d; g.stroke();
   }
+  // lone pair: the glowing cloud shared with the VSEPR Shape kit (core/lonepair.js)
   function drawLP(g, it, S, s, d) {
-    const p = it.p, a = S[it.at], dx = p[0] - a[0], dy = p[1] - a[1], L = Math.hypot(dx, dy) || 1;
-    const nx = -dy / L, ny = dx / L, r = 0.26 * s * p[3];
-    g.fillStyle = 'rgba(124,58,237,0.10)'; g.beginPath(); g.ellipse(p[0], p[1], Math.max(r * 1.35, 2), Math.max(r * 0.9 * Math.max(0.35, L / (0.62 * s)), 2), Math.atan2(dy, dx), 0, 7); g.fill();
-    g.fillStyle = '#6d28d9';
-    [-1, 1].forEach((k) => { g.beginPath(); g.arc(p[0] + nx * k * r * 0.45, p[1] + ny * k * r * 0.45, Math.max(1.6 * d, r * 0.17), 0, 7); g.fill(); });
+    const p = it.p, a = S[it.at], dx = p[0] - a[0], dy = p[1] - a[1];
+    const W = 0.2 * s * p[3];
+    if (!window.CLP.LP) return;
+    window.CLP.LP.cloud(g, a[0] + dx * 0.3, a[1] + dy * 0.3, a[0] + dx * 1.45, a[1] + dy * 1.45, W, d, { seed: it.k * 1.9 + it.at, alpha: it.dir[2] < -0.3 ? 0.32 : 0.42 });
+  }
+  // bonding pair: a teal lens that sits closer to the more electronegative atom (Pauling χ), two electrons per pair
+  function pairLean(i, j) {
+    const ci = P.chi(mol.atoms[i].el, 'pauling'), cj = P.chi(mol.atoms[j].el, 'pauling');
+    if (ci == null || cj == null) return 0.5;
+    const dc = cj - ci; return 0.5 + 0.32 * dc / (1 + Math.abs(dc));
+  }
+  function drawPair(g, b, k, S, s, d) {
+    if (!window.CLP.LP) return;
+    const [i, j, o] = b, A = S[i], B = S[j], f = pairLean(i, j), f3 = (A[3] + B[3]) / 2;
+    const n = o === 1.5 ? 1 : Math.max(1, Math.round(o)), W = 0.13 * s * f3 * (n > 1 ? 0.8 : 1);
+    for (let q = 0; q < n; q++) window.CLP.LP.pair(g, A[0], A[1], B[0], B[1], f, W, d, { off: (q - (n - 1) / 2) * W * 2.3, n: o === 1.5 ? 3 : 2, seed: k * 2.3 + q * 1.1, alpha: 0.95 });
+  }
+  function pairsLegend(g, d, w) {
+    g.save(); g.font = Math.round(11 * d) + 'px Segoe UI, system-ui, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left';
+    const rows = [['#f59e0b', 'lone pair (2 electrons)']]; if (!hid() && !mol.ionic) rows.push(['#14b8a6', 'bonding pair: sits closer to the more electronegative atom']);
+    let y = 14 * d; rows.forEach(([c, t]) => { g.fillStyle = 'rgba(255,253,248,0.88)'; const tw = g.measureText(t).width; roundRect(g, 6 * d, y - 9 * d, tw + 30 * d, 18 * d, 5 * d); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(16 * d, y, 5 * d, 0, 7); g.fill(); g.fillStyle = '#334155'; g.fillText(t, 26 * d, y); y += 21 * d; });
+    g.restore();
+  }
+  // orbital hint: a faint hybrid label and ghosted lobes on atoms with two or more neighbours. A breadcrumb, not a lesson:
+  // the "Why?" link next to the switch goes to the Molecular Orbitals playground.
+  function hybOf(i, nb) {
+    const nLP = cur.lps.filter((l) => l.atom === i).length, SN = nb[i].length + nLP, el = mol.atoms[i].el;
+    const row = (P.PT[el] || [2])[0];
+    if (SN <= 1) return null;
+    if (SN >= 5) return { t: 'beyond sp³', SN, nLP, lobes: false };
+    if (SN === 4 && row >= 3 && nLP >= 1) { // H2S, PH3: angles near 90°, the bonds use mostly p orbitals
+      const X = P.X(mol), bv = nb[i].map(([j]) => V.unit(V.sub(X[j], X[i]))); let sum = 0, c = 0;
+      for (let a = 0; a < bv.length; a++) for (let b = a + 1; b < bv.length; b++) { sum += Math.acos(Math.max(-1, Math.min(1, V.dot(bv[a], bv[b])))) * 180 / Math.PI; c++; }
+      if (c && sum / c < 100) return { t: 'mostly p', SN, nLP, lobes: false };
+    }
+    return { t: SN === 2 ? 'sp' : SN === 3 ? 'sp²' : 'sp³', SN, nLP, lobes: true };
+  }
+  function drawOrbHint(g, S, W, s, d, rA) {
+    const nb = P.neighbors(mol), X = P.X(mol); view.hyb = [];
+    if (mol.ionic) return;
+    mol.atoms.forEach((a, i) => {
+      if (nb[i].length < 2) return;
+      const hb = hybOf(i, nb); if (!hb) return; view.hyb.push(Object.assign({ i }, hb));
+      if (!hb.lobes) return;
+      const dirs = nb[i].map(([j]) => V.unit(V.sub(X[j], X[i]))).concat(cur.lps.filter((l) => l.atom === i).map((l) => l.dir));
+      const Lw = 0.62; // Å
+      dirs.forEach((u) => { const t = mv(st.R, u), A = S[i]; const f = A[3]; window.CLP.LP && window.CLP.LP.ghostLobe(g, A[0], A[1], A[0] + t[0] * Lw * s * f, A[1] - t[1] * Lw * s * f, 0.2 * s * f, d); });
+      // a π bond leaves an unhybridized p orbital, drawn across the bond plane
+      const pi = nb[i].some(([, o]) => o >= 1.5);
+      if (pi && dirs.length >= 2) {
+        let ps = [];
+        if (hb.SN === 3) ps = [V.unit(V.cross(dirs[0], dirs[1]))];
+        else if (hb.SN === 2) { const p1 = V.perp(dirs[0]); ps = [p1]; if (nb[i].some(([, o]) => o >= 2.5) || nb[i].filter(([, o]) => o >= 1.5).length >= 2) ps.push(V.unit(V.cross(dirs[0], p1))); }
+        ps.forEach((pv) => { const t = mv(st.R, pv), ln = Math.hypot(t[0], t[1]); if (ln < 0.15) return; window.CLP.LP && window.CLP.LP.ghostP(g, S[i][0], S[i][1], t[0] / ln, -t[1] / ln, 0.7 * s * S[i][3] * ln, 0.17 * s * S[i][3], d); });
+      }
+    });
   }
 
   // ---------- strip: head-to-tail and bars ----------
   function drawSum() {
     const cv = $('sumCv'), g = cv.getContext('2d'), { w, h, d } = fitCanvas(cv); g.clearRect(0, 0, w, h);
-    if (masked()) { g.font = Math.round(11 * d) + 'px Segoe UI, sans-serif'; g.fillStyle = '#6b7280'; g.textAlign = 'left'; g.fillText('Hidden until you lock in your answer.', 10 * d, h / 2); return; }
+    if (hid()) { g.font = Math.round(11 * d) + 'px Segoe UI, sans-serif'; g.fillStyle = '#6b7280'; g.textAlign = 'left'; g.fillText(masked() ? 'Hidden until you lock in your answer.' : 'Hidden until you answer.', 10 * d, h / 2); return; }
     const r = cur.res;
     g.font = Math.round(11 * d) + 'px Segoe UI, sans-serif'; g.fillStyle = '#6b7280'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
     if (r.na) { g.fillText('This model cannot treat this molecule.', 10 * d, h / 2); return; }
     const chem = st.conv === 'chem';
-    let vecs = r.parts ? r.parts.filter((p) => p.mag > 0.02).map((p) => { const v = mv(st.R, p.vec); return { v: chem ? V.sc(v, -1) : v, lab: mol.atoms[p.i].el + '–' + mol.atoms[p.j].el, mag: p.mag }; }) : null;
+    const hidCH = !st.opt.ch && r.parts && r.parts.some((p) => isCH(mol, p) && p.mag > 0.02); // fitted models: C–H still counts
+    let vecs = r.parts ? r.parts.filter((p) => p.mag > 0.02 && (st.opt.ch || !isCH(mol, p))).map((p) => { const v = mv(st.R, p.vec); return { v: chem ? V.sc(v, -1) : v, lab: mol.atoms[p.i].el + '–' + mol.atoms[p.j].el, mag: p.mag }; }) : null;
     if (!vecs) { // charge models: one vector per atom, q*r
       const X = P.X(mol); vecs = cur.charges.map((q, i) => { const v = mv(st.R, V.sc(X[i], q * P.DEBYE_EA)); return { v: chem ? V.sc(v, -1) : v, lab: mol.atoms[i].el + ' (q·r)', mag: V.norm(v) }; }).filter((x) => x.mag > 0.02);
       g.fillText('Charge models add one q·r vector per atom (origin at the center of mass).', 10 * d, h - 8 * d);
-    } else g.fillText('Projected onto the screen. Turn the molecule to see other sides.', 10 * d, h - 8 * d);
+    } else g.fillText(hidCH ? 'C–H arrows are hidden but still counted in this model (tick C–H bond dipoles to see them).' : 'Projected onto the screen. Turn the molecule to see other sides.', 10 * d, h - 8 * d);
     if (!vecs.length) { g.fillStyle = TEAL; g.fillText('No polar bonds.', 10 * d, h / 2); return; }
     // path extents
     let p = [0, 0], minx = 0, maxx = 0, miny = 0, maxy = 0; const pts = [[0, 0]];
@@ -4214,13 +4436,13 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     // legend
     g.font = Math.round(11 * d) + 'px Segoe UI, sans-serif'; let lx = 10 * d;
     keys.slice(0, 5).forEach((k, i) => { g.fillStyle = pal[i % pal.length]; g.fillRect(lx, 8 * d, 10 * d, 4 * d); g.fillStyle = '#374151'; g.fillText(k, lx + 13 * d, 13 * d); lx += g.measureText(k).width + 26 * d; });
-    g.fillStyle = ACC; g.fillText('sum = ' + fmt(r.mag) + ' D' + (tot * sc <= 6 * d ? ' (the arrows close the loop)' : ''), lx, 13 * d);
+    g.fillStyle = ACC; g.fillText(noNum() ? (tot * sc <= 6 * d ? 'the arrows close the loop: no net dipole' : 'net dipole') : (hidCH ? 'model total = ' : 'sum = ') + fmt(r.mag) + ' D' + (!hidCH && tot * sc <= 6 * d ? ' (the arrows close the loop)' : ''), lx, 13 * d);
   }
   function drawBars() {
     const cv = $('barCv'), g = cv.getContext('2d'), { w, h, d } = fitCanvas(cv); g.clearRect(0, 0, w, h);
-    if (masked()) { g.font = Math.round(11 * d) + 'px Segoe UI, sans-serif'; g.fillStyle = '#6b7280'; g.textAlign = 'left'; g.fillText('Model and measured dipoles appear after you lock in.', 10 * d, h / 2); return; }
+    if (hid()) { g.font = Math.round(11 * d) + 'px Segoe UI, sans-serif'; g.fillStyle = '#6b7280'; g.textAlign = 'left'; g.fillText(masked() ? 'Model and measured dipoles appear after you lock in.' : 'Model and measured dipoles appear after you answer.', 10 * d, h / 2); return; }
     const rows = [];
-    if (measShown() && !mol.alien) rows.push({ lab: 'Measured', v: mol.mu, col: '#1d2430', src: true });
+    if (measShown() && !mol.alien && !mol.nomeas) rows.push({ lab: 'Measured', v: mol.mu, col: '#1d2430', src: true });
     allowedModels().forEach((k) => { const r = cur.all[k]; rows.push({ lab: P.MODELS[k].short, v: r.na ? null : r.mag, col: k === st.model ? ACC : '#94a3b8', na: r.na }); });
     const vmax = Math.max(0.5, ...rows.map((r) => r.v || 0)) * 1.12;
     const left = 104 * d, right = w - 64 * d, top = 12 * d, rh = Math.min(30 * d, (h - top - 26 * d) / rows.length);
@@ -4235,7 +4457,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       g.fillStyle = '#1d2430'; g.textAlign = 'left'; g.fillText(fmt(r.v, r.v < 1 ? 2 : 2), left + bw + 6 * d, y);
     });
     g.fillStyle = '#6b7280'; g.textAlign = 'left'; g.font = Math.round(10.5 * d) + 'px Segoe UI, sans-serif';
-    g.fillText(mol.alien ? 'Alien molecule: nothing measured' : measShown() ? 'Measured: ' + mol.src : 'Measured values hidden by the teacher', 10 * d, h - 10 * d);
+    g.fillText(mol.nomeas ? 'Made-up molecule: nothing measured' : mol.alien ? 'Alien molecule: nothing measured' : measShown() ? 'Measured: ' + mol.src : 'Measured values hidden by the teacher', 10 * d, h - 10 * d);
   }
 
   // ---------- physics ----------
@@ -4644,6 +4866,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     modal('<h2>How it works</h2>' +
       '<h3>Electronegativity and bond dipoles</h3><p>Electronegativity χ measures how strongly an atom pulls shared electrons. In a bond between different atoms, the electrons sit closer to the more electronegative one, giving it a partial negative charge δ− and leaving δ+ on the other. That separation is a bond dipole. A dipole moment is charge × distance; 1 debye (D) = 3.336 × 10⁻³⁰ C·m, roughly an electron and a proton 0.21 Å apart.</p>' +
       '<h3>Vector sum</h3><p>Dipoles have direction, so bond dipoles add as vectors. Symmetric shapes (linear CO₂, trigonal BF₃, tetrahedral CCl₄, square XeF₄, octahedral SF₆, trans isomers, para-disubstituted rings) cancel exactly. Lone pairs bend molecules (H₂O, NH₃) so their bond dipoles add, and they carry a dipole of their own.</p>' +
+      '<h3>C–H bonds</h3><p>Carbon and hydrogen differ by only 0.35 in electronegativity, and classes usually count C–H as nonpolar. So by default C–H bonds get no arrow, and the Δχ rule leaves them out of its sum. Tick <b>C–H bond dipoles too</b> to see them. The fitted bond-moment and charge models always include C–H, because it is part of what they were fitted to; only its arrows are hidden.</p>' +
+      '<h3>Level 2 Build</h3><p>Built molecules use ideal VSEPR angles (109.5°, 120°, 90°…) and bond lengths equal to the sum of covalent radii, so their dipoles differ a little from the real molecules. When the same atoms in the same arrangement are in the library, its measured value is shown beside the model. Made-up combinations (XeH₄, for example) have no measured value: the model is all there is, and some of them do not exist.</p>' +
+      '<h3>Electron pairs and the orbital hint</h3><p>The <b>Electron pairs</b> layer draws every lone pair (amber) and every bonding pair (teal). A bonding pair sits closer to the more electronegative atom, by an amount set by the Pauling χ difference; the shift is a picture of the idea, not a computed electron density. The <b>Orbital hint</b> labels atoms with two or more neighbours sp, sp² or sp³ from their number of electron domains, and draws a faint p orbital where a double or triple bond needs one. Heavier atoms with angles near 90° (H₂S, PH₃) are labelled "mostly p", and atoms with five or six domains "beyond sp³", because the d-orbital hybrids in older textbooks are not supported by calculations. Hybrids are one model; the Molecular Orbitals playground shows another.</p>' +
+      '<h3>Practice and the class task</h3><p>Practice rounds use library molecules and keep nothing. "Predict the arrow" compares the arrow you draw with the fitted bond-moment dipole, in 3D (an arrow drawn while the dipole points at you scores badly, so turn the molecule first). Within 30° counts as right. The class task "Draw the dipole arrow" records the angle error in the lab log and proof code.</p>' +
       '<h3>The four models</h3><p><b>Δχ rule (Explore).</b> ' + P.MODELS.malone.desc + '</p><p><b>Fitted bond moments (Investigate).</b> ' + P.MODELS.bond.desc + ' ' + Object.keys(P.BM_FIT).length + ' bond types, distinguished by element, hybridization of carbon and nitrogen, and bond order, fitted by least squares to all ' + P.LIB.length + ' measured values with a weak pull toward Δχ (tools/fit.js).</p><p><b>QEq charges (Research).</b> ' + P.MODELS.qeq.desc + ' Here the Coulomb integrals use the Ohno–Klopman form, J(r) = 14.4/√(r² + a²) eV with a = 7.2 (1/Jᵢ + 1/Jⱼ) Å, in place of Slater-orbital integrals (a check with numerically integrated Slater integrals gave nearly the same dipoles). QEq is known to overestimate charge transfer in small gas-phase molecules; the accuracy panel shows by how much.</p><p><b>Gasteiger–Marsili charges (Research).</b> ' + P.MODELS.gasteiger.desc + '</p>' +
       '<h3>A dipole in an electric field</h3><p>The field pushes the δ+ end one way and the δ− end the other, a torque τ = μ × E (size μE sin θ). Its energy is U = −μE cos θ: lowest when the dipole points along the field, i.e. the negative end faces the positive plate. The molecule is a rotor with moment of inertia I, so it swings like a pendulum on a time scale √(I/μE).</p><p>With heat on, collisions randomize the orientation (Langevin dynamics with friction and random kicks satisfying the fluctuation–dissipation relation). The equilibrium average is the Langevin function ⟨cos θ⟩ = coth x − 1/x, x = μE/kT. For lab fields x ≈ 10⁻³, so alignment is tiny; near an ion x ≫ 1.</p>' +
       '<h3>Measuring dipoles</h3><p>Debye\'s method: the molar polarization of a gas, P = (Nₐ/3ε₀)(α + μ²/3kT), measured at several temperatures, gives μ from the slope against 1/T. Modern values come mostly from the Stark effect in microwave spectra.</p>' +
@@ -4660,11 +4886,257 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     $('tHide').onchange = (e) => { st.teacher.hideMeas = e.target.checked; refresh(); teacher(); };
     $('tLock').onchange = (e) => { st.teacher.lock = e.target.checked; refresh(); teacher(); };
   }
-  function encodeSetup() { const o = { m: st.mode, id: st.molId, md: st.model, sc: st.scale, f: st.field, o: st.opt, t: st.teacher, e: st.expId }; return btoa(unescape(encodeURIComponent(JSON.stringify(o)))); }
+  let pendingBuild = false;
+  function orbWhy() {
+    const mo = /\/apps\/polarity\//.test(location.pathname) ? '../molecular-orbitals/index.html' : 'molecular-orbitals.html';
+    modal('<h2>Orbital hint</h2><p>The small label on each middle atom (sp, sp², sp³) is a nickname for how that atom\'s orbitals point. The faint dashed lobes point at its bonds and lone pairs. A double or triple bond also uses a sideways <b>p</b> orbital, drawn across the bond.</p><p class="hint">That is all this hint shows. Hybrid orbitals are one model of bonding; molecular orbitals are another, and they explain more.</p><p><a href="' + mo + '">Open the Molecular Orbitals playground →</a></p>');
+  }
+  function encodeSetup() { const o = { m: st.mode, id: st.molId === 'BUILD' ? 'H2O' : st.molId, md: st.model, sc: st.scale, f: st.field, o: st.opt, t: st.teacher, e: st.expId }; if (st.build.on) o.b = { s: st.build.shape, c: st.build.center, x: st.build.outer }; return btoa(unescape(encodeURIComponent(JSON.stringify(o)))); }
   function decodeSetup(code) {
-    try { const o = JSON.parse(decodeURIComponent(escape(atob(code)))); if (o.m) st.mode = o.m; if (o.id && P.byId(o.id)) st.molId = o.id; if (o.md) st.model = o.md; if (o.sc) st.scale = o.sc; if (o.f) Object.assign(st.field, o.f); if (o.o) Object.assign(st.opt, o.o); if (o.t) Object.assign(st.teacher, o.t); if (o.e) st.expId = o.e; } catch (e) { /* ignore bad codes */ }
+    try { const o = JSON.parse(decodeURIComponent(escape(atob(code)))); if (o.m) st.mode = o.m; if (o.id && P.byId(o.id)) st.molId = o.id; if (o.md) st.model = o.md; if (o.sc) st.scale = o.sc; if (o.f) Object.assign(st.field, o.f); if (o.o) Object.assign(st.opt, o.o); if (o.t) Object.assign(st.teacher, o.t); if (o.b && o.b.s) { st.build.shape = o.b.s; st.build.center = o.b.c; st.build.outer = o.b.x; pendingBuild = true; } if (o.e) st.expId = o.e; } catch (e) { /* ignore bad codes */ }
   }
 
+
+  // ================= Level 2 Build: put atoms on a shape and watch the bond dipoles add up =================
+  // The built molecule is a normal library-style entry with id 'BUILD' (ideal VSEPR angles, bond length = sum of covalent radii).
+  // If the same atoms in the same arrangement are in the library, its measured dipole is shown too.
+  const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const TET = [[0, 1, 0], [0.9428, -0.3333, 0], [-0.4714, -0.3333, 0.8165], [-0.4714, -0.3333, -0.8165]];
+  const TRI = [[0, 1, 0], [0.866, -0.5, 0], [-0.866, -0.5, 0]];
+  const TBP = [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-0.5, 0, 0.866], [-0.5, 0, -0.866]];
+  const OCT = [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
+  const BSHAPES = [ // id, name, VSEPR class, central atoms, bond directions (lone pairs fill the gaps)
+    { id: 'lin', n: 'Linear', axe: 'AX₂', c: ['Be'], dirs: [[1, 0, 0], [-1, 0, 0]] },
+    { id: 'tri', n: 'Trigonal planar', axe: 'AX₃', c: ['B'], dirs: TRI },
+    { id: 'tet', n: 'Tetrahedral', axe: 'AX₄', c: ['C', 'Si'], dirs: TET },
+    { id: 'pyr', n: 'Trigonal pyramidal', axe: 'AX₃E', c: ['N', 'P'], dirs: TET.slice(1) },
+    { id: 'bent', n: 'Bent', axe: 'AX₂E₂', c: ['O', 'S'], dirs: TET.slice(2) },
+    { id: 'tbp', n: 'Trigonal bipyramidal', axe: 'AX₅', c: ['P'], dirs: TBP },
+    { id: 'see', n: 'Seesaw', axe: 'AX₄E', c: ['S'], dirs: TBP.slice(0, 4) },
+    { id: 'tsh', n: 'T-shaped', axe: 'AX₃E₂', c: ['Cl'], dirs: TBP.slice(0, 3) },
+    { id: 'oct', n: 'Octahedral', axe: 'AX₆', c: ['S'], dirs: OCT },
+    { id: 'sqpy', n: 'Square pyramidal', axe: 'AX₅E', c: ['Br'], dirs: [OCT[0], OCT[2], OCT[3], OCT[4], OCT[5]] },
+    { id: 'sqpl', n: 'Square planar', axe: 'AX₄E₂', c: ['Xe'], dirs: OCT.slice(2) }
+  ];
+  const OUTER = ['H', 'F', 'Cl', 'Br', 'I'];
+  const SUBS = '₀₁₂₃₄₅₆₇₈₉';
+  const bShape = () => BSHAPES.find((x) => x.id === st.build.shape) || BSHAPES[2];
+  let built = null;
+  const byId0 = P.byId; P.byId = (id) => (id === 'BUILD' ? built : byId0(id)); // the build is found like any library entry
+  function buildFormula(c, outer) {
+    const cnt = {}; outer.forEach((e) => { cnt[e] = (cnt[e] || 0) + 1; });
+    if (cnt[c]) { const k = cnt[c] + 1; delete cnt[c]; return c + String(k).split('').map((q) => SUBS[+q]).join('') + buildFormula('', Object.entries(cnt).flatMap(([e, n]) => Array(n).fill(e))); } // ClCl₃ is Cl₄
+    const order = Object.keys(cnt).sort((a, b) => (a === 'H' ? -1 : b === 'H' ? 1 : a < b ? -1 : 1));
+    return c + order.map((e) => e + (cnt[e] > 1 ? String(cnt[e]).split('').map((q) => SUBS[+q]).join('') : '')).join('');
+  }
+  function sameAtoms(m, els) { if (!m || m.atoms.length !== els.length) return false; const a = m.atoms.map((x) => x.el).sort().join(), b = els.slice().sort().join(); return a === b; }
+  function makeBuilt() {
+    const sh = bShape(), c = st.build.center, outer = st.build.outer.slice(0, sh.dirs.length);
+    const atoms = [{ el: c, x: 0, y: 0, z: 0 }], bonds = [];
+    sh.dirs.forEach((u, k) => { const el = outer[k] || 'H', r = (P.EL[c].rc || 0.8) + (P.EL[el].rc || 0.7), v = V.unit(u); atoms.push({ el, x: v[0] * r, y: v[1] * r, z: v[2] * r }); bonds.push([0, k + 1, 1]); });
+    const m = { id: 'BUILD', name: 'Your molecule', formula: buildFormula(c, outer), cat: '★ Your build', atoms, bonds, mu: null, src: 'none', nomeas: true, built: true }; // not 'alien': that flag belongs to the Xenochem layer
+    // a library match: same atoms, all bonded to this centre, and the same model dipole (so the same isomer)
+    const mine = P.run('malone', m, { scale: 'pauling' }).mag;
+    const match = P.LIB.find((x) => x.id !== 'UNK' && !x.alien && sameAtoms(x, atoms.map((a) => a.el)) && x.bonds.length === bonds.length && x.bonds.every((b) => b[2] === 1) &&
+      [0, 1].some((e) => x.bonds.every((b) => x.atoms[b[0]].el === c || x.atoms[b[1]].el === c)) && Math.abs(P.run('malone', x, { scale: 'pauling' }).mag - mine) < 0.25);
+    if (match) Object.assign(m, { name: match.name, mu: match.mu, src: match.src, nomeas: false, match: match.id });
+    return m;
+  }
+  function buildOn() {
+    if (st.prac.mode !== 'off') pracOff(true);
+    st.build.on = true; document.body.dataset.build = '1';
+    st.build.last = null; rebuild(true);
+  }
+  function buildOff() {
+    if (!st.build.on) return; st.build.on = false; document.body.dataset.build = '';
+    if (st.molId === 'BUILD') { st.molId = 'H2O'; setMolecule('H2O'); }
+    renderBuild();
+  }
+  function rebuild(turn) {
+    const before = built && st.molId === 'BUILD' && cur && !cur.res.na ? { f: built.formula, mag: cur.res.mag } : null;
+    built = makeBuilt(); st.molId = 'BUILD'; mol = built;
+    if (turn) { st.R = startOri(built); st.w = [0, 0, 0]; }
+    refresh();
+    if (before && before.f !== built.formula && !cur.res.na) st.build.last = { from: before.f, to: built.formula, a: before.mag, b: cur.res.mag };
+    renderBuild(); renderCount();
+  }
+  function renderBuild() {
+    const box = $('buildBox'); if (!box) return;
+    document.querySelectorAll('#buildSrc button').forEach((b) => b.classList.toggle('on', (b.dataset.bsrc === 'build') === st.build.on));
+    if (!st.build.on) { box.innerHTML = '<p class="hint">Make your own molecule: pick a shape, then click the outer atoms to swap them. Start with CH₄ and change one H to Cl.</p>'; return; }
+    const sh = bShape();
+    let h = '<div class="row"><span>Shape</span><select id="bShape">' + BSHAPES.map((x) => '<option value="' + x.id + '"' + (x.id === sh.id ? ' selected' : '') + '>' + x.n + ' (' + x.axe + ')</option>').join('') + '</select><b></b></div>';
+    h += '<div class="row"><span>Middle atom</span><select id="bCenter">' + sh.c.map((c) => '<option' + (c === st.build.center ? ' selected' : '') + '>' + c + '</option>').join('') + '</select><b></b></div>';
+    h += '<label class="lbl" style="margin-top:6px">Outer atom to place</label><p class="hint" style="margin:0 0 4px">Pick one, then click an outer atom on the molecule.</p><div class="bpick">' + OUTER.map((e) => '<button data-bpick="' + e + '" class="' + (e === st.build.pick ? 'on' : '') + '"' + (noNum() ? '' : ' title="χ = ' + P.chi(e, 'pauling') + '"') + '>' + e + (noNum() ? '' : '<small>χ ' + P.chi(e, 'pauling').toFixed(2) + '</small>') + '</button>').join('') + '</div>';
+    h += '<div class="btnrow"><button class="small" id="bAll">Make them all ' + st.build.pick + '</button><button class="small" id="bRand">Surprise me</button></div>';
+    box.innerHTML = h;
+    $('bShape').onchange = (e) => { const ns = BSHAPES.find((x) => x.id === e.target.value); st.build.shape = ns.id; if (!ns.c.includes(st.build.center)) st.build.center = ns.c[0]; while (st.build.outer.length < 6) st.build.outer.push(st.build.outer[0] || 'H'); st.build.last = null; rebuild(true); };
+    $('bCenter').onchange = (e) => { st.build.center = e.target.value; st.build.last = null; rebuild(false); };
+    box.querySelectorAll('[data-bpick]').forEach((b) => { b.onclick = () => { st.build.pick = b.dataset.bpick; renderBuild(); }; });
+    $('bAll').onclick = () => { st.build.outer = st.build.outer.map(() => st.build.pick); rebuild(false); };
+    $('bRand').onclick = () => { const n = bShape().dirs.length; st.build.outer = st.build.outer.map((e, k) => (k < n ? OUTER[Math.floor(Math.random() * OUTER.length)] : e)); rebuild(false); };
+  }
+  function buildCountHTML() { // extra lines in the molecule box while building
+    const L = st.build.last; let h = '';
+    if (L) {
+      const grew = L.b - L.a;
+      h += '<div class="note blast"><b>' + L.from + ' → ' + L.to + '</b>: ' + (noNum() ? (L.a < 0.05 ? 'nonpolar' : 'polar') + ' → <b>' + (L.b < 0.05 ? 'nonpolar' : 'polar') + '</b>. ' : 'the molecular dipole went from ' + fmt(L.a) + ' D to <b>' + fmt(L.b) + ' D</b>. ') +
+        (L.a < 0.05 && L.b >= 0.05 ? 'One different atom broke the symmetry, so the bond dipoles no longer cancel.' : L.a >= 0.05 && L.b < 0.05 ? 'Now every bond pulls equally in a symmetric shape, so they cancel.' : Math.abs(grew) < 0.05 ? 'About the same: the pulls changed but their sum did not.' : grew > 0 ? 'The pulls now add up more on one side.' : 'The pulls now cancel more.') + '</div>';
+    }
+    h += '<p class="hint">' + bShape().n + ' ' + bShape().axe + '. Click an outer atom on the molecule to make it ' + st.build.pick + '. ' + (built && built.match ? 'This one is real: ' + esc(built.name) + '.' : 'No measured value for this one, so the model is all there is.') + '</p>';
+    return h;
+  }
+  function buildClick(x, y) { // click on an outer atom: swap it for the chosen element
+    if (!st.build.on || st.molId !== 'BUILD' || !view) return false;
+    let best = -1, bd = 1e9;
+    view.S.forEach((p, i) => { if (!i) return; const dd = Math.hypot(p[0] - x, p[1] - y); if (dd < bd) { bd = dd; best = i; } });
+    if (best < 1 || bd > 30 * view.d) return false;
+    if (st.build.outer[best - 1] === st.build.pick) { const k = OUTER.indexOf(st.build.pick); st.build.outer[best - 1] = OUTER[(k + 1) % OUTER.length]; } // same element: step to the next one
+    else st.build.outer[best - 1] = st.build.pick;
+    rebuild(false); return true;
+  }
+
+  // ================= Practice: "Polar or not?" and "Predict the arrow" (all levels, nothing saved) =================
+  const PR_POLAR = ['CO2', 'SO2', 'BF3', 'NH3', 'CCl4', 'CHCl3', 'H2O', 'CS2', 'PCl3', 'SiF4', 'CH2Cl2', 'XeF4', 'SF4', 'transDCE', 'cisDCE', 'BCl3', 'NF3', 'SO3', 'OCS', 'PF5', 'H2S', 'CH4', 'HCN', 'pDCB', 'SF6', 'ClF3', 'BrF5', 'XeF2', 'CH3Cl', 'OF2', 'HCl', 'CH3F', 'CHF3', 'H2CO', 'CH3OH', 'PH3', '11DCE', 'acetone'];
+  const PR_ARROW = ['H2O', 'NH3', 'SO2', 'CHCl3', 'CH2Cl2', 'CH3Cl', 'HCl', 'HF', 'PCl3', 'NF3', 'OF2', 'H2S', 'SF4', 'ClF3', 'BrF5', 'cisDCE', '11DCE', 'CH3F', 'CHF3', 'H2CO', 'OCS', 'HCN', 'CH3OH', 'acetone', 'CO2', 'BF3', 'CCl4', 'XeF4', 'SF6'];
+  // "Lewis vs 3D": molecules whose flat Lewis drawing looks symmetric but the 3D shape is not (traps), plus real cancellers
+  const PR_FLAT = ['CH2F2', 'CH2Cl2', 'CH3OCH3', 'Et2O', 'H2O', 'NH3', 'OF2', 'SCl2', 'H2S', 'PCl3', 'NF3', 'CHCl3', 'CH3Cl', 'CH3OH', 'CCl4', 'CF4', 'CO2', 'BF3', 'XeF4', 'CH4', 'SF6', 'transDCE', 'SO2', 'XeF2', 'PH3'];
+  const pool = (a) => a.filter((id) => byId0(id));
+  function flatNow() { const f = st.flat; if (!f || st.molId !== f.id) return null; const t = f.t; return Object.assign(f, { e: t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2 }); }
+  // a Lewis-style 2D layout in screen space: the busiest atom in the middle, its bonds and lone pairs on a cross
+  // (two bonds drawn straight across, a third straight down), each further atom continuing outward on a cross
+  function flatLayout(m) {
+    const nb = P.neighbors(m), X = P.X(m), n = m.atoms.length, lpsBy = {};
+    cur.lps.forEach((l, k) => { (lpsBy[l.atom] = lpsBy[l.atom] || []).push(k); });
+    let root = 0, bs = -1; m.atoms.forEach((a, i) => { const s = nb[i].length * 2 + (lpsBy[i] || []).length + (a.el === 'H' ? -9 : 0); if (s > bs) { bs = s; root = i; } });
+    const pos = Array(n).fill(null), L = {}; pos[root] = [0, 0];
+    const deg = Math.PI / 180;
+    const place = (i, pa) => {
+      const kids = nb[i].map((x) => x[0]).filter((j) => pos[j] == null), lp = lpsBy[i] || [], k = kids.length, tot = k + lp.length;
+      let slots;
+      if (pa == null) slots = tot <= 4 ? (k === 3 && !lp.length ? [90, 210, 330] : [0, 180, 270, 90].slice(0, Math.max(k, 0)).concat([0, 180, 270, 90].filter((a, q) => q >= k)).slice(0, tot)) : Array.from({ length: tot }, (_, q) => q * 360 / tot);
+      else slots = [pa, pa + 90, pa - 90, pa + 180];
+      kids.forEach((j, q) => { const a = slots[q] * deg, Lb = V.norm(V.sub(X[j], X[i])); pos[j] = [pos[i][0] + Lb * Math.cos(a), pos[i][1] + Lb * Math.sin(a)]; });
+      lp.forEach((kk, q) => { const a = (slots[k + q] != null ? slots[k + q] : 45 + 90 * q) * deg; L[kk] = [Math.cos(a), Math.sin(a), 0]; });
+      kids.forEach((j, q) => place(j, slots[q]));
+    };
+    place(root, null);
+    pos.forEach((p, i) => { if (!p) pos[i] = [0, 0]; });
+    const cx = pos.reduce((s, p) => s + p[0], 0) / n, cy = pos.reduce((s, p) => s + p[1], 0) / n;
+    return { F: pos.map((p) => [p[0] - cx, p[1] - cy, 0]), L };
+  }
+  // the student's own bond arrows on the flat drawing: tap a bond → arrow toward one atom → toward the other → none
+  function wantArrow(m, b) { const [i, j] = b, a = m.atoms[i].el, c = m.atoms[j].el; if ((a === 'C' && c === 'H') || (a === 'H' && c === 'C')) return 0; const d = (P.chi(c, 'pauling') || 0) - (P.chi(a, 'pauling') || 0); return Math.abs(d) < 0.05 ? 0 : d > 0 ? 1 : -1; }
+  function flatClick(x, y) {
+    if (!st.flat || st.prac.done || st.molId !== st.flat.id || !view) return false;
+    let best = -1, bd = 22 * view.d;
+    mol.bonds.forEach(([i, j], k) => { const A = view.S[i], B = view.S[j], vx = B[0] - A[0], vy = B[1] - A[1], t = Math.max(0, Math.min(1, ((x - A[0]) * vx + (y - A[1]) * vy) / (vx * vx + vy * vy || 1))), dd = Math.hypot(A[0] + t * vx - x, A[1] + t * vy - y); if (dd < bd) { bd = dd; best = k; } });
+    if (best < 0) return true; // a tap on empty space does nothing (the drawing does not turn)
+    const A = st.flat.arrows || (st.flat.arrows = {}), cur0 = A[best] || 0; A[best] = cur0 === 0 ? 1 : cur0 === 1 ? -1 : 0;
+    renderPrac(); return true;
+  }
+  function drawFlatArrows(g, S, d, rA) {
+    const A = st.flat.arrows || {}, chem = st.conv === 'chem';
+    mol.bonds.forEach(([i, j], k) => {
+      const s = A[k]; if (!s) return; const a = S[i], b = S[j], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < 6 * d) return;
+      const ux = dx / L, uy = dy / L, nx = -uy, ny = ux, off = Math.max(rA(i), rA(j)) * 0.55 + 8 * d, mx = (a[0] + b[0]) / 2 + nx * off, my = (a[1] + b[1]) / 2 + ny * off, h = Math.min(L * 0.32, 34 * d);
+      const dir = chem ? s : -s; // chemistry arrow toward the δ− atom
+      arrow(g, mx - ux * h * dir, my - uy * h * dir, mx + ux * h * dir, my + uy * h * dir, '#0f766e', 3 * d, 11 * d, chem);
+    });
+  }
+  function flatArrowScore() { const A = (st.flat && st.flat.arrows) || {}; let right = 0; mol.bonds.forEach((b, k) => { if ((A[k] || 0) === wantArrow(mol, b)) right++; }); return { right, n: mol.bonds.length }; }
+  function flatSum(m, F) { // Δχ sum over the flat drawing (C–H counted as nonpolar): does the drawing LOOK like it cancels?
+    let v = [0, 0]; m.bonds.forEach(([i, j]) => { const a = m.atoms[i].el, b = m.atoms[j].el; if ((a === 'C' && b === 'H') || (a === 'H' && b === 'C')) return; const d = (P.chi(b, 'pauling') || 0) - (P.chi(a, 'pauling') || 0), u = [F[j][0] - F[i][0], F[j][1] - F[i][1]], l = Math.hypot(u[0], u[1]) || 1; v = [v[0] + d * u[0] / l, v[1] + d * u[1] / l]; });
+    return Math.hypot(v[0], v[1]);
+  }
+  function pracHidden() { return st.prac.mode !== 'off' && !st.prac.done && st.molId === st.prac.id; }
+  function hid() { return masked() || pracHidden(); }
+  function truePolar(m) { return m.alien ? false : m.mu > 0.05; }
+  function pracStart(mode) {
+    st.prac.pf = false; if ($('pfOn') && mode !== 'off') $('pfOn').checked = false;
+    if (mode === 'off') { pracOff(); return; }
+    if (st.build.on) { st.build.on = false; document.body.dataset.build = ''; renderBuild(); }
+    st.prac.mode = mode; pracNext();
+  }
+  function pracOff(quiet) { st.flat = null; st.prac.pf = false; st.prac.mode = 'off'; st.prac.done = false; st.prac.arrow = null; if (!quiet) { renderPrac(); refresh(); } else renderPrac(); }
+  function pracNext() {
+    const P0 = pool(st.prac.mode === 'arrow' ? PR_ARROW : st.prac.mode === 'flat' ? PR_FLAT : PR_POLAR); let id = P0[Math.floor(Math.random() * P0.length)];
+    if (id === st.prac.id && P0.length > 1) id = P0[(P0.indexOf(id) + 1) % P0.length];
+    st.prac.id = id; st.prac.done = false; st.prac.tries = 0; st.prac.arrow = null; st.prac.msg = '';
+    setMolecule(id, true);
+    if (st.prac.mode === 'arrow') { st.R = P.rotMat([0, 0, 1], Math.random() * 2 * Math.PI, st.R); orthonormalize(); } // so the answer is not always "up"
+    st.flat = null;
+    if (st.prac.mode === 'flat') { compute(); const f = flatLayout(mol); st.flat = Object.assign(f, { id, t: 0, go: false, looks0: flatSum(mol, f.F) < 0.05 }); st.R = startOri(mol); }
+    renderPrac(); refresh();
+  }
+  function chemScreenDir() { // the true chemistry-arrow direction in view space (toward δ−), or null when it cancels
+    const r = P.run('bond', mol, { scale: 'pauling', table: P.BM_FIT || st.table }); if (r.na || r.mag < 0.05 || !truePolar(mol)) return null;
+    // the measured sign: the model can get the direction of CO-like oddballs wrong; the library notes mark those
+    const v = mv(st.R, r.vec); return V.unit(st.conv === 'chem' ? V.sc(v, -1) : v);
+  }
+  function scoreArrow(cancel) {
+    const tv = chemScreenDir(); let ok, err = null, msg;
+    if (cancel) { ok = !tv; msg = ok ? 'Right: the bond dipoles cancel' + (noNum() ? '.' : ', μ = 0.') : 'Not this time: ' + mol.formula + ' has a net dipole' + (noNum() ? '' : ' of ' + fmt(mol.mu) + ' D') + '. The orange arrow shows where it points.'; }
+    else if (!tv) { ok = false; msg = 'This one cancels: ' + mol.formula + (noNum() ? ' has no net dipole' : ' has μ = 0') + ', so there is no arrow to draw.'; }
+    else {
+      const a = st.prac.arrow, g3 = V.unit([a.dx, -a.dy, 0]);
+      err = Math.acos(Math.max(-1, Math.min(1, V.dot(g3, tv)))) * 180 / Math.PI;
+      ok = err <= 30;
+      msg = err <= 15 ? 'Spot on: off by ' + fmt(err, 0) + '°.' : err <= 30 ? 'Close: off by ' + fmt(err, 0) + '°.' : err <= 60 ? 'Right side, but off by ' + fmt(err, 0) + '°. Look at which outer atoms pull hardest.' : 'Off by ' + fmt(err, 0) + '°. Find the most electronegative end: the arrow points toward it.';
+      if (Math.hypot(tv[0], tv[1]) < 0.45) msg += ' (It points partly toward you; turn the molecule to see it side-on.)';
+    }
+    return { ok, err, msg };
+  }
+  function pracAnswer(v) { // v: 'Polar' | 'Nonpolar' | 'cancel' | 'arrow'
+    if (st.prac.done) return;
+    let ok, msg;
+    if (st.prac.mode === 'polar' || st.prac.mode === 'flat') {
+      const pol = truePolar(mol); ok = (v === 'Polar') === pol;
+      msg = (ok ? 'Right. ' : 'Not this time. ') + mol.formula + ' is ' + (pol ? (noNum() ? 'polar' : 'polar (μ = ' + fmt(mol.mu) + ' D)') : 'nonpolar') + ': ' + whyOf(mol.id) + '.';
+      if (st.prac.mode === 'flat' && st.flat) {
+        const sh = shapeWord(mol), sc = flatArrowScore(); ok = ok && sc.right === sc.n;
+        msg = 'Arrows: ' + sc.right + ' of ' + sc.n + ' bonds right' + (sc.right < sc.n ? ' (each arrow points to the more electronegative atom; C–H and same-atom bonds get none)' : '') + '. ' + msg;
+        msg += pol && st.flat.looks0 ? ' The flat drawing fools you: on paper the pulls look opposite, but in 3D the molecule is ' + sh + ', so they point partly the same way and add up.' : !pol ? ' Here the 3D shape (' + sh + ') really is symmetric, so the pulls cancel in 3D too.' : ' Even on paper the pulls do not cancel, and in 3D (' + sh + ') they still add up.';
+        st.flat.go = true;
+      }
+    } else { const s = scoreArrow(v === 'cancel'); ok = s.ok; msg = s.msg; }
+    const first = st.prac.tries === 0; st.prac.tries++;
+    st.prac.streak = ok && first ? st.prac.streak + 1 : 0; st.prac.best = Math.max(st.prac.best, st.prac.streak);
+    st.prac.done = true; st.prac.ok = ok; st.prac.msg = msg; renderPrac(); refresh();
+  }
+  function shapeWord(m) { // the shape at the busiest atom, from bonds + lone pairs
+    const nb = P.neighbors(m); let i = 0, b = -1; m.atoms.forEach((a, k) => { const s = nb[k].length * 2 - (a.el === 'H' ? 9 : 0); if (s > b) { b = s; i = k; } });
+    const nB = nb[i].length, nE = cur.lps.filter((l) => l.atom === i).length, key = nB + ',' + nE;
+    return ({ '2,0': 'linear', '3,0': 'flat triangle (trigonal planar)', '2,1': 'bent', '4,0': 'tetrahedral', '3,1': 'a pyramid', '2,2': 'bent', '5,0': 'trigonal bipyramidal', '6,0': 'octahedral', '4,2': 'square planar', '2,3': 'linear', '4,1': 'a seesaw', '3,2': 'T-shaped' })[key] || 'not flat';
+  }
+  function renderPrac() {
+    document.querySelectorAll('#pracSeg button').forEach((b) => b.classList.toggle('on', b.dataset.prac === st.prac.mode));
+    const box = $('pracBox'); if (!box) return; const p = st.prac;
+    document.body.dataset.prac = inArrowClass() ? 'arrow' : p.mode !== 'off' && !p.done ? p.mode : '';
+    if (inArrowClass()) {
+      box.innerHTML = '<div class="pracq"><b>' + esc(unk.f) + '</b> Your class task: which way does the molecular dipole point?</div><p class="hint">Drag on the molecule from its middle toward the ' + (st.conv === 'chem' ? 'δ− end' : 'δ+ end') + '. Redraw as often as you like.</p><div class="btnrow"><button class="primary" data-pans="arrow"' + (p.arrow ? '' : ' disabled') + '>🔒 Lock in my arrow</button><button data-pans="cancel">🔒 It cancels (μ = 0)</button></div>';
+      box.querySelectorAll('[data-pans]').forEach((b) => { b.onclick = () => classArrowLock(b.dataset.pans === 'cancel'); });
+      return;
+    }
+    if (p.mode === 'off') { box.innerHTML = '<p class="hint">Quick rounds with a random molecule. Arrows and numbers stay hidden until you answer.</p>'; return; }
+    const m = byId0(p.id); let h = '<div class="pracq"><b>' + (m ? m.formula : '') + '</b> ' + (p.mode === 'polar' ? 'Polar or nonpolar?' : p.mode === 'flat' ? 'Here is its Lewis drawing. Polar or nonpolar?' : 'Which way does the molecular dipole point?') + '<span class="streak" title="Right on the first try, in a row">★ ' + p.streak + (p.best > p.streak ? ' <small>best ' + p.best + '</small>' : '') + '</span></div>';
+    if (!p.done) {
+      if (p.mode === 'polar') h += '<div class="btnrow"><button class="primary" data-pans="Polar">Polar</button><button class="primary" data-pans="Nonpolar">Nonpolar</button></div><p class="hint">Turn the molecule to see its shape. Lone pairs are shown.</p>';
+      else if (p.mode === 'flat') { const nA = Object.values((st.flat && st.flat.arrows) || {}).filter((x) => x).length; h += '<div class="flatsteps"><b>1.</b> Tap polar bonds to add arrows (' + nA + ' so far)<br><b>2.</b> Picture it in 3D, then decide</div><div class="btnrow"><button class="primary" data-pans="Polar">Polar</button><button class="primary" data-pans="Nonpolar">Nonpolar</button></div>'; }
+      else h += '<p class="hint">Drag on the molecule from its middle toward the ' + (st.conv === 'chem' ? 'δ− end (chemistry arrow)' : 'δ+ end (physics arrow)') + '. Use two fingers or the ↺ button to turn it. Then check.</p><div class="btnrow"><button class="primary" data-pans="arrow"' + (p.arrow ? '' : ' disabled') + '>Check my arrow</button><button data-pans="cancel">It cancels (μ = 0)</button></div>';
+    } else h += '<div class="verdict ' + (p.ok ? 'ok' : 'bad') + '">' + (p.ok ? '✓ ' : '✗ ') + esc(p.msg) + '</div>' + (p.pf ? '<p class="hint">Pick another molecule from the list to predict again.</p>' : '<div class="btnrow"><button class="primary" id="pracNext">Next molecule</button></div>');
+    box.innerHTML = h;
+    box.querySelectorAll('[data-pans]').forEach((b) => { b.onclick = () => (inArrowClass() ? classArrowLock(b.dataset.pans === 'cancel') : pracAnswer(b.dataset.pans)); });
+    if ($('pracNext')) $('pracNext').onclick = pracNext;
+  }
+  function drawGuess(g, d) { // the student's own arrow (dashed while guessing, solid grey after)
+    const a = st.prac.arrow; if (!a || !view) return;
+    const x0 = view.cx, y0 = view.cy, x1 = x0 + a.dx, y1 = y0 + a.dy;
+    g.save(); if (!st.prac.done) g.setLineDash([7 * d, 5 * d]); g.globalAlpha = st.prac.done ? 0.55 : 0.95;
+    arrow(g, x0, y0, x1, y1, '#0f766e', 4 * d, 15 * d, st.conv === 'chem'); g.restore();
+    g.save(); g.font = '600 ' + Math.round(11 * d) + 'px Segoe UI, sans-serif'; g.fillStyle = '#0f766e'; g.textAlign = 'center'; g.fillText(st.prac.done ? 'your arrow' : 'your guess', x1 + a.dx * 0.12, y1 + a.dy * 0.12 - 4 * d); g.restore();
+  }
+  function arrowMode() { return (st.prac.mode === 'arrow' && !st.prac.done && st.molId === st.prac.id) || inArrowClass(); }
 
   // ---------------- class mode (core/classroom.js) ----------------
   // Theory app with one simulated measurement. No planted faults. Two kinds of unknown (ORDER IS PART OF THE CLASS CODE: only add to the end):
@@ -4676,7 +5148,27 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   const DEBYE_POOL = ['HF', 'HCl', 'HBr', 'H2O', 'H2S', 'SO2', 'OCS', 'HCN', 'NH3', 'PH3', 'CH3F', 'CH3Cl', 'CH3Br', 'CH3I', 'CH2F2', 'CH2Cl2', 'CHF3', 'CHCl3', 'CH3OH', 'C2H5OH', 'CH3OCH3', 'CH3NH2', 'H2CO', 'CH3CHO', 'acetone', 'CH3CN']; // ORDER MATTERS
   const WHY_CHOICES = ['no polar bonds', 'polar bonds that cancel by symmetry', 'polar bonds that do not cancel'];
   let unk = null, unkRevealed = false, unkSolo = null;
-  const unkDef = () => { const u = inClass() && CLX().unknown(); return u && /^p(polar|debye)$/.test(u.def.id) ? u : null; };
+  const unkDef = () => { const u = inClass() && CLX().unknown(); return u && /^p(polar|debye|arrow)$/.test(u.def.id) ? u : null; };
+  const ARROW_POOL = ['H2O', 'NH3', 'SO2', 'CHCl3', 'CH2Cl2', 'CH3Cl', 'HCl', 'PCl3', 'NF3', 'OF2', 'H2S', 'SF4', 'ClF3', 'BrF5', 'cisDCE', '11DCE', 'CH3F', 'CHF3', 'H2CO', 'OCS', 'HCN', 'CH3OH', 'acetone', 'CO2', 'BF3', 'CCl4', 'XeF4']; // ORDER MATTERS
+  function inArrowClass() { return masked() && unk && unk.task === 'arrow'; }
+  function classArrowLock(cancel) { // the drawn arrow IS the answer: score it before the molecule is turned back to its start
+    if (!inArrowClass()) return;
+    if (!cancel && !st.prac.arrow) { flashPrac('Draw your arrow on the molecule first, or press It cancels.'); return; }
+    CLX().gate({ key: 'unk' }, () => {
+      const sc = scoreArrow(cancel), pol = truePolar(mol);
+      unkSolo = { arrow: cancel ? 'cancels' : 'drawn', err: sc.err == null ? null : +sc.err.toFixed(0), ok: sc.ok };
+      CLX().log('Locked in: ' + (cancel ? 'it cancels (μ = 0)' : 'arrow drawn') + ' → ' + (sc.ok ? 'right' : 'not right') + (sc.err != null ? ', off by ' + sc.err.toFixed(0) + '°' : '') + (pol ? '' : ' (nonpolar)'));
+      st.prac.done = true; st.prac.ok = sc.ok; st.prac.msg = sc.msg; revealUnknown(); st.prac.arrow = null; renderPrac();
+      modal('<h2>' + (sc.ok ? '✓ ' : '✗ ') + 'Your arrow</h2><p>' + esc(sc.msg) + '</p><p class="hint">Your molecule is shown now with its real arrows.</p>');
+    });
+  }
+  function negEnd(id) { // words for the δ− end of a molecule, for the answer key
+    const m = P.byId(id), r = P.run('bond', m, { table: P.BM_FIT || st.table }); if (r.na || r.mag < 0.05) return 'nowhere';
+    const X = P.X(m), c = X.reduce((a, x) => V.add(a, V.sc(x, 1 / X.length)), [0, 0, 0]), u = V.unit(V.sc(r.vec, -1));
+    let best = 0, bv = -1e9; X.forEach((x, i) => { const v = V.dot(V.sub(x, c), u); if (v > bv) { bv = v; best = i; } });
+    return 'the ' + m.atoms[best].el + ' end';
+  }
+  function flashPrac(t) { const b = $('pracBox'); if (b) { const p = document.createElement('p'); p.className = 'verdict bad'; p.textContent = t; b.appendChild(p); setTimeout(() => p.remove(), 2600); } }
   function masked() { return !!(unk && !unkRevealed && st.molId === 'UNK'); }
   function maskKind() { return masked() ? unk.task : null; }
   function unkHidden(id) { return !!(unk && !unkRevealed && id === unk.realId); }
@@ -4689,8 +5181,9 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   function syncCommit() {
     let b = $('clxCommit');
     if (!b) { b = document.createElement('button'); b.id = 'clxCommit'; b.className = 'primary'; b.textContent = '🔒 Lock in my answer'; b.title = 'Commit to your answer. Then everything about your unknown is shown.'; $('resetOri').insertAdjacentElement('beforebegin', b);
-      b.onclick = () => { if (st.molId !== 'UNK') setMolecule('UNK'); if (unk.task === 'debye' && st.tab !== 'debye') setTab('debye'); CLX().gate({ key: 'unk' }, () => (CLX().prediction('unk') ? revealUnknown() : soloCommit())); }; }
-    b.classList.toggle('hidden', !(unk && !unkRevealed));
+      b.onclick = () => { if (unk && unk.task === 'arrow') { if (st.molId !== 'UNK') { setMolecule('UNK'); return; } classArrowLock(false); return; } if (st.molId !== 'UNK') setMolecule('UNK'); if (unk.task === 'debye' && st.tab !== 'debye') setTab('debye'); CLX().gate({ key: 'unk' }, () => (CLX().prediction('unk') ? revealUnknown() : soloCommit())); }; }
+    b.classList.toggle('hidden', !(unk && !unkRevealed)); if (unk && !unkRevealed) b.textContent = unk.task === 'arrow' ? '🔒 Lock in my arrow' : '🔒 Lock in my answer';
+    if (typeof renderPrac === 'function') renderPrac();
     document.body.classList.toggle('clx-masked', masked());
     document.body.dataset.clxTask = maskKind() || '';
   }
@@ -4712,13 +5205,15 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     unkRevealed = true; const realId = id; unk = null;
     const i = P.LIB.findIndex((m) => m.id === 'UNK'); if (i >= 0) P.LIB.splice(i, 1);
     fillMolecules(); setMolecule(realId); syncCommit();
-    const values = U.def.id === 'ppolar' ? { polar: t.polar ? 'Polar' : 'Nonpolar', why: whyOf(realId) } : { mu: +t.mu.toFixed(3), alpha: t.alpha };
-    CLX().runDone({ key: 'unk', what: U.def.id === 'ppolar' ? 'Polar or nonpolar: ' + t.f : 'Mystery gas, Debye method',
-      result: U.def.id === 'ppolar' ? t.f + ': ' + (t.polar ? 'polar, μ = ' + fmt(t.mu, 2) + ' D' : 'nonpolar (μ = 0)') : t.f + ': μ = ' + fmt(t.mu, 3) + ' D (your slope gave ' + (db ? fmt(db.mu, 3) : '–') + ' D)', values,
+    const arw = U.def.id === 'parrow', ch = chosen || {};
+    const values = arw ? { arrow: ch.arrow || '–', err: ch.err == null ? '–' : ch.err, right: ch.ok ? 'yes' : 'no' } : U.def.id === 'ppolar' ? { polar: t.polar ? 'Polar' : 'Nonpolar', why: whyOf(realId) } : { mu: +t.mu.toFixed(3), alpha: t.alpha };
+    CLX().runDone({ key: 'unk', what: arw ? 'Draw the dipole arrow: ' + t.f : U.def.id === 'ppolar' ? 'Polar or nonpolar: ' + t.f : 'Mystery gas, Debye method',
+      result: arw ? t.f + ': ' + (t.polar ? 'μ = ' + fmt(t.mu, 2) + ' D' : 'nonpolar') + '; ' + (ch.arrow === 'cancels' ? 'said it cancels' : 'arrow ' + (ch.err == null ? '' : 'off by ' + ch.err + '°')) + (ch.ok ? ' ✓' : ' ✗') : U.def.id === 'ppolar' ? t.f + ': ' + (t.polar ? 'polar, μ = ' + fmt(t.mu, 2) + ' D' : 'nonpolar (μ = 0)') : t.f + ': μ = ' + fmt(t.mu, 3) + ' D (your slope gave ' + (db ? fmt(db.mu, 3) : '–') + ' D)', values,
       facts: { task: U.def.id, f: t.f, name: t.name, mu: t.mu, polar: t.polar, why: whyOf(realId), alpha: t.alpha, chosen: chosen || null, fit: db ? { mu: db.mu, alpha: db.alpha, lo: st.db.lo, hi: st.db.hi } : null } });
   }
   function classPredict(info) {
     const U = unkDef(); if (!U || info.key !== 'unk') return null;
+    if (U.def.id === 'parrow') return null; // the drawn arrow is the answer
     if (U.def.id === 'ppolar') return { intro: 'Decide whether ' + (unk ? unk.f : 'your molecule') + ' is polar before any dipole arrow or number is shown. There is no penalty for being wrong.',
       fields: [{ id: 'polar', label: 'My molecule is', choices: ['Polar', 'Nonpolar'] }, { id: 'why', label: 'Because it has', choices: WHY_CHOICES }], sketch: null };
     return { intro: 'Lock in the dipole moment you worked out from your graph. There is no penalty for being wrong.',
@@ -4726,6 +5221,12 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   }
   function classQuestions(run) {
     const f = run.facts || {}, c = f.chosen || {}; const q = [];
+    if (f.task === 'parrow') {
+      q.push({ q: 'Show me again where the dipole of ' + esc(f.f) + ' points. Which atoms pull the electrons that way?', look: f.polar ? 'Toward the more electronegative end; ' + f.why + '. Their arrow was ' + (c.arrow === 'cancels' ? 'none (said it cancels)' : 'off by ' + (c.err == null ? '?' : c.err) + '°') + '.' : 'Nonpolar: the bond dipoles cancel by symmetry.' });
+      q.push({ q: 'Turn it so the arrow points at you. What does the molecule look like from there, and why is that a bad view for drawing the dipole?', look: 'The arrow is foreshortened to a dot; side-on views show its direction.' });
+      q.push({ q: 'Which single atom would you swap to make ' + esc(f.f) + ' ' + (f.polar ? 'less polar' : 'polar') + '? Try it in Level 2 Build.', look: 'Swapping one outer atom changes the balance of the bond pulls.' });
+      return q;
+    }
     if (f.task === 'ppolar') {
       q.push(c.polar ? { q: 'You said ' + esc(f.f) + ' is <b>' + esc(c.polar.toLowerCase()) + '</b>. Point to each polar bond on your drawing and show which way it points.', look: 'Bond dipoles point toward the more electronegative atom; ' + (f.polar ? 'here they do not cancel.' : f.why === WHY_CHOICES[0] ? 'here no bond is polar enough to matter.' : 'here they cancel by symmetry.') }
         : { q: 'Was ' + esc(f.f) + ' polar or nonpolar, and how could you have told before it was shown?', look: (f.polar ? 'Polar' : 'Nonpolar') + ': ' + f.why + '. No answer was locked in, so ask why.' });
@@ -4745,10 +5246,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   function classApply(A) {
     const old = P.LIB.findIndex((m) => m.id === 'UNK'); if (old >= 0) P.LIB.splice(old, 1);
     unk = null; unkRevealed = false; unkSolo = null;
-    const U = A && A.unknown && /^p(polar|debye)$/.test(A.unknown.def.id) ? A.unknown : null;
+    const U = A && A.unknown && /^p(polar|debye|arrow)$/.test(A.unknown.def.id) ? A.unknown : null;
     if (U) {
-      const m = P.byId(U.u.id), task = U.def.id === 'ppolar' ? 'polar' : 'debye';
-      const e = Object.assign({}, m, { id: 'UNK', cat: '★ Your unknown', name: task === 'polar' ? 'Your molecule' : 'Mystery gas', formula: task === 'polar' ? m.formula : '?', note: '', src: 'hidden until you lock in' });
+      const m = P.byId(U.u.id), task = U.def.id === 'ppolar' ? 'polar' : U.def.id === 'parrow' ? 'arrow' : 'debye';
+      if (st.build.on) { st.build.on = false; document.body.dataset.build = ''; renderBuild(); } if (st.prac.mode !== 'off') pracOff(true); st.prac.arrow = null; st.prac.done = false;
+      const e = Object.assign({}, m, { id: 'UNK', cat: '★ Your unknown', name: task !== 'debye' ? 'Your molecule' : 'Mystery gas', formula: task !== 'debye' ? m.formula : '?', note: '', src: 'hidden until you lock in' });
       P.LIB.unshift(e); unk = { task, realId: m.id, f: m.formula };
       if (task === 'debye') { st.db.seed = U.u.seed; st.db.noise = U.u.noise; st.db.lo = U.u.lo; st.db.hi = U.u.hi; ['dbLo', 'dbHi', 'dbNoise'].forEach((id, k) => { $(id).value = [st.db.lo, st.db.hi, st.db.noise][k]; }); }
       st.expId = 'free'; $('experiment').value = 'free'; $('intro').innerHTML = task === 'polar' ? 'Your molecule is in the list as <b>★ Your molecule</b>. Turn it, look at its shape and its bonds, and decide: polar or nonpolar? Then press <b>Lock in my answer</b>.' : 'A sealed cell holds a mystery gas. Open the <b>Debye</b> tab, run the measurement and work out its dipole moment from the slope. Then press <b>Lock in my answer</b>.';
@@ -4769,11 +5271,16 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
           intro: 'A sealed mystery gas. Run the Debye measurement and get its dipole moment from the slope of polarization against 1/T.',
           gen: (r) => ({ id: DEBYE_POOL[Math.floor(r() * DEBYE_POOL.length)], seed: 1 + Math.floor(r() * 9999), noise: +(0.15 + r() * 0.35).toFixed(2), lo: 290 + 10 * Math.floor(r() * 4), hi: 440 + 20 * Math.floor(r() * 4) }), same: (u) => u.id,
           brief: (u) => 'A sealed cell holds your mystery gas (<b>★ Mystery gas</b>). On the <b>Debye</b> tab, measure the permittivity at several temperatures (start: ' + u.lo + '–' + u.hi + ' K; you may change the range and repeat). Plot the molar polarization P against 1/T, fit a straight line, and use the slope to find the dipole moment μ in debye: μ = √(9ε₀k·slope/Nₐ). The intercept gives the polarizability. The app does not show μ or the gas until you press <b>Lock in my answer</b>.',
-          key: (u) => { const t = truthOf(u.id); return t.name + ' (' + t.f + '): μ = ' + fmt(t.mu, 3) + ' D, α = ' + t.alpha + ' Å³'; } }],
+          key: (u) => { const t = truthOf(u.id); return t.name + ' (' + t.f + '): μ = ' + fmt(t.mu, 3) + ' D, α = ' + t.alpha + ' Å³'; } },
+        { id: 'parrow', n: 'Draw the dipole arrow (Level 2)', exp: 'free', level: 'honors', pool: ARROW_POOL,
+          intro: 'You get a molecule in 3D with no arrows. Draw where its molecular dipole points, or say it cancels. The app scores how close your arrow is.',
+          gen: (r) => ({ id: ARROW_POOL[Math.floor(r() * ARROW_POOL.length)] }), same: (u) => u.id,
+          brief: (u) => { const m = P.byId(u.id); return 'Your molecule is <b>' + m.formula + '</b> (<b>★ Your molecule</b>), drawn in 3D with its lone pairs but no dipole arrows or numbers. Turn it so you see it side-on, then drag from its middle toward the end the dipole points to (chemistry arrow: toward δ−). If you think the bond dipoles cancel, press <b>It cancels</b>. Then press <b>Lock in my arrow</b>. Within 30° counts as right.'; },
+          key: (u) => { const t = truthOf(u.id); return t.f + ': ' + (t.polar ? 'μ = ' + fmt(t.mu, 2) + ' D toward ' + negEnd(u.id) : 'nonpolar, cancels'); } }],
       experiments: () => P.EXPERIMENTS.map((x) => [x.id, x.title, x.level || 'explore']), currentExp: () => st.expId,
       setLevel: (lvl, lock) => { if (lvl) { st.teacher.lock = !!lock; setMode(lvl, true); } else st.teacher.lock = false; },
       apply: classApply, predict: classPredict, questions: classQuestions,
-      about: { unknowns: 'Two tasks. "Polar or nonpolar?" (Explore): each student gets one of ' + POLAR_POOL.length + ' molecules (CO₂, SO₂, BF₃, NH₃, CCl₄, CHCl₃, H₂O, CS₂, PCl₃, SiF₄, CH₂Cl₂, XeF₄, SF₄, both dichloroethenes, BCl₃, NF₃, SO₃, OCS, PF₅, H₂S, CH₄, HCN, p-dichlorobenzene, SF₆, ClF₃, BrF₅, XeF₂, CH₃Cl, OF₂). The 3D shape and lone pairs show; dipole arrows, charges, numbers, the close-up, field, stream and data tabs stay hidden until the student locks in polar or nonpolar and why. "Mystery gas" (Research): one of ' + DEBYE_POOL.length + ' polar gases with measured polarizabilities; each student gets their own noise, starting temperature range and random draw. The gas, the computed μ and the true values stay hidden until the student locks in μ (accepted ±0.15 D) and α.',
+      about: { unknowns: 'Three tasks. "Draw the dipole arrow" (Level 2 Build): each student gets one of ' + ARROW_POOL.length + ' molecules, draws where the molecular dipole points (or says it cancels) and locks it in; the log keeps the angle error (within 30° counts as right). The other two: "Polar or nonpolar?" (Explore): each student gets one of ' + POLAR_POOL.length + ' molecules (CO₂, SO₂, BF₃, NH₃, CCl₄, CHCl₃, H₂O, CS₂, PCl₃, SiF₄, CH₂Cl₂, XeF₄, SF₄, both dichloroethenes, BCl₃, NF₃, SO₃, OCS, PF₅, H₂S, CH₄, HCN, p-dichlorobenzene, SF₆, ClF₃, BrF₅, XeF₂, CH₃Cl, OF₂). The 3D shape and lone pairs show; dipole arrows, charges, numbers, the close-up, field, stream and data tabs stay hidden until the student locks in polar or nonpolar and why. "Mystery gas" (Research): one of ' + DEBYE_POOL.length + ' polar gases with measured polarizabilities; each student gets their own noise, starting temperature range and random draw. The gas, the computed μ and the true values stay hidden until the student locks in μ (accepted ±0.15 D) and α.',
         sabotage: 'This is a theory app, so there are no equipment faults to plant.' } });
   }
 
@@ -4782,19 +5289,28 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     if (st.teacher.lock && !force) return;
     st.mode = m; document.body.dataset.mode = m;
     document.querySelectorAll('[data-setmode]').forEach((b) => b.classList.toggle('on', b.dataset.setmode === m));
-    if (!allowedModels().includes(st.model)) st.model = m === 'explore' ? 'malone' : 'bond';
-    if (m === 'explore' && st.tab === 'debye') setTab('zoom');
+    if (!allowedModels().includes(st.model)) st.model = lv(m) < 1 ? 'malone' : 'bond';
+    if (lv(m) < 2 && st.tab === 'debye') setTab('zoom');
+    if (m === 'honors' && (st.tab === 'en' || st.tab === 'data')) setTab('zoom');
+    if (m !== 'honors' && st.prac.pf) pracOff(true);
+    if (lv(m) < lv('honors') && st.build.on) buildOff();
     refresh();
   }
-  function setMolecule(id) {
+  function setMolecule(id, keep) {
     if (!P.byId(id) || unkHidden(id)) return;
+    if (!keep && st.prac.mode !== 'off' && id !== st.prac.id) pracOff(true);
+    if (id !== 'BUILD' && st.build.on) { st.build.on = false; document.body.dataset.build = ''; renderBuild(); }
     st.molId = id; mol = P.byId(id); st.R = startOri(mol); st.w = [0, 0, 0];
     if (mol.atoms.length === 2) st.en = [mol.atoms[0].el, mol.atoms[1].el];
     else { const p = (P.run('bond', mol, { table: st.table }).parts || []).filter((q) => q.mag > 0).sort((a, b) => b.mag - a.mag)[0]; if (p) st.en = [mol.atoms[p.i].el, mol.atoms[p.j].el]; }
     $('molecule').value = id; ens = null; if (!(unk && unk.task === 'debye')) st.db.seed++;
     if (typeof syncCommit === 'function') syncCommit();
     refresh();
+    if (!keep && id !== 'BUILD' && id !== 'UNK' && st.prac.mode === 'off' && pfOn()) startPF(id);
   }
+  // Predict first (Level 2): picking a molecule starts a polar-or-not round on it
+  function pfOn() { const c = $('pfOn'); return !!(c && c.checked && st.mode === 'honors' && !masked()); }
+  function startPF(id) { Object.assign(st.prac, { mode: 'polar', id, done: false, tries: 0, arrow: null, msg: '', pf: true }); st.flat = null; renderPrac(); refresh(); }
   function refresh() {
     mol = P.byId(st.molId);
     compute();
@@ -4845,8 +5361,14 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     $('scale').onchange = (e) => { st.scale = e.target.value; refresh(); };
     $('scale2').onchange = (e) => { st.scale = e.target.value; refresh(); };
     $('conv').onchange = (e) => { st.conv = e.target.value; };
-    const opts = { optBond: 'bond', optMol: 'mol', optCharge: 'charge', optCloud: 'cloud', optLP: 'lp', optLabels: 'labels', optNums: 'nums' };
+    const opts = { optBond: 'bond', optMol: 'mol', optCharge: 'charge', optCloud: 'cloud', optLP: 'lp', optLabels: 'labels', optNums: 'nums', optPairs: 'pairs', optOrb: 'orb', optCH: 'ch' };
     Object.entries(opts).forEach(([id, k]) => { $(id).checked = st.opt[k]; $(id).onchange = (e) => { st.opt[k] = e.target.checked; }; });
+    $('optCH').addEventListener('change', () => refresh());
+    $('pfOn').onchange = (e) => { if (e.target.checked) { if (st.prac.mode !== 'off') pracOff(true); if (st.molId !== 'BUILD' && st.molId !== 'UNK') startPF(st.molId); } else if (st.prac.pf) pracOff(); };
+    $('orbWhy').onclick = (e) => { e.preventDefault(); orbWhy(); };
+    document.querySelectorAll('#buildSrc button').forEach((b) => { b.onclick = () => (b.dataset.bsrc === 'build' ? buildOn() : buildOff()); });
+    document.querySelectorAll('#pracSeg button').forEach((b) => { b.onclick = () => pracStart(b.dataset.prac); });
+    $('conv').addEventListener('change', () => renderPrac());
     $('fieldOn').onchange = (e) => { st.field.on = e.target.checked; renderAllText(); };
     $('fieldE').oninput = (e) => { st.field.logE = +e.target.value; renderFieldText(); renderTab(); };
     $('temp').oninput = (e) => { st.field.T = +e.target.value; renderFieldText(); renderTab(); };
@@ -4875,18 +5397,24 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     };
     // drag to rotate the molecule
     const cv = $('rig'); let drag = null;
-    cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false }; cv.setPointerCapture(e.pointerId); st.w = [0, 0, 0]; });
+    const at = (e) => { const r = cv.getBoundingClientRect(), dd = view ? view.d : 1; return [(e.clientX - r.left) * dd, (e.clientY - r.top) * dd]; };
+    cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false, draw: arrowMode() && e.isPrimary !== false }; cv.setPointerCapture(e.pointerId); st.w = [0, 0, 0]; if (drag.draw && view) { const p = at(e); drag.ax = p; } });
     cv.addEventListener('pointermove', (e) => {
       if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
+      if (drag.draw && view) { const p = at(e), vx = p[0] - view.cx, vy = p[1] - view.cy; if (Math.hypot(vx, vy) > 18 * view.d) { const had = !!st.prac.arrow; st.prac.arrow = { dx: vx, dy: vy }; if (!had) renderPrac(); } return; }
+      if (st.flat) { drag.x = e.clientX; drag.y = e.clientY; return; } // a Lewis drawing is flat: answer first, then it unfolds
       st.R = P.rotMat([0, 1, 0], dx * 0.01, P.rotMat([1, 0, 0], dy * 0.01, st.R)); orthonormalize();
       drag.x = e.clientX; drag.y = e.clientY; st.w = [0, 0, 0];
     });
     cv.addEventListener('pointerup', (e) => {
-      if (drag && !drag.moved && view) { // click on a bond: compare its two elements
+      if (drag && drag.draw) { drag = null; return; }
+      if (drag && !drag.moved && view) { // click on a bond: compare its two elements (while building: swap the clicked atom)
         const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * view.d, y = (e.clientY - r.top) * view.d;
+        if (buildClick(x, y)) { drag = null; return; }
+        if (flatClick(x, y)) { drag = null; return; }
         let best = null, bd = 14 * view.d;
         mol.bonds.forEach(([i, j]) => { const A = view.S[i], B = view.S[j], vx = B[0] - A[0], vy = B[1] - A[1], t = Math.max(0, Math.min(1, ((x - A[0]) * vx + (y - A[1]) * vy) / (vx * vx + vy * vy || 1))), dd = Math.hypot(A[0] + t * vx - x, A[1] + t * vy - y); if (dd < bd) { bd = dd; best = [i, j]; } });
-        if (best) { st.en = [mol.atoms[best[0]].el, mol.atoms[best[1]].el]; setTab('en'); }
+        if (best && !noNum()) { st.en = [mol.atoms[best[0]].el, mol.atoms[best[1]].el]; setTab('en'); }
       }
       drag = null;
     });
@@ -4896,6 +5424,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   let last = 0, frameN = 0;
   function frame(now) {
     const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
+    if (st.flat && st.flat.go) { st.flat.t = Math.min(1, st.flat.t + dt / 1.8); if (st.flat.t >= 1) st.flat = null; }
     if (st.playing) { stepMain(dt); if (st.tab === 'zoom') { const zc = ZCL(); stepEnsemble(zc ? zc.dt(dt) : dt); } }
     drawRig(); drawSum(); drawBars(); updateReading();
     if (st.tab === 'zoom') { if (!ens) buildEnsemble(); drawBubble(); if (ZCL()) ZCL().tag($('bubble').getContext('2d')); if ((frameN++ % 20) === 0) renderZoomLive(); }
@@ -4910,10 +5439,12 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     loadExperiment(st.expId);
     $('experiment').value = st.expId;
     classInit();
+    renderBuild(); renderPrac();
+    if (st.build.on || pendingBuild) { st.build.on = false; if (lv(st.mode) >= lv('honors')) buildOn(); }
     requestAnimationFrame(frame);
   }
   window.addEventListener('load', start);
-  window.__pol = { st, get mol() { return mol; }, get cur() { return cur; }, setMolecule, setMode, setTab, loadExperiment, fillMolecules }; // fillMolecules: for the Xenochem adapter (xeno.js)
+  window.__pol = { st, get mol() { return mol; }, get cur() { return cur; }, get view() { return view; }, setMolecule, setMode, setTab, loadExperiment, fillMolecules }; // fillMolecules: for the Xenochem adapter (xeno.js)
 })();
 
 </script>
@@ -4948,6 +5479,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   // ---------------------------------------------------------------- elements
   const EL = [null];
   RAW.EL.forEach(row => { const o = {}; RAW.cols.forEach((k, i) => o[k] = row[i]); EL[o.Z] = o; });
+  // Slater (1964) lists no noble gases; the source database fills He, Ne, Ar from other tables. Keep rAt = Slater only.
+  [2, 10, 18, 36, 54, 86].forEach(Z => { if (EL[Z]) EL[Z].rAt = null; });
   // predicted superheavies past the table (data are predictions; flagged)
   EL[119] = { Z: 119, sym: 'Uue', name: 'Ununennium (element 119)', group: 1, period: 8, block: 's', mass: null, config: '[Og] 8s1', series: 'Predicted', predicted: true };
   EL[120] = { Z: 120, sym: 'Ubn', name: 'Unbinilium (element 120)', group: 2, period: 8, block: 's', mass: null, config: '[Og] 8s2', series: 'Predicted', predicted: true };
@@ -5936,7 +6469,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   // a period-1 row). Counting rule, generalized from Earth: needed N = sum of targets, valence V; bonds B = (N - V) / electrons per bond.
   // Formal charge = valence electrons - lone electrons - (electrons per bond / 2) x bonds. Same steps as the Earth method, nothing else.
   XU.target = e => e.closedPeriodMagic;
+  // singular or plural as whole words (n === 1 picks the first), so a translation can change the whole word
+  XU.pl = (n, one, many) => (n === 1 ? one : many);
   XU.domainWord = u => ({ 1: 'single', 2: 'pair', 3: 'triplet' })[u.epo];
+  // "lone pair(s)" as whole phrases, so a translation can put the adjective after the noun
+  XU.loneWord = (u, plural, cap) => { const s = ({ 1: ['lone single', 'lone singles'], 2: ['lone pair', 'lone pairs'], 3: ['lone triplet', 'lone triplets'] })[u.epo][plural ? 1 : 0]; return cap ? s[0].toUpperCase() + s.slice(1) : s; };
   XU.lewis = function (u, Zc, terms, q) {
     q = q | 0; const epo = u.epo; const A = u.el(Zc); if (!A) return { error: 'No such element.' };
     const X = terms.map(z => u.el(z)); if (X.some(x => !x)) return { error: 'No such element.' };
@@ -6104,10 +6641,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   XU.shapeName = function (dims, steric, lone, bondVecs) {
     const nb = steric - lone; if (nb <= 0) return 'no bonds'; if (nb === 1) return 'single bond (a line between two atoms)';
     if (dims === 1) return 'linear';
-    if (dims === 2) { if (!lone) return POLY2[nb] || nb + '-pointed flat star'; if (nb === 2 && !bondVecs) return 'bent (flat)'; if (nb === 2) { const a = angDeg(bondVecs[0], bondVecs[1]); return a > 175 ? 'linear' : 'bent (flat)'; } return 'flat, ' + nb + ' bonds with ' + lone + ' lone domain' + (lone > 1 ? 's' : ''); }
+    if (dims === 2) { if (!lone) return POLY2[nb] || nb + '-pointed flat star'; if (nb === 2 && !bondVecs) return 'bent (flat)'; if (nb === 2) { const a = angDeg(bondVecs[0], bondVecs[1]); return a > 175 ? 'linear' : 'bent (flat)'; } return 'flat, ' + nb + ' bonds with ' + lone + ' ' + XU.pl(lone, 'lone domain', 'lone domains'); }
     const row = SHAPES3[steric]; if (row && row[lone]) return row[lone];
     if (nb === 2) { if (!bondVecs) return 'bent'; const a = angDeg(bondVecs[0], bondVecs[1]); return a > 175 ? 'linear' : 'bent'; }
-    return steric + '-domain shape: ' + nb + ' bonds, ' + lone + ' lone domain' + (lone > 1 ? 's' : '');
+    return steric + '-domain shape: ' + nb + ' bonds, ' + lone + ' ' + XU.pl(lone, 'lone domain', 'lone domains');
   };
   // geometry of a Lewis result: domains around the central atom (atom 0)
   XU.geometry = function (u, Lw, opt) {
@@ -6265,8 +6802,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         'Metal, metalloid and nonmetal labels come from that electronegativity.',
         'Polarity: bond dipoles from the electronegativity gap plus lone-domain dipoles, added as vectors over the shape (fitted to 18 Earth molecules, mean error 0.19 debye).',
         'Boiling point: a fitted sum of dispersion (from atom sizes), dipole–dipole and hydrogen bonding (25 Earth molecules, mean error 28 K). Melting point is a rough 0.7 × boiling point. Treat both as estimates.',
-        'Molecule shapes: electron domains spread out to the lowest repulsion (a points-on-a-sphere version of VSEPR, fitted to Earth so NH₃ and H₂O come out at 106.7° and 104.4°). A lone ' + XU.domainWord(u) + ' pushes harder than a bond, more so the more electrons it holds.' +
-          (XU.dims(u) < 3 ? ' This universe has ' + u.preset.orbs(1) + ' p orbital' + (u.preset.orbs(1) > 1 ? 's' : '') + ', one per direction in space, so molecules are ' + (XU.dims(u) === 2 ? 'flat.' : 'straight lines.') : u.preset.orbs(1) > 3 ? ' This universe has ' + u.preset.orbs(1) + ' p orbitals; in a real universe that would mean ' + u.preset.orbs(1) + ' directions of space. We still draw shapes on an ordinary sphere.' : '')].concat(u.periods.some((p, i) => i > 0 && i < 5 && p.start > 80) ? ['Some periods here start past atomic number 80, where electrons move near light speed. The model adds a rough relativistic boost, which makes ionization energy climb again near the bottom of a group (Earth shows a small version of this at francium). Treat those numbers as the least certain in this universe.'] : []),
+        'Molecule shapes: electron domains spread out to the lowest repulsion (a points-on-a-sphere version of VSEPR, fitted to Earth so NH₃ and H₂O come out at 106.7° and 104.4°). A ' + XU.loneWord(u) + ' pushes harder than a bond, more so the more electrons it holds.' +
+          (XU.dims(u) < 3 ? ' This universe has ' + u.preset.orbs(1) + ' ' + XU.pl(u.preset.orbs(1), 'p orbital', 'p orbitals') + ', one per direction in space, so molecules are ' + (XU.dims(u) === 2 ? 'flat.' : 'straight lines.') : u.preset.orbs(1) > 3 ? ' This universe has ' + u.preset.orbs(1) + ' p orbitals; in a real universe that would mean ' + u.preset.orbs(1) + ' directions of space. We still draw shapes on an ordinary sphere.' : '')].concat(u.periods.some((p, i) => i > 0 && i < 5 && p.start > 80) ? ['Some periods here start past atomic number 80, where electrons move near light speed. The model adds a rough relativistic boost, which makes ionization energy climb again near the bottom of a group (Earth shows a small version of this at francium). Treat those numbers as the least certain in this universe.'] : []),
       label: XU.LABEL
     };
   };
@@ -7127,18 +7664,20 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     },
     polarity: {
       name: 'Polarity and dipoles',
-      uses: 'polar vs. nonpolar sorting with the vector sum in view; the bending-stream demo myth; predicted vs. measured dipoles.',
+      uses: 'polar vs. nonpolar sorting with the vector sum in view; building molecules atom by atom to break or restore symmetry; draw-the-dipole practice and class checks; the bending-stream demo myth; predicted vs. measured dipoles.',
       levels: {
         explore: { ngss: ['HS-PS1-1', 'HS-PS1-3'], ap: ['2.1', '2.7'], ib: ['S2.2'] },
+        honors: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.1', '2.7'], ib: ['S2.2'] },
         investigate: { ngss: ['HS-PS1-3'], ap: ['2.1', '2.7', '3.1'], ib: ['S2.2'] },
         research: { college: 'Physical chemistry: bond-moment fits, charge equilibration (QEq) and Gasteiger charges, Langevin orientation in a field' }
       }
     },
     vsepr: {
       name: 'VSEPR shapes',
-      uses: 'shape-building warm-ups; absent students; predicted vs. measured angles.',
+      uses: 'shape-building warm-ups with the hands-on Shape kit; absent students; predicted vs. measured angles.',
       levels: {
         explore: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.5', '2.7'], ib: ['S2.2'] },
+        honors: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.5', '2.7'], ib: ['S2.2'] },
         investigate: { ngss: ['HS-PS2-6'], ap: ['2.5', '2.6', '2.7'], ib: ['S2.2'] },
         research: { college: 'Inorganic chemistry: ligand close-packing, point groups, crystal-field splitting, spin states' }
       }
