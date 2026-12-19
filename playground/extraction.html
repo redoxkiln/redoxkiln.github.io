@@ -128,6 +128,8 @@ body[data-mode=explore] [data-min=investigate],body[data-mode=explore] [data-min
 @media (max-width:1440px){.layout{grid-template-columns:300px minmax(0,1fr) 340px;gap:10px;padding:10px}}
 @media (max-width:1180px){.layout{grid-template-columns:320px minmax(0,1fr);height:auto}.panel.right{grid-column:1/-1}.panel{max-height:none}.canvaswrap{min-height:520px}}
 @media (max-width:820px){.layout{grid-template-columns:1fr}}
+/* two-column screens (small laptops, 125% zoom): the bench fits the screen instead of a fixed 520 px, so the result line sits closer to it */
+@media (max-width:1180px) and (min-width:821px){.canvaswrap{flex:0 0 auto;min-height:280px;height:clamp(280px,calc(100vh - 300px),520px)}}
 
 </style>
 <style>
@@ -197,6 +199,7 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
 @media (max-width:700px) and (orientation:portrait){
   .pinbtn{display:inline-block}
   body.pin-bench .layout,body.pin-bench .klayout{display:flex!important;flex-direction:column;align-items:stretch}
+  body.pin-bench .layout.hidden,body.pin-bench .klayout.hidden{display:none!important} /* a hidden workspace (IMF) stays hidden */
   body.pin-bench .layout>*,body.pin-bench .klayout>*{min-width:0}
   body.pin-bench .layout>.stage,body.pin-bench .klayout>.stage{display:contents!important}
   body.pin-bench .layout>.stage>*,body.pin-bench .klayout>.stage>*{order:-1;flex:0 0 auto!important}
@@ -1058,8 +1061,10 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       if (cv.onpointerdown || (DRAG && cv.matches(DRAG))) cv.classList.add('touch-drag');
       else if ((ZOOM && cv.matches(ZOOM)) || cv.onwheel) cv.classList.add('touch-zoom');
     });
-    const stage = document.querySelector('.layout > .stage, .klayout > .stage');
-    if (stage && !stage.querySelector('.mbench')) {
+    // every shown layout's stage (apps with workspaces, like IMF, build and show more layouts later: they call CLP_PHONE.mark())
+    document.querySelectorAll('.layout > .stage, .klayout > .stage').forEach(stage => {
+    if (stage.parentElement.classList.contains('hidden')) return;
+    if (!stage.querySelector('.mbench')) {
       // the bench canvas: a known bench id first, else the largest canvas on the stage
       let best = [...stage.querySelectorAll('#main, #rig, #bench, #plate, #view, #gl')].find(c => c.offsetParent), area = 0;
       if (!best) stage.querySelectorAll('canvas').forEach(c => { const r = c.getBoundingClientRect(), a = r.width * r.height; if (a > area) { area = a; best = c; } });
@@ -1070,6 +1075,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         if (best.parentElement !== el && el.querySelectorAll('canvas').length > 1) { let w = best.parentElement; while (w.parentElement !== el) w = w.parentElement; w.classList.add('mbench-first'); el.classList.add('mbench-multi'); }
       }
     }
+    });
   }
 
   function at(t) { return { clientX: t.clientX, clientY: t.clientY, screenX: t.screenX, screenY: t.screenY, bubbles: true, cancelable: true, view: window }; }
@@ -1227,7 +1233,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   }
   // closing the big view by hand while sideways means "I want the controls": stop opening it this visit
   document.addEventListener('click', e => { if (PH.auto && e.target.closest && e.target.closest('.sh-max > .sh-exp') && htm.classList.contains('clp-phone-side')) { PH.auto = false; PH.optOut = true; } }, true);
-  CLP_PHONE = { setTab, zoneOf, raise: raiseText };
+  CLP_PHONE = { setTab, zoneOf, raise: raiseText, mark };
 
   function init() {
     mark(); pinButton();
@@ -1324,7 +1330,12 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   // per-app overrides: replace a generic step's finder/text, or add steps (see audit HUB-4)
   const PER = {
     'lewis': { pick: { title: 'Pick a molecule', text: 'Pick a practice set or Free draw, then a molecule from the library, or build your own.' },
-      run: { find: () => btn(/^✓\s*Check/) || btn(/^⎯ Bond$/), title: 'Draw it, then check it', text: 'Draw bonds, lone pairs and charges with the tools, then press Check. You are allowed to get it wrong: the checker counts electrons, octets and formal charges.' } },
+      run: { find: () => btn(/^✓\s*Check/) || btn(/^⎯ Bond$/), title: 'Draw it, then check it', text: 'Draw bonds, lone pairs and charges with the tools, then press Check. You are allowed to get it wrong: the checker counts electrons, octets and formal charges.' },
+      extra: [
+        { find: () => byId('toolSeg'), title: 'Drawing tools', text: 'Pick a tool, then tap an atom or a bond: Bond adds a line, Lone pair adds two dots, Erase takes things away.' },
+        { find: () => byId('palette'), title: 'Elements', text: 'Tap an element, then tap the page to place it, or drag it in. Drop it on an atom to change that atom.' },
+        { find: () => byId('bank'), title: 'Electron count', text: 'How many valence electrons the species has and how many you still have to place.' },
+        { find: () => byId('btnAnswer'), title: 'Show answer', text: 'Shows the accepted structure or structures. Your teacher can turn this off.' } ] },
     'symmetry': { pick: { title: 'Pick a molecule', text: 'Pick an activity, then a molecule from the list.' },
       run: { find: () => { const o = document.getElementById('ops'); return vis(o) ? o : null; }, title: 'Watch the symmetry operations', text: 'Press an operation (E, C₂, σᵥ…) to watch it act on the molecule.' },
       reset: { title: 'Reset view', text: 'Reset view turns the molecule back to its starting position. Nothing else changes.' } },
@@ -2191,7 +2202,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       <section class="card">
         <h4>Crude solid</h4>
         <div class="f"><span>Compound</span><select id="rcComp" class="span2"></select></div>
-        <div class="f"><span>Mass</span><input type="range" id="rcGrams" min="0.5" max="10" step="0.1"><b id="rcGramsVal"></b></div>
+        <div class="f"><span>Mass</span><input type="range" id="rcGrams" min="0.05" max="10" step="0.05"><b id="rcGramsVal"></b></div>
         <div class="f"><span>Impurity</span><select id="rcImp" class="span2"></select></div>
         <div class="f"><span>Amount</span><input type="range" id="rcImpGrams" min="0" max="1" step="0.01"><b id="rcImpVal"></b></div>
       </section>
@@ -4488,8 +4499,8 @@ globalThis.CLP=globalThis.CLP||{};CLP.EX_VALIDATION={"logP":[{"solvent":"1-Octan
         sab = sabs[0] || null;
       } else if (set.sabMode) {
         let list = set.sabMode === 1 ? [spec.sabotage[set.sab]] : spec.sabotage.filter((s, i) => set.sab & (1 << i));
-        // random mode: when the unknown fixes the experiment, only draw faults that can show up in it (none fits: this student gets a working lab)
-        if (set.sabMode === 2 && unknown && unknown.def.exp) { list = list.filter(s => canHappen(s, unknown.def)); }
+        // with an unknown, only faults that can show up with it (its experiment, its noFaults list) are drawn, in every mode (none fits: this student gets a working lab)
+        if (unknown) { list = list.filter(s => s && canHappen(s, unknown.def)); }
         const rr = r('sabotage');
         if (list.length && list[0] && rr() >= (set.sabMode === 2 ? CONTROL[set.control] : 0)) { /* working labs exist only in the random mode (older same-fault codes carried a stray control value) */ const def = list[Math.floor(rr() * list.length) % list.length]; sab = { def, p: def.gen(r('sabotage:' + def.id)) }; }
         sabs = sab ? [sab] : [];
@@ -4987,7 +4998,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
 
     // ---------------------------------------------------------------- fault report (sabotage)
     function showFault() {
-      const list = spec.sabotage.filter(s => !s.fits || s.fits(spec.currentExp ? spec.currentExp() : null));
+      const U = C.joined && C.joined.unknown && C.joined.unknown.def; // a fault the unknown rules out (noFaults) is not offered
+      const list = spec.sabotage.filter(s => (!s.fits || s.fits(spec.currentExp ? spec.currentExp() : null)) && !(U && (U.noFaults || []).includes(s.id)));
       modal(`<h2>Report a fault</h2><p class="muted">What do you think is wrong with your equipment or materials? Pick one and give your evidence from the data. You can change your answer.</p>
         <div class="grid"><span>Fault</span><select id="clpFsel"><option value="">choose…</option>${list.map(s => `<option value="${s.id}">${esc(s.student || s.n)}</option>`).join('')}<option value="none">Nothing is wrong: my lab works properly</option></select>
         <span>Evidence</span><textarea id="clpFwhy" rows="3" placeholder="Which numbers or which part of the graph tell you?"></textarea></div>
@@ -5115,16 +5127,18 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
           T.lockSet = ticked.slice(0, LOCKMAX).map(k => (T.lockSet || []).find(l => l.k === k) || snapLock(k)).filter(Boolean); }
       };
       $('cmSab').onchange = () => { T.sabMode = +$('cmSab').value; sabBox(); };
-      $('cmUnk').addEventListener('change', () => { read(); T.mask &= ~sab.reduce((m, s, i) => (+T.unk && spec.unknowns[+T.unk - 1] && spec.unknowns[+T.unk - 1].exp && s.fits && !s.fits(spec.unknowns[+T.unk - 1].exp) ? m | (1 << i) : m), 0); sabBox(); });
+      $('cmUnk').addEventListener('change', () => { read(); T.mask &= ~sab.reduce((m, s, i) => (+T.unk && spec.unknowns[+T.unk - 1] && !canHappen(s, spec.unknowns[+T.unk - 1]) ? m | (1 << i) : m), 0); sabBox(); });
       // an app can mark its unknowns as needing their level (spec.strictLevel): the lab does not exist below it
       const needLevel = () => { const U = +$('cmUnk').value ? spec.unknowns[+$('cmUnk').value - 1] : null, i = U ? levels.indexOf(U.level) : -1;
         const nt = $('cmLevelNote'); if (i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value])) { $('cmLevel').value = i; if (nt) nt.textContent = `Level raised to ${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: this unknown needs that level.`; } else if (nt && !(i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value]))) nt.textContent = ''; };
       $('cmUnk').addEventListener('change', needLevel); $('cmLevel').addEventListener('change', needLevel); needLevel();
-      const problems = () => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a password of at least 4 characters.'; if (T.sabMode >= 2 && !T.mask) return 'Tick at least one error.'; if (T.xqMode === 1 && T.xqBad) return 'Universe code: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'That universe code is Earth. Pick an alien universe, or set the universe to Earth.'; if (T.xqMode === 2 && !T.xqPool) return 'Tick at least one universe for the cards.'; if (T.lockBad) return `Lock at most ${LOCKMAX} settings.`;
+      const problems = forKey => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a password of at least 4 characters.'; if (T.sabMode >= 2 && !T.mask) return 'Tick at least one error.'; if (T.xqMode === 1 && T.xqBad) return 'Universe code: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'That universe code is Earth. Pick an alien universe, or set the universe to Earth.'; if (T.xqMode === 2 && !T.xqPool) return 'Tick at least one universe for the cards.'; if (T.lockBad) return `Lock at most ${LOCKMAX} settings.`;
         if (!T.unk && !T.predict && !T.check && !T.sabMode && !T.xqMode && !(T.lockSet || []).length) return 'Nothing is turned on yet. Choose at least one: ' + [spec.unknowns.length ? 'an unknown for each student' : '', spec.predict ? 'Predict first' : '', spec.questions ? 'Check card' : '', sab.length ? 'a planted mistake' : '', XUq() ? 'a Xenochem universe' : ''].filter(Boolean).join(', ') + '.';
-        const U = T.unk ? spec.unknowns[T.unk - 1] : null; // a fault that cannot show up in the unknown's experiment would silently do nothing
+        const U = T.unk && !forKey ? spec.unknowns[T.unk - 1] : null; // a fault that cannot show up with the unknown would silently do nothing (a key for a code already given out still shows: those students have a working lab)
+        if (U && T.sabMode === 1 && sab[T.sab] && (U.noFaults || []).includes(sab[T.sab].id)) return `The fault “${esc(sab[T.sab].n)}” cannot happen with this unknown (it would change the very thing students must find). Pick another fault, or set the unknown to None.`;
         if (U && U.exp && T.sabMode === 1 && sab[T.sab] && sab[T.sab].fits && !sab[T.sab].fits(U.exp)) return `The fault “${esc(sab[T.sab].n)}” does not show up in this unknown's experiment (${esc(expName(U.exp))}). Pick another fault, or set the unknown to None.`;
-        if (U && U.exp && T.sabMode >= 2 && !sab.some((f, i) => (T.mask & (1 << i)) && (!f.fits || f.fits(U.exp)))) return `None of the ticked faults shows up in this unknown's experiment (${esc(expName(U.exp))}), so every student would get a working lab. Tick at least one that fits.`;
+        if (U && !U.exp && T.sabMode >= 2 && !sab.some((f, i) => (T.mask & (1 << i)) && canHappen(f, U))) return 'None of the ticked faults can happen with this unknown, so every student would get a working lab. Tick at least one that fits.';
+        if (U && U.exp && T.sabMode >= 2 && !sab.some((f, i) => (T.mask & (1 << i)) && canHappen(f, U))) return `None of the ticked faults shows up in this unknown's experiment (${esc(expName(U.exp))}), so every student would get a working lab. Tick at least one that fits.`;
         const nav = navSel(), nl = nav && (T.lockSet || []).find(l => l.k === lockKey(nav)); // the unknown picks its own experiment: a locked experiment must be the same one
         if (U && U.exp && nl && lockValue(nav, nl) !== U.exp) return `This unknown runs in “${esc(expName(U.exp))}”, but the locked experiment is “${esc(lockText(nav, nl))}”. Untick the experiment lock (the unknown already sets it), or pick that experiment first.`;
         return null; };
@@ -5148,11 +5162,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         Object.assign(T, s.xq ? { xqMode: s.xq.mode, xqS: s.xq.s || T.xqS, xqPool: s.xq.pool || T.xqPool, xqNames: s.xq.mode === 2 ? s.xq.names : T.xqNames, xqMyst: !!s.xq.mystery } : { xqMode: 0 });
       };
       const showKey = fromCode => {
-        read(); const p = problems(); if (p) { $('cmKeyOut').innerHTML = `<p class="bad">${p}</p>`; return; }
+        read(); const p = problems(true); if (p) { $('cmKeyOut').innerHTML = `<p class="bad">${p}</p>`; return; }
         // A key is only shown for a code: the class name and passphrase must rebuild that code's class key. Otherwise a
         // one-letter typo in the passphrase would print a complete, believable key for a class that does not exist.
         const typed = $('cmLoad').value.trim();
-        if (!typed) { $('cmKeyOut').innerHTML = '<p class="bad">Paste the code your students are using into the box above (or press Make the student code first). The key is checked against it.</p>'; return; }
+        if (!typed) { $('cmKeyOut').innerHTML = '<p class="bad">Paste the code your students are using into the box above (or press Make the class code first). The key is checked against it.</p>'; return; }
         const s0 = unpackFull(typed, app); if (s0.err) { $('cmKeyOut').innerHTML = `<p class="bad">${s0.err}</p>`; return; }
         if (classKey(T.cls, T.pass, s0.v) !== s0.K) { $('cmKeyOut').innerHTML = '<p class="bad">This class name and password do not make that code, so this would be the key for a different class. Check the password: capitals and spaces matter.</p>'; return; }
         if (fromCode !== true && clean32(packFull(setXQ(settingsFromT()), app)) !== clean32(typed)) { // right class, other settings: use the code's settings, since that is what the students have
@@ -5172,7 +5186,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
           let g = 0; Object.values(by).filter(l => l.length > 1).forEach(l => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[g % 26] + (g >= 26 ? Math.floor(g / 26) : ''); g++; l.forEach(i => grp[i] = L); });
           if (g) dupNote = `<p class="note">${Object.keys(grp).length} students share an answer with someone else (marked <b>same A</b>, <b>same B</b>, …)${U.same ? ', though their measured numbers still differ' : ''}. Seat them apart, or change the password to reshuffle the whole class.</p>`; }
         const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}${set.sabMode && U && U.expected ? '<th>What this student should get with the errors</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(too short to join: needs 2 letters or digits)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'none (working lab)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'same as the true answer'}</td>` : ''}</tr>`).join('')}</table>`;
-        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Every student has all of: ' : 'Faults: ') + (set.sabMode === 1 ? esc(sab[set.sab].n) : sab.filter((s, i) => set.sab & (1 << i)).map(s => esc(s.n)).join(', ')) + (set.tell ? ' (students are told)' : '') + '. ' : ''}Check the tag on the student's screen matches.</p>`;
+        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Every student has all of: ' : 'Faults: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'none (working lab)') + (set.tell ? ' (students are told)' : '') + '. ' : ''}Check the tag on the student's screen matches.</p>`;
         const tagOnly = !U && !set.sabMode && !set.xq ? '<p class="note">This code gives everyone the same lab, so there is no answer column: the key lists each student\'s sample tag, to check against their screen. Their answers come from their own runs; the check cards (Questions about my run) ask about those.</p>' : '';
         $('cmKeyOut').innerHTML = head + tagOnly + dupNote + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each error does to the data and the answer</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}${s.effect ? '<br><i>Answer: ' + esc(s.effect) + '</i>' : ''}</td></tr>`).join('')}</table></details>` : ''}`;
         $('cmKeyPrint').onclick = () => printHTML(head + dupNote + table);
@@ -5321,7 +5335,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   const KEY = 'clp-lab-errors';
   const scramble = (str, back) => { let o = ''; for (let i = 0; i < str.length; i++) o += String.fromCharCode(str.charCodeAt(i) ^ (KEY.charCodeAt(i % KEY.length) & 31)); return o; };
   const b64u = x => btoa(x).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), unb64u = x => atob(x.replace(/-/g, '+').replace(/_/g, '/'));
-  const enc = () => (+T().errTell < 2 ? 'z' + b64u(scramble(plain())) : plain());
+  const enc = () => 'z' + b64u(scramble(plain())); // never readable in the address bar (dec still reads old plain links)
   function dec(str) {
     str = String(str); if (/^z[A-Za-z0-9_-]+$/.test(str)) { try { str = scramble(unb64u(str.slice(1))); } catch (e) { return { errs: {}, tell: 2 }; } }
     const errs = {}; let tell = 2;
@@ -5392,7 +5406,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     };
     const groups = Object.keys(KIND).map(k => { const ds = S.list.filter(d => kindOf(d) === k); return ds.length ? `<p style="margin:8px 0 2px"><b>${KIND[k]}</b></p>` + ds.map(row).join('') : ''; }).join('');
     return `<div id="errSec"><h3>Lab errors (planted on purpose)</h3>
-      <p class="hint">Switch on real lab mistakes for this playground. Each one changes what really happens (the true sample, the true titrant, the heat that escapes), never the labels or the numbers students set, so it shows up in their data. To give every student their own size of error, or a different one each, use Class mode. ${S.ownLink ? 'The link at the foot of this tab carries this setup with these errors.' : 'These errors are saved in this page\'s share code and link (Settings and sharing).'}</p>
+      <p class="hint">Tick a mistake to plant it. It changes what really happens in the lab, not the labels or the numbers students set, so it shows up in their data. For a different size of error for each student, use Class lab. ${S.ownLink ? 'The link at the foot of this tab carries this setup with these errors.' : 'These errors are saved in this page\'s share code and link (Settings and sharing).'}</p>
       ${+t.errTell < 2 && Object.keys(t.errs).length ? '<p class="hint"><b>Hidden errors:</b> the open playground has no password, so a student who opens this Teacher panel can see them. For errors students cannot look up, plant them with a class code (Class lab).</p>' : ''}
       <div class="row"><span>Students see</span><select id="errTell"><option value="2"${+t.errTell === 2 ? ' selected' : ''}>which error is on (they work out its effect)</option><option value="1"${+t.errTell === 1 ? ' selected' : ''}>only that something may be wrong</option><option value="0"${+t.errTell === 0 ? ' selected' : ''}>nothing (they have to find it)</option></select></div>
       ${groups}${S.ownLink ? `<div class="row"><span>Link with these errors</span><input id="errLink" readonly style="width:100%" value="${esc(E.link())}"></div><div class="row2"><button id="errCopy">Copy link</button></div><p class="hint">Students who open this link get this experiment and level with the same errors.</p>` : ''}</div>`;
@@ -5658,7 +5672,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   function resetFunnel() {
     if (CX()) CX().reset();
     Object.assign(st, { funnel: [], eq: null, flasks: [], products: [], log: [], flaskN: 0, selFlask: null, predictResult: null, emulsion: 0, settle: null, scheme: [] });
-    const startAq = st.startIn === 'aq' || st.mix.every(m => isMetal(m.id));
+    const startAq = st.startIn === 'aq' || (st.mix.length > 0 && st.mix.every(m => isMetal(m.id)));
     const L = startAq ? newAq() : newOrg();
     for (const m of st.mix) { const mw = isMetal(m.id) ? MET[m.id].MW : MOL[m.id] && MOL[m.id].MW; if (mw) L.comp[m.id] = (L.comp[m.id] || 0) + m.mg / 1000 / mw; }
     st.funnel.push(L);
@@ -5666,7 +5680,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const startTxt = startAq ? `${st.aqmL} mL ${C.REAGENTS[st.reagent].name}` : `${st.orgmL} mL ${shortSol(st.solvent)}`;
     logStep(`Mixture (${st.mix.map(m => compName(m.id)).join(', ')}) in ${startTxt}`);
     st.scheme = [{ id: 0, parent: null, kind: 'start', title: 'Mixture in ' + startTxt, lines: hid('amounts') ? [] : st.mix.concat(st.extraAq).map(m => `${shortName(m.id)} ${m.mg} mg`) }]; st.schemeFunnel = 0;
-    status(startAq ? 'Your mixture is dissolved in water. Add an organic solvent, then shake.' : (st.extraAq.length ? 'Both layers are in the funnel. Shake it.' : 'Your mixture is dissolved in the organic solvent. Add a water layer, then shake.'));
+    status(!st.mix.length && !st.extraAq.length ? 'The funnel holds no sample. Pick an experiment or add a compound.' : startAq ? 'Your mixture is dissolved in water. Add an organic solvent, then shake.' : (st.extraAq.length ? 'Both layers are in the funnel. Shake it.' : 'Your mixture is dissolved in the organic solvent. Add a water layer, then shake.'));
     buildParticles(); cuReset();
   }
 
@@ -5869,9 +5883,12 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   }
 
   function fitCanvas(c, h) { const dpr = window.devicePixelRatio || 1, w = Math.max(240, c.clientWidth || c.parentElement.clientWidth); c.width = w * dpr; c.height = h * dpr; c.style.height = h + 'px'; const k = c.getContext('2d'); k.setTransform(dpr, 0, 0, dpr, 0, 0); k.clearRect(0, 0, w, h); return { k, W: w, H: h }; }
+  // the experiment's intro names its compounds: with names hidden it gives a neutral line instead
+  function introText() { const e = C.EX_EXPERIMENTS.find(x => x.id === st.expId); if (!e) { if (st.expId !== 'blank') $('intro').textContent = ''; return; } $('intro').textContent = st.teacher.hideNames ? 'The compounds in this mixture are hidden (Sample A, B, ...). Work out what each one is from where it goes.' : e.intro; }
   // ---------------- molecule card ----------------
   function renderMol() {
     const id = $('molPick').value; if (!id) { $('molCard').innerHTML = ''; return; }
+    if (st.teacher.hideNames) { $('molCard').innerHTML = `<div class="molcard"><h3>${esc(compName(id))}</h3><p class="hint">Names are hidden, so the properties are hidden too: a melting point or pKa would name it. Find out what it is from where it goes.</p></div>`; $('radar').style.display = 'none'; return; }
     if (isMetal(id)) {
       const M = MET[id]; $('molCard').innerHTML = `<div class="molcard"><h3>${esc(compName(id))}</h3><div class="sub">metal ion, charge ${M.n}+</div><div class="kv"><span>log Kex (oxine, CHCl3)</span><b>${M.logKex}</b><span>pH for 50% extraction, 0.1 M oxine</span><b>${fmt(-(M.logKex + M.n * Math.log10(0.1 * Math.pow(10, C.OXINE.logP) / (1 + Math.pow(10, C.OXINE.logP)))) / M.n, 1)}</b></div><div class="note">Extracted as the neutral chelate M(Ox)${M.n} by 8-hydroxyquinoline: D = Kex [HOx]ⁿ / [H⁺]ⁿ. Hydrolysis of the metal is not included.</div></div>`;
       $('radar').style.display = 'none'; return;
@@ -5962,7 +5979,19 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   }
 
   // ---------------- data tab ----------------
+  // recrystallization: the same numbers as the tiles under the picture, as rows for the Data tab and the CSV
+  function rcRows() {
+    if (st.rcT < 0.999) return null;
+    const o = rcOpts(), res = C.recrystallize(o), rep = res.report, noise = st.teacher.noise ? 1 + st.teacher.noise * C.gauss(C.rng(st.studentId * 31 + 7)) : 1;
+    const rows = [['Compound', compName(o.id)], ['Crude solid (g)', fmt(o.grams, 2)]];
+    if (o.imp) rows.push(['Impurity (g)', compName(o.imp) + ', ' + fmt(o.impGrams, 3)]);
+    rows.push(['Solvent', (o.solvent === 'water' ? 'Water' : C.SOLVENTS[o.solvent] ? C.SOLVENTS[o.solvent].name : o.solvent) + ', ' + fmt(o.mL, 0) + ' mL'], ['Hot / cold (°C)', o.Thot + ' / ' + o.Tcold], ['Crystals (g)', fmt((res.product + res.impurity) * noise, 2)], ['Recovery', pct(res.recovery * noise)]);
+    if (!hid('purity')) rows.push(['Purity', pct(res.purity)]);
+    rows.push(['Melting point (°C)', rep && rep.mp != null ? fmt(rep.mp - (rep.dT || 0), 1) : '—'], ['Best possible recovery', pct(res.maxRecovery)], ['Minimum hot solvent (mL)', isFinite(res.minmL) ? fmt(res.minmL, 0) : '—']);
+    return rows;
+  }
   function renderData() {
+    if (st.tech === 'recryst') { const R = rcRows(); $('dataTable').innerHTML = R ? '<h4>Recrystallization</h4><table>' + R.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('') + '</table>' : '<p class="hint">Heat, then cool, to get crystals. Their numbers appear here.</p>'; $('calc').innerHTML = ''; return; }
     const ids = allIds();
     let h = '<table><tr><th>#</th><th>Step</th><th>pH</th><th>Top</th>' + ids.map(id => `<th>${esc(shortName(id))}<br><small>% org</small></th>`).join('') + '</tr>';
     for (const r of st.log) h += `<tr><td>${r.i}</td><td>${esc(r.action)}</td><td>${r.pH != null ? fmt(r.pH, 1) : ''}</td><td>${r.top || ''}</td>${ids.map(id => `<td>${r.f && r.f[id] != null ? pct(r.f[id]) : ''}</td>`).join('')}</tr>`;
@@ -5983,6 +6012,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     if (st.runs.length) { $('runs').innerHTML = '<h4>Saved runs</h4>' + st.runs.map(r => `<div class="stat"><span>${r.when} · ${esc(shortSol(r.solvent))} · ${r.n} steps</span><b>${r.products.map(p => fmt(p.mg, 0) + ' mg ' + pct(p.purity)).join('; ')}</b></div>`).join('') + '<button id="clearRuns" class="small">Clear saved runs</button>'; $('clearRuns').onclick = () => { st.runs = []; store.set('runs', []); renderData(); }; } else $('runs').innerHTML = '';
   }
   function csv() {
+    if (st.tech === 'recryst') { const R = rcRows(); if (!R) return; const s = 'quantity,value\n' + R.map(r => '"' + r[0] + '","' + String(r[1]).replace(/"/g, "'") + '"').join('\n') + '\n'; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([s], { type: 'text/csv' })); a.download = 'recrystallization-data.csv'; a.click(); return; }
     const ids = allIds(); let s = 'step,action,pH,top,' + ids.map(id => '"' + compName(id) + ' % organic"').join(',') + '\n';
     for (const r of st.log) s += [r.i, '"' + r.action.replace(/"/g, "'") + '"', r.pH != null ? fmt(r.pH, 2) : '', r.top || '', ...ids.map(id => r.f && r.f[id] != null ? fmt(100 * r.f[id], 2) : '')].join(',') + '\n';
     if (st.products.length) { s += '\nproduct,mass_mg,main,purity_pct\n'; for (const p of st.products) s += [p.n, fmt(p.rep.mass * 1000 * p.noise, 1), '"' + compName(p.rep.main) + '"', hid('purity') ? '' : fmt(100 * p.rep.purity, 1)].join(',') + '\n'; }
@@ -6080,7 +6110,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     if (id === 'blank') { Object.assign(st, { tech: 'extract', solvent: 'ether', orgmL: 50, ligandM: 0, reagent: 'water', aqmL: 50, bufferPH: 7, saltM: 0, mix: [{ id: 'benzoicacid', mg: 500 }], startIn: 'org', extraAq: [], detergent: false }); $('intro').textContent = 'Build your own mixture and plan your own separation.'; }
     else {
       const e = C.EX_EXPERIMENTS.find(x => x.id === id); if (!e) return loadExperiment('layers');
-      st.tech = e.tech; $('intro').textContent = e.intro;
+      st.tech = e.tech; introText();
       if (e.tech === 'recryst') { st.rc = Object.assign({}, e.rc); st.rcT = 1; }
       else Object.assign(st, { solvent: e.solvent, orgmL: e.orgmL, ligandM: e.ligand || 0, reagent: e.reagent, aqmL: e.aqmL, bufferPH: e.pH || 7, saltM: e.salt || 0, startIn: e.start, detergent: !!e.detergent, shakeHow: e.shake || 'normal', mix: e.mix.map(([i, mg]) => ({ id: i, mg })), extraAq: (e.extraAq || []).map(([i, mg]) => ({ id: i, mg })) });
       st.view = e.view && (LEVEL[st.mode] >= 1 || e.view === 'closeup') ? e.view : 'bench';
@@ -6113,7 +6143,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     $('rcComp').innerHTML = C.RC_COMPOUNDS.filter(id => lvl >= 2 || C.SOLUBILITY_WATER[id] || id === rc.id).map(id => `<option value="${id}">${esc(compName(id))}</option>`).join(''); $('rcComp').value = rc.id;
     $('rcImp').innerHTML = C.RC_IMPURITIES.filter(id => id !== rc.id).map(id => `<option value="${id}">${id === '' ? 'none' : id === 'sand' ? 'Sand (insoluble)' : esc(compName(id))}</option>`).join(''); $('rcImp').value = rc.imp || '';
     $('rcSolvent').innerHTML = C.RC_SOLVENTS.filter(id => lvl >= 2 || id === 'water' || id === rc.solvent).map(id => `<option value="${id}">${id === 'water' ? 'Water' : esc(C.SOLVENTS[id].name)}</option>`).join(''); $('rcSolvent').value = rc.solvent;
-    $('rcGrams').value = rc.grams; $('rcGramsVal').textContent = fmt(rc.grams, 1) + ' g';
+    $('rcGrams').value = rc.grams; $('rcGramsVal').textContent = fmt(rc.grams, rc.grams < 1 ? 2 : 1) + ' g';
     $('rcImpGrams').value = rc.impGrams; $('rcImpVal').textContent = fmt(rc.impGrams, 2) + ' g';
     $('rcmL').value = rc.mL; $('rcmLVal').textContent = rc.mL + ' mL';
     $('rcHot').max = rcBp(); if (rc.Thot > rcBp()) rc.Thot = rcBp(); $('rcHot').value = rc.Thot; $('rcHotVal').textContent = rc.Thot + ' °C';
@@ -6125,7 +6155,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   function buildMixture() {
     const lvl = LEVEL[st.mode];
     const rows = st.mix.map((m, i) => Object.assign({ i }, m)).concat(st.extraAq.map(x => Object.assign({ aq: true }, x)));
-    $('mixture').innerHTML = rows.map((m, k) => `<div class="mixrow"><i style="background:${compColor(m.id)}"></i><span title="${esc(compName(m.id))}">${esc(shortName(m.id))}${m.aq ? ' <small>(water)</small>' : ''}</span>${lvl >= 1 && !hid('amounts') ? `<span class="u"><input type="number" min="1" max="5000" step="10" value="${m.mg}" data-mg="${k}">mg</span><button data-rm="${k}" title="remove">✕</button>` : `<span class="u">${hid('amounts') ? '' : m.mg + ' mg'}</span><span></span>`}</div>`).join('');
+    $('mixture').innerHTML = rows.map((m, k) => `<div class="mixrow"><i style="background:${compColor(m.id)}"></i><span title="${esc(compName(m.id))}">${esc(shortName(m.id))}${m.aq ? ' <small>(water)</small>' : ''}</span>${lvl >= 1 && !hid('amounts') && !(CX() && !m.aq && CX().name(m.id)) ? `<span class="u"><input type="number" min="1" max="5000" step="10" value="${m.mg}" data-mg="${k}">mg</span><button data-rm="${k}" title="remove">✕</button>` : `<span class="u">${hid('amounts') ? '' : m.mg + ' mg'}</span><span></span>`}</div>`).join('');
     $('mixture').querySelectorAll('[data-mg]').forEach(inp => inp.onchange = () => { const r = rows[+inp.dataset.mg]; const v = Math.max(1, +inp.value || 1); if (r.aq) st.extraAq.find(x => x.id === r.id).mg = v; else st.mix[r.i].mg = v; resetFunnel(); afterChange(); });
     $('mixture').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { const r = rows[+b.dataset.rm]; if (r.aq) st.extraAq = st.extraAq.filter(x => x.id !== r.id); else st.mix.splice(r.i, 1); resetFunnel(); buildAll(); });
     const have = new Set(allIds());
@@ -6145,14 +6175,14 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         <div class="fa"><button data-op="back">Back to funnel</button>${hasAq ? '<button data-op="acid">Acidify (6 M HCl)</button><button data-op="base">Basify (NaOH)</button><button data-op="ice">' + (f.T != null ? 'Out of the ice' : 'Ice bath (0 °C)') + '</button>' : ''}${hasAq && lvl >= 1 ? '<button data-op="salt">＋ NaCl</button>' : ''}${solid.length ? '<button data-op="filter">Filter the solid</button>' : ''}${isOrg && !hasAq ? '<button data-op="evap">Dry and evaporate</button>' : ''}<button data-op="discard">Discard</button></div></div>`;
     }).join('');
     h += st.products.map(p => { const r = p.rep, rec = initialMg(r.main) ? r.mass * r.purity * 1000 * p.noise / initialMg(r.main) : null; /* from the weighed mass, so planted errors show up here too */
-      return `<div class="prod"><b>Product ${p.n}</b>: ${fmt(r.mass * 1000 * p.noise, 0)} mg ${r.state === 'oil' ? 'oil' : 'solid'}, ${hid('purity') ? 'mostly' : pct(r.purity)} ${esc(shortName(r.main))}${rec != null && !hid('amounts') ? ', ' + pct(rec) + ' recovered' : ''}${r.mp != null && r.state !== 'oil' ? `, mp ${r.dT != null ? fmt(r.mp - r.dT, 1) : r.mp} °C${r.dT != null && !hid('puremp') ? ' (pure ' + r.mp + ')' : ''}` : ''}
+      return `<div class="prod"><b>Product ${p.n}</b>: ${fmt(r.mass * 1000 * p.noise, 0)} mg ${r.state === 'oil' ? 'oil' : 'solid'}, ${hid('purity') ? 'mostly' : pct(r.purity)} ${esc(shortName(r.main))}${rec != null && !hid('amounts') ? ', ' + pct(rec) + ' recovered' : ''}${r.mp != null && r.state !== 'oil' ? `, mp ${hid('mpWhole') ? fmt(r.mp - (r.dT || 0), 0) : r.dT != null ? fmt(r.mp - r.dT, 1) : r.mp} °C${r.dT != null && !hid('puremp') ? ' (pure ' + r.mp + ')' : ''}` : ''}
         <div class="hint">${esc(p.label)}${r.rows.length > 1 && !hid('purity') ? ' · also ' + r.rows.slice(1).filter(x => x.g * 1000 > 0.5).map(x => esc(shortName(x.id)) + ' ' + fmt(x.g * 1000 * p.noise, 0) + ' mg').join(', ') : ''}</div>
         ${C.RC_COMPOUNDS.includes(r.main) && r.state !== 'oil' ? `<button class="small" data-rc="${p.n}">Recrystallize this</button>` : ''}</div>`; }).join('');
     $('flaskList').innerHTML = h || '<p class="hint">Drained layers go into flasks here.</p>';
     $('flaskList').querySelectorAll('.flask').forEach(d => { const n = +d.dataset.fl; d.onclick = (ev) => { if (ev.target.dataset.op) flaskOp(n, ev.target.dataset.op); else { st.selFlask = n; buildFlaskList(); } }; });
     $('flaskList').querySelectorAll('[data-rc]').forEach(b => b.onclick = () => {
       const p = st.products.find(x => x.n === +b.dataset.rc), r = p.rep, imp = r.rows[1] && C.RC_IMPURITIES.includes(r.rows[1].id) ? r.rows[1].id : '';
-      st.rc = Object.assign(st.rc, { id: r.main, grams: Math.max(0.5, +(r.rows[0].g).toFixed(2)), imp, impGrams: imp ? +r.rows[1].g.toFixed(3) : 0, solvent: C.SOLUBILITY_WATER[r.main] ? 'water' : 'hexane' });
+      st.rc = Object.assign(st.rc, { id: r.main, grams: Math.max(0.05, +(r.rows[0].g).toFixed(2)), imp, impGrams: imp ? +r.rows[1].g.toFixed(3) : 0, solvent: C.SOLUBILITY_WATER[r.main] ? 'water' : 'hexane' });
       st.rc.mL = Math.max(2, Math.ceil(C.recrystallize(rcOpts()).minmL * 1.1) || 20); st.tech = 'recryst'; st.rcT = 0; buildAll();
     });
   }
@@ -6208,8 +6238,14 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       <p><b>Honest limits:</b> concentrations stand in for activities; benzoic acid dimers, metal hydrolysis and mixed organic solvents are not modelled; the shaking energy for droplets is a stated assumption. Absolute numbers are approximate; which layer, where each compound goes and the trends are the reliable part.</p>
       <p class="hint">Data: Abraham solvent coefficients (compiled in Sinha et al., Liquids 2022); Abraham descriptor compilations; CRC Handbook; Smallwood, Handbook of Organic Solvent Properties; Demond & Lindner 1993 (interfacial tensions); Yalkowsky, Handbook of Aqueous Solubility Data; NIST WebBook; Stary 1964; Sangster 1997 (measured log P, used only for testing).</p>`);
   }
+  let teacherShown = false; // a link that hides names or locks the level opens the settings only after one deliberate click
   function teacher() {
     const T = st.teacher, ids = allIds().filter(id => !isMetal(id));
+    if (hash && (T.hideNames || T.lockMode) && !teacherShown) {
+      modal(`<h2>Teacher controls</h2><p class="hint">This page was opened from a teacher's link that ${T.hideNames ? 'hides the compound names' : ''}${T.hideNames && T.lockMode ? ' and ' : ''}${T.lockMode ? 'keeps students on one level' : ''}. The open playground has no password, so these settings only stop a casual click. For settings students cannot change, use Class lab.</p><button id="tShow">I'm the teacher: show the settings</button>`);
+      $('tShow').onclick = () => { teacherShown = true; teacher(); };
+      if (window.EXCLASS) window.EXCLASS.teacher(); return;
+    }
     modal(`<h2>Teacher controls</h2>
       <label class="chk"><input type="checkbox" id="tHide" ${T.hideNames ? 'checked' : ''}> Hide all compound names (students see Sample A, B, ...)</label>
       <label class="chk"><input type="checkbox" id="tLock" ${T.lockMode ? 'checked' : ''}> Keep students on this level (<b>${({explore:'Level 1 · Explore',honors:'Level 2 · Build',investigate:'Level 3 · Investigate',research:'Level 4 · Research',learn:'Learn'}[st.mode]||st.mode)}</b>)</label>
@@ -6224,28 +6260,35 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       <textarea id="tCode" style="width:100%;height:70px">${encodeSetup()}</textarea>
       <div class="row2"><button id="tCopy">Copy code</button><button id="tLoad">Load pasted code</button></div><p class="hint" id="tMsg"></p>`);
     const renoise = () => st.products.forEach(p => { const r = C.rng(st.studentId * 7919 + p.n * 104729); p.noise = T.noise ? 1 + T.noise * C.gauss(r) : 1; });
-    $('tHide').onchange = (e) => { T.hideNames = e.target.checked; buildAll(); };
+    $('tHide').onchange = (e) => { T.hideNames = e.target.checked; introText(); resetFunnel(); buildAll(); }; // the log and flowchart are rewritten with the new names
     $('tLock').onchange = (e) => { T.lockMode = e.target.checked; };
     $('tNoise').oninput = (e) => { T.noise = +e.target.value; $('tNoiseV').textContent = pct(T.noise); renoise(); buildFlaskList(); };
     $('tStudent').onchange = (e) => { st.studentId = Math.max(1, +e.target.value || 1); renoise(); buildFlaskList(); };
     const ch = () => { const pur = +$('tPur').value || 95, rec = +$('tRec').value || 80; if (st.tech === 'extract') { const v = $('tTarget').value; T.challenge = v ? { target: v, minPur: pur, minRec: rec } : null; } else T.challenge = $('tRcCh').checked ? { minPur: pur, minRec: rec } : null; checkChallenge(st.tech === 'recryst' && st.rcT >= 0.999 ? C.recrystallize(rcOpts()) : null); };
     ['tPur', 'tRec'].forEach(i => $(i).onchange = ch); if ($('tTarget')) $('tTarget').onchange = ch; if ($('tRcCh')) $('tRcCh').onchange = ch;
     $('tCopy').onclick = () => { const ta = $('tCode'); ta.value = encodeSetup(); ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (e) { document.execCommand('copy'); } $('tMsg').textContent = 'Copied.'; };
-    $('tLoad').onclick = () => { try { decodeSetup($('tCode').value.trim()); $('tMsg').textContent = 'Loaded.'; } catch (e) { $('tMsg').textContent = 'That code did not load.'; } };
+    $('tLoad').onclick = () => { try { decodeSetup($('tCode').value.trim()); $('tMsg').textContent = 'Loaded.'; } catch (e) { $('tMsg').textContent = 'That is not an Extraction setup code. Nothing was changed.'; } };
     if (window.EXCLASS) window.EXCLASS.teacher();
   }
   function encodeSetup() { const o = { m: st.mode, e: st.expId, t: st.tech, s: st.solvent, om: st.orgmL, lg: st.ligandM, r: st.reagent, am: st.aqmL, b: st.bufferPH, n: st.saltM, x: st.mix, xa: st.extraAq, si: st.startIn, sh: st.shakeHow, dt: st.detergent, rc: st.rc, T: st.teacher }; return btoa(unescape(encodeURIComponent(JSON.stringify(o)))); }
   function decodeSetup(code) {
     const o = JSON.parse(decodeURIComponent(escape(atob(code))));
+    if (!o || typeof o !== 'object' || !(o.m in LEVEL) || !XS[o.s] || !C.REAGENTS[o.r] || !['extract', 'recryst'].includes(o.t || 'extract')) throw new Error('not an extraction code'); // a code from another playground changes nothing
     Object.assign(st, { mode: o.m, expId: o.e, tech: o.t || 'extract', solvent: o.s, orgmL: o.om, ligandM: o.lg || 0, reagent: o.r, aqmL: o.am, bufferPH: o.b, saltM: o.n || 0, mix: (o.x || []).filter(m => MOL[m.id] || MET[m.id]), extraAq: o.xa || [], startIn: o.si || 'org', shakeHow: o.sh || 'normal', detergent: !!o.dt, rc: Object.assign(st.rc, o.rc || {}), teacher: Object.assign(st.teacher, o.T || {}) });
-    const e = C.EX_EXPERIMENTS.find(x => x.id === st.expId); $('intro').textContent = e ? e.intro : '';
+    introText();
     st.rcT = 1; resetFunnel(); setMode(st.mode, true);
   }
 
   // ---------------- wire events ----------------
   document.querySelectorAll('[data-setmode]').forEach(b => b.onclick = () => setMode(b.dataset.setmode));
   $('experiment').onchange = (e) => loadExperiment(e.target.value);
-  document.querySelectorAll('#technique button').forEach(b => b.onclick = () => { if (b.dataset.tech === st.tech) return; st.tech = b.dataset.tech; const first = C.EX_EXPERIMENTS.find(x => x.tech === st.tech && (x.levels === 'all' || LEVEL[st.mode] >= LEVEL[x.levels])); loadExperiment(first.id); buildExperimentList(); });
+  document.querySelectorAll('#technique button').forEach(b => b.onclick = () => { if (b.dataset.tech === st.tech) return;
+    const t = b.dataset.tech, cur = st.expId === 'blank' ? { tech: 'extract' } : C.EX_EXPERIMENTS.find(x => x.id === st.expId);
+    st.lastExp = st.lastExp || {}; st.lastExp[st.tech] = st.expId;
+    if (cur && cur.tech === t) { st.tech = t; buildAll(); return; } // back from "Recrystallize this": the separation is still on the bench
+    const back = st.lastExp[t] && (st.lastExp[t] === 'blank' || C.EX_EXPERIMENTS.some(x => x.id === st.lastExp[t] && (x.levels === 'all' || LEVEL[st.mode] >= LEVEL[x.levels])));
+    if (back) { loadExperiment(st.lastExp[t]); buildExperimentList(); return; } // the experiment last used with this technique (in a class lab, your own sample)
+    st.tech = t; const first = C.EX_EXPERIMENTS.find(x => x.tech === st.tech && (x.levels === 'all' || LEVEL[st.mode] >= LEVEL[x.levels])); loadExperiment(first.id); buildExperimentList(); });
   document.querySelectorAll('#views button').forEach(b => b.onclick = () => setView(b.dataset.view));
   document.querySelectorAll('#rcViews button').forEach(b => b.onclick = () => { st.rcView = b.dataset.rcview; document.querySelectorAll('#rcViews button').forEach(x => x.classList.toggle('on', x === b)); });
   const fresh = () => st.log.length <= 1;
@@ -6291,6 +6334,9 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { activeTab = b.dataset.tab; renderTab(); });
   document.querySelectorAll('#curveKind button').forEach(b => b.onclick = () => { st.curveKind = b.dataset.ck; document.querySelectorAll('#curveKind button').forEach(x => x.classList.toggle('on', x === b)); drawCurve(); });
   $('molPick').onchange = () => renderTab(); $('whyPick').onchange = () => renderTab();
+  // short screens: after a bench action, scroll just enough that the result line under the bench is in view (phones show it in Results)
+  document.querySelector('.stage').addEventListener('click', e => { if (!e.target.closest('button') || document.documentElement.classList.contains('clp-phone')) return;
+    setTimeout(() => { const b = $('status').getBoundingClientRect(); if (b.height && b.top > 0 && b.bottom > innerHeight) $('status').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 60); });
   $('csv').onclick = csv; $('saveRun').onclick = () => { st.runs.push({ when: new Date().toLocaleTimeString(), solvent: st.solvent, n: st.log.length, products: st.products.map(p => ({ mg: p.rep.mass * 1000 * p.noise, purity: p.rep.purity })) }); store.set('runs', st.runs); renderData(); };
   $('btnAccuracy').onclick = accuracy; $('btnTeacher').onclick = teacher; $('btnHow').onclick = howItWorks;
   $('modalX').onclick = () => $('modal').classList.add('hidden');
@@ -6782,12 +6828,14 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   const sabOn = () => (window.CLP.ERRORS ? window.CLP.ERRORS.hiding() : inClass() && !!CLX().state().set.sabMode);   // X-ray views are hidden for the whole class, faulty or not
   const sab = id => (window.CLP.ERRORS ? window.CLP.ERRORS.get(id) : (inClass() ? CLX().sab(id) : null));
   const unk = () => (inClass() ? CLX().unknown() : null);
+  const mpShow = x => (unkHere('identify') ? Math.round(x) : r1(x)); // the identify unknown reads melting points to the whole degree (see mpRange)
   const unkHere = id => { const u = unk(); return u && (!id || u.def.id === id) && st.tech === 'extract' && st.expId === u.def.exp ? u : null; };
   const propsHidden = () => { const u = unkHere(); return !!(u && u.def.id !== 'comp'); };
   const slip = (t, k) => { if (CLX()) CLX().log(t, k || 'warn'); };
   const expOf = id => CLP.EX_EXPERIMENTS.find(x => x.id === id);
   const isExtract = id => { const e = expOf(id); return !e || e.tech === 'extract'; };
   const mpOf = id => CLP.props(MOL[id]).mp;
+  const mpRange = id => { const m = Math.round(mpOf(id)); return `${m - 1}–${m + 1}`; }; // whole degrees as a range: benzoic acid and 2-naphthol (both about 122 °C) read the same, so only the extraction tells them apart
   function kindOf(id) { const pk = CLP.pKaOf(MOL[id]); if (!pk) return 'neutral'; if (pk.base != null) return 'amine (base)'; return pk.acid < 6 ? 'carboxylic acid' : 'phenol'; }
 
   // ---------------------------------------------------------------- unknowns (ORDER IS PART OF THE CLASS CODE: only add to the end)
@@ -6809,7 +6857,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       intro: 'Find out which reagent pulls your unknown into the water layer, recover it as a solid, take its melting point, and identify it.',
       gen: r => ({ id: ID_CANDS[Math.floor(r() * ID_CANDS.length)], mg: 400 + Math.floor(r() * 201) }), // per student: 400 to 600 mg
       same: u => u.id,
-      brief: u => `<b>${u.mg || 500} mg</b> of an unknown solid is dissolved in ether in the funnel. It is one of these:<table>${ID_CANDS.map(id => `<tr><td>${esc(MOL[id].name)}</td><td>${kindOf(id)}</td><td>mp ${mpOf(id)} °C</td></tr>`).join('')}</table>Shake it with water layers of different pH (sodium bicarbonate, NaOH, HCl). Find which one takes it out of the ether, get it back as a solid (acidify or basify the water layer and filter, or evaporate the ether), and take its melting point. Press <b>✓ Record my result</b> when you have a solid.`,
+      brief: u => `<b>${u.mg || 500} mg</b> of an unknown solid is dissolved in ether in the funnel. It is one of these:<table>${ID_CANDS.map(id => `<tr><td>${esc(MOL[id].name)}</td><td>${kindOf(id)}</td><td>mp ${mpRange(id)} °C</td></tr>`).join('')}</table>Shake it with water layers of different pH (sodium bicarbonate, NaOH, HCl). Find which one takes it out of the ether, get it back as a solid (acidify or basify the water layer and filter, or evaporate the ether), and take its melting point. Press <b>✓ Record my result</b> when you have a solid.`,
       key: u => `${MOL[u.id].name}: ${kindOf(u.id)}, mp ${mpOf(u.id)} °C; ${u.mg || 500} mg in the funnel`,
       setup: u => { Object.assign(st, { mix: [{ id: u.id, mg: u.mg || 500 }], extraAq: [], solvent: 'ether', orgmL: 50, startIn: 'org' }); return `Your own unknown solid (${u.mg || 500} mg) in ether. Which reagent takes it into the water? What is its melting point? Identify it from the table in My task.`; } },
     { id: 'pka', n: 'Identify an unknown acid from its pKa and log P', exp: 'solvents', level: 'research',
@@ -6865,7 +6913,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
 
   function runSummary() {
     const u = unkHere(), type = u ? u.def.id : null, tid = target();
-    const prods = st.products.map(p => ({ n: p.n, mg: p.rep.mass * 1000 * p.noise, main: p.rep.main, name: A.compName(p.rep.main), mp: p.rep.mp != null && p.rep.state !== 'oil' ? r1(p.rep.mp - (p.rep.dT || 0)) : null, oil: p.rep.state === 'oil', filtered: /^filtered/.test(p.label) }));
+    const prods = st.products.map(p => ({ n: p.n, mg: p.rep.mass * 1000 * p.noise, main: p.rep.main, name: A.compName(p.rep.main), mp: p.rep.mp != null && p.rep.state !== 'oil' ? mpShow(p.rep.mp - (p.rep.dT || 0)) : null, oil: p.rep.state === 'oil', filtered: /^filtered/.test(p.label) }));
     const SH = measuring() ? pts : shakes, s1 = SH.find(s => !s.one && s.fOrg[tid] != null) || SH[0];
     const f = { type, solvent: st.solvent, prods, shakes: SH.length, top: s1 ? s1.top : null, pH1: s1 && s1.pH != null ? r1(s1.pH) : null, fOrg: s1 && s1.fOrg[tid] != null ? Math.round(s1.fOrg[tid] * 100) : null, tname: tid ? A.compName(tid) : 'compound',
       gas: SH.some(s => s.gas > 0.5), novent: SH.some(s => s.gas > 0.5 && s.novent), discards: C.discards, unknown: !!u };
@@ -6949,6 +6997,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       if (k === 'purity') return sabOn() || !!unkHere('comp');       // purity and impurity masses are true model values (X-ray); for the composition unknown they are the answer
       if (k === 'puremp') return propsHidden() || sabOn() || !!unkHere('comp'); // "(pure 122 °C)" names the compound / hides an mp fault
       if (k === 'props') return propsHidden();                       // pKa, log P, descriptors, predicted curves
+      if (k === 'mpWhole') return !!unkHere('identify');             // a melting point to 0.1 °C would separate the same-mp candidates
       return false;
     },
     name(id) { const u = unkHere(); return u && u.def.id !== 'comp' && id === u.u.id ? 'Unknown compound' : null; },
@@ -7005,7 +7054,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       const b = sab('balance'); if (b) rep.mass += b.p.mg / 1000; /* the balance offset is added last, at weighing */
       if (!inClass()) return;
       recorded = false;
-      CLX().log(`Isolated product ${p.n} (${filtered ? 'filtered' : 'evaporated'}): ${Math.round(rep.mass * 1000 * p.noise)} mg${rep.mp != null && rep.state !== 'oil' ? ', mp ' + r1(rep.mp - (rep.dT || 0)) + ' °C' : rep.state === 'oil' ? ', an oil' : ''}`);
+      CLX().log(`Isolated product ${p.n} (${filtered ? 'filtered' : 'evaporated'}): ${Math.round(rep.mass * 1000 * p.noise)} mg${rep.mp != null && rep.state !== 'oil' ? ', mp ' + mpShow(rep.mp - (rep.dT || 0)) + ' °C' : rep.state === 'oil' ? ', an oil' : ''}`);
     },
     reset() { record(true); shakes = []; filt = {}; C.discards = 0; flags(); },
     setup(id) {
@@ -9145,6 +9194,8 @@ body.clx-props #addComp,body.clx-props .prod [data-rc],body.clx-props #technique
     const mw = Math.min(m.offsetWidth, innerWidth - 16), br = b.getBoundingClientRect(), wr = w.getBoundingClientRect();
     const left = Math.max(8, Math.min(br.right - mw, innerWidth - mw - 8));
     m.style.right = 'auto'; m.style.left = (left - wr.left) + 'px';
+    // a short screen (720 px laptop, sideways phone) would cut the last items off at the bottom: scroll inside instead
+    const mt = m.getBoundingClientRect().top; if (m.getBoundingClientRect().bottom > innerHeight - 8) { m.style.maxHeight = Math.max(200, innerHeight - mt - 8) + 'px'; m.style.overflowY = 'auto'; }
   }
   function closeMenu() { if (!S.menu) return; S.menu.remove(); S.menu = null; const b = $('#btnHelp'); if (b) b.setAttribute('aria-expanded', 'false'); }
 
@@ -9462,9 +9513,11 @@ body.clx-props #addComp,body.clx-props .prod [data-rc],body.clx-props #technique
       b.onclick = e => { e.stopPropagation(); maxWin(w); }; w.appendChild(b);
       setTimeout(() => dodge(w, b), 900);
     };
+    // a legend strip with small molecule icons is not a picture: an Expand there opened a near-empty window (kinetics)
+    const notIcon = g => { const r = g.getBoundingClientRect(); return !(r.width || r.height) || r.width >= 80 || r.height >= 80; };
     if (stage) {
       const bench = $('.mbench', stage); addExp(bench);
-      [...stage.children].forEach(c => { if (c === bench || c.contains(bench) || c.classList.contains('toolbar') || c.classList.contains('sh-zone')) return; if (c.querySelector('canvas,svg')) addExp(c); });
+      [...stage.children].forEach(c => { if (c === bench || c.contains(bench) || c.classList.contains('toolbar') || c.classList.contains('sh-zone')) return; if ($$('canvas,svg', c).some(notIcon)) addExp(c); });
     }
     if (R) {
       const z = $(':scope > .sh-zone', R) || R.firstElementChild; const box = el('span', 'sh-winbtns');

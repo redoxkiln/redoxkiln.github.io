@@ -175,6 +175,10 @@ select.list option{padding:3px 4px;border-radius:5px}
 .trust.ok { border-left-color: #16a34a; background: #f0fdf4; }
 .trust p { margin: 4px 0 0; }
 
+/* phone, Set up and Look closer tabs: the shared layout hides everything in the stage except the pinned bench and
+   the tool row, but drawing needs the species name, the electron bank and the element palette (audit LEW-9) */
+html.clp-phone:is([data-ptab=setup],[data-ptab=closer]) .layout>.stage>:is(#titlebar,#palette){position:static!important;left:auto!important;width:auto!important;visibility:visible!important;pointer-events:auto!important}
+
 </style>
 <meta name="clp-touch-drag" content="#view, #shapecv">
 <style>
@@ -244,6 +248,7 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
 @media (max-width:700px) and (orientation:portrait){
   .pinbtn{display:inline-block}
   body.pin-bench .layout,body.pin-bench .klayout{display:flex!important;flex-direction:column;align-items:stretch}
+  body.pin-bench .layout.hidden,body.pin-bench .klayout.hidden{display:none!important} /* a hidden workspace (IMF) stays hidden */
   body.pin-bench .layout>*,body.pin-bench .klayout>*{min-width:0}
   body.pin-bench .layout>.stage,body.pin-bench .klayout>.stage{display:contents!important}
   body.pin-bench .layout>.stage>*,body.pin-bench .klayout>.stage>*{order:-1;flex:0 0 auto!important}
@@ -1105,8 +1110,10 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       if (cv.onpointerdown || (DRAG && cv.matches(DRAG))) cv.classList.add('touch-drag');
       else if ((ZOOM && cv.matches(ZOOM)) || cv.onwheel) cv.classList.add('touch-zoom');
     });
-    const stage = document.querySelector('.layout > .stage, .klayout > .stage');
-    if (stage && !stage.querySelector('.mbench')) {
+    // every shown layout's stage (apps with workspaces, like IMF, build and show more layouts later: they call CLP_PHONE.mark())
+    document.querySelectorAll('.layout > .stage, .klayout > .stage').forEach(stage => {
+    if (stage.parentElement.classList.contains('hidden')) return;
+    if (!stage.querySelector('.mbench')) {
       // the bench canvas: a known bench id first, else the largest canvas on the stage
       let best = [...stage.querySelectorAll('#main, #rig, #bench, #plate, #view, #gl')].find(c => c.offsetParent), area = 0;
       if (!best) stage.querySelectorAll('canvas').forEach(c => { const r = c.getBoundingClientRect(), a = r.width * r.height; if (a > area) { area = a; best = c; } });
@@ -1117,6 +1124,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         if (best.parentElement !== el && el.querySelectorAll('canvas').length > 1) { let w = best.parentElement; while (w.parentElement !== el) w = w.parentElement; w.classList.add('mbench-first'); el.classList.add('mbench-multi'); }
       }
     }
+    });
   }
 
   function at(t) { return { clientX: t.clientX, clientY: t.clientY, screenX: t.screenX, screenY: t.screenY, bubbles: true, cancelable: true, view: window }; }
@@ -1274,7 +1282,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   }
   // closing the big view by hand while sideways means "I want the controls": stop opening it this visit
   document.addEventListener('click', e => { if (PH.auto && e.target.closest && e.target.closest('.sh-max > .sh-exp') && htm.classList.contains('clp-phone-side')) { PH.auto = false; PH.optOut = true; } }, true);
-  CLP_PHONE = { setTab, zoneOf, raise: raiseText };
+  CLP_PHONE = { setTab, zoneOf, raise: raiseText, mark };
 
   function init() {
     mark(); pinButton();
@@ -1371,7 +1379,12 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   // per-app overrides: replace a generic step's finder/text, or add steps (see audit HUB-4)
   const PER = {
     'lewis': { pick: { title: 'Pick a molecule', text: 'Pick a practice set or Free draw, then a molecule from the library, or build your own.' },
-      run: { find: () => btn(/^✓\s*Check/) || btn(/^⎯ Bond$/), title: 'Draw it, then check it', text: 'Draw bonds, lone pairs and charges with the tools, then press Check. You are allowed to get it wrong: the checker counts electrons, octets and formal charges.' } },
+      run: { find: () => btn(/^✓\s*Check/) || btn(/^⎯ Bond$/), title: 'Draw it, then check it', text: 'Draw bonds, lone pairs and charges with the tools, then press Check. You are allowed to get it wrong: the checker counts electrons, octets and formal charges.' },
+      extra: [
+        { find: () => byId('toolSeg'), title: 'Drawing tools', text: 'Pick a tool, then tap an atom or a bond: Bond adds a line, Lone pair adds two dots, Erase takes things away.' },
+        { find: () => byId('palette'), title: 'Elements', text: 'Tap an element, then tap the page to place it, or drag it in. Drop it on an atom to change that atom.' },
+        { find: () => byId('bank'), title: 'Electron count', text: 'How many valence electrons the species has and how many you still have to place.' },
+        { find: () => byId('btnAnswer'), title: 'Show answer', text: 'Shows the accepted structure or structures. Your teacher can turn this off.' } ] },
     'symmetry': { pick: { title: 'Pick a molecule', text: 'Pick an activity, then a molecule from the list.' },
       run: { find: () => { const o = document.getElementById('ops'); return vis(o) ? o : null; }, title: 'Watch the symmetry operations', text: 'Press an operation (E, C₂, σᵥ…) to watch it act on the molecule.' },
       reset: { title: 'Reset view', text: 'Reset view turns the molecule back to its starting position. Nothing else changes.' } },
@@ -2264,7 +2277,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       <button id="btnAnswer" class="small" title="Show the accepted structure(s)">Show answer</button>
     </div>
     <div class="tidybar" id="tidyBar"><span class="lbl">Snap the drawing</span><button data-tidy="square" class="small" title="Redraw it the classic way: every bond at a right angle, chains straight">▦ Snap: square</button><button data-tidy="shape" class="small" title="Redraw it with its real angles: the shape from VSEPR, laid flat on paper, wedges toward you and dashes away">⟋ Snap: real shape</button><span class="hint">Then open <b>Real shape</b> to turn it in 3-D.</span></div>
-    <div class="titlebar"><span class="title" id="title"></span><span id="bank" class="bank"></span><span class="sp"></span><span id="links" class="links"></span></div>
+    <div class="titlebar" id="titlebar"><span class="title" id="title"></span><span id="bank" class="bank"></span><span class="sp"></span><span id="links" class="links"></span></div>
     <div class="palette" id="palette"></div>
     <div class="canvaswrap" id="cvwrap"><canvas id="view"></canvas><div id="hint" class="cvhint"></div><div id="toast" class="cvtoast hidden"></div></div>
     <div class="strip">
@@ -3212,8 +3225,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 
 </script>
 <script>
-/* Generated by validation/lewis.js on 2026-12-17. Do not edit. */
-(function (G) { G.CLP.LEWIS.ACC = {"date":"2026-12-17","textbook":{"n":223,"ok":223,"miss":[],"nSp":198},"counts":{"n":198,"ok":198,"miss":[]},"lengths":{"n":60,"mae":0.31113480297629365,"worst":[{"f":"CS₂","b":"S–C","hyb":2,"fromLen":2.9199931823356273,"d":0.9199931823356273},{"f":"CS₂","b":"C–S","hyb":2,"fromLen":2.9199931823356273,"d":0.9199931823356273},{"f":"OCS","b":"C–S","hyb":2,"fromLen":2.8039657955522013,"d":0.8039657955522013},{"f":"N₂O","b":"N–O","hyb":1.4174297935376854,"fromLen":2.151300535978366,"d":0.7338707424406807}],"hyper":["SO₂ O–S: 1.432 Å → 3.51 from length, 1.50 hybrid","SO₂ S–O: 1.432 Å → 3.51 from length, 1.50 hybrid","SO₃ O–S: 1.418 Å → 3.67 from length, 1.33 hybrid","SO₃ S–O: 1.418 Å → 3.67 from length, 1.33 hybrid","SO₃ S–O: 1.418 Å → 3.67 from length, 1.33 hybrid","SOCl₂ O–S: 1.443 Å → 3.38 from length, 1.00 hybrid","SOF₂ O–S: 1.413 Å → 3.73 from length, 1.00 hybrid","SO₂F₂ O–S: 1.405 Å → 3.83 from length, 1.00 hybrid","SO₂F₂ S–O: 1.405 Å → 3.83 from length, 1.00 hybrid","POCl₃ O–P: 1.455 Å → 3.15 from length, 1.00 hybrid"]},"pub":[{"f":"HCONH₂","s":"zwitterion H₂N⁺=CH–O⁻","pub":"26–43%","rules":"21%","huckel":"39%","len":"28%"},{"f":"O₃","s":"each O=O⁺–O⁻","pub":"50% each (VB, of the 2 Lewis structures)","rules":"50%","huckel":"50%","len":"50%"},{"f":"C₆H₆","s":"each Kekulé","pub":"50% each (VB, of the 2 Kekulé)","rules":"50%","huckel":"50%","len":"50%"},{"f":"HCOOH","s":"zwitterion HC(=O⁺H)O⁻","pub":"(no published value; lengths only)","rules":"16%","huckel":"26%","len":"13%"}],"checks":{"n":35,"ok":35},"shape":{"audit":{"n":95,"malone":90,"bond":94,"miss":{"malone":["PH₃ (0.58 D measured, model 0.01 D)","O₃ (0.53 D measured, model 0.00 D)","C₃H₆ (0.363 D measured, model 0.00 D)","C₃H₄ (0.78 D measured, model 0.00 D)","C₆H₅CH₃ (0.36 D measured, model 0.00 D)"],"bond":["O₃ (0.53 D measured, model 0.00 D)"]}},"angMAE":1.5317104007198745,"angles":[{"id":"H2O","f":"H₂O","ang":"H–A–H","model":103.25106209647336,"meas":104.5,"note":""},{"id":"NH3","f":"NH₃","ang":"H–A–H","model":106.04429999359617,"meas":106.7,"note":""},{"id":"CH4","f":"CH₄","ang":"H–A–H","model":109.47122063449069,"meas":109.5,"note":""},{"id":"OF2","f":"OF₂","ang":"F–A–F","model":103.38652412190157,"meas":103.1,"note":""},{"id":"NF3","f":"NF₃","ang":"F–A–F","model":106.08857120389219,"meas":102.4,"note":""},{"id":"PCl3","f":"PCl₃","ang":"Cl–A–Cl","model":106.08857120389219,"meas":100.3,"note":""},{"id":"CH3OCH3","f":"CH₃OCH₃","ang":"C–A–C","model":104.94569045814765,"meas":111.7,"note":""},{"id":"BF3","f":"BF₃","ang":"F–A–F","model":120,"meas":120,"note":""},{"id":"CO2","f":"CO₂","ang":"O–A–O","model":180,"meas":180,"note":""},{"id":"H2CO","f":"H₂CO","ang":"H–A–H","model":117.85847670736338,"meas":116.5,"note":""},{"id":"C2H4","f":"C₂H₄","ang":"H–A–H","model":117.94240879453587,"meas":117.4,"note":""},{"id":"SF4","f":"SF₄","ang":"F–A–F (max)","model":170.0522509114799,"meas":173.1,"note":""},{"id":"SF4","f":"SF₄","ang":"F–A–F (min)","model":87.53462251751982,"meas":87.8,"note":""},{"id":"ClF3","f":"ClF₃","ang":"F–A–F (min)","model":85.12632860763973,"meas":87.5,"note":""},{"id":"XeF4","f":"XeF₄","ang":"F–A–F (min)","model":90,"meas":90,"note":""},{"id":"PCl5","f":"PCl₅","ang":"Cl–A–Cl (min)","model":90,"meas":90,"note":""},{"id":"SF6","f":"SF₆","ang":"F–A–F (min)","model":90,"meas":90,"note":""},{"id":"H2S","f":"H₂S","ang":"H–A–H","model":103.25106209647336,"meas":92.1,"note":"VSEPR itself misses heavier hydrides"},{"id":"PH3","f":"PH₃","ang":"H–A–H","model":106.04429999359617,"meas":93.3,"note":"VSEPR itself misses heavier hydrides"}],"dip":[{"id":"CO2","f":"CO₂","should":1,"malone":0,"bond":0,"square":1.0899356512411445e-16,"sqCancel":true,"cancel3":true,"meas":0},{"id":"CCl4","f":"CCl₄","should":1,"malone":1.6653345369377348e-16,"bond":2.482534153247273e-16,"square":1.338153869902975e-16,"sqCancel":true,"cancel3":true,"meas":0},{"id":"BF3","f":"BF₃","should":1,"malone":3.194434021026763e-16,"bond":3.194434021026763e-16,"square":1.9399999999999997,"sqCancel":false,"cancel3":true,"meas":0},{"id":"XeF4","f":"XeF₄","should":1,"malone":2.409066626453206e-17,"bond":2.409066626453206e-17,"square":2.790434229243285e-16,"sqCancel":true,"cancel3":true,"meas":0},{"id":"SF6","f":"SF₆","should":1,"malone":9.052600889400648e-17,"bond":3.196214728307672e-17,"square":9.155133597044475e-16,"sqCancel":true,"cancel3":true,"meas":0},{"id":"pDCB","f":"C₆H₄Cl₂","should":1,"malone":0.03457255246088152,"bond":0.08396572586894215,"square":2.7755575615628914e-16,"sqCancel":true,"cancel3":true,"meas":0},{"id":"C2H6","f":"C₂H₆","should":1,"malone":0,"bond":1.2412670766236366e-16,"square":0,"sqCancel":true,"cancel3":true,"meas":0},{"id":"H2O","f":"H₂O","should":0,"malone":1.539580290289607,"bond":1.9159083435047524,"square":1.5185620309427176e-16,"sqCancel":true,"cancel3":false,"meas":1.857},{"id":"NH3","f":"NH₃","should":0,"malone":0.9729930652798277,"bond":1.6286050592659975,"square":0.8399999999999997,"sqCancel":false,"cancel3":false,"meas":1.476},{"id":"CH2Cl2","f":"CH₂Cl₂","should":0,"malone":0.7043673284113439,"bond":1.890013841219159,"square":7.470345474798859e-17,"sqCancel":true,"cancel3":false,"meas":1.62},{"id":"CHCl3","f":"CHCl₃","should":0,"malone":0.6100000000000004,"bond":1.6367999999999998,"square":0.6100000000000002,"sqCancel":false,"cancel3":false,"meas":1.04},{"id":"oDCB","f":"C₆H₄Cl₂","should":0,"malone":1.073310358828492,"bond":2.4373941713923553,"square":1.0565509926170158,"sqCancel":false,"cancel3":false,"meas":2.5},{"id":"mDCB","f":"C₆H₄Cl₂","should":0,"malone":0.6104683057371475,"bond":1.382690969948936,"square":0.6100000000000005,"sqCancel":false,"cancel3":false,"meas":1.72},{"id":"Et2O","f":"(C₂H₅)₂O","should":0,"malone":1.079527114962706,"bond":1.5218403275840429,"square":0,"sqCancel":true,"cancel3":false,"meas":1.15},{"id":"SF4","f":"SF₄","should":0,"malone":1.6319432194060135,"bond":0.5761925238231375,"square":2.805335957002042e-16,"sqCancel":true,"cancel3":false,"meas":0.632},{"id":"ClF3","f":"ClF₃","should":0,"malone":0.9593328791577358,"bond":0.8264301778500301,"square":0.8199999999999997,"sqCancel":false,"cancel3":false,"meas":0.6},{"id":"H2O2","f":"H₂O₂","should":0,"malone":1.348035268843256,"bond":1.6775429220580877,"square":1.7536248173426374,"sqCancel":false,"cancel3":false,"meas":1.77},{"id":"glycol","f":"C₂H₄(OH)₂","should":0,"malone":1.6399968922779804,"bond":2.3138181204751223,"square":1.3766765505351939e-16,"sqCancel":true,"cancel3":false,"meas":null},{"id":"EtOAc","f":"CH₃COOC₂H₅","should":0,"malone":0.2061324786928461,"bond":1.5180204544870068,"square":0.8900000000000001,"sqCancel":false,"cancel3":false,"meas":1.78},{"id":"NO3m","f":"NO₃⁻","should":1,"malone":0.011901660965047856,"bond":0.011901660965047856,"square":0.39999999999999986,"sqCancel":false,"cancel3":true,"meas":null},{"id":"SO4m","f":"SO₄²⁻","should":1,"malone":0.04896390886404161,"bond":0.04896390886404161,"square":1.530299807117723e-16,"sqCancel":true,"cancel3":true,"meas":null},{"id":"butane","f":"C₄H₁₀","should":1,"malone":0,"bond":3.775166431889533e-16,"square":0,"sqCancel":true,"cancel3":true,"meas":null}],"muMAE":0.2260687916104053,"muMAEm":0.7388965352289567,"nMu":11}}; })(typeof window !== 'undefined' ? window : globalThis);
+/* Generated by validation/lewis.js on 2026-12-19. Do not edit. */
+(function (G) { G.CLP.LEWIS.ACC = {"date":"2026-12-19","textbook":{"n":223,"ok":223,"miss":[],"nSp":198},"counts":{"n":198,"ok":198,"miss":[]},"lengths":{"n":60,"mae":0.31113480297629365,"worst":[{"f":"CS₂","b":"S–C","hyb":2,"fromLen":2.9199931823356273,"d":0.9199931823356273},{"f":"CS₂","b":"C–S","hyb":2,"fromLen":2.9199931823356273,"d":0.9199931823356273},{"f":"OCS","b":"C–S","hyb":2,"fromLen":2.8039657955522013,"d":0.8039657955522013},{"f":"N₂O","b":"N–O","hyb":1.4174297935376854,"fromLen":2.151300535978366,"d":0.7338707424406807}],"hyper":["SO₂ O–S: 1.432 Å → 3.51 from length, 1.50 hybrid","SO₂ S–O: 1.432 Å → 3.51 from length, 1.50 hybrid","SO₃ O–S: 1.418 Å → 3.67 from length, 1.33 hybrid","SO₃ S–O: 1.418 Å → 3.67 from length, 1.33 hybrid","SO₃ S–O: 1.418 Å → 3.67 from length, 1.33 hybrid","SOCl₂ O–S: 1.443 Å → 3.38 from length, 1.00 hybrid","SOF₂ O–S: 1.413 Å → 3.73 from length, 1.00 hybrid","SO₂F₂ O–S: 1.405 Å → 3.83 from length, 1.00 hybrid","SO₂F₂ S–O: 1.405 Å → 3.83 from length, 1.00 hybrid","POCl₃ O–P: 1.455 Å → 3.15 from length, 1.00 hybrid"]},"pub":[{"f":"HCONH₂","s":"zwitterion H₂N⁺=CH–O⁻","pub":"26–43%","rules":"21%","huckel":"39%","len":"28%"},{"f":"O₃","s":"each O=O⁺–O⁻","pub":"50% each (VB, of the 2 Lewis structures)","rules":"50%","huckel":"50%","len":"50%"},{"f":"C₆H₆","s":"each Kekulé","pub":"50% each (VB, of the 2 Kekulé)","rules":"50%","huckel":"50%","len":"50%"},{"f":"HCOOH","s":"zwitterion HC(=O⁺H)O⁻","pub":"(no published value; lengths only)","rules":"16%","huckel":"26%","len":"13%"}],"checks":{"n":35,"ok":35},"shape":{"audit":{"n":95,"malone":90,"bond":94,"miss":{"malone":["PH₃ (0.58 D measured, model 0.01 D)","O₃ (0.53 D measured, model 0.00 D)","C₃H₆ (0.363 D measured, model 0.00 D)","C₃H₄ (0.78 D measured, model 0.00 D)","C₆H₅CH₃ (0.36 D measured, model 0.00 D)"],"bond":["O₃ (0.53 D measured, model 0.00 D)"]}},"angMAE":1.5317104007198745,"angles":[{"id":"H2O","f":"H₂O","ang":"H–A–H","model":103.25106209647336,"meas":104.5,"note":""},{"id":"NH3","f":"NH₃","ang":"H–A–H","model":106.04429999359617,"meas":106.7,"note":""},{"id":"CH4","f":"CH₄","ang":"H–A–H","model":109.47122063449069,"meas":109.5,"note":""},{"id":"OF2","f":"OF₂","ang":"F–A–F","model":103.38652412190157,"meas":103.1,"note":""},{"id":"NF3","f":"NF₃","ang":"F–A–F","model":106.08857120389219,"meas":102.4,"note":""},{"id":"PCl3","f":"PCl₃","ang":"Cl–A–Cl","model":106.08857120389219,"meas":100.3,"note":""},{"id":"CH3OCH3","f":"CH₃OCH₃","ang":"C–A–C","model":104.94569045814765,"meas":111.7,"note":""},{"id":"BF3","f":"BF₃","ang":"F–A–F","model":120,"meas":120,"note":""},{"id":"CO2","f":"CO₂","ang":"O–A–O","model":180,"meas":180,"note":""},{"id":"H2CO","f":"H₂CO","ang":"H–A–H","model":117.85847670736338,"meas":116.5,"note":""},{"id":"C2H4","f":"C₂H₄","ang":"H–A–H","model":117.94240879453587,"meas":117.4,"note":""},{"id":"SF4","f":"SF₄","ang":"F–A–F (max)","model":170.0522509114799,"meas":173.1,"note":""},{"id":"SF4","f":"SF₄","ang":"F–A–F (min)","model":87.53462251751982,"meas":87.8,"note":""},{"id":"ClF3","f":"ClF₃","ang":"F–A–F (min)","model":85.12632860763973,"meas":87.5,"note":""},{"id":"XeF4","f":"XeF₄","ang":"F–A–F (min)","model":90,"meas":90,"note":""},{"id":"PCl5","f":"PCl₅","ang":"Cl–A–Cl (min)","model":90,"meas":90,"note":""},{"id":"SF6","f":"SF₆","ang":"F–A–F (min)","model":90,"meas":90,"note":""},{"id":"H2S","f":"H₂S","ang":"H–A–H","model":103.25106209647336,"meas":92.1,"note":"VSEPR itself misses heavier hydrides"},{"id":"PH3","f":"PH₃","ang":"H–A–H","model":106.04429999359617,"meas":93.3,"note":"VSEPR itself misses heavier hydrides"}],"dip":[{"id":"CO2","f":"CO₂","should":1,"malone":0,"bond":0,"square":1.0899356512411445e-16,"sqCancel":true,"cancel3":true,"meas":0},{"id":"CCl4","f":"CCl₄","should":1,"malone":1.6653345369377348e-16,"bond":2.482534153247273e-16,"square":1.338153869902975e-16,"sqCancel":true,"cancel3":true,"meas":0},{"id":"BF3","f":"BF₃","should":1,"malone":3.194434021026763e-16,"bond":3.194434021026763e-16,"square":1.9399999999999997,"sqCancel":false,"cancel3":true,"meas":0},{"id":"XeF4","f":"XeF₄","should":1,"malone":2.409066626453206e-17,"bond":2.409066626453206e-17,"square":2.790434229243285e-16,"sqCancel":true,"cancel3":true,"meas":0},{"id":"SF6","f":"SF₆","should":1,"malone":9.052600889400648e-17,"bond":3.196214728307672e-17,"square":9.155133597044475e-16,"sqCancel":true,"cancel3":true,"meas":0},{"id":"pDCB","f":"C₆H₄Cl₂","should":1,"malone":0.03457255246088152,"bond":0.08396572586894215,"square":2.7755575615628914e-16,"sqCancel":true,"cancel3":true,"meas":0},{"id":"C2H6","f":"C₂H₆","should":1,"malone":0,"bond":1.2412670766236366e-16,"square":0,"sqCancel":true,"cancel3":true,"meas":0},{"id":"H2O","f":"H₂O","should":0,"malone":1.539580290289607,"bond":1.9159083435047524,"square":1.5185620309427176e-16,"sqCancel":true,"cancel3":false,"meas":1.857},{"id":"NH3","f":"NH₃","should":0,"malone":0.9729930652798277,"bond":1.6286050592659975,"square":0.8399999999999997,"sqCancel":false,"cancel3":false,"meas":1.476},{"id":"CH2Cl2","f":"CH₂Cl₂","should":0,"malone":0.7043673284113439,"bond":1.890013841219159,"square":7.470345474798859e-17,"sqCancel":true,"cancel3":false,"meas":1.62},{"id":"CHCl3","f":"CHCl₃","should":0,"malone":0.6100000000000004,"bond":1.6367999999999998,"square":0.6100000000000002,"sqCancel":false,"cancel3":false,"meas":1.04},{"id":"oDCB","f":"C₆H₄Cl₂","should":0,"malone":1.073310358828492,"bond":2.4373941713923553,"square":1.0565509926170158,"sqCancel":false,"cancel3":false,"meas":2.5},{"id":"mDCB","f":"C₆H₄Cl₂","should":0,"malone":0.6104683057371475,"bond":1.382690969948936,"square":0.6100000000000005,"sqCancel":false,"cancel3":false,"meas":1.72},{"id":"Et2O","f":"(C₂H₅)₂O","should":0,"malone":1.079527114962706,"bond":1.5218403275840429,"square":0,"sqCancel":true,"cancel3":false,"meas":1.15},{"id":"SF4","f":"SF₄","should":0,"malone":1.6319432194060135,"bond":0.5761925238231375,"square":2.805335957002042e-16,"sqCancel":true,"cancel3":false,"meas":0.632},{"id":"ClF3","f":"ClF₃","should":0,"malone":0.9593328791577358,"bond":0.8264301778500301,"square":0.8199999999999997,"sqCancel":false,"cancel3":false,"meas":0.6},{"id":"H2O2","f":"H₂O₂","should":0,"malone":1.348035268843256,"bond":1.6775429220580877,"square":1.7536248173426374,"sqCancel":false,"cancel3":false,"meas":1.77},{"id":"glycol","f":"C₂H₄(OH)₂","should":0,"malone":1.6399968922779804,"bond":2.3138181204751223,"square":1.3766765505351939e-16,"sqCancel":true,"cancel3":false,"meas":null},{"id":"EtOAc","f":"CH₃COOC₂H₅","should":0,"malone":0.2061324786928461,"bond":1.5180204544870068,"square":0.8900000000000001,"sqCancel":false,"cancel3":false,"meas":1.78},{"id":"NO3m","f":"NO₃⁻","should":1,"malone":0.011901660965047856,"bond":0.011901660965047856,"square":0.39999999999999986,"sqCancel":false,"cancel3":true,"meas":null},{"id":"SO4m","f":"SO₄²⁻","should":1,"malone":0.04896390886404161,"bond":0.04896390886404161,"square":1.530299807117723e-16,"sqCancel":true,"cancel3":true,"meas":null},{"id":"butane","f":"C₄H₁₀","should":1,"malone":0,"bond":3.775166431889533e-16,"square":0,"sqCancel":true,"cancel3":true,"meas":null}],"muMAE":0.2260687916104053,"muMAEm":0.7388965352289567,"nMu":11}}; })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
 <script>
@@ -4757,8 +4770,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         sab = sabs[0] || null;
       } else if (set.sabMode) {
         let list = set.sabMode === 1 ? [spec.sabotage[set.sab]] : spec.sabotage.filter((s, i) => set.sab & (1 << i));
-        // random mode: when the unknown fixes the experiment, only draw faults that can show up in it (none fits: this student gets a working lab)
-        if (set.sabMode === 2 && unknown && unknown.def.exp) { list = list.filter(s => canHappen(s, unknown.def)); }
+        // with an unknown, only faults that can show up with it (its experiment, its noFaults list) are drawn, in every mode (none fits: this student gets a working lab)
+        if (unknown) { list = list.filter(s => s && canHappen(s, unknown.def)); }
         const rr = r('sabotage');
         if (list.length && list[0] && rr() >= (set.sabMode === 2 ? CONTROL[set.control] : 0)) { /* working labs exist only in the random mode (older same-fault codes carried a stray control value) */ const def = list[Math.floor(rr() * list.length) % list.length]; sab = { def, p: def.gen(r('sabotage:' + def.id)) }; }
         sabs = sab ? [sab] : [];
@@ -5256,7 +5269,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
 
     // ---------------------------------------------------------------- fault report (sabotage)
     function showFault() {
-      const list = spec.sabotage.filter(s => !s.fits || s.fits(spec.currentExp ? spec.currentExp() : null));
+      const U = C.joined && C.joined.unknown && C.joined.unknown.def; // a fault the unknown rules out (noFaults) is not offered
+      const list = spec.sabotage.filter(s => (!s.fits || s.fits(spec.currentExp ? spec.currentExp() : null)) && !(U && (U.noFaults || []).includes(s.id)));
       modal(`<h2>Report a fault</h2><p class="muted">What do you think is wrong with your equipment or materials? Pick one and give your evidence from the data. You can change your answer.</p>
         <div class="grid"><span>Fault</span><select id="clpFsel"><option value="">choose…</option>${list.map(s => `<option value="${s.id}">${esc(s.student || s.n)}</option>`).join('')}<option value="none">Nothing is wrong: my lab works properly</option></select>
         <span>Evidence</span><textarea id="clpFwhy" rows="3" placeholder="Which numbers or which part of the graph tell you?"></textarea></div>
@@ -5384,16 +5398,18 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
           T.lockSet = ticked.slice(0, LOCKMAX).map(k => (T.lockSet || []).find(l => l.k === k) || snapLock(k)).filter(Boolean); }
       };
       $('cmSab').onchange = () => { T.sabMode = +$('cmSab').value; sabBox(); };
-      $('cmUnk').addEventListener('change', () => { read(); T.mask &= ~sab.reduce((m, s, i) => (+T.unk && spec.unknowns[+T.unk - 1] && spec.unknowns[+T.unk - 1].exp && s.fits && !s.fits(spec.unknowns[+T.unk - 1].exp) ? m | (1 << i) : m), 0); sabBox(); });
+      $('cmUnk').addEventListener('change', () => { read(); T.mask &= ~sab.reduce((m, s, i) => (+T.unk && spec.unknowns[+T.unk - 1] && !canHappen(s, spec.unknowns[+T.unk - 1]) ? m | (1 << i) : m), 0); sabBox(); });
       // an app can mark its unknowns as needing their level (spec.strictLevel): the lab does not exist below it
       const needLevel = () => { const U = +$('cmUnk').value ? spec.unknowns[+$('cmUnk').value - 1] : null, i = U ? levels.indexOf(U.level) : -1;
         const nt = $('cmLevelNote'); if (i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value])) { $('cmLevel').value = i; if (nt) nt.textContent = `Level raised to ${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: this unknown needs that level.`; } else if (nt && !(i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value]))) nt.textContent = ''; };
       $('cmUnk').addEventListener('change', needLevel); $('cmLevel').addEventListener('change', needLevel); needLevel();
-      const problems = () => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a password of at least 4 characters.'; if (T.sabMode >= 2 && !T.mask) return 'Tick at least one error.'; if (T.xqMode === 1 && T.xqBad) return 'Universe code: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'That universe code is Earth. Pick an alien universe, or set the universe to Earth.'; if (T.xqMode === 2 && !T.xqPool) return 'Tick at least one universe for the cards.'; if (T.lockBad) return `Lock at most ${LOCKMAX} settings.`;
+      const problems = forKey => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a password of at least 4 characters.'; if (T.sabMode >= 2 && !T.mask) return 'Tick at least one error.'; if (T.xqMode === 1 && T.xqBad) return 'Universe code: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'That universe code is Earth. Pick an alien universe, or set the universe to Earth.'; if (T.xqMode === 2 && !T.xqPool) return 'Tick at least one universe for the cards.'; if (T.lockBad) return `Lock at most ${LOCKMAX} settings.`;
         if (!T.unk && !T.predict && !T.check && !T.sabMode && !T.xqMode && !(T.lockSet || []).length) return 'Nothing is turned on yet. Choose at least one: ' + [spec.unknowns.length ? 'an unknown for each student' : '', spec.predict ? 'Predict first' : '', spec.questions ? 'Check card' : '', sab.length ? 'a planted mistake' : '', XUq() ? 'a Xenochem universe' : ''].filter(Boolean).join(', ') + '.';
-        const U = T.unk ? spec.unknowns[T.unk - 1] : null; // a fault that cannot show up in the unknown's experiment would silently do nothing
+        const U = T.unk && !forKey ? spec.unknowns[T.unk - 1] : null; // a fault that cannot show up with the unknown would silently do nothing (a key for a code already given out still shows: those students have a working lab)
+        if (U && T.sabMode === 1 && sab[T.sab] && (U.noFaults || []).includes(sab[T.sab].id)) return `The fault “${esc(sab[T.sab].n)}” cannot happen with this unknown (it would change the very thing students must find). Pick another fault, or set the unknown to None.`;
         if (U && U.exp && T.sabMode === 1 && sab[T.sab] && sab[T.sab].fits && !sab[T.sab].fits(U.exp)) return `The fault “${esc(sab[T.sab].n)}” does not show up in this unknown's experiment (${esc(expName(U.exp))}). Pick another fault, or set the unknown to None.`;
-        if (U && U.exp && T.sabMode >= 2 && !sab.some((f, i) => (T.mask & (1 << i)) && (!f.fits || f.fits(U.exp)))) return `None of the ticked faults shows up in this unknown's experiment (${esc(expName(U.exp))}), so every student would get a working lab. Tick at least one that fits.`;
+        if (U && !U.exp && T.sabMode >= 2 && !sab.some((f, i) => (T.mask & (1 << i)) && canHappen(f, U))) return 'None of the ticked faults can happen with this unknown, so every student would get a working lab. Tick at least one that fits.';
+        if (U && U.exp && T.sabMode >= 2 && !sab.some((f, i) => (T.mask & (1 << i)) && canHappen(f, U))) return `None of the ticked faults shows up in this unknown's experiment (${esc(expName(U.exp))}), so every student would get a working lab. Tick at least one that fits.`;
         const nav = navSel(), nl = nav && (T.lockSet || []).find(l => l.k === lockKey(nav)); // the unknown picks its own experiment: a locked experiment must be the same one
         if (U && U.exp && nl && lockValue(nav, nl) !== U.exp) return `This unknown runs in “${esc(expName(U.exp))}”, but the locked experiment is “${esc(lockText(nav, nl))}”. Untick the experiment lock (the unknown already sets it), or pick that experiment first.`;
         return null; };
@@ -5417,11 +5433,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         Object.assign(T, s.xq ? { xqMode: s.xq.mode, xqS: s.xq.s || T.xqS, xqPool: s.xq.pool || T.xqPool, xqNames: s.xq.mode === 2 ? s.xq.names : T.xqNames, xqMyst: !!s.xq.mystery } : { xqMode: 0 });
       };
       const showKey = fromCode => {
-        read(); const p = problems(); if (p) { $('cmKeyOut').innerHTML = `<p class="bad">${p}</p>`; return; }
+        read(); const p = problems(true); if (p) { $('cmKeyOut').innerHTML = `<p class="bad">${p}</p>`; return; }
         // A key is only shown for a code: the class name and passphrase must rebuild that code's class key. Otherwise a
         // one-letter typo in the passphrase would print a complete, believable key for a class that does not exist.
         const typed = $('cmLoad').value.trim();
-        if (!typed) { $('cmKeyOut').innerHTML = '<p class="bad">Paste the code your students are using into the box above (or press Make the student code first). The key is checked against it.</p>'; return; }
+        if (!typed) { $('cmKeyOut').innerHTML = '<p class="bad">Paste the code your students are using into the box above (or press Make the class code first). The key is checked against it.</p>'; return; }
         const s0 = unpackFull(typed, app); if (s0.err) { $('cmKeyOut').innerHTML = `<p class="bad">${s0.err}</p>`; return; }
         if (classKey(T.cls, T.pass, s0.v) !== s0.K) { $('cmKeyOut').innerHTML = '<p class="bad">This class name and password do not make that code, so this would be the key for a different class. Check the password: capitals and spaces matter.</p>'; return; }
         if (fromCode !== true && clean32(packFull(setXQ(settingsFromT()), app)) !== clean32(typed)) { // right class, other settings: use the code's settings, since that is what the students have
@@ -5441,7 +5457,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
           let g = 0; Object.values(by).filter(l => l.length > 1).forEach(l => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[g % 26] + (g >= 26 ? Math.floor(g / 26) : ''); g++; l.forEach(i => grp[i] = L); });
           if (g) dupNote = `<p class="note">${Object.keys(grp).length} students share an answer with someone else (marked <b>same A</b>, <b>same B</b>, …)${U.same ? ', though their measured numbers still differ' : ''}. Seat them apart, or change the password to reshuffle the whole class.</p>`; }
         const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}${set.sabMode && U && U.expected ? '<th>What this student should get with the errors</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(too short to join: needs 2 letters or digits)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'none (working lab)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'same as the true answer'}</td>` : ''}</tr>`).join('')}</table>`;
-        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Every student has all of: ' : 'Faults: ') + (set.sabMode === 1 ? esc(sab[set.sab].n) : sab.filter((s, i) => set.sab & (1 << i)).map(s => esc(s.n)).join(', ')) + (set.tell ? ' (students are told)' : '') + '. ' : ''}Check the tag on the student's screen matches.</p>`;
+        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Every student has all of: ' : 'Faults: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'none (working lab)') + (set.tell ? ' (students are told)' : '') + '. ' : ''}Check the tag on the student's screen matches.</p>`;
         const tagOnly = !U && !set.sabMode && !set.xq ? '<p class="note">This code gives everyone the same lab, so there is no answer column: the key lists each student\'s sample tag, to check against their screen. Their answers come from their own runs; the check cards (Questions about my run) ask about those.</p>' : '';
         $('cmKeyOut').innerHTML = head + tagOnly + dupNote + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each error does to the data and the answer</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}${s.effect ? '<br><i>Answer: ' + esc(s.effect) + '</i>' : ''}</td></tr>`).join('')}</table></details>` : ''}`;
         $('cmKeyPrint').onclick = () => printHTML(head + dupNote + table);
@@ -5649,7 +5665,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     if (lvl() < 3 && (st.wmodel === 'huckel' || st.wmodel === 'pub')) setW('rules');
     const tb = document.querySelector(`[data-tab="${st.tab}"]`); if (tb && getComputedStyle(tb).display === 'none') st.tab = 'check';
     if (lvl() === 0) { st.opt.fc = false; } else if (!st.writeQ) st.opt.fc = $('optFC').checked = true;
-    if (sp() && !lvOK(sp().lv)) loadSpecies(visibleLib()[0].id, 'skeleton');
+    if (sp() && !lvOK(sp().lv)) {
+      // the search box or group menu can hide every species at the new level: clear them first
+      if (!visibleLib().length) { st.search = ''; $('search').value = ''; st.cat = 'all'; $('cat').value = 'all'; fillSpecies(); }
+      loadSpecies(visibleLib()[0].id, 'skeleton');
+    }
     renderParams(); changed();
   }
   function fillExperiments() { $('experiment').innerHTML = L.EXP.filter(e => lvOK(e.lv)).map(e => `<option value="${e.id}">${esc(e.t)}</option>`).join(''); $('experiment').value = st.expId; }
@@ -5700,7 +5720,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     if (!st.S.atoms.length) { c.save(); c.fillStyle = '#9ca3af'; c.font = '15px "Segoe UI",sans-serif'; c.textAlign = 'center'; c.fillText(sp() ? `Place the atoms of ${sp().f} from the palette above.` : 'Place atoms from the palette above, then bond them.', W / 2, H / 2); c.restore(); }
   }
   function ghost(c, p, e) { c.save(); c.globalAlpha = 0.55; c.font = `700 ${Math.round(st.T.s * 0.36)}px "Segoe UI",sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = M.ELEMENTS[e].col; c.fillText(e, p[0], p[1]); c.restore(); }
-  function analysis() { const t = target(); const S = st.S; S.charge = t.charge; return M.analyze(S, { total: t.total }); }
+  function analysis() { if (!sp()) st.S.charge = st.buildCharge; const t = target(); const S = st.S; S.charge = t.charge; return M.analyze(S, { total: t.total }); }
 
   // ------------------------------------------------------------------ hit testing
   function evPos(e) { const r = $('view').getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
@@ -5744,8 +5764,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   // ------------------------------------------------------------------ pointer: editing
   function setupPointer() {
     const cv = $('view');
+    const downs = new Set(); // fingers on the canvas: a second one means a pinch zoom, which must not edit
     cv.onpointerdown = e => {
-      if (e.button === 2) return; e.preventDefault(); cv.setPointerCapture(e.pointerId);
+      if (e.button === 2) return; e.preventDefault(); downs.add(e.pointerId);
+      if (downs.size > 1) { const d0 = st.drag; if (d0 && d0.t === 'atom' && !d0.moved) st.undo.pop(); st.drag = { t: 'pinch' }; draw(); return; }
+      cv.setPointerCapture(e.pointerId);
       const p = evPos(e); const h = hitTest(p);
       const tool = st.tool;
       st.drag = { t: null, p0: p, moved: false, hit: h, pid: e.pointerId, touch: e.pointerType !== 'mouse' };
@@ -5773,7 +5796,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       else if (d.t === 'arrow') { d.cur = p; const h = hitTest(p, { only: ['bond', 'atom', 'lp'] }); d.to = h ? (h.t === 'bond' ? { t: 'bond', k: h.k } : { t: 'atom', i: h.i }) : null; draw(); }
     };
     cv.onpointerup = e => {
-      const d = st.drag; st.drag = null; if (!d || d.t === 'palette') return; const p = evPos(e);
+      downs.delete(e.pointerId);
+      if (st.drag && st.drag.t === 'palette') return; // the window listener drops palette drags
+      if (st.drag && st.drag.t === 'pinch') { if (!downs.size) { st.drag = null; draw(); } return; }
+      const d = st.drag; st.drag = null; if (!d) return; const p = evPos(e);
       if (d.t === 'atom') { if (!d.moved) { st.undo.pop(); st.sel = st.sel === d.i ? null : d.i; } changed(); return; }
       if (d.t === 'pan') { // a swipe that pushes the whole drawing off the page brings it back (phones scroll with the same finger move)
         const r = cv.getBoundingClientRect(), A = st.S.atoms; const on = A.some(a => { const q = D.toScreen(st.T, a.x, a.y); return q[0] > 10 && q[0] < r.width - 10 && q[1] > 10 && q[1] < r.height - 10; });
@@ -5800,7 +5826,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       if (d.t === 'arrow') { if (d.moved && d.to) addArrow(d.from, d.to); draw(); return; }
       if (d.t === 'tap' && !d.moved) tapEdit(d.hit, p);
     };
-    cv.onpointercancel = () => { const d = st.drag; st.drag = null; if (d && d.t === 'atom' && !d.moved) st.undo.pop(); draw(); };
+    cv.onpointercancel = e => { downs.delete(e.pointerId); const d = st.drag; st.drag = null; if (d && d.t === 'atom' && !d.moved) st.undo.pop(); draw(); };
     cv.onpointerleave = () => { if (!st.drag) { st.hover = null; st._hk = ''; draw(); } };
     cv.onwheel = e => { e.preventDefault(); const p = evPos(e); const f = Math.exp(-e.deltaY * 0.0015); zoomAt(p, f); };
     cv.oncontextmenu = e => e.preventDefault();
@@ -5966,6 +5992,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       if (match) errs = errs.filter(x => x.k !== 'short');
       if (!errs.length) {
         if (match && match.kind === 'major') { verdict = 'correct'; short = '✓ Correct'; }
+        else if (match && match.kind === 'other' && st.teacher.conv) { verdict = 'conv'; short = 'Valid, not the asked-for convention'; }
         else if (match && (match.kind === 'also' || match.kind === 'other')) { verdict = 'also'; short = '✓ Accepted'; }
         else if (match && match.kind === 'minor') { verdict = 'minor'; short = 'Valid, minor structure'; }
         else { verdict = 'valid'; short = 'Valid, not the best'; }
@@ -5973,15 +6000,22 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     } else {
       verdict = errs.length ? 'wrong' : 'valid'; short = errs.length ? '✗ ' + errs.length + ' problem' + (errs.length > 1 ? 's' : '') : '✓ Valid Lewis structure';
     }
-    st.lastCheck = { verdict, short, when: `trial ${st.trial} · ${clock()}`, errs, A, match, better: verdict === 'valid' || verdict === 'minor' ? betterAdvice(S, s) : null };
+    st.lastCheck = { verdict, short, when: `trial ${st.trial} · ${clock()}`, errs, A, match, better: verdict === 'valid' || verdict === 'minor' ? betterAdvice(S, s) : verdict === 'conv' ? (st.teacher.conv === 'octet' ? 'Valid, but your teacher asked for the octet-first drawing: single bonds with formal charges, so the central atom has 8 electrons.' : 'Valid, but your teacher asked for the smallest-formal-charge drawing: add double bonds so the formal charges are as close to 0 as possible.') : null };
     // log: each problem as its own line, then the verdict
     errs.forEach(x => log(`Check ${title()}: ${x.t}`, 'err'));
     log(`Check ${title()} → ${short}${verdict === 'also' ? ' (' + (match.kind === 'other' ? 'the other expanded-octet convention' : 'also accepted') + ')' : ''}`, verdict === 'wrong' ? 'warn' : 'ok');
     if (st.practice && s) { const r = st.practice.res[s.id] || (st.practice.res[s.id] = { tries: 0 }); r.tries++; if (!r.first) r.first = verdict === 'correct' || verdict === 'also' ? 'ok' : 'bad'; if (verdict === 'correct' || verdict === 'also') r.done = true; renderPractice(); }
-    if (inClass() && s) { const majors = M.refSet(s, effConv()).filter(r => r.kind === 'major').length; CLX().runDone({ key: s.id, what: `${s.f} (${s.name})`, result: short, values: { ve: A.drawn, nres: majors >= 5 ? '5 or more' : String(majors) }, facts: { sp: s, A, verdict, fcs: A.atoms.filter(a => a.fc), majors, central: centralAtom(S) } }); }
+    if (inClass() && s) { const majors = majorCount(s, match); CLX().runDone({ key: s.id, what: `${s.f} (${s.name})`, result: short, values: { ve: A.drawn, nres: majors >= 5 ? '5 or more' : String(majors) }, facts: { sp: s, A, verdict, fcs: A.atoms.filter(a => a.fc), majors, central: centralAtom(S) } }); }
     st.trial++; saveClassWork();
     toast(short + (errs[0] ? ': ' + errs[0].t : ''), verdict === 'wrong');
     renderKept(); setTab('check'); renderCards(A);
+  }
+  // major structures in ONE expanded-octet convention: the one the drawing matched, else the one in force
+  // (convention "both" would add the two sets together: SO₄²⁻ 6 + 1)
+  function majorCount(s, match) {
+    const p = M.prepare(s); if (!p.hyper) return p.maj.length;
+    if (match) { const k = M.key(match.S); if (p.oct.some(o => M.key(o) === k)) return p.oct.length; if (p.maj.some(o => M.key(o) === k)) return p.maj.length; }
+    return effConv() === 'octet' ? p.oct.length : p.maj.length;
   }
   function centralAtom(S) { let best = -1, deg = -1; S.atoms.forEach((a, i) => { const d = M.neighbors(S, i).length; if (a.el !== 'H' && d > deg) { deg = d; best = i; } }); return best; }
   function skeletonAdvice(S, s) {
@@ -6011,7 +6045,12 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     // add every symmetry-equivalent structure too (O₃ has two, NO₃⁻ three): compare on the answer's own atom numbering,
     // not "same under any relabelling", which would treat equivalent resonance structures as one and leave the hybrid lopsided
     const have = new Set(st.kept.map(k => { const R = refs.length ? M.reindex(refs[0].S, k.S) : null; return R ? M.key(R) : null; }).filter(Boolean));
+    const n0 = st.kept.length;
     refs.forEach(r => { const k = M.key(r.S); if (!have.has(k)) { have.add(k); st.kept.push({ S: M.clone(r.S), src: 'answer' }); } });
+    // Explore has one answer per species: put it on the drawing (Undo brings yours back)
+    if (lvl() === 0 && st.kept.length > n0) { push(); st.S = M.clone(st.kept[n0].S); st.keptOn = n0; st.arrows = []; changed(true); }
+    toast(st.kept.length > n0 ? (lvl() === 0 ? 'Answer drawn. Undo brings back your drawing.' : 'Answer added below under "Your structures". Tap one to load it.') : 'The answer is already under "Your structures".');
+    const kb = $('kept'); if (kb && kb.scrollIntoView) kb.scrollIntoView({ block: 'nearest' });
     st.answerShown = true; if (st.practice) { const r = st.practice.res[s.id] || (st.practice.res[s.id] = { tries: 0 }); if (!r.first) r.first = 'shown'; renderPractice(); }
     log(`Answer shown for ${s.f}: ${refs.filter(r => r.kind === 'major').length} major structure(s)${refs.some(r => r.kind === 'minor') ? ' + minor' : ''}`);
     renderKept(); renderTab();
@@ -6453,17 +6492,19 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
 ${A.shape ? `<h3>Real shapes</h3><p>Bond angles from the shape model against measured gas-phase angles (NIST CCCBDB): mean difference <b>${A.shape.angMAE.toFixed(1)}°</b> over ${A.shape.angles.filter(r => !r.note).length} angles.</p><table class="atab"><tr><th>Molecule</th><th>Angle</th><th class="n">Model</th><th class="n">Measured</th><th>Note</th></tr>${A.shape.angles.map(r => `<tr><td>${esc(r.f)}</td><td>${esc(r.ang)}</td><td class="n">${r.model.toFixed(1)}°</td><td class="n">${r.meas}°</td><td>${esc(r.note)}</td></tr>`).join('')}</table><h3>Do the dipoles cancel?</h3><p>Cancel-or-not from the 3D shape is right for <b>${A.shape.dip.filter(r => r.cancel3 === !!r.should).length} of ${A.shape.dip.length}</b> molecules. The flat square drawing gets <b>${A.shape.dip.filter(r => r.sqCancel === !!r.should).length}</b> right. Net dipole vs measured, mean difference: ${A.shape.muMAE.toFixed(2)} D (fitted bond moments), ${A.shape.muMAEm.toFixed(2)} D (Δχ), over ${A.shape.nMu} polar molecules.</p><table class="atab"><tr><th>Molecule</th><th class="n">Flat drawing</th><th class="n">3D, Δχ</th><th class="n">3D, fitted</th><th class="n">Measured</th></tr>${A.shape.dip.map(r => `<tr><td>${esc(r.f)}</td><td class="n">${r.square < 0.05 ? 'cancels' : r.square.toFixed(2) + ' D'}</td><td class="n">${r.malone < 0.05 ? 'cancels' : r.malone.toFixed(2) + ' D'}</td><td class="n">${r.bond < 0.1 ? 'cancels' : r.bond.toFixed(2) + ' D'}</td><td class="n">${r.meas ? r.meas + ' D' : '0'}</td></tr>`).join('')}</table>` : ''}
 <h3>Checks</h3><p>${A.checks.ok} of ${A.checks.n} engine checks pass (formal charges, electron counts, curved arrows, graph matching).</p>`);
   }
+  const shareLink = () => location.href.split('#')[0] + '#s=' + b64({ m: st.mode, e: st.expId, sp: st.spId, st: st.start, c: st.conv, w: st.wmodel, T: st.teacher });
   function teacher() {
     modal(`<h2>Teacher</h2>
 <label class="chk"><input type="checkbox" id="tLock" ${st.teacher.lock ? 'checked' : ''}> Keep students on this level (<b>${({explore:'Level 1 · Explore',honors:'Level 2 · Build',investigate:'Level 3 · Investigate',research:'Level 4 · Research',learn:'Learn'}[st.mode]||st.mode)}</b>)</label>
 <label class="chk"><input type="checkbox" id="tHide" ${st.teacher.hideAnswers ? 'checked' : ''}> Turn off Show answer</label>
 <div class="row2" style="align-items:center"><span>Expanded octets must use</span><select id="tConv"><option value="">student's choice (default: both accepted)</option><option value="fc">smallest formal charges</option><option value="octet">octet first</option></select></div>
-<h3>Share this setup</h3><p class="hint">A link that opens this activity, species and level.</p><input type="text" readonly id="tLink" style="width:100%" value="${esc(location.href.split('#')[0] + '#s=' + b64({ m: st.mode, e: st.expId, sp: st.spId, st: st.start, c: st.conv, w: st.wmodel, T: st.teacher }))}"><div class="btnrow"><button id="tCopy" class="small">Copy link</button></div>
+<h3>Share this setup</h3><p class="hint">A link that opens this activity, species and level.</p><input type="text" readonly id="tLink" style="width:100%" value="${esc(shareLink())}"><div class="btnrow"><button id="tCopy" class="small">Copy link</button></div>
 <div id="tClass"></div>`);
     $('tConv').value = st.teacher.conv;
-    $('tLock').onchange = e => { st.teacher.lock = e.target.checked; };
-    $('tHide').onchange = e => { st.teacher.hideAnswers = e.target.checked; $('btnAnswer').style.display = st.teacher.hideAnswers ? 'none' : ''; const ab = document.querySelector('#startSeg [data-start="answer"]'); if (ab) ab.style.display = answersOff() ? 'none' : ''; renderKept(); };
-    $('tConv').onchange = e => { st.teacher.conv = e.target.value; changed(); };
+    const relink = () => { $('tLink').value = shareLink(); };
+    $('tLock').onchange = e => { st.teacher.lock = e.target.checked; relink(); };
+    $('tHide').onchange = e => { st.teacher.hideAnswers = e.target.checked; $('btnAnswer').style.display = st.teacher.hideAnswers ? 'none' : ''; const ab = document.querySelector('#startSeg [data-start="answer"]'); if (ab) ab.style.display = answersOff() ? 'none' : ''; renderKept(); relink(); };
+    $('tConv').onchange = e => { st.teacher.conv = e.target.value; changed(); relink(); };
     $('tCopy').onclick = e => copyText($('tLink').value, e.target);
     if (CLX()) { $('tClass').innerHTML = CLX().teacherSection(); CLX().wireTeacherSection(); }
   }
@@ -6474,11 +6515,11 @@ ${A.shape ? `<h3>Real shapes</h3><p>Bond angles from the shape model against mea
     const set = lev => ({ id: 'set-' + lev, n: '8 species', exp: 'practice', level: lev, intro: 'Draw the Lewis structure of each species in your set and check it. Your set is yours alone: it comes from the class code and your name.',
       gen: r => { const seed = Math.floor(r() * 4294967296); return { items: practiceItems(seed, lev) }; },
       brief: u => `<p>Your species:</p><p>${u.items.map(id => `<b>${esc(spById(id).f)}</b> (${esc(spById(id).name)})`).join(', ')}</p>`,
-      key: u => u.items.map(id => { const s = spById(id), p = M.prepare(s); const S = p.maj[0]; const fcs = S.atoms.map((a, i) => [a, M.fc(S, i)]).filter(x => x[1]); return `${s.f}: ${p.total} e⁻, ${p.maj.length} major structure${p.maj.length > 1 ? 's' : ''}${fcs.length ? ', FC ' + fcs.map(([a, f]) => a.el + fmtQ(f)).join(' ') : ', no formal charges'}`; }).join(' · ') });
+      key: u => u.items.map(id => { const s = spById(id), p = M.prepare(s); const S = p.maj[0]; const fcs = S.atoms.map((a, i) => [a, M.fc(S, i)]).filter(x => x[1]); return `${s.f}: ${p.total} e⁻, ${p.maj.length} major structure${p.maj.length > 1 ? 's' : ''}${p.hyper ? ` (or ${p.oct.length} drawn octet first)` : ''}${fcs.length ? ', FC ' + fcs.map(([a, f]) => a.el + fmtQ(f)).join(' ') : ', no formal charges'}`; }).join(' · ') });
     CLX().init({
       app: 'lewis', title: 'Lewis Structures & Resonance', levels: LV,
       unknowns: [set('explore'), set('honors'), set('investigate'), set('research')],
-      sabotage: [],
+      sabotage: [], strictLevel: true, // a practice set's species do not exist below its level, so the class level is raised to it
       experiments: () => L.EXP.map(e => [e.id, e.t, e.lv]),
       currentExp: () => st.expId,
       setLevel: (level, lock) => { if (level) { st.teacher.lock = false; setMode(level, true); st.teacher.lock = !!lock; } else st.teacher.lock = false; },
@@ -9162,6 +9203,8 @@ ${A.shape ? `<h3>Real shapes</h3><p>Bond angles from the shape model against mea
     const mw = Math.min(m.offsetWidth, innerWidth - 16), br = b.getBoundingClientRect(), wr = w.getBoundingClientRect();
     const left = Math.max(8, Math.min(br.right - mw, innerWidth - mw - 8));
     m.style.right = 'auto'; m.style.left = (left - wr.left) + 'px';
+    // a short screen (720 px laptop, sideways phone) would cut the last items off at the bottom: scroll inside instead
+    const mt = m.getBoundingClientRect().top; if (m.getBoundingClientRect().bottom > innerHeight - 8) { m.style.maxHeight = Math.max(200, innerHeight - mt - 8) + 'px'; m.style.overflowY = 'auto'; }
   }
   function closeMenu() { if (!S.menu) return; S.menu.remove(); S.menu = null; const b = $('#btnHelp'); if (b) b.setAttribute('aria-expanded', 'false'); }
 
@@ -9479,9 +9522,11 @@ ${A.shape ? `<h3>Real shapes</h3><p>Bond angles from the shape model against mea
       b.onclick = e => { e.stopPropagation(); maxWin(w); }; w.appendChild(b);
       setTimeout(() => dodge(w, b), 900);
     };
+    // a legend strip with small molecule icons is not a picture: an Expand there opened a near-empty window (kinetics)
+    const notIcon = g => { const r = g.getBoundingClientRect(); return !(r.width || r.height) || r.width >= 80 || r.height >= 80; };
     if (stage) {
       const bench = $('.mbench', stage); addExp(bench);
-      [...stage.children].forEach(c => { if (c === bench || c.contains(bench) || c.classList.contains('toolbar') || c.classList.contains('sh-zone')) return; if (c.querySelector('canvas,svg')) addExp(c); });
+      [...stage.children].forEach(c => { if (c === bench || c.contains(bench) || c.classList.contains('toolbar') || c.classList.contains('sh-zone')) return; if ($$('canvas,svg', c).some(notIcon)) addExp(c); });
     }
     if (R) {
       const z = $(':scope > .sh-zone', R) || R.firstElementChild; const box = el('span', 'sh-winbtns');

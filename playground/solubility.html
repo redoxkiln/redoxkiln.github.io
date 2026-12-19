@@ -481,6 +481,7 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
 @media (max-width:700px) and (orientation:portrait){
   .pinbtn{display:inline-block}
   body.pin-bench .layout,body.pin-bench .klayout{display:flex!important;flex-direction:column;align-items:stretch}
+  body.pin-bench .layout.hidden,body.pin-bench .klayout.hidden{display:none!important} /* a hidden workspace (IMF) stays hidden */
   body.pin-bench .layout>*,body.pin-bench .klayout>*{min-width:0}
   body.pin-bench .layout>.stage,body.pin-bench .klayout>.stage{display:contents!important}
   body.pin-bench .layout>.stage>*,body.pin-bench .klayout>.stage>*{order:-1;flex:0 0 auto!important}
@@ -1180,8 +1181,10 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       if (cv.onpointerdown || (DRAG && cv.matches(DRAG))) cv.classList.add('touch-drag');
       else if ((ZOOM && cv.matches(ZOOM)) || cv.onwheel) cv.classList.add('touch-zoom');
     });
-    const stage = document.querySelector('.layout > .stage, .klayout > .stage');
-    if (stage && !stage.querySelector('.mbench')) {
+    // every shown layout's stage (apps with workspaces, like IMF, build and show more layouts later: they call CLP_PHONE.mark())
+    document.querySelectorAll('.layout > .stage, .klayout > .stage').forEach(stage => {
+    if (stage.parentElement.classList.contains('hidden')) return;
+    if (!stage.querySelector('.mbench')) {
       // the bench canvas: a known bench id first, else the largest canvas on the stage
       let best = [...stage.querySelectorAll('#main, #rig, #bench, #plate, #view, #gl')].find(c => c.offsetParent), area = 0;
       if (!best) stage.querySelectorAll('canvas').forEach(c => { const r = c.getBoundingClientRect(), a = r.width * r.height; if (a > area) { area = a; best = c; } });
@@ -1192,6 +1195,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         if (best.parentElement !== el && el.querySelectorAll('canvas').length > 1) { let w = best.parentElement; while (w.parentElement !== el) w = w.parentElement; w.classList.add('mbench-first'); el.classList.add('mbench-multi'); }
       }
     }
+    });
   }
 
   function at(t) { return { clientX: t.clientX, clientY: t.clientY, screenX: t.screenX, screenY: t.screenY, bubbles: true, cancelable: true, view: window }; }
@@ -1349,7 +1353,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   }
   // closing the big view by hand while sideways means "I want the controls": stop opening it this visit
   document.addEventListener('click', e => { if (PH.auto && e.target.closest && e.target.closest('.sh-max > .sh-exp') && htm.classList.contains('clp-phone-side')) { PH.auto = false; PH.optOut = true; } }, true);
-  CLP_PHONE = { setTab, zoneOf, raise: raiseText };
+  CLP_PHONE = { setTab, zoneOf, raise: raiseText, mark };
 
   function init() {
     mark(); pinButton();
@@ -1446,7 +1450,12 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   // per-app overrides: replace a generic step's finder/text, or add steps (see audit HUB-4)
   const PER = {
     'lewis': { pick: { title: 'Pick a molecule', text: 'Pick a practice set or Free draw, then a molecule from the library, or build your own.' },
-      run: { find: () => btn(/^✓\s*Check/) || btn(/^⎯ Bond$/), title: 'Draw it, then check it', text: 'Draw bonds, lone pairs and charges with the tools, then press Check. You are allowed to get it wrong: the checker counts electrons, octets and formal charges.' } },
+      run: { find: () => btn(/^✓\s*Check/) || btn(/^⎯ Bond$/), title: 'Draw it, then check it', text: 'Draw bonds, lone pairs and charges with the tools, then press Check. You are allowed to get it wrong: the checker counts electrons, octets and formal charges.' },
+      extra: [
+        { find: () => byId('toolSeg'), title: 'Drawing tools', text: 'Pick a tool, then tap an atom or a bond: Bond adds a line, Lone pair adds two dots, Erase takes things away.' },
+        { find: () => byId('palette'), title: 'Elements', text: 'Tap an element, then tap the page to place it, or drag it in. Drop it on an atom to change that atom.' },
+        { find: () => byId('bank'), title: 'Electron count', text: 'How many valence electrons the species has and how many you still have to place.' },
+        { find: () => byId('btnAnswer'), title: 'Show answer', text: 'Shows the accepted structure or structures. Your teacher can turn this off.' } ] },
     'symmetry': { pick: { title: 'Pick a molecule', text: 'Pick an activity, then a molecule from the list.' },
       run: { find: () => { const o = document.getElementById('ops'); return vis(o) ? o : null; }, title: 'Watch the symmetry operations', text: 'Press an operation (E, C₂, σᵥ…) to watch it act on the molecule.' },
       reset: { title: 'Reset view', text: 'Reset view turns the molecule back to its starting position. Nothing else changes.' } },
@@ -3678,8 +3687,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         sab = sabs[0] || null;
       } else if (set.sabMode) {
         let list = set.sabMode === 1 ? [spec.sabotage[set.sab]] : spec.sabotage.filter((s, i) => set.sab & (1 << i));
-        // random mode: when the unknown fixes the experiment, only draw faults that can show up in it (none fits: this student gets a working lab)
-        if (set.sabMode === 2 && unknown && unknown.def.exp) { list = list.filter(s => canHappen(s, unknown.def)); }
+        // with an unknown, only faults that can show up with it (its experiment, its noFaults list) are drawn, in every mode (none fits: this student gets a working lab)
+        if (unknown) { list = list.filter(s => s && canHappen(s, unknown.def)); }
         const rr = r('sabotage');
         if (list.length && list[0] && rr() >= (set.sabMode === 2 ? CONTROL[set.control] : 0)) { /* working labs exist only in the random mode (older same-fault codes carried a stray control value) */ const def = list[Math.floor(rr() * list.length) % list.length]; sab = { def, p: def.gen(r('sabotage:' + def.id)) }; }
         sabs = sab ? [sab] : [];
@@ -4177,7 +4186,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
 
     // ---------------------------------------------------------------- fault report (sabotage)
     function showFault() {
-      const list = spec.sabotage.filter(s => !s.fits || s.fits(spec.currentExp ? spec.currentExp() : null));
+      const U = C.joined && C.joined.unknown && C.joined.unknown.def; // a fault the unknown rules out (noFaults) is not offered
+      const list = spec.sabotage.filter(s => (!s.fits || s.fits(spec.currentExp ? spec.currentExp() : null)) && !(U && (U.noFaults || []).includes(s.id)));
       modal(`<h2>Report a fault</h2><p class="muted">What do you think is wrong with your equipment or materials? Pick one and give your evidence from the data. You can change your answer.</p>
         <div class="grid"><span>Fault</span><select id="clpFsel"><option value="">choose…</option>${list.map(s => `<option value="${s.id}">${esc(s.student || s.n)}</option>`).join('')}<option value="none">Nothing is wrong: my lab works properly</option></select>
         <span>Evidence</span><textarea id="clpFwhy" rows="3" placeholder="Which numbers or which part of the graph tell you?"></textarea></div>
@@ -4305,16 +4315,18 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
           T.lockSet = ticked.slice(0, LOCKMAX).map(k => (T.lockSet || []).find(l => l.k === k) || snapLock(k)).filter(Boolean); }
       };
       $('cmSab').onchange = () => { T.sabMode = +$('cmSab').value; sabBox(); };
-      $('cmUnk').addEventListener('change', () => { read(); T.mask &= ~sab.reduce((m, s, i) => (+T.unk && spec.unknowns[+T.unk - 1] && spec.unknowns[+T.unk - 1].exp && s.fits && !s.fits(spec.unknowns[+T.unk - 1].exp) ? m | (1 << i) : m), 0); sabBox(); });
+      $('cmUnk').addEventListener('change', () => { read(); T.mask &= ~sab.reduce((m, s, i) => (+T.unk && spec.unknowns[+T.unk - 1] && !canHappen(s, spec.unknowns[+T.unk - 1]) ? m | (1 << i) : m), 0); sabBox(); });
       // an app can mark its unknowns as needing their level (spec.strictLevel): the lab does not exist below it
       const needLevel = () => { const U = +$('cmUnk').value ? spec.unknowns[+$('cmUnk').value - 1] : null, i = U ? levels.indexOf(U.level) : -1;
         const nt = $('cmLevelNote'); if (i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value])) { $('cmLevel').value = i; if (nt) nt.textContent = `Level raised to ${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: this unknown needs that level.`; } else if (nt && !(i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value]))) nt.textContent = ''; };
       $('cmUnk').addEventListener('change', needLevel); $('cmLevel').addEventListener('change', needLevel); needLevel();
-      const problems = () => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a password of at least 4 characters.'; if (T.sabMode >= 2 && !T.mask) return 'Tick at least one error.'; if (T.xqMode === 1 && T.xqBad) return 'Universe code: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'That universe code is Earth. Pick an alien universe, or set the universe to Earth.'; if (T.xqMode === 2 && !T.xqPool) return 'Tick at least one universe for the cards.'; if (T.lockBad) return `Lock at most ${LOCKMAX} settings.`;
+      const problems = forKey => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a password of at least 4 characters.'; if (T.sabMode >= 2 && !T.mask) return 'Tick at least one error.'; if (T.xqMode === 1 && T.xqBad) return 'Universe code: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'That universe code is Earth. Pick an alien universe, or set the universe to Earth.'; if (T.xqMode === 2 && !T.xqPool) return 'Tick at least one universe for the cards.'; if (T.lockBad) return `Lock at most ${LOCKMAX} settings.`;
         if (!T.unk && !T.predict && !T.check && !T.sabMode && !T.xqMode && !(T.lockSet || []).length) return 'Nothing is turned on yet. Choose at least one: ' + [spec.unknowns.length ? 'an unknown for each student' : '', spec.predict ? 'Predict first' : '', spec.questions ? 'Check card' : '', sab.length ? 'a planted mistake' : '', XUq() ? 'a Xenochem universe' : ''].filter(Boolean).join(', ') + '.';
-        const U = T.unk ? spec.unknowns[T.unk - 1] : null; // a fault that cannot show up in the unknown's experiment would silently do nothing
+        const U = T.unk && !forKey ? spec.unknowns[T.unk - 1] : null; // a fault that cannot show up with the unknown would silently do nothing (a key for a code already given out still shows: those students have a working lab)
+        if (U && T.sabMode === 1 && sab[T.sab] && (U.noFaults || []).includes(sab[T.sab].id)) return `The fault “${esc(sab[T.sab].n)}” cannot happen with this unknown (it would change the very thing students must find). Pick another fault, or set the unknown to None.`;
         if (U && U.exp && T.sabMode === 1 && sab[T.sab] && sab[T.sab].fits && !sab[T.sab].fits(U.exp)) return `The fault “${esc(sab[T.sab].n)}” does not show up in this unknown's experiment (${esc(expName(U.exp))}). Pick another fault, or set the unknown to None.`;
-        if (U && U.exp && T.sabMode >= 2 && !sab.some((f, i) => (T.mask & (1 << i)) && (!f.fits || f.fits(U.exp)))) return `None of the ticked faults shows up in this unknown's experiment (${esc(expName(U.exp))}), so every student would get a working lab. Tick at least one that fits.`;
+        if (U && !U.exp && T.sabMode >= 2 && !sab.some((f, i) => (T.mask & (1 << i)) && canHappen(f, U))) return 'None of the ticked faults can happen with this unknown, so every student would get a working lab. Tick at least one that fits.';
+        if (U && U.exp && T.sabMode >= 2 && !sab.some((f, i) => (T.mask & (1 << i)) && canHappen(f, U))) return `None of the ticked faults shows up in this unknown's experiment (${esc(expName(U.exp))}), so every student would get a working lab. Tick at least one that fits.`;
         const nav = navSel(), nl = nav && (T.lockSet || []).find(l => l.k === lockKey(nav)); // the unknown picks its own experiment: a locked experiment must be the same one
         if (U && U.exp && nl && lockValue(nav, nl) !== U.exp) return `This unknown runs in “${esc(expName(U.exp))}”, but the locked experiment is “${esc(lockText(nav, nl))}”. Untick the experiment lock (the unknown already sets it), or pick that experiment first.`;
         return null; };
@@ -4338,11 +4350,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         Object.assign(T, s.xq ? { xqMode: s.xq.mode, xqS: s.xq.s || T.xqS, xqPool: s.xq.pool || T.xqPool, xqNames: s.xq.mode === 2 ? s.xq.names : T.xqNames, xqMyst: !!s.xq.mystery } : { xqMode: 0 });
       };
       const showKey = fromCode => {
-        read(); const p = problems(); if (p) { $('cmKeyOut').innerHTML = `<p class="bad">${p}</p>`; return; }
+        read(); const p = problems(true); if (p) { $('cmKeyOut').innerHTML = `<p class="bad">${p}</p>`; return; }
         // A key is only shown for a code: the class name and passphrase must rebuild that code's class key. Otherwise a
         // one-letter typo in the passphrase would print a complete, believable key for a class that does not exist.
         const typed = $('cmLoad').value.trim();
-        if (!typed) { $('cmKeyOut').innerHTML = '<p class="bad">Paste the code your students are using into the box above (or press Make the student code first). The key is checked against it.</p>'; return; }
+        if (!typed) { $('cmKeyOut').innerHTML = '<p class="bad">Paste the code your students are using into the box above (or press Make the class code first). The key is checked against it.</p>'; return; }
         const s0 = unpackFull(typed, app); if (s0.err) { $('cmKeyOut').innerHTML = `<p class="bad">${s0.err}</p>`; return; }
         if (classKey(T.cls, T.pass, s0.v) !== s0.K) { $('cmKeyOut').innerHTML = '<p class="bad">This class name and password do not make that code, so this would be the key for a different class. Check the password: capitals and spaces matter.</p>'; return; }
         if (fromCode !== true && clean32(packFull(setXQ(settingsFromT()), app)) !== clean32(typed)) { // right class, other settings: use the code's settings, since that is what the students have
@@ -4362,7 +4374,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
           let g = 0; Object.values(by).filter(l => l.length > 1).forEach(l => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[g % 26] + (g >= 26 ? Math.floor(g / 26) : ''); g++; l.forEach(i => grp[i] = L); });
           if (g) dupNote = `<p class="note">${Object.keys(grp).length} students share an answer with someone else (marked <b>same A</b>, <b>same B</b>, …)${U.same ? ', though their measured numbers still differ' : ''}. Seat them apart, or change the password to reshuffle the whole class.</p>`; }
         const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}${set.sabMode && U && U.expected ? '<th>What this student should get with the errors</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(too short to join: needs 2 letters or digits)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'none (working lab)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'same as the true answer'}</td>` : ''}</tr>`).join('')}</table>`;
-        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Every student has all of: ' : 'Faults: ') + (set.sabMode === 1 ? esc(sab[set.sab].n) : sab.filter((s, i) => set.sab & (1 << i)).map(s => esc(s.n)).join(', ')) + (set.tell ? ' (students are told)' : '') + '. ' : ''}Check the tag on the student's screen matches.</p>`;
+        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Every student has all of: ' : 'Faults: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'none (working lab)') + (set.tell ? ' (students are told)' : '') + '. ' : ''}Check the tag on the student's screen matches.</p>`;
         const tagOnly = !U && !set.sabMode && !set.xq ? '<p class="note">This code gives everyone the same lab, so there is no answer column: the key lists each student\'s sample tag, to check against their screen. Their answers come from their own runs; the check cards (Questions about my run) ask about those.</p>' : '';
         $('cmKeyOut').innerHTML = head + tagOnly + dupNote + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each error does to the data and the answer</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}${s.effect ? '<br><i>Answer: ' + esc(s.effect) + '</i>' : ''}</td></tr>`).join('')}</table></details>` : ''}`;
         $('cmKeyPrint').onclick = () => printHTML(head + dupNote + table);
@@ -4511,7 +4523,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   const KEY = 'clp-lab-errors';
   const scramble = (str, back) => { let o = ''; for (let i = 0; i < str.length; i++) o += String.fromCharCode(str.charCodeAt(i) ^ (KEY.charCodeAt(i % KEY.length) & 31)); return o; };
   const b64u = x => btoa(x).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), unb64u = x => atob(x.replace(/-/g, '+').replace(/_/g, '/'));
-  const enc = () => (+T().errTell < 2 ? 'z' + b64u(scramble(plain())) : plain());
+  const enc = () => 'z' + b64u(scramble(plain())); // never readable in the address bar (dec still reads old plain links)
   function dec(str) {
     str = String(str); if (/^z[A-Za-z0-9_-]+$/.test(str)) { try { str = scramble(unb64u(str.slice(1))); } catch (e) { return { errs: {}, tell: 2 }; } }
     const errs = {}; let tell = 2;
@@ -4582,7 +4594,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     };
     const groups = Object.keys(KIND).map(k => { const ds = S.list.filter(d => kindOf(d) === k); return ds.length ? `<p style="margin:8px 0 2px"><b>${KIND[k]}</b></p>` + ds.map(row).join('') : ''; }).join('');
     return `<div id="errSec"><h3>Lab errors (planted on purpose)</h3>
-      <p class="hint">Switch on real lab mistakes for this playground. Each one changes what really happens (the true sample, the true titrant, the heat that escapes), never the labels or the numbers students set, so it shows up in their data. To give every student their own size of error, or a different one each, use Class mode. ${S.ownLink ? 'The link at the foot of this tab carries this setup with these errors.' : 'These errors are saved in this page\'s share code and link (Settings and sharing).'}</p>
+      <p class="hint">Tick a mistake to plant it. It changes what really happens in the lab, not the labels or the numbers students set, so it shows up in their data. For a different size of error for each student, use Class lab. ${S.ownLink ? 'The link at the foot of this tab carries this setup with these errors.' : 'These errors are saved in this page\'s share code and link (Settings and sharing).'}</p>
       ${+t.errTell < 2 && Object.keys(t.errs).length ? '<p class="hint"><b>Hidden errors:</b> the open playground has no password, so a student who opens this Teacher panel can see them. For errors students cannot look up, plant them with a class code (Class lab).</p>' : ''}
       <div class="row"><span>Students see</span><select id="errTell"><option value="2"${+t.errTell === 2 ? ' selected' : ''}>which error is on (they work out its effect)</option><option value="1"${+t.errTell === 1 ? ' selected' : ''}>only that something may be wrong</option><option value="0"${+t.errTell === 0 ? ' selected' : ''}>nothing (they have to find it)</option></select></div>
       ${groups}${S.ownLink ? `<div class="row"><span>Link with these errors</span><input id="errLink" readonly style="width:100%" value="${esc(E.link())}"></div><div class="row2"><button id="errCopy">Copy link</button></div><p class="hint">Students who open this link get this experiment and level with the same errors.</p>` : ''}</div>`;
@@ -4770,10 +4782,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     modal(`<h2>Teacher controls</h2><label class="chk"><input type="checkbox" id="tHide"${S.teacher.hideTrue ? ' checked' : ''}> Hide true values and % error (students calculate them)</label><label class="chk"><input type="checkbox" id="tLock"${S.teacher.lock ? ' checked' : ''}> Keep students on this level</label><label class="chk"><input type="checkbox" id="tArrows"${S.flow ? ' checked' : ''}> Show dissolve / precipitate arrows (blue = dissolving, red = precipitating)</label>
 <p><b>Unknown cation for the well-plate unknown:</b> <select id="tUnk">${['Ag', 'Pb', 'Ba', 'Ca', 'Cu', 'Fe3', 'Ni', 'Zn', 'Mg', 'Sr'].map(u => `<option value="${u}"${S.teacher.unk === u ? ' selected' : ''}>${COL.DATA.COMP[u].n}</option>`).join('')}</select></p>
 <p><b>Unknown sample for gravimetry</b> (true mass fraction of analyte): <input type="number" id="tFrac" min="5" max="80" step="0.1" value="${S.teacher.frac == null ? '' : (S.teacher.frac * 100).toFixed(1)}" placeholder="random"> %</p>
-<p class="hint">Share a setup by copying this page’s address after choosing an experiment: the experiment and level are kept in the link.</p>`);
-    $('tHide').onchange = e => { S.teacher.hideTrue = e.target.checked; refreshAll(); }; $('tLock').onchange = e => { S.teacher.lock = e.target.checked; }; $('tArrows').onchange = e => { S.flow = e.target.checked; };
-    $('tUnk').onchange = e => { S.teacher.unk = e.target.value; if (exp().ws === 'plate') { ws().init(S, exp()); refreshAll(); } };
-    $('tFrac').onchange = e => { const v = parseFloat(e.target.value); S.teacher.frac = isFinite(v) ? v / 100 : null; if (exp().ws === 'grav') { ws().init(S, exp()); refreshAll(); } };
+<p class="hint">Share this exact setup: the page’s address holds the experiment, the level and the settings above. <button id="tCopy" class="small">Copy link</button></p>`);
+    $('tHide').onchange = e => { S.teacher.hideTrue = e.target.checked; refreshAll(); updateURL(); }; $('tLock').onchange = e => { S.teacher.lock = e.target.checked; updateURL(); }; $('tArrows').onchange = e => { S.flow = e.target.checked; updateURL(); };
+    $('tUnk').onchange = e => { S.teacher.unk = e.target.value; updateURL(); if (exp().ws === 'plate') { ws().init(S, exp()); refreshAll(); } };
+    $('tFrac').onchange = e => { const v = parseFloat(e.target.value); S.teacher.frac = isFinite(v) ? v / 100 : null; updateURL(); if (exp().ws === 'grav') { ws().init(S, exp()); refreshAll(); } };
+    $('tCopy').onclick = () => { updateURL(); const u = location.href; const ok = () => flash('Link copied'); try { navigator.clipboard.writeText(u).then(ok, () => prompt('Copy this link:', u)); } catch (e) { prompt('Copy this link:', u); } };
   }
 
   // ---------------------------------------------------------------- main loop
@@ -4793,6 +4806,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   function start() {
     // restore from URL
     const q = new URLSearchParams(location.search); if (q.get('exp') && COL.EXP.some(e => e.id === q.get('exp'))) S.expId = q.get('exp'); if (q.get('level') && LV[q.get('level')] != null) S.mode = q.get('level');
+    if (q.get('t')) { try { const t = JSON.parse(decodeURIComponent(escape(atob(q.get('t'))))); if (t.h) S.teacher.hideTrue = true; if (t.l) S.teacher.lock = true; if (t.f === 0) S.flow = false; if (t.u && COL.DATA.COMP[t.u]) S.teacher.unk = t.u; if (t.p > 0) S.teacher.frac = t.p; } catch (e) { /* not a settings code */ } }
     if (!lvOK(exp().lv)) S.mode = exp().lv;
     applyLevel(); buildExpSelect();
     $('experiment').onchange = () => { loadExp($('experiment').value); updateURL(); };
@@ -4807,7 +4821,9 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     setupMouse(); window.addEventListener('resize', () => { drawMain(); drawPlot(); });
     loadExp(S.expId); requestAnimationFrame(loop);
   }
-  function updateURL() { try { history.replaceState(null, '', `?exp=${S.expId}&level=${S.mode}${location.hash}`); } catch (e) { /* file:// may refuse */ } }
+  // the teacher settings ride along in t= (lightly encoded, so the unknown cation is not plain text in the address bar)
+  function updateURL() { const T = S.teacher, t = {}; if (T.hideTrue) t.h = 1; if (T.lock) t.l = 1; if (!S.flow) t.f = 0; if (T.unk) t.u = T.unk; if (T.frac != null) t.p = T.frac; const tq = Object.keys(t).length ? '&t=' + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(t))))) : '';
+    try { history.replaceState(null, '', `?exp=${S.expId}&level=${S.mode}${tq}${location.hash}`); } catch (e) { /* file:// may refuse */ } }
 
   COL.APP = { S, U, M, $, fmt, sig, expo, supNum, errTag, card, esc, chem, row, sel, chk, section, bindRange, bindSel, bindChk, grouped, lvOK, lvl, record, refreshAll, refreshText, buildSidebar, buildRunBtns, drawMain, drawPlot, start, flash, LV, benchSize };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -4896,6 +4912,9 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     disp(S, b); b.hist = { t: [0], c: [dissolved(b)], k: [b.r.kappa], ph: [b.r.pH] };
     return b;
   }
+  // FePO₄ dissolves incongruently (Fe³⁺ hydrolyses, phosphate is protonated, Fe(OH)₃ should form): the beaker model gives a
+  // nonsense 60 g/L, so it stays out of the beaker menu (it still precipitates in mixing, plates and Ksp comparisons)
+  const NO_BEAKER = ['FePO4'];
   function addSalt(S, b, id, g, quiet) { const s = M.SALT[id]; const n = g / s.M; const sc = M.saltComp(s, T(S)).comp; Object.keys(sc).forEach(k => b.tot[k] = (b.tot[k] || 0) + sc[k] * n / b.V); b.nAdd[id] = (b.nAdd[id] || 0) + n; b.solids[id] = (b.solids[id] || 0) + n / b.V; if (!b.added.includes(id)) b.added.push(id); if (!quiet) solveEq(S, b); }
   function addReagent(S, b, rg, M0, mL) { const Vn = b.V + mL / 1000; const f = b.V / Vn; Object.keys(b.tot).forEach(k => b.tot[k] *= f); Object.keys(b.solids).forEach(k => b.solids[k] *= f); Object.keys(b.susp).forEach(k => b.susp[k] *= f); const comp = M.RG[rg].comp; Object.keys(comp).forEach(k => b.tot[k] = (b.tot[k] || 0) + comp[k] * M0 * mL / 1000 / Vn); b.V = Vn; solveEq(S, b); }
   function solveEq(S, b) { const cands = K.candidates(b.tot, b.cfg.salt, { fixed: b.fixed, allow: b.added }); b.cands = cands; b.eq = M.equil(Object.assign({ tot: b.tot, fixed: b.fixed, solids: cands, T: T(S) }, opts(S))); }
@@ -4920,7 +4939,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     st.beakers.forEach((cfg, i) => {
       const bgTxt = (cfg.bg || []).map(b => `${a.sig(b.M, 2)} M ${M.RG[b.rg].n.replace(/ \(.*\)/, '')}`).join(', ') || 'pure water';
       h += `<div class="tubecard"><div class="hd"><i style="background:${COLS[i]}"></i>Beaker ${i + 1}${st.beakers.length > 1 ? `<button data-rm="${i}" title="Remove this beaker">×</button>` : ''}</div>
-        ${a.sel('Solid', 'sS' + i, [['', 'none (solution only)']].concat(K.saltOpts()), cfg.salt || '')}
+        ${a.sel('Solid', 'sS' + i, [['', 'none (solution only)']].concat(K.saltOpts(s => !NO_BEAKER.includes(s.id))), cfg.salt || '')}
         ${a.sel('Water', 'sB' + i, [['', 'pure water']].concat(BGS.map(x => [x[0], x[1]])), bgKey(cfg), null)}
         ${(cfg.bg || []).length ? a.row('Conc.', 'sC' + i, -4, 0.7, 0.05, Math.log10(cfg.bg[0].M), v => `${a.sig(Math.pow(10, v), 2)} M`, 'Concentration of the dissolved salt, acid or ligand') : ''}
         ${(cfg.bg || []).length ? a.sel('+ also', 'sE' + i, [['', 'nothing else']].concat(BGS.map(x => [x[0], x[1]])), cfg.bg[1] ? cfg.bg[1].rg : '') : ''}
@@ -5338,7 +5357,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   };
   function addV(S, dv) { const R = S.R; const nv = Math.max(0, Math.min(Vmax(S), R.V + dv)); if (nv === R.V) return; R.V = nv; R.r = solveAt(S, R.V, R.r.X); R.pourT = 0.8; S.phase = 'running'; }
   const VIS_CR = 1.0e-5; // mol/L of Ag2CrO4 needed to see the color change
-  function blankV(S) { const st = S.setup; const crM = (st.flask.find(x => x.rg === 'K2CrO4') || { M: 0.005 }).M; const ag = st.titr[0].M; for (let V = 0; V < 2; V += 0.005) { const Vt = st.V0 + V; const t = { K: 2 * crM * st.V0 / Vt, CrO4: crM * st.V0 / Vt, Ag: ag * V / Vt, NO3: ag * V / Vt }; const r = M.equil({ tot: t, solids: ['Ag2CrO4'] }); if ((r.solids.Ag2CrO4 || 0) > VIS_CR) return V + K.noise(V * 1000, 0.01); } return 2; }
+  function blankV(S) { const st = S.setup; const crM = (st.flask.find(x => x.rg === 'K2CrO4') || { M: 0.005 }).M; const ag = st.titr[0].M; for (let V = 0; V < 2; V += 0.001) { const Vt = st.V0 + V; const t = { K: 2 * crM * st.V0 / Vt, CrO4: crM * st.V0 / Vt, Ag: ag * V / Vt, NO3: ag * V / Vt }; const r = M.equil({ tot: t, solids: ['Ag2CrO4'] }); if ((r.solids.Ag2CrO4 || 0) > VIS_CR) return Math.max(0.001, V + K.noise(V * 1000, 0.003)); } return 2; } // a blank can never be negative
   function recordRow(S, e) { const a = A(), R = S.R, st = S.setup; const row = { 'V added (mL)': R.V.toFixed(2), pH: R.r.pH.toFixed(2) }; if (st.meter === 'pAg' || st.mohr || st.fajans) row.pAg = fpAg(R.r); Object.keys(R.r.solids).forEach(id => { if (R.r.solids[id] > 1e-9) row[M.SALT[id].f.replace(/ \(.*\)/, '') + ' (mg)'] = (R.r.solids[id] * (st.V0 + R.V) / 1000 * M.SALT[id].M * 1000).toFixed(2); }); if (st.mohr) row.color = endColor(S); a.record(row); }
   const pAg = r => (r.c.Ag || 0) > 1e-25 ? -Math.log10((r.c.Ag || 0) * Math.exp(r.lnG.Ag || 0)) : NaN;
   const fpAg = r => { const v = pAg(r); return isFinite(v) ? v.toFixed(2) : '—'; };
@@ -5626,6 +5645,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   const SOL = G.CLP.SOL, M = SOL.M, D = SOL.DATA, DR = SOL.DRAW, PL = SOL.PLOT, K = SOL.K;
   const A = () => SOL.APP; const W = {};
   const STAGES = ['Weigh the sample', 'Dissolve it', 'Add the precipitant', 'Digest', 'Filter and wash', 'Dry or ignite, then weigh'];
+  const SHORT = { 'Weigh the sample': 'Weigh', 'Dissolve it': 'Dissolve', 'Add the precipitant': 'Precipitate', 'Filter and wash': 'Filter + wash', 'Dry or ignite, then weigh': 'Dry + weigh', 'Weigh the empty crucible': 'Empty crucible', 'Add the hydrate and weigh': 'Add + weigh', 'Heat, cool, weigh: repeat to constant mass': 'Heat to constant mass' }; // step pills on a narrow bench
   const HSTAGES = ['Weigh the empty crucible', 'Add the hydrate and weigh', 'Heat, cool, weigh: repeat to constant mass'];
   const FR = { chloride: [0.20, 0.60], sulfate: [0.20, 0.50], phosphate: [0.05, 0.15], nickel: [0.10, 0.25], calcium: [0.20, 0.38], carbonate: null };
   const isH = S => S.setup.method === 'hydrate';
@@ -5652,7 +5672,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const g = G0(S);
     h += a.section('Method', `<p class="hint"><b>${g.n}</b>. Precipitant: ${M.RG[g.precipitant].f || g.precipitant}, ${g.pc} M. Weighed as ${g.weigh}.</p>` + a.row('Sample mass', 'gM', 0.05, 3, 0.01, st.mSample, v => `${v.toFixed(2)} g`) + a.row('Solution volume', 'gV', 25, 400, 5, st.V0, v => `${v} mL`));
     h += a.section('Technique', a.sel('Add precipitant', 'gRate', [['slow', 'slowly, with stirring'], ['fast', 'all at once']], st.rate) + a.chk('gHot', st.hot, 'Precipitate from hot solution (80 °C)') + a.sel('Wash liquid', 'gWL', [['water', 'pure water'], ['HNO3', 'dilute HNO₃ (0.01 M)'], ['NH3', 'dilute NH₃ (0.1 M)'], ['common', 'dilute precipitant (common ion)']], st.washLiq) + a.row('Wash portion', 'gWm', 2, 25, 1, st.washMl, v => `${v} mL`) + a.sel('Collect on', 'gF', [['paper', 'ashless filter paper'], ['crucible', 'sintered-glass crucible']], st.filter) + a.row('Drying / ignition temperature', 'gDT', 25, 1100, 5, st.dryT, v => a.U.fT(v + 273.15)) + (g.light ? a.row('Time in bright light', 'gL', 0, 120, 5, st.light, v => `${v} min`) : ''));
-    h += a.section('Recipe for “Run all steps”', a.row('Precipitant amount', 'gX', 0.5, 3, 0.05, st.excess, v => `${v.toFixed(2)} × the needed amount`) + a.row('Digestion time', 'gD', 0, 120, 5, st.digest, v => `${v} min`) + a.row('Number of washes', 'gWn', 0, 8, 1, st.washN, v => `${v}`) + a.row('Drying time', 'gDm', 0, 180, 5, st.dryMin, v => `${v} min`));
+    h += a.section('Recipe for “Run all steps”', a.row('Precipitant amount', 'gX', 0.5, 3, 0.05, st.excess, v => `${v.toFixed(2)}× needed`) + a.row('Digestion time', 'gD', 0, 120, 5, st.digest, v => `${v} min`) + a.row('Number of washes', 'gWn', 0, 8, 1, st.washN, v => `${v}`) + a.row('Drying time', 'gDm', 0, 180, 5, st.dryMin, v => `${v} min`));
     const tox = { chloride: 'Silver nitrate stains skin and is corrosive.', sulfate: 'Barium chloride is toxic. Ignition at 800 °C needs a muffle furnace.', nickel: 'Nickel salts are carcinogens and sensitizers.', calcium: 'Oxalate is toxic. Ignition at 1000 °C needs a muffle furnace.', phosphate: 'Concentrated ammonia fumes.', carbonate: 'Strontium nitrate is an oxidizer.' }[st.method];
     if (tox) h += `<div class="unsafe-box">⚠ ${tox}</div>`; return h; };
   W.bind = (S, e) => { const a = A(), st = S.setup; const re = () => { a.refreshAll(); };
@@ -5660,13 +5680,13 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     a.bindRange('gM', v => { st.mSample = v; W.init(S, e); re(); }, v => `${v.toFixed(2)} g`); a.bindRange('gV', v => { st.V0 = v; upd(S); re(); }, v => `${v} mL`);
     a.bindSel('gRate', v => { st.rate = v; upd(S); re(); }); a.bindChk('gHot', v => { st.hot = v; upd(S); re(); }); a.bindSel('gWL', v => { st.washLiq = v; upd(S); re(); }); a.bindRange('gWm', v => { st.washMl = v; upd(S); re(); }, v => `${v} mL`); a.bindSel('gF', v => { st.filter = v; upd(S); re(); });
     a.bindRange('gDT', v => { st.dryT = v; upd(S); re(); }, v => a.U.fT(v + 273.15)); a.bindRange('gL', v => { st.light = v; upd(S); re(); }, v => `${v} min`);
-    a.bindRange('gX', v => { st.excess = v; re(); }, v => `${v.toFixed(2)} × the needed amount`); a.bindRange('gD', v => { st.digest = v; re(); }, v => `${v} min`); a.bindRange('gWn', v => { st.washN = v; re(); }, v => `${v}`); a.bindRange('gDm', v => { st.dryMin = v; re(); }, v => `${v} min`); };
+    a.bindRange('gX', v => { st.excess = v; re(); }, v => `${v.toFixed(2)}× needed`); a.bindRange('gD', v => { st.digest = v; re(); }, v => `${v} min`); a.bindRange('gWn', v => { st.washN = v; re(); }, v => `${v}`); a.bindRange('gDm', v => { st.dryMin = v; re(); }, v => `${v} min`); };
   function upd(S) { if (S.R.done) S.R.res = run(S); }
   function finish(S) { const R = S.R; R.res = run(S); R.weighed = R.res.mass + noise(); R.hist.push([R.v.dryMin, R.weighed]); R.done = true; R.stage = 5; R.loc = 'balance'; R.msg = `Balance reads ${R.weighed.toFixed(4)} g.`; }
   W.buttons = (S, e) => { const R = S.R, a = A();
     if (isH(S)) return [{ label: '🔥 Heat 2 min', cls: 'primary', fn: () => { if (R.stage < 2) { R.msg = 'Weigh the crucible and the hydrate first.'; return; } if (R.loc !== 'oven') { R.msg = 'Drag the crucible onto the burner first.'; return; } heatHydrate(R, R.T, 2); R.heatMin += 2; R.msg = `Heated ${R.heatMin} min in total at ${Math.round(R.T)} °C. Drag it to the balance to weigh.`; } }, { label: '⚖ Weigh now', fn: () => weighH(S) }, { label: '✎ Record', fn: () => recordH(S) }];
     return [{ label: '▶ Next step', cls: 'primary', fn: () => next(S) }, { label: '⏩ Run all steps', title: 'Use the recipe in the sidebar', fn: () => { R.v = { excess: S.setup.excess, digest: S.setup.digest, washN: S.setup.washN, dryMin: S.setup.dryMin }; R.hist = []; finish(S); SOL.CLOSE.reset(); } },
-      { label: '🔥 Heat 10 more min', fn: () => { if (R.stage < 5) { R.msg = 'Filter and wash first.'; return; } if (R.loc !== 'oven') { R.msg = 'Drag the filter into the oven first.'; return; } R.v.dryMin += 10; R.msg = `${R.v.dryMin} min at ${Math.round(S.setup.dryT)} °C. Drag it to the balance to weigh it again.`; } },
+      { label: '🔥 Heat 10 more min', fn: () => { if (R.stage < 5) { R.msg = 'Filter and wash first.'; return; } const moved = R.loc !== 'oven'; R.loc = 'oven'; R.v.dryMin += 10; R.msg = `${moved ? 'Put back in the oven. ' : ''}${R.v.dryMin} min at ${Math.round(S.setup.dryT)} °C. Drag it to the balance to weigh it again.`; } }, // from the balance too: the Done hint sends students here
       { label: '✎ Record', fn: () => record(S) }]; };
   function next(S) { const R = S.R; const st = S.setup;
     if (R.stage === 0) { R.loc = 'balance0'; R.stage = 1; R.msg = `Sample weighed: ${R.mS.toFixed(4)} g.`; }
@@ -5683,7 +5703,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   // theoretical yield from the limiting reactant: with less than 1.00× precipitant, Na₂CO₃ runs out first
   const theo = (r, R, g) => R.mS / 211.63 * Math.min(1, R.v.excess) * g.weighM; // from the weighed Sr(NO₃)₂, as the Math tab shows it
   function record(S) { const R = S.R, a = A(); if (!R.done) { a.flash('Finish the analysis first'); return; } const g = G0(S); const r = R.res; const found = R.weighed * r.gf / R.mS; const row = { method: g.n, 'sample (g)': R.mS.toFixed(4), [`${r.weighForm} (g)`]: R.weighed.toFixed(4) };
-    if (g.yieldLab) { const th = theo(r, R, g); row['theoretical (g)'] = th.toFixed(4); row['% yield'] = (R.weighed / th * 100).toFixed(1); } else { row[`% ${g.analyte}`] = (found * 100).toFixed(2); if (!S.teacher.hideTrue) row['true %'] = (R.frac * 100).toFixed(2); }
+    if (g.yieldLab) { const th = theo(r, R, g); row['theoretical (g)'] = th.toFixed(4); row['% yield'] = (R.weighed / th * 100).toFixed(1); } else { if (!R.ownCalc) row[`% ${g.analyte}`] = (found * 100).toFixed(2); if (!S.teacher.hideTrue) row['true %'] = (R.frac * 100).toFixed(2); }
     a.record(row); }
   // pouring while dragging the precipitant bottle over the beaker; washing when the wash bottle reaches the funnel
   W.step = (S, e, dt) => { };
@@ -5742,7 +5762,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     DR.text(c, R.msg ? R.msg + '  ' + hint : hint, 12, Hd - 10, { size: 11.5, color: '#334155' });
     return hits; };
   function photoCol(S, col) { return S.setup.method === 'chloride' && S.setup.light > 10 ? '#a8a2b8' : col; }
-  function stepBar(c, Wd, list, k, done) { const x0 = 12, y = 12, w = (Wd - 24) / list.length; list.forEach((s, i) => { const on = i === k && !done, past = i < k || done; DR.rr(c, x0 + i * w + 2, y, w - 4, 24, 12); c.fillStyle = on ? '#0f766e' : past ? '#ccfbf1' : 'rgba(255,255,255,.85)'; c.fill(); c.strokeStyle = on ? '#0f766e' : '#cbd5e1'; c.lineWidth = 1; c.stroke(); DR.text(c, `${past ? '✓' : i + 1}  ${s}`, x0 + i * w + w / 2, y + 16, { size: 11, align: 'center', bold: on, color: on ? '#fff' : past ? '#0f766e' : '#64748b' }); }); }
+  function stepBar(c, Wd, list, k, done) { const x0 = 12, y = 12, w = (Wd - 24) / list.length; list.forEach((s, i) => { const on = i === k && !done, past = i < k || done; DR.rr(c, x0 + i * w + 2, y, w - 4, 24, 12); c.fillStyle = on ? '#0f766e' : past ? '#ccfbf1' : 'rgba(255,255,255,.85)'; c.fill(); c.strokeStyle = on ? '#0f766e' : '#cbd5e1'; c.lineWidth = 1; c.stroke(); c.font = (on ? '600 ' : '') + '11px system-ui, sans-serif'; const fits = t => c.measureText(t).width <= w - 14; let t = `${past ? '✓' : i + 1}  ${s}`; if (!fits(t) && SHORT[s]) t = `${past ? '✓' : i + 1}  ${SHORT[s]}`; while (!fits(t) && t.length > 4) t = t.slice(0, -2) + '…'; DR.text(c, t, x0 + i * w + w / 2, y + 16, { size: 11, align: 'center', bold: on, color: on ? '#fff' : past ? '#0f766e' : '#64748b' }); }); }
   function benchH(S, c, Wd, Hd, L, g, hits) { const R = S.R, t = R.anim; const bal = R.loc === 'balance' ? (R.tare + hydMass(R)).toFixed(4) + ' g' : R.stage === 1 ? R.w0.toFixed(4) + ' g' : '0.0000 g';
     DR.balance(c, g.bal.x, g.bal.y, g.bal.w, R.stage === 0 ? '0.0000 g' : bal); L.reserve(g.bal.x, g.bal.y, g.bal.w, 50); DR.text(c, 'Analytical balance', g.bal.x + g.bal.w / 2, g.top + 18, { size: 11, align: 'center', color: '#57534e' });
     // burner with clay triangle at the hot plate position
@@ -5789,7 +5809,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     if (which === 'budget') { const P = R.res.parts; const items = [['not precipitated', -P.unprecipitated], ['dissolved by washing', -P.washLoss], ['peptized (colloid)', -P.peptLoss], ['through the filter', -P.filterLoss], ['light decomposition', -P.photo], ['water not dried off', P.water], ['mother liquor left', P.impurity], ['coprecipitated', P.coppt], ['filter ash', P.ash]];
       c.clearRect(0, 0, Wd, Hd); const m = { l: 170, r: 60, t: 30, b: 34 }; const mx = Math.max(0.0005, ...items.map(x => Math.abs(x[1]))) * 1000; const cx = m.l + (Wd - m.l - m.r) / 2, sc = (Wd - m.l - m.r) / 2 / mx; const bh = (Hd - m.t - m.b) / items.length;
       DR.text(c, 'Each error in milligrams: blue = mass lost, red = mass gained', m.l, 18, { size: 11.5, bold: true }); c.strokeStyle = '#94a3b8'; c.beginPath(); c.moveTo(cx, m.t); c.lineTo(cx, Hd - m.b); c.stroke();
-      items.forEach(([n, v], i) => { const y = m.t + i * bh; const w = v * 1000 * sc; c.fillStyle = v < 0 ? '#2563eb' : '#dc2626'; DR.rr(c, Math.min(cx, cx + w), y + 3, Math.max(1, Math.abs(w)), bh - 6, 3); c.fill(); DR.text(c, n, m.l - 8, y + bh / 2 + 4, { size: 11, align: 'right' }); DR.text(c, `${v >= 0 ? '+' : '−'}${Math.abs(v * 1000).toFixed(2)}`, v < 0 ? Math.min(cx, cx + w) - 4 : cx + w + 4, y + bh / 2 + 4, { size: 10.5, align: v < 0 ? 'right' : 'left', color: '#475569' }); });
+      items.forEach(([n, v], i) => { const y = m.t + i * bh; const w = v * 1000 * sc; c.fillStyle = v < 0 ? '#2563eb' : '#dc2626'; DR.rr(c, Math.min(cx, cx + w), y + 3, Math.max(1, Math.abs(w)), bh - 6, 3); c.fill(); DR.text(c, n, m.l - 8, y + bh / 2 + 4, { size: 11, align: 'right' }); DR.text(c, `${v >= 0 ? '+' : '−'}${Math.abs(v * 1000).toFixed(2)}`, v < 0 ? cx + 4 : cx + w + 4, y + bh / 2 + 4, { size: 10.5, align: 'left', color: '#475569' }); }); // a loss's number sits right of the zero line, clear of its row label
       const net = items.reduce((s, x) => s + x[1], 0) * 1000; DR.text(c, `Net: ${net >= 0 ? '+' : '−'}${Math.abs(net).toFixed(2)} mg on ${(P.ideal * 1000).toFixed(1)} mg ideal (${(net / P.ideal / 10).toFixed(2)}%)`, m.l, Hd - 10, { size: 11.5, bold: true, color: net > 0 ? '#dc2626' : '#2563eb' }); return null; }
     if (which === 'dry') { const pts = []; for (let m = 0; m <= 180; m += 5) pts.push([m, run(S, Object.assign({}, R.v, { dryMin: m })).mass]); return PL.plot(c, Wd, Hd, { legendRight: true, series: [{ pts, color: '#94a3b8', width: 2, label: 'model' }, { pts: R.hist.filter(p => p[0] > 0), color: '#0f766e', scatter: true, label: 'your weighings' }], hlines: [{ y: R.res.parts.ideal, color: '#16a34a', label: 'ideal mass' }], x: { label: `Time at ${Math.round(st.dryT)} °C (min)` }, y: { label: 'Mass weighed (g)' } }); }
     if (which === 'wash') { const lossP = [], impP = [], totP = []; for (let n = 0; n <= 8; n++) { const r = run(S, Object.assign({}, R.v.excess ? R.v : { excess: st.excess, digest: st.digest, dryMin: st.dryMin }, { washN: n })); lossP.push([n, -(r.parts.washLoss + r.parts.peptLoss) * 1000]); impP.push([n, r.parts.impurity * 1000]); totP.push([n, (r.mass - r.parts.ideal) * 1000]); }
@@ -6352,6 +6372,9 @@ CLP.SOL.APP.start();
   const expOf = id => SOL.EXP.find(x => x.id === id);
   const cur = () => expOf(A().S.expId);
   const unkHere = id => { const u = unk(); return u && (!id || u.def.id === id) && A().S.expId === u.def.exp ? u : null; };
+  const ownCalc = () => inClass() && !!unkHere(); // a class unknown: the student works out the percent, the app does not print it
+  // measurement-only views: class unknowns and hidden lab errors, and also "Hide true values" on an unknown sample (gravimetry, Mohr unknown)
+  const hideView = S => guarded() || !!(S && S.teacher && S.teacher.hideTrue && S.setup && (isGrav(S) || S.setup.unknown));
   const guarded = () => sabMode() || (inClass() && !!unkHere()); // hidden lab errors in the open playground get the same measurement-only views // the app's "true value" views give way to measurement-only ones
   const slip = (t, k) => { if (CLX()) CLX().log(t, k || 'warn'); };
   const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -6379,7 +6402,7 @@ CLP.SOL.APP.start();
       intro: 'Titrate your unknown chloride solution with standard silver nitrate. The end point is the first lasting red-brown tint, the moment silver chromate starts to precipitate.',
       gen: r => ({ M: Math.round((0.030 + r() * 0.045) * 10000) / 10000 }),
       brief: () => 'Your flask holds an <b>unknown chloride solution</b> (the volume is in the sidebar) with potassium chromate indicator. Titrate with the 0.1000 M AgNO₃ in the burette to the first faint red-brown that stays, and run an indicator blank.<br>[Cl⁻] = (V<sub>end</sub> − V<sub>blank</sub>) × 0.1000 mol/L ÷ V<sub>sample</sub>.',
-      key: u => { const st = expOf('mix-mohr').setup; const V = u.M * st.V0 / st.titr[0].M; return `[Cl⁻] = ${f4(u.M)} mol/L; equivalence at ${V.toFixed(2)} mL for ${st.V0} mL of sample (the visible end point comes about 0.1 mL later; the blank corrects it)`; } },
+      key: u => { const st = expOf('mix-mohr').setup; const V = u.M * st.V0 / st.titr[0].M; return `[Cl⁻] = ${f4(u.M)} mol/L; equivalence at ${V.toFixed(2)} mL for ${st.V0} mL of sample (the visible end point comes only about 0.01 to 0.05 mL late; the blank, about 0.01 mL, corrects it)`; } },
     { id: 'plateCat', n: 'Identify an unknown metal ion from its precipitates', exp: 'plate-unknown', level: 'investigate',
       intro: 'Test the unknown row with every anion. Compare which wells form a precipitate, and its color, with the known rows, then choose your answer.',
       gen: r => ({ c: PLATE_CANDS[Math.floor(r() * PLATE_CANDS.length) % PLATE_CANDS.length] }),
@@ -6489,7 +6512,7 @@ CLP.SOL.APP.start();
   wrap(GR, 'init', orig => (S, e) => {
     const u = unkHere(); if (u && (u.def.id === 'gravCl' || u.def.id === 'gravSO4') && e.id === u.def.exp) { const keep = S.teacher.frac; S.teacher.frac = u.u.frac; try { orig(S, e); } finally { S.teacher.frac = keep; } }
     else orig(S, e);
-    if (S.R) S.R._cls = { stage: S.R.stage, washN: 0, nh: 0, done: false };
+    if (S.R) { S.R._cls = { stage: S.R.stage, washN: 0, nh: 0, done: false }; S.R.ownCalc = ownCalc(); } // ws-grav's Record row leaves the % out then
   });
   function gravAfter(S, e) {
     if (!inClass() || !isGrav(S)) return; const R = S.R, st = S.setup, c = R._cls || (R._cls = { stage: 0, washN: 0, nh: 0 });
@@ -6515,15 +6538,15 @@ CLP.SOL.APP.start();
   wrap(GR, 'onDown', orig => (S, e, h, p) => { orig(S, e, h, p); if (inClass() && isGrav(S) && h.kind === 'vial' && S.R.stage === 0) gateDrag(S, e.id); });
   wrap(GR, 'onUp', orig => (S, e, h, p) => { orig(S, e, h, p); gravAfter(S, e); });
   wrap(GR, 'cards', orig => (S, e) => {
-    if (!guarded() || !isGrav(S) || !S.R.done) return orig(S, e);
+    if (!hideView(S) || !isGrav(S) || !S.R.done) return orig(S, e);
     const R = S.R, g = gOf(S); const found = R.weighed * R.res.gf / R.mS;
-    return `<div class="card"><div class="t"><span>${esc(R.res.weighForm)}</span>${K.swatch(g.ppt)}</div><div class="nu">${f4(R.weighed)} g</div><div class="meas">on the balance</div></div><div class="card"><div class="t">Sample</div><div class="nu">${f4(R.mS)} g</div><div class="meas">${g.yieldLab ? 'Sr(NO₃)₂' : 'unknown'}</div></div><div class="card"><div class="t">${g.yieldLab ? 'Percent yield' : '% ' + esc(g.analyte)}</div><div class="nu">${g.yieldLab ? (R.weighed / (R.res.nAn * g.weighM) * 100).toFixed(1) : (found * 100).toFixed(2)}%</div><div class="meas">from your weighing</div></div>`;
+    return `<div class="card"><div class="t"><span>${esc(R.res.weighForm)}</span>${K.swatch(g.ppt)}</div><div class="nu">${f4(R.weighed)} g</div><div class="meas">on the balance</div></div><div class="card"><div class="t">Sample</div><div class="nu">${f4(R.mS)} g</div><div class="meas">${g.yieldLab ? 'Sr(NO₃)₂' : 'unknown'}</div></div><div class="card"><div class="t">${g.yieldLab ? 'Percent yield' : '% ' + esc(g.analyte)}</div><div class="nu">${g.yieldLab ? (R.weighed / (R.res.nAn * g.weighM) * 100).toFixed(1) + '%' : ownCalc() ? '?' : (found * 100).toFixed(2) + '%'}</div><div class="meas">${!g.yieldLab && ownCalc() ? 'your calculation' : 'from your weighing'}</div></div>`;
   });
-  wrap(GR, 'chips', orig => (S, e) => { const ch = orig(S, e); return guarded() ? ch.filter(x => x.label !== 'Error') : ch; });
-  wrap(GR, 'plots', orig => (S, e) => { const p = orig(S, e); if (!guarded() || !isGrav(S)) return p; return p.filter(x => x[0] === 'dry' || x[0] === 'tga'); });
+  wrap(GR, 'chips', orig => (S, e) => { const ch = orig(S, e); return hideView(S) ? ch.filter(x => x.label !== 'Error') : ch; });
+  wrap(GR, 'plots', orig => (S, e) => { const p = orig(S, e); if (!hideView(S) || !isGrav(S)) return p; return p.filter(x => x[0] === 'dry' || x[0] === 'tga'); });
   wrap(GR, 'drawPlot', orig => (S, e, which, c, Wd, Hd) => {
-    if ((!inClass() && !guarded()) || !isGrav(S)) return orig(S, e, which, c, Wd, Hd);
-    if (which === 'dry' && guarded()) { // only the student's own weighings (the model curve would show the true mass)
+    if ((!inClass() && !hideView(S)) || !isGrav(S)) return orig(S, e, which, c, Wd, Hd);
+    if (which === 'dry' && hideView(S)) { // only the student's own weighings (the model curve would show the true mass)
       const pts = S.R.hist.filter(p => p[0] > 0); const sk = inClass() && CLX().sketch(e.id);
       if (!pts.length && !sk) return msgPlot(c, Wd, Hd, 'Dry it and weigh it: your weighings appear here.');
       return withPlot(e.id, () => PL.plot(c, Wd, Hd, { legendRight: true, series: [{ pts, color: '#0f766e', scatter: true, label: 'your weighings' }], x: { label: `Time at ${Math.round(S.setup.dryT)} °C (min)`, min: 0 }, y: { label: 'Mass weighed (g)' } }));
@@ -6531,7 +6554,8 @@ CLP.SOL.APP.start();
     if (which === 'dry') return withPlot(e.id, () => orig(S, e, which, c, Wd, Hd));
     return orig(S, e, which, c, Wd, Hd);
   });
-  wrap(GR, 'math', orig => (S, e) => { let h = orig(S, e); if (!guarded() || !isGrav(S)) return h;
+  wrap(GR, 'math', orig => (S, e) => { let h = orig(S, e); if (!hideView(S) || !isGrav(S)) return h;
+    const g = gOf(S); if (ownCalc() && !g.yieldLab) { const i = h.indexOf(`<p>Mass of ${g.analyte} = `), j = h.indexOf('</p>', h.indexOf(`<p>% ${g.analyte} = `)); if (i >= 0 && j > i) h = h.slice(0, i) + `<p>Mass of ${g.analyte} = ? and % ${g.analyte} = ? (your calculation: mass weighed × gravimetric factor ÷ sample mass × 100)</p>` + h.slice(j + 4); }
     return h.replace(/<h3>Why the precipitate is not lost<\/h3>[\s\S]*?(?=<ul>|$)/, '').replace(/ \(true [^)]*\)/g, ''); });
   function gravRunDone(S, e) {
     const R = S.R, st = S.setup, g = gOf(S), r = R.res; const found = R.weighed * r.gf / R.mS;
@@ -6539,7 +6563,7 @@ CLP.SOL.APP.start();
     const run = { key: e.id, kind: 'grav', values: g.yieldLab ? { yield: +yld.toFixed(1), dry: 'too high' } : { pct: +(found * 100).toFixed(2), dry: 'too high' },
       facts: { method: st.method, analyte: g.analyte, form: r.weighForm, mS: R.mS, m: R.weighed, gf: r.gf, found, yld, hist: R.hist.slice(), washN: R.v.washN, washLiq: st.washLiq, excess: R.v.excess, digest: R.v.digest, dryMin: R.v.dryMin, dryT: st.dryT, hot: st.hot, rate: st.rate, unknown: !!unkHere(), weighM: g.weighM, analyteM: g.analyteM } };
     run.what = `${g.n}: ${f4(R.mS)} g sample, ${R.v.excess.toFixed(2)}× precipitant, ${R.v.washN} washes, ${R.v.dryMin} min at ${Math.round(st.dryT)} °C`;
-    run.result = `${f4(R.weighed)} g ${r.weighForm} → ${g.yieldLab ? yld.toFixed(1) + '% yield' : (found * 100).toFixed(2) + '% ' + g.analyte}`;
+    run.result = `${f4(R.weighed)} g ${r.weighForm}${g.yieldLab ? ' → ' + yld.toFixed(1) + '% yield' : ownCalc() ? '' : ' → ' + (found * 100).toFixed(2) + '% ' + g.analyte}`;
     CLX().runDone(run);
   }
 
@@ -6576,24 +6600,24 @@ CLP.SOL.APP.start();
     run.result = `end point ${V.toFixed(2)} mL${bl != null ? `, blank ${bl.toFixed(2)} mL` : ', no blank'} → [Cl⁻] ${f4(cl)} M`;
     CLX().runDone(run);
   }
-  wrap(MX, 'plots', orig => (S, e) => { const p = orig(S, e); return guarded() ? p.filter(x => x[0] === 'curve') : p; });
+  wrap(MX, 'plots', orig => (S, e) => { const p = orig(S, e); return hideView(S) ? p.filter(x => x[0] === 'curve') : p; });
   wrap(MX, 'drawPlot', orig => (S, e, which, c, Wd, Hd) => {
-    if (!inClass() && !guarded()) return orig(S, e, which, c, Wd, Hd);
+    if (!inClass() && !hideView(S)) return orig(S, e, which, c, Wd, Hd);
     const run = () => orig(S, e, which, c, Wd, Hd);
-    if (which === 'curve' && guarded()) { // the meter's record so far, not the precomputed curve (which would show the end point)
+    if (which === 'curve' && hideView(S)) { // the meter's record so far, not the precomputed curve (which would show the end point)
       const R = S.R, full = R.curve; R.curve = full.filter(p => p.V <= R.V + 1e-9).concat([{ V: R.V, r: R.r }]);
       try { return withPlot(e.id, run); } finally { R.curve = full; } }
     return which === 'curve' ? withPlot(e.id, run) : run();
   });
   wrap(MX, 'cards', orig => (S, e) => {
-    if (!guarded()) return orig(S, e); const r = S.R.r;
+    if (!hideView(S)) return orig(S, e); const r = S.R.r;
     const ids = Object.keys(r.solids).filter(id => r.solids[id] > 1e-10);
     return ids.length ? ids.map(id => `<div class="card"><div class="t"><span>${esc(M.SALT[id].f.replace(/ \(.*\)/, ''))}(s)</span>${K.swatch(id)}</div><div class="nu">forming</div><div class="meas">${K.colorName(id)}</div></div>`).join('') : '<div class="card"><div class="t">Precipitate</div><div class="nu">none yet</div><div class="meas">the flask is clear</div></div>';
   });
-  wrap(MX, 'data', orig => (S, e) => guarded() ? '<p class="hint">In this class lab the concentrations in the flask are hidden: find them from your titration.</p>' : orig(S, e));
-  wrap(MX, 'math', orig => (S, e) => { let h = orig(S, e); if (!guarded()) return h;
+  wrap(MX, 'data', orig => (S, e) => hideView(S) ? '<p class="hint">The concentrations in the flask are hidden: find them from your titration.</p>' : orig(S, e));
+  wrap(MX, 'math', orig => (S, e) => { let h = orig(S, e); if (!hideView(S)) return h;
     h = h.replace(/mol halide = [^→]*→ V\(eq\) = [^<]*?(?= of )/, 'mol halide = ? → V(eq) = ?').replace(/<h3>Every solid that could form<\/h3>[\s\S]*$/, '');
-    if (unkHere('mohrCl')) h = h.replace(/<h3>Who precipitates first\?<\/h3>[\s\S]*$/, '');
+    if (unkHere('mohrCl') || S.setup.unknown) h = h.replace(/<h3>Who precipitates first\?<\/h3>[\s\S]*$/, '');
     return h; });
 
   // ================================================================ dissolve and saturate (Ksp by titration)
@@ -6703,7 +6727,7 @@ CLP.SOL.APP.start();
     if (run.kind === 'grav') {
       const g = f4, pctTxt = (f.found * 100).toFixed(2);
       if (f.yld != null) q.push({ q: `You got ${g(f.m)} g of SrCO₃ from ${g(f.mS)} g of strontium nitrate. Walk me through your percent yield of ${f.yld.toFixed(1)}%.`, look: `Theoretical = ${g(f.mS)} ÷ 211.63 × 147.63 = ${g(f.mS / 211.63 * 147.63)} g; ${g(f.m)} ÷ that × 100 = ${f.yld.toFixed(1)}%. Over 100% means something extra was weighed (water, trapped salts).` });
-      else q.push({ q: `You weighed ${g(f.m)} g of ${esc(f.form)} from ${g(f.mS)} g of sample. Walk me through how that gives ${pctTxt}% ${f.analyte}.`, look: `Gravimetric factor ${f.analyteM.toFixed(2)} ÷ ${(f.analyteM / f.gf).toFixed(2)} = ${f.gf.toFixed(5)}; ${g(f.m)} × ${f.gf.toFixed(5)} = ${g(f.m * f.gf)} g ${f.analyte}; ÷ ${g(f.mS)} × 100 = ${pctTxt}%.` });
+      else q.push({ q: `You weighed ${g(f.m)} g of ${esc(f.form)} from ${g(f.mS)} g of sample. ${f.unknown ? `Walk me through your % ${f.analyte} calculation.` : `Walk me through how that gives ${pctTxt}% ${f.analyte}.`}`, look: `Gravimetric factor ${f.analyteM.toFixed(2)} ÷ ${(f.analyteM / f.gf).toFixed(2)} = ${f.gf.toFixed(5)}; ${g(f.m)} × ${f.gf.toFixed(5)} = ${g(f.m * f.gf)} g ${f.analyte}; ÷ ${g(f.mS)} × 100 = ${pctTxt}%.` });
       const h = f.hist.filter(p => p[0] > 0);
       if (h.length >= 2) { const a = h[h.length - 2][1], b = h[h.length - 1][1]; q.push({ q: `Your last two weighings were ${g(a)} g and ${g(b)} g. Had you reached constant mass? Why does that matter?`, look: `They differ by ${((a - b) * 1000).toFixed(1)} mg; within about 0.3 mg counts as constant. Until then water is still leaving and the result is too high.` }); }
       else q.push({ q: 'You weighed the dried precipitate only once. How would you know it was really dry?', look: 'Heat again, cool, weigh again; repeat until two weighings agree (constant mass, within about 0.3 mg).' });
@@ -9315,6 +9339,8 @@ CLP.SOL.APP.start();
     const mw = Math.min(m.offsetWidth, innerWidth - 16), br = b.getBoundingClientRect(), wr = w.getBoundingClientRect();
     const left = Math.max(8, Math.min(br.right - mw, innerWidth - mw - 8));
     m.style.right = 'auto'; m.style.left = (left - wr.left) + 'px';
+    // a short screen (720 px laptop, sideways phone) would cut the last items off at the bottom: scroll inside instead
+    const mt = m.getBoundingClientRect().top; if (m.getBoundingClientRect().bottom > innerHeight - 8) { m.style.maxHeight = Math.max(200, innerHeight - mt - 8) + 'px'; m.style.overflowY = 'auto'; }
   }
   function closeMenu() { if (!S.menu) return; S.menu.remove(); S.menu = null; const b = $('#btnHelp'); if (b) b.setAttribute('aria-expanded', 'false'); }
 
@@ -9632,9 +9658,11 @@ CLP.SOL.APP.start();
       b.onclick = e => { e.stopPropagation(); maxWin(w); }; w.appendChild(b);
       setTimeout(() => dodge(w, b), 900);
     };
+    // a legend strip with small molecule icons is not a picture: an Expand there opened a near-empty window (kinetics)
+    const notIcon = g => { const r = g.getBoundingClientRect(); return !(r.width || r.height) || r.width >= 80 || r.height >= 80; };
     if (stage) {
       const bench = $('.mbench', stage); addExp(bench);
-      [...stage.children].forEach(c => { if (c === bench || c.contains(bench) || c.classList.contains('toolbar') || c.classList.contains('sh-zone')) return; if (c.querySelector('canvas,svg')) addExp(c); });
+      [...stage.children].forEach(c => { if (c === bench || c.contains(bench) || c.classList.contains('toolbar') || c.classList.contains('sh-zone')) return; if ($$('canvas,svg', c).some(notIcon)) addExp(c); });
     }
     if (R) {
       const z = $(':scope > .sh-zone', R) || R.firstElementChild; const box = el('span', 'sh-winbtns');

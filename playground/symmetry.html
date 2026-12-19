@@ -139,6 +139,12 @@ body[data-view=molecule] [data-view-only=spring],body[data-view=spring] [data-vi
 .param input[type=range]{grid-column:1/-1;width:100%}
 .param b{text-align:right;font-variant-numeric:tabular-nums;font-size:.82rem}
 .param small{grid-column:1/-1;color:var(--muted);font-size:.76rem;line-height:1.3}
+/* Short laptop screens (1280x720 at 125 % zoom is about 1024x576): the element bar and the result line come above the
+   model and the model takes the rest of the height, so the buttons that run the demo are on screen on first load. */
+@media (min-width:821px) and (max-height:640px){
+  .stage{height:auto;min-height:0}
+  .stage>#ops{order:1}.stage>#status{order:2}.stage>.canvaswrap{order:3;min-height:clamp(240px,calc(100vh - 230px),400px)}
+}
 
 </style>
 <meta name="clp-touch-drag" content="#view">
@@ -209,6 +215,7 @@ html.touch canvas.touch-zoom{touch-action:pan-y}
 @media (max-width:700px) and (orientation:portrait){
   .pinbtn{display:inline-block}
   body.pin-bench .layout,body.pin-bench .klayout{display:flex!important;flex-direction:column;align-items:stretch}
+  body.pin-bench .layout.hidden,body.pin-bench .klayout.hidden{display:none!important} /* a hidden workspace (IMF) stays hidden */
   body.pin-bench .layout>*,body.pin-bench .klayout>*{min-width:0}
   body.pin-bench .layout>.stage,body.pin-bench .klayout>.stage{display:contents!important}
   body.pin-bench .layout>.stage>*,body.pin-bench .klayout>.stage>*{order:-1;flex:0 0 auto!important}
@@ -1070,8 +1077,10 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       if (cv.onpointerdown || (DRAG && cv.matches(DRAG))) cv.classList.add('touch-drag');
       else if ((ZOOM && cv.matches(ZOOM)) || cv.onwheel) cv.classList.add('touch-zoom');
     });
-    const stage = document.querySelector('.layout > .stage, .klayout > .stage');
-    if (stage && !stage.querySelector('.mbench')) {
+    // every shown layout's stage (apps with workspaces, like IMF, build and show more layouts later: they call CLP_PHONE.mark())
+    document.querySelectorAll('.layout > .stage, .klayout > .stage').forEach(stage => {
+    if (stage.parentElement.classList.contains('hidden')) return;
+    if (!stage.querySelector('.mbench')) {
       // the bench canvas: a known bench id first, else the largest canvas on the stage
       let best = [...stage.querySelectorAll('#main, #rig, #bench, #plate, #view, #gl')].find(c => c.offsetParent), area = 0;
       if (!best) stage.querySelectorAll('canvas').forEach(c => { const r = c.getBoundingClientRect(), a = r.width * r.height; if (a > area) { area = a; best = c; } });
@@ -1082,6 +1091,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         if (best.parentElement !== el && el.querySelectorAll('canvas').length > 1) { let w = best.parentElement; while (w.parentElement !== el) w = w.parentElement; w.classList.add('mbench-first'); el.classList.add('mbench-multi'); }
       }
     }
+    });
   }
 
   function at(t) { return { clientX: t.clientX, clientY: t.clientY, screenX: t.screenX, screenY: t.screenY, bubbles: true, cancelable: true, view: window }; }
@@ -1239,7 +1249,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   }
   // closing the big view by hand while sideways means "I want the controls": stop opening it this visit
   document.addEventListener('click', e => { if (PH.auto && e.target.closest && e.target.closest('.sh-max > .sh-exp') && htm.classList.contains('clp-phone-side')) { PH.auto = false; PH.optOut = true; } }, true);
-  CLP_PHONE = { setTab, zoneOf, raise: raiseText };
+  CLP_PHONE = { setTab, zoneOf, raise: raiseText, mark };
 
   function init() {
     mark(); pinButton();
@@ -1336,7 +1346,12 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   // per-app overrides: replace a generic step's finder/text, or add steps (see audit HUB-4)
   const PER = {
     'lewis': { pick: { title: 'Pick a molecule', text: 'Pick a practice set or Free draw, then a molecule from the library, or build your own.' },
-      run: { find: () => btn(/^✓\s*Check/) || btn(/^⎯ Bond$/), title: 'Draw it, then check it', text: 'Draw bonds, lone pairs and charges with the tools, then press Check. You are allowed to get it wrong: the checker counts electrons, octets and formal charges.' } },
+      run: { find: () => btn(/^✓\s*Check/) || btn(/^⎯ Bond$/), title: 'Draw it, then check it', text: 'Draw bonds, lone pairs and charges with the tools, then press Check. You are allowed to get it wrong: the checker counts electrons, octets and formal charges.' },
+      extra: [
+        { find: () => byId('toolSeg'), title: 'Drawing tools', text: 'Pick a tool, then tap an atom or a bond: Bond adds a line, Lone pair adds two dots, Erase takes things away.' },
+        { find: () => byId('palette'), title: 'Elements', text: 'Tap an element, then tap the page to place it, or drag it in. Drop it on an atom to change that atom.' },
+        { find: () => byId('bank'), title: 'Electron count', text: 'How many valence electrons the species has and how many you still have to place.' },
+        { find: () => byId('btnAnswer'), title: 'Show answer', text: 'Shows the accepted structure or structures. Your teacher can turn this off.' } ] },
     'symmetry': { pick: { title: 'Pick a molecule', text: 'Pick an activity, then a molecule from the list.' },
       run: { find: () => { const o = document.getElementById('ops'); return vis(o) ? o : null; }, title: 'Watch the symmetry operations', text: 'Press an operation (E, C₂, σᵥ…) to watch it act on the molecule.' },
       reset: { title: 'Reset view', text: 'Reset view turns the molecule back to its starting position. Nothing else changes.' } },
@@ -3388,8 +3403,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         sab = sabs[0] || null;
       } else if (set.sabMode) {
         let list = set.sabMode === 1 ? [spec.sabotage[set.sab]] : spec.sabotage.filter((s, i) => set.sab & (1 << i));
-        // random mode: when the unknown fixes the experiment, only draw faults that can show up in it (none fits: this student gets a working lab)
-        if (set.sabMode === 2 && unknown && unknown.def.exp) { list = list.filter(s => canHappen(s, unknown.def)); }
+        // with an unknown, only faults that can show up with it (its experiment, its noFaults list) are drawn, in every mode (none fits: this student gets a working lab)
+        if (unknown) { list = list.filter(s => s && canHappen(s, unknown.def)); }
         const rr = r('sabotage');
         if (list.length && list[0] && rr() >= (set.sabMode === 2 ? CONTROL[set.control] : 0)) { /* working labs exist only in the random mode (older same-fault codes carried a stray control value) */ const def = list[Math.floor(rr() * list.length) % list.length]; sab = { def, p: def.gen(r('sabotage:' + def.id)) }; }
         sabs = sab ? [sab] : [];
@@ -3887,7 +3902,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
 
     // ---------------------------------------------------------------- fault report (sabotage)
     function showFault() {
-      const list = spec.sabotage.filter(s => !s.fits || s.fits(spec.currentExp ? spec.currentExp() : null));
+      const U = C.joined && C.joined.unknown && C.joined.unknown.def; // a fault the unknown rules out (noFaults) is not offered
+      const list = spec.sabotage.filter(s => (!s.fits || s.fits(spec.currentExp ? spec.currentExp() : null)) && !(U && (U.noFaults || []).includes(s.id)));
       modal(`<h2>Report a fault</h2><p class="muted">What do you think is wrong with your equipment or materials? Pick one and give your evidence from the data. You can change your answer.</p>
         <div class="grid"><span>Fault</span><select id="clpFsel"><option value="">choose…</option>${list.map(s => `<option value="${s.id}">${esc(s.student || s.n)}</option>`).join('')}<option value="none">Nothing is wrong: my lab works properly</option></select>
         <span>Evidence</span><textarea id="clpFwhy" rows="3" placeholder="Which numbers or which part of the graph tell you?"></textarea></div>
@@ -4015,16 +4031,18 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
           T.lockSet = ticked.slice(0, LOCKMAX).map(k => (T.lockSet || []).find(l => l.k === k) || snapLock(k)).filter(Boolean); }
       };
       $('cmSab').onchange = () => { T.sabMode = +$('cmSab').value; sabBox(); };
-      $('cmUnk').addEventListener('change', () => { read(); T.mask &= ~sab.reduce((m, s, i) => (+T.unk && spec.unknowns[+T.unk - 1] && spec.unknowns[+T.unk - 1].exp && s.fits && !s.fits(spec.unknowns[+T.unk - 1].exp) ? m | (1 << i) : m), 0); sabBox(); });
+      $('cmUnk').addEventListener('change', () => { read(); T.mask &= ~sab.reduce((m, s, i) => (+T.unk && spec.unknowns[+T.unk - 1] && !canHappen(s, spec.unknowns[+T.unk - 1]) ? m | (1 << i) : m), 0); sabBox(); });
       // an app can mark its unknowns as needing their level (spec.strictLevel): the lab does not exist below it
       const needLevel = () => { const U = +$('cmUnk').value ? spec.unknowns[+$('cmUnk').value - 1] : null, i = U ? levels.indexOf(U.level) : -1;
         const nt = $('cmLevelNote'); if (i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value])) { $('cmLevel').value = i; if (nt) nt.textContent = `Level raised to ${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: this unknown needs that level.`; } else if (nt && !(i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value]))) nt.textContent = ''; };
       $('cmUnk').addEventListener('change', needLevel); $('cmLevel').addEventListener('change', needLevel); needLevel();
-      const problems = () => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a password of at least 4 characters.'; if (T.sabMode >= 2 && !T.mask) return 'Tick at least one error.'; if (T.xqMode === 1 && T.xqBad) return 'Universe code: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'That universe code is Earth. Pick an alien universe, or set the universe to Earth.'; if (T.xqMode === 2 && !T.xqPool) return 'Tick at least one universe for the cards.'; if (T.lockBad) return `Lock at most ${LOCKMAX} settings.`;
+      const problems = forKey => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a password of at least 4 characters.'; if (T.sabMode >= 2 && !T.mask) return 'Tick at least one error.'; if (T.xqMode === 1 && T.xqBad) return 'Universe code: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'That universe code is Earth. Pick an alien universe, or set the universe to Earth.'; if (T.xqMode === 2 && !T.xqPool) return 'Tick at least one universe for the cards.'; if (T.lockBad) return `Lock at most ${LOCKMAX} settings.`;
         if (!T.unk && !T.predict && !T.check && !T.sabMode && !T.xqMode && !(T.lockSet || []).length) return 'Nothing is turned on yet. Choose at least one: ' + [spec.unknowns.length ? 'an unknown for each student' : '', spec.predict ? 'Predict first' : '', spec.questions ? 'Check card' : '', sab.length ? 'a planted mistake' : '', XUq() ? 'a Xenochem universe' : ''].filter(Boolean).join(', ') + '.';
-        const U = T.unk ? spec.unknowns[T.unk - 1] : null; // a fault that cannot show up in the unknown's experiment would silently do nothing
+        const U = T.unk && !forKey ? spec.unknowns[T.unk - 1] : null; // a fault that cannot show up with the unknown would silently do nothing (a key for a code already given out still shows: those students have a working lab)
+        if (U && T.sabMode === 1 && sab[T.sab] && (U.noFaults || []).includes(sab[T.sab].id)) return `The fault “${esc(sab[T.sab].n)}” cannot happen with this unknown (it would change the very thing students must find). Pick another fault, or set the unknown to None.`;
         if (U && U.exp && T.sabMode === 1 && sab[T.sab] && sab[T.sab].fits && !sab[T.sab].fits(U.exp)) return `The fault “${esc(sab[T.sab].n)}” does not show up in this unknown's experiment (${esc(expName(U.exp))}). Pick another fault, or set the unknown to None.`;
-        if (U && U.exp && T.sabMode >= 2 && !sab.some((f, i) => (T.mask & (1 << i)) && (!f.fits || f.fits(U.exp)))) return `None of the ticked faults shows up in this unknown's experiment (${esc(expName(U.exp))}), so every student would get a working lab. Tick at least one that fits.`;
+        if (U && !U.exp && T.sabMode >= 2 && !sab.some((f, i) => (T.mask & (1 << i)) && canHappen(f, U))) return 'None of the ticked faults can happen with this unknown, so every student would get a working lab. Tick at least one that fits.';
+        if (U && U.exp && T.sabMode >= 2 && !sab.some((f, i) => (T.mask & (1 << i)) && canHappen(f, U))) return `None of the ticked faults shows up in this unknown's experiment (${esc(expName(U.exp))}), so every student would get a working lab. Tick at least one that fits.`;
         const nav = navSel(), nl = nav && (T.lockSet || []).find(l => l.k === lockKey(nav)); // the unknown picks its own experiment: a locked experiment must be the same one
         if (U && U.exp && nl && lockValue(nav, nl) !== U.exp) return `This unknown runs in “${esc(expName(U.exp))}”, but the locked experiment is “${esc(lockText(nav, nl))}”. Untick the experiment lock (the unknown already sets it), or pick that experiment first.`;
         return null; };
@@ -4048,11 +4066,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         Object.assign(T, s.xq ? { xqMode: s.xq.mode, xqS: s.xq.s || T.xqS, xqPool: s.xq.pool || T.xqPool, xqNames: s.xq.mode === 2 ? s.xq.names : T.xqNames, xqMyst: !!s.xq.mystery } : { xqMode: 0 });
       };
       const showKey = fromCode => {
-        read(); const p = problems(); if (p) { $('cmKeyOut').innerHTML = `<p class="bad">${p}</p>`; return; }
+        read(); const p = problems(true); if (p) { $('cmKeyOut').innerHTML = `<p class="bad">${p}</p>`; return; }
         // A key is only shown for a code: the class name and passphrase must rebuild that code's class key. Otherwise a
         // one-letter typo in the passphrase would print a complete, believable key for a class that does not exist.
         const typed = $('cmLoad').value.trim();
-        if (!typed) { $('cmKeyOut').innerHTML = '<p class="bad">Paste the code your students are using into the box above (or press Make the student code first). The key is checked against it.</p>'; return; }
+        if (!typed) { $('cmKeyOut').innerHTML = '<p class="bad">Paste the code your students are using into the box above (or press Make the class code first). The key is checked against it.</p>'; return; }
         const s0 = unpackFull(typed, app); if (s0.err) { $('cmKeyOut').innerHTML = `<p class="bad">${s0.err}</p>`; return; }
         if (classKey(T.cls, T.pass, s0.v) !== s0.K) { $('cmKeyOut').innerHTML = '<p class="bad">This class name and password do not make that code, so this would be the key for a different class. Check the password: capitals and spaces matter.</p>'; return; }
         if (fromCode !== true && clean32(packFull(setXQ(settingsFromT()), app)) !== clean32(typed)) { // right class, other settings: use the code's settings, since that is what the students have
@@ -4072,7 +4090,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
           let g = 0; Object.values(by).filter(l => l.length > 1).forEach(l => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[g % 26] + (g >= 26 ? Math.floor(g / 26) : ''); g++; l.forEach(i => grp[i] = L); });
           if (g) dupNote = `<p class="note">${Object.keys(grp).length} students share an answer with someone else (marked <b>same A</b>, <b>same B</b>, …)${U.same ? ', though their measured numbers still differ' : ''}. Seat them apart, or change the password to reshuffle the whole class.</p>`; }
         const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}${set.sabMode && U && U.expected ? '<th>What this student should get with the errors</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(too short to join: needs 2 letters or digits)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'none (working lab)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'same as the true answer'}</td>` : ''}</tr>`).join('')}</table>`;
-        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Every student has all of: ' : 'Faults: ') + (set.sabMode === 1 ? esc(sab[set.sab].n) : sab.filter((s, i) => set.sab & (1 << i)).map(s => esc(s.n)).join(', ')) + (set.tell ? ' (students are told)' : '') + '. ' : ''}Check the tag on the student's screen matches.</p>`;
+        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Every student has all of: ' : 'Faults: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'none (working lab)') + (set.tell ? ' (students are told)' : '') + '. ' : ''}Check the tag on the student's screen matches.</p>`;
         const tagOnly = !U && !set.sabMode && !set.xq ? '<p class="note">This code gives everyone the same lab, so there is no answer column: the key lists each student\'s sample tag, to check against their screen. Their answers come from their own runs; the check cards (Questions about my run) ask about those.</p>' : '';
         $('cmKeyOut').innerHTML = head + tagOnly + dupNote + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each error does to the data and the answer</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}${s.effect ? '<br><i>Answer: ' + esc(s.effect) + '</i>' : ''}</td></tr>`).join('')}</table></details>` : ''}`;
         $('cmKeyPrint').onclick = () => printHTML(head + dupNote + table);
@@ -4489,6 +4507,9 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     renderSeries(); const ser = (x.series || []).filter((sid) => !unkPoolHidden(sid)); if (ser.length) setMolecule(ser[0]); else refresh();
   }
   function syncDistUI() {
+    // a class unknown is judged on its real shape, so the shape controls stay off until the answer is locked in
+    const lk = masked(); if (lk) st.tol = 0.03;
+    ['dStretch', 'dTwist', 'dPush', 'dJig', 'tol', 'btnUndistort'].forEach((id) => { const el = $(id); if (el) { el.disabled = lk; el.title = lk ? 'Distortions open after you lock in your answer.' : ''; } });
     const D = st.dist; $('dStretch').value = D.stretch; $('dTwist').value = D.twist; $('dPush').value = D.push; $('dJig').value = D.jig; $('tol').value = st.tol;
     $('dStretchV').textContent = (D.stretch > 0 ? '+' : '') + D.stretch + ' %'; $('dTwistV').textContent = D.twist + '°'; $('dPushV').textContent = fmt(D.push, 2) + ' Å'; $('dJigV').textContent = fmt(D.jig, 3) + ' Å'; $('tolV').textContent = fmt(st.tol, 3) + ' Å'; $('speedV').textContent = fmt(st.speed, 1) + '×';
   }
@@ -4884,8 +4905,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
 <p class="hint">Everything runs in the browser from this one file. Nothing is sent anywhere.</p>${CLX() ? CLX().teacherSection() : ''}`);
     if (CLX()) CLX().wireTeacherSection();
     $('tLock').value = st.teacher.lock;
-    $('tHide').onchange = (e) => { st.teacher.hidePG = e.target.checked; if (st.teacher.hidePG) { st.quiz = { on: true, k: 0, wrong: 0, done: false, msg: '' }; } refresh(); };
-    $('tLock').onchange = (e) => { st.teacher.lock = e.target.value; if (st.teacher.lock) setMode(st.teacher.lock, true); refreshModeButtons(); };
+    const linkNow = () => { const t = $('tCode'); if (t) t.value = location.href.split('#')[0] + '#s=' + encodeURIComponent(encodeSetup()); }; // the link follows changes made in this visit
+    $('tHide').onchange = (e) => { st.teacher.hidePG = e.target.checked; if (st.teacher.hidePG) { st.quiz = { on: true, k: 0, wrong: 0, done: false, msg: '' }; } refresh(); linkNow(); };
+    $('tLock').onchange = (e) => { st.teacher.lock = e.target.value; if (st.teacher.lock) setMode(st.teacher.lock, true); refreshModeButtons(); linkNow(); };
+    linkNow();
   }
   function encodeSetup() { const o = { m: st.mode, id: st.molId, e: st.expId, T: st.teacher, tb: st.tab }; return btoa(unescape(encodeURIComponent(JSON.stringify(o)))); }
   function decodeSetup(code) { const o = JSON.parse(decodeURIComponent(escape(atob(code)))); Object.assign(st.teacher, o.T || {}); if (o.m) setMode(o.m, true); st.expId = o.e || 'free'; $('experiment').value = st.expId; renderSeries(); if (o.tb) st.tab = o.tb; if (st.teacher.hidePG) st.quiz.on = true; setMolecule(o.id || 'H2O'); refreshModeButtons(); }
@@ -4921,6 +4944,12 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const raw = [];
     classes.forEach((c) => { if (c.type !== 'E') c.list.forEach((idx) => raw.push(A.elements[idx])); });
     fakeCandidates().forEach((e) => raw.push(e));
+    // for an unknown, Sₙ, C₅ and C∞ entries must be able to be fake too, or their presence in the list names the group
+    { const F = A.frame, has = (M) => !!A.perm(M); const ex = [];
+      [[3, 'S₃ about z'], [4, 'S₄ about z'], [6, 'S₆ about z']].forEach(([n, l]) => ex.push({ type: 'S', n, axis: F.z, label: l, fake: true }));
+      ex.push({ type: 'C', n: 5, axis: F.z, label: 'C₅ about z', fake: true });
+      if (A.linear) ex.push({ type: 'C', n: Infinity, axis: F.x, label: 'C∞ about x', fake: true });
+      ex.forEach((e) => { if (!has(opMatrix(e))) raw.push(e); }); }
     const dir = (e) => (e.axis || e.normal || [0, 0, 0]).map((v) => Math.abs(v).toFixed(2)).join(',');
     const P = raw.map((e) => Object.assign({}, e, { fake: false, probe: true, kind: '', principal: false, many: false, h: CLASS_HASH(elKey(e) + dir(e) + (e.fake ? 'f' : 'r')) }));
     P.sort((a, b) => elRank(a) - elRank(b) || a.h - b.h);
@@ -4931,7 +4960,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   const CLASS_HASH = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
   function recordProbe(e, ok) {
     if (!masked()) return;
-    if (!(e.label in unkS.tested)) unkS.order.push(e.label);
+    if (!(e.label in unkS.tested)) { unkS.order.push(e.label); if (CLX() && CLX().log) CLX().log(`Tested ${e.label}: ${ok ? '✓ a symmetry element' : '✗ not a symmetry element'}`); } // first test of each move goes in the lab log
     unkS.tested[e.label] = ok; unkS.last = e; renderProbes(); renderTab();
   }
   function renderProbes() {
@@ -4986,10 +5015,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     if (f.firstOk) q.push({ q: `The first move that worked for you was <b>${esc(f.firstOk)}</b>. Which symmetry element is that, and where is it on your molecule? Which atoms swap places?`, look: 'Points to the axis, plane or center on the model and names atoms that trade places (or stay put).' });
     else q.push({ q: 'Which symmetry element did you find first, and where is it on your molecule?', look: 'Points to a real axis, plane or center and says which atoms it swaps.' });
     if (f.firstNo) q.push({ q: `You tested <b>${esc(f.firstNo)}</b> and it failed. Which atoms ended up in the wrong place, and how did that tell you it is not a symmetry element?`, look: 'At least one atom lands where no identical atom was (red rings).' });
-    q.push({ q: `Your molecule's highest-order axis is ${f.principal}. How many times do you apply it to get back to the start, and how many degrees is each turn?`, look: f.principal === 'none' ? 'No proper axis besides the identity: only mirror or inversion (or nothing).' : 'n turns of 360°/n each.' });
+    if (f.principal === 'none') q.push({ q: 'Your molecule has no rotation axis. Which rotations did you test, and what did you see when they failed?', look: 'Names at least one rotation tried and says atoms landed where no identical atom was (red rings).' });
+    else q.push({ q: `Your molecule's highest-order axis is ${f.principal}. How many times do you apply it to get back to the start, and how many degrees is each turn?`, look: f.principal === 'none' ? 'No proper axis besides the identity: only mirror or inversion (or nothing).' : 'n turns of 360°/n each.' });
     q.push({ q: `Does your molecule have a center of inversion? Pick one atom and show me the atom it lands on.`, look: f.inv === 'yes' ? 'Yes: every atom goes straight through the center to an identical atom the same distance out.' : 'No: some atom lands where there is no identical atom.' });
     q.push({ q: 'Is your molecule polar? Use its symmetry elements to explain.', look: 'A dipole must lie on every element: allowed only in C₁, Cₛ, Cₙ, Cₙᵥ (and C∞ᵥ).' });
-    if (f.planes != null) q.push({ q: `How many mirror planes did you count? Where are they compared with the main axis?`, look: `${f.planes} plane${f.planes === 1 ? '' : 's'}; σh is perpendicular to the main axis, σv and σd contain it.` });
+    if (f.planes != null) q.push({ q: f.principal === 'none' ? 'How many mirror planes did you count? Where are they on your molecule?' : `How many mirror planes did you count? Where are they compared with the main axis?`, look: `${f.planes} plane${f.planes === 1 ? '' : 's'}; σh is perpendicular to the main axis, σv and σd contain it.` });
     return q;
   }
   function classApply(Asg) {
@@ -5047,9 +5077,9 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     $('optNums').onchange = (e) => { st.nums = e.target.checked; }; $('optLabels').onchange = (e) => { st.labels = e.target.checked; }; $('optSpin').onchange = (e) => { st.spin = e.target.checked; };
     $('speed').oninput = (e) => { st.speed = +e.target.value; syncDistUI(); };
     document.querySelectorAll('#styleSeg button').forEach((b) => b.onclick = () => { st.style = b.dataset.style; document.querySelectorAll('#styleSeg button').forEach((x) => x.classList.toggle('on', x === b)); });
-    const dist = (id, k) => { $(id).oninput = (e) => { st.dist[k] = +e.target.value; syncDistUI(); recompute(true); renderHeader(); renderOps(); renderTab(); }; };
+    const dist = (id, k) => { $(id).oninput = (e) => { if (masked()) { syncDistUI(); return; } st.dist[k] = +e.target.value; syncDistUI(); recompute(true); renderHeader(); renderOps(); renderTab(); }; };
     dist('dStretch', 'stretch'); dist('dTwist', 'twist'); dist('dPush', 'push'); dist('dJig', 'jig');
-    $('tol').oninput = (e) => { st.tol = +e.target.value; syncDistUI(); recompute(true); renderHeader(); renderOps(); renderTab(); };
+    $('tol').oninput = (e) => { if (masked()) { syncDistUI(); return; } st.tol = +e.target.value; syncDistUI(); recompute(true); renderHeader(); renderOps(); renderTab(); };
     $('btnUndistort').onclick = () => { st.dist = { stretch: 0, twist: 0, push: 0, jig: 0 }; st.tol = 0.03; syncDistUI(); recompute(); refresh(); };
     $('optSwap').onchange = (e) => { st.swap = e.target.checked; recompute(true); refresh(); };
     $('btnReset').onclick = () => { st.rot = defaultRot(); st.zoom = 1; };
@@ -7615,6 +7645,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const mw = Math.min(m.offsetWidth, innerWidth - 16), br = b.getBoundingClientRect(), wr = w.getBoundingClientRect();
     const left = Math.max(8, Math.min(br.right - mw, innerWidth - mw - 8));
     m.style.right = 'auto'; m.style.left = (left - wr.left) + 'px';
+    // a short screen (720 px laptop, sideways phone) would cut the last items off at the bottom: scroll inside instead
+    const mt = m.getBoundingClientRect().top; if (m.getBoundingClientRect().bottom > innerHeight - 8) { m.style.maxHeight = Math.max(200, innerHeight - mt - 8) + 'px'; m.style.overflowY = 'auto'; }
   }
   function closeMenu() { if (!S.menu) return; S.menu.remove(); S.menu = null; const b = $('#btnHelp'); if (b) b.setAttribute('aria-expanded', 'false'); }
 
@@ -7932,9 +7964,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       b.onclick = e => { e.stopPropagation(); maxWin(w); }; w.appendChild(b);
       setTimeout(() => dodge(w, b), 900);
     };
+    // a legend strip with small molecule icons is not a picture: an Expand there opened a near-empty window (kinetics)
+    const notIcon = g => { const r = g.getBoundingClientRect(); return !(r.width || r.height) || r.width >= 80 || r.height >= 80; };
     if (stage) {
       const bench = $('.mbench', stage); addExp(bench);
-      [...stage.children].forEach(c => { if (c === bench || c.contains(bench) || c.classList.contains('toolbar') || c.classList.contains('sh-zone')) return; if (c.querySelector('canvas,svg')) addExp(c); });
+      [...stage.children].forEach(c => { if (c === bench || c.contains(bench) || c.classList.contains('toolbar') || c.classList.contains('sh-zone')) return; if ($$('canvas,svg', c).some(notIcon)) addExp(c); });
     }
     if (R) {
       const z = $(':scope > .sh-zone', R) || R.firstElementChild; const box = el('span', 'sh-winbtns');
