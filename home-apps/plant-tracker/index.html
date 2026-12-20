@@ -146,8 +146,10 @@ details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 /* sheet */
 #sheet{position:fixed;inset:0;z-index:50;background:rgb(0 0 0/.45);display:flex;align-items:flex-end;justify-content:center}
 #sheet[hidden]{display:none}
-#sheet .panel{background:var(--bg);width:min(620px,100%);max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:6px max(4vw,16px) 22px}
-@media(min-width:700px){#sheet{align-items:center}#sheet .panel{border-radius:18px;max-height:88vh}}
+#sheet .panel{background:var(--bg);width:min(620px,100%);max-height:92%;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-radius:18px 18px 0 0;padding:6px max(4vw,16px) 22px}
+@media(min-width:700px){#sheet{align-items:center}#sheet .panel{border-radius:18px;max-height:88%}}
+/* phone keyboard open: pin the sheet to the top and leave room to scroll the field above the keyboard */
+#sheet.kb{align-items:flex-start}#sheet.kb .panel{max-height:100%;border-radius:0 0 18px 18px;padding-bottom:45vh}
 .sh{position:sticky;top:0;background:var(--bg);display:flex;align-items:center;gap:8px;padding:10px 0;z-index:1}
 .sh h4{margin:0;font-size:20px;flex:1}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
@@ -343,10 +345,24 @@ const settings=()=>Object.assign({home:'',winter:true,bannerSeen:false},ST.meta.
 const saveSettings=o=>save('meta',{...settings(),...o,id:'settings'});
 
 /* ---------- photos ---------- */
-function pick(multi){return new Promise(res=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=!!multi;i.onchange=()=>res([...i.files]);i.click()})}
-async function shrink(file,max,q){const url=URL.createObjectURL(file);try{const im=await new Promise((ok,no)=>{const x=new Image();x.onload=()=>ok(x);x.onerror=()=>no(new Error('That photo format can’t be read here. Try a JPEG or PNG.'));x.src=url});
-  const s=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);
-  c.getContext('2d').drawImage(im,0,0,c.width,c.height);return await new Promise(ok=>c.toBlob(ok,'image/jpeg',q))}finally{URL.revokeObjectURL(url)}}
+/* iPhone Safari can drop the change event of a file input that isn't on the page, so the picker input is kept in the page until the next pick. */
+let picker=null;
+function pick(multi){return new Promise(res=>{if(picker)picker.remove();const i=picker=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=!!multi;
+  i.tabIndex=-1;i.setAttribute('aria-hidden','true');i.style.cssText='position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';
+  let done=false;const fin=f=>{if(done)return;done=true;res(f)};
+  i.addEventListener('change',()=>{const f=[...(i.files||[])];if(f.length)toast(f.length>1?'Getting '+f.length+' photos ready…':'Getting the photo ready…');fin(f)});
+  i.addEventListener('cancel',()=>fin([]));document.body.append(i);i.click()})}
+/* Photos from iCloud can arrive late or fail to decode the first time on a phone, so each photo is read fully, then decoded with up to 3 tries. */
+async function shrink(file,max,q){for(let k=0;k<3;k++){try{return await shrinkOnce(file,max,q)}catch(e){await new Promise(r=>setTimeout(r,500*(k+1)))}}
+  throw new Error('That photo couldn’t be read. Try again, or pick a JPEG or PNG.')}
+async function shrinkOnce(file,max,q){const blob=new Blob([await file.arrayBuffer()],{type:file.type||'image/jpeg'});let url=null,im=null;
+  try{try{url=URL.createObjectURL(blob);im=await new Promise((ok,no)=>{const x=new Image();x.onload=()=>ok(x);x.onerror=no;x.src=url})}
+    catch(e){if(!window.createImageBitmap)throw e;im=await createImageBitmap(blob)}
+    const w=im.naturalWidth||im.width,h=im.naturalHeight||im.height;if(!w||!h)throw new Error('empty image');
+    const s=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);if(im.close)im.close();
+    const out=await new Promise(ok=>c.toBlob(ok,'image/jpeg',q));c.width=c.height=0;if(!out)throw new Error('encode failed');return out}
+  finally{if(url)URL.revokeObjectURL(url)}}
 const toData=b=>new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(b)});
 async function storePhoto(blob){if(mode==='cloud'){if(!assets)throw {message:'Photo uploads need edit access to this page.'};const r=await assets.upload(blob,{type:'image/jpeg'});return {a:r.id}}return {d:await toData(blob)}}
 const src=p=>p?(p.a?(mode==='local'?'':'/_blob/'+p.a):(p.d&&p.d.startsWith('data:image/')?p.d:'')):'';
@@ -495,8 +511,17 @@ function drawPlant(id){const p=ST.plants[id];if(!p){view.innerHTML='<a class="ba
 
 /* ---------- sheets ---------- */
 let shClose=null;
-function openSheet(title,html,bind){$('#shT').textContent=title;$('#shB').innerHTML=html;$('#sheet').hidden=false;document.body.style.overflow='hidden';shClose=null;if(bind)bind($('#shB'));const f=$('#shB input,#shB select,#shB textarea,#shB button');if(f&&matchMedia('(pointer:fine)').matches)f.focus()}
-function closeSheet(){if($('#sheet').hidden)return;if(shClose)shClose();$('#sheet').hidden=true;document.body.style.overflow='';$('#shB').innerHTML=''}
+function openSheet(title,html,bind){$('#shT').textContent=title;$('#shB').innerHTML=html;$('#sheet').hidden=false;fitSheet();document.body.style.overflow='hidden';shClose=null;if(bind)bind($('#shB'));const f=$('#shB input,#shB select,#shB textarea,#shB button');if(f&&matchMedia('(pointer:fine)').matches)f.focus()}
+function closeSheet(){if($('#sheet').hidden)return;if(shClose)shClose();$('#sheet').hidden=true;$('#sheet').classList.remove('kb');fitSheet();document.body.style.overflow='';$('#shB').innerHTML=''}
+/* Phone keyboard: an iPhone keeps the page full height when the keyboard opens, so the sheet is fitted to the visible area and the field being typed in is scrolled into view. */
+const typingIn=el=>!!(el&&el.closest&&el.closest('#sheet')&&(el.tagName==='TEXTAREA'||el.tagName==='INPUT'&&!/^(button|checkbox|radio|file|date|range|color|submit|reset)$/.test(el.type)));
+function fitSheet(){const sh=$('#sheet'),vv=window.visualViewport;if(!vv||sh.hidden){sh.style.top=sh.style.height=sh.style.bottom='';return}
+  sh.style.top=vv.offsetTop+'px';sh.style.height=vv.height+'px';sh.style.bottom='auto'}
+function liftField(el){if(!typingIn(el))return;const pn=$('#sheet .panel'),d=el.getBoundingClientRect().top-pn.getBoundingClientRect().top-70;if(Math.abs(d)>8)pn.scrollTop+=d}
+(()=>{const sh=$('#sheet'),vv=window.visualViewport;if(!matchMedia('(pointer:coarse)').matches)return;
+  sh.addEventListener('focusin',e=>{if(!typingIn(e.target))return;sh.classList.add('kb');setTimeout(()=>{fitSheet();liftField(document.activeElement)},350)});
+  sh.addEventListener('focusout',()=>setTimeout(()=>{if(!typingIn(document.activeElement)){sh.classList.remove('kb');fitSheet()}},150));
+  if(vv){vv.addEventListener('resize',()=>{fitSheet();if(sh.classList.contains('kb'))liftField(document.activeElement)});vv.addEventListener('scroll',fitSheet)}})();
 $('#shX').onclick=closeSheet;$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 function confirmSheet(t,msg,btn,fn){openSheet(t,`<p>${esc(msg)}</p><div class="row"><button class="btn danger" type="button" id="cOk">${esc(btn)}</button><button class="btn ghost" type="button" id="cNo">Cancel</button></div>`,r=>{$('#cOk',r).onclick=()=>{closeSheet();fn()};$('#cNo',r).onclick=closeSheet})}
 const spOptions=sel=>{const all=allSpecies();return GROUPS.map(g=>`<optgroup label="${esc(g)}">${all.filter(s=>(s.group||'Houseplants')===g).sort((a,b)=>a.name.localeCompare(b.name)).map(s=>`<option value="${esc(s.id)}"${s.id===sel?' selected':''}>${esc(s.name)}</option>`).join('')}</optgroup>`).join('')+`<option value="other"${sel==='other'?' selected':''}>Other (type a name)</option>`};
