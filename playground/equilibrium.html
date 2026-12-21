@@ -2223,7 +2223,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 <header class="top">
   <a class="brand" href="index.html"><span class="logo">⚗</span><div><b>Chem Lab Playground</b><small>Acid-base and equilibrium</small></div></a>
   <div class="modes"><button data-setmode="explore" class="on" title="Level 1 · Explore: curve shape, end point, indicator colors"><span class="lvn">1</span>Explore</button><button data-setmode="honors" title="Level 2 · Build: Le Chatelier test tubes (cobalt chloride, iron thiocyanate) with Kc"><span class="lvn">2</span>Build</button><button data-setmode="investigate" title="Level 3 · Investigate: pKa from half-equivalence, unknown weak acid, derivatives"><span class="lvn">3</span>Investigate</button><button data-setmode="research" title="Level 4 · Research: activity, Gran plots, CO2 error"><span class="lvn">4</span>Research</button><button id="levelInfo" class="lvlinfo" title="Which level should I use?">?</button></div>
-  <div class="topbtns"><button id="btnAccuracy">Model accuracy</button><button id="btnTeacher">Teacher</button></div>
+  <div class="topbtns">
+    <a class="lang-switch" href="es/equilibrium.html" hreflang="es-MX" lang="es-MX" title="Ver esta página en español" style="align-self:center;margin-right:6px;font:600 13px/1 system-ui,sans-serif;color:inherit;opacity:.85">Español</a><button id="btnAccuracy">Model accuracy</button><button id="btnTeacher">Teacher</button></div>
 </header>
 <main class="layout ablayout">
   <aside class="panel left">
@@ -5234,7 +5235,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     labLog.push({ t: clockNow(), trial: trialNo, text, kind: kind || 'info' });
     try { if (CLP.CLASS && CLP.CLASS.log) CLP.CLASS.log(text, kind); } catch (e) { /* class mode not loaded */ } // solo slips go to this page's own notebook (classroom.js keeps them out of any class log)
     const box = $('labLog'); if (box) box.innerHTML = labLog.slice().reverse().map(e => `<div class="${e.kind}">${e.t} · trial ${e.trial} · ${esc(e.text)}</div>`).join('');
-    const n = labLog.filter(e => e.kind === 'warn').length, c = $('labLogCount'); if (c) c.textContent = n ? ` (${n} slip${n > 1 ? 's' : ''})` : '';
+    const n = labLog.filter(e => e.kind === 'warn').length, c = $('labLogCount'); if (c) c.textContent = n ? (n > 1 ? ` (${n} slips)` : ' (1 slip)') : '';
     const d = $('labLogBox'); if (d && kind === 'warn') d.open = true;
   }
   const newStart = () => Math.round((0.10 + Math.random() * 1.4) * 100) / 100;   // a buret is filled to just below the 0 mark and read
@@ -5902,7 +5903,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const why = (s, i) => i < m.steps.length - 1 ? 'the in-between (amphiprotic) form can both give and take H⁺, so the pH sits between two pKa values' : s.pHeq > 7.5 ? 'the product is a weak base that pulls H⁺ from water' : s.pHeq < 6.5 ? 'the product is a weak acid that gives H⁺ to water' : 'only spectator ions and water are left';
     let h = `<h3>Reading the curve shape</h3><ul class="mini" style="margin:4px 0 8px 18px;padding:0">`;
     h += `<li>Starts at pH ${fmt(p0, 2)}${m.rising ? (p0 < 2 ? ': very low, so the acid is strong or has a fairly strong first proton.' : ': higher than a strong acid of the same concentration would give, so the acid is weak.') : (p0 > 12 ? ': very high, so the base is strong.' : ': lower than a strong base of the same concentration would give, so the base is weak.')}</li>`;
-    h += `<li>${m.steps.length} equivalence point${m.steps.length > 1 ? 's' : ''}, ${sharp} with a sharp break you can see.${m.steps.length > sharp ? ' A break disappears when two pKa values are close together or the last proton is very weak.' : ''}</li>`;
+    h += `<li>${m.steps.length > 1 ? m.steps.length + ' equivalence points' : m.steps.length + ' equivalence point'}, ${sharp} with a sharp break you can see.${m.steps.length > sharp ? ' A break disappears when two pKa values are close together or the last proton is very weak.' : ''}</li>`;
     m.steps.forEach((s, i) => { h += `<li>Equivalence ${m.steps.length > 1 ? i + 1 + ' ' : ''}is ${kind(s.pHeq)} (pH ${fmt(s.pHeq, 2)}) because ${why(s, i)}.</li>`; });
     return h + '</ul>';
   }
@@ -6307,8 +6308,8 @@ molar mass = ${st.solid.m.toFixed(3)} g ÷ (mmol acid ÷ 1000)</div></div>`;
     const [r, g, b] = rgb, mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx - mn < 24) return mx > 200 ? 'nearly colorless' : 'gray';
     let h = 0; const d = mx - mn; if (mx === r) h = ((g - b) / d + 6) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4; h *= 60;
     const pale = mx > 200 && mn > 150 ? 'pale ' : '';
-    if (sys === 'co') return h > 290 || h < 20 ? pale + 'pink' : h > 238 ? 'purple' : h > 230 ? 'violet-blue' : 'blue';
-    return h < 15 ? 'deep red' : h < 28 ? 'red-orange' : h < 42 ? 'orange' : pale + 'yellow';
+    if (sys === 'co') return h > 290 || h < 20 ? (pale ? 'pale pink' : 'pink') : h > 238 ? 'purple' : h > 230 ? 'violet-blue' : 'blue';
+    return h < 15 ? 'deep red' : h < 28 ? 'red-orange' : h < 42 ? 'orange' : (pale ? 'pale yellow' : 'yellow');
   }
   function benchLc(c) {
     const l = st.lc, rgb = lcColorNow(), T = st.lcT;
