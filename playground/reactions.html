@@ -1413,6 +1413,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'polarity': { pick: { title: 'Pick a molecule', text: 'Pick a molecule and see its bond dipoles add up.' },
       reset: { title: 'Reset orientation', text: 'Turns the molecule back to its starting orientation.' },
       teacher: { text: 'Keep students on one level, hide measured values and copy a link to this exact setup. (Class mode is not in this playground yet.)' } },
+    'beers-law': { run: { find: () => byId('bCollect'), title: 'Collect', text: 'Collect starts reading the cuvette in the holder; press again to stop and save a run. In Absorbance vs. Concentration, Keep saves one point with the concentration you type.' } },
     'spectroscopy': { run: { title: 'Record a point', text: 'Record point saves the current reading to the calibration table. Measure unknown reads your unknown against it.' } },
     'gas-laws': { run: { find: () => btn(/^(❚❚|⏸)\s*Pause|^●\s*Record point/), title: 'Always running', text: 'This bench runs all the time. Pause freezes it; Record point saves a reading to your graph and table.' } },
     'stoichiometry': { run: { find: () => btn(/^▶\s*Mix|⚖\s*Weigh|Check/), title: 'Run it', text: 'Mix and react: press Mix and watch which reactant runs out. Bench labs: weigh first, then heat, cool and weigh again. Practice: type your answer and press Check.' } },
@@ -1806,6 +1807,16 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         result: 'Each metal gives off light only at its own wavelengths. The flame color is the mix of those lines.',
         next: 'Pick another metal and compare.' }
     ],
+    'beers-law': [
+      { exp: 'pick', icon: '📈', title: 'Pick the right graph', hook: 'Seven lab jobs. Which spectrometer graph does each one need?', go: '#bNew',
+        do: 'Press <b>File ▸ New Experiment</b> and choose a type.', watch: 'Wrong picks are fine: the graph shows what that type would give you.',
+        result: 'Peaks live on a full spectrum; a calibration line lives on Absorbance vs. Concentration; glow needs Fluorescence.',
+        next: 'Do all seven jobs, then try a real lab from the menu.' },
+      { exp: 'glow', icon: '✨', title: 'Make a molecule glow', hook: 'Shine a violet LED into chlorophyll. What color comes back out?', go: '#bNew',
+        do: 'Choose <b>Advanced Full Spectrum</b>, then Collection Settings ▸ Sensor Mode ▸ Fluorescence.', watch: 'Compare the glow peak with the 405 nm LED line.',
+        result: 'Chlorophyll glows deep red, far from the violet light that went in: some energy is lost as heat first.',
+        next: 'Try tonic water. Why doesn’t it glow here?' }
+    ],
     symmetry: [
       { exp: 'what', icon: '🔄', title: 'Spin a water molecule', hook: 'Find a move that leaves water looking exactly the same.', go: /^C₂/,
         do: 'Press <b>C₂</b>.', watch: 'Watch the numbered hydrogen atoms.',
@@ -1888,6 +1899,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     polarity: { wow: 0, ask: { i: 0, q: 'Turn on the electric field. Which end of water turns toward the positive plate?', o: ['The oxygen end', 'The hydrogen end', 'It does not turn'], a: 0 } },
     'quantum-experiments': { wow: 1, ask: { i: 0, q: 'Electrons go through two slits, one at a time. What builds up on the screen?', o: ['Two stripes, one behind each slit', 'Many stripes', 'An even smear'], a: 1 } },
     solubility: { wow: 0, ask: { i: 0, q: 'You pour clear lead nitrate into clear potassium iodide. What do you see?', o: ['It stays clear', 'A solid appears', 'It fizzes'], a: 1 } },
+    'beers-law': { wow: 1, ask: { i: 0, q: 'A dye looks blue. Where will its absorbance peak be?', o: ['Near 450 nm (blue)', 'Near 630 nm (orange)', 'Flat: no peak'], a: 1 } },
     spectroscopy: { wow: 1, ask: { i: 0, q: 'A dye looks blue. Which light does it absorb the most?', o: ['Blue', 'Orange-red', 'None'], a: 1 } },
     symmetry: { wow: 0, ask: { i: 0, q: 'Spin a water molecule half a turn around its middle. Does it look different?', o: ['Yes', 'No, it looks the same'], a: 1 } },
     stoichiometry: { wow: 1, ask: { i: 0, q: 'Seven H₂ and four O₂ molecules react: 2 H₂ + O₂ → 2 H₂O. Which runs out first?', o: ['H₂', 'O₂', 'Both at the same time'], a: 0 } },
@@ -9439,6 +9451,7 @@ CaCl2·2H2O|calcium chloride dihydrate|s|#fbfbf8|hydrate|strong|sol`;
  *   setLevel(level, lock), apply(state)  the app reconfigures itself when a student joins or leaves
  *   predict(info) -> { fields: [{ id, label, unit, choices? }], sketch: { x: [min, max, label], y: [min, max, label] } | null }
  *   questions(run) -> [{ q, look }]     at least three; three are picked per run
+ *   resultText(x) -> text               optional: how the proof checker shows a "Last result" number (e.g. a gas named by its Z)
  */
 (function (G) {
   const CLP = G.CLP = G.CLP || {};
@@ -9739,6 +9752,14 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
 
     // ---------------------------------------------------------------- student bar
     let barEl = null;
+    // a nudge for students who run the lab but never press Record (the check card only opens from a saved trial).
+    // spec.recordLabel: the app's Record button text (or a function giving it, null when there is none); CLASS.ran() marks a finished run,
+    // and without it the first change the student makes on the bench counts as their first run.
+    const recLabel = () => { const L = spec.recordLabel; const v = typeof L === 'function' ? L() : L; return v || null; };
+    const recHint = () => { const J = C.joined; return !!(J && J.set.check && !C.checkRun && C.ranOnce && recLabel()); };
+    CLASS.ran = function () { if (!C.joined || C.checkRun) return; C.ranOnce = true; bar(); if (recHint() && !C.hinted) { C.hinted = true; toast(`Press <b>${esc(recLabel())}</b> to save this trial and open your check card.`); } };
+    ['change', 'pointerup'].forEach(ev => document.addEventListener(ev, e => { if (!C.joined || C.ranOnce || !spec.recordLabel || spec.ranManual || !e.isTrusted) return; const t = e.target;
+      if (!t || !t.closest || t.closest('.clp-cbar, #clpModal, .clp-modal, .modal, header')) return; setTimeout(() => CLASS.ran(), 4000); }, true));
     function bar() {
       const J = C.joined;
       const hb = $('btnClass'); if (hb) hb.textContent = J ? 'My class lab' : 'Join class';
@@ -9750,7 +9771,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         <span class="sp"></span>
         <button id="clpTask">My task</button>
         ${J.set.predict || Object.keys(C.preds).length ? `<button id="clpPred">${J.set.predict ? 'My prediction' : 'My answer'}</button>` : ''}
-        ${J.set.check ? `<button id="clpCheck" class="${C.checkRun ? 'hot' : ''}" ${C.checkRun ? '' : 'disabled title="Ready after your first run"'}>Questions about my run</button>` : ''}
+        ${J.set.check ? `<button id="clpCheck" class="${C.checkRun ? 'hot' : ''}" ${C.checkRun ? '' : `disabled title="${recLabel() ? 'Press ' + esc(recLabel()) + ' to save a trial first' : 'Ready after your first run'}"`}>Questions about my run</button>` : ''}${recHint() ? `<span class="clp-rechint" role="status">👉 Press <b>${esc(recLabel())}</b> to save this trial and open your check card.</span>` : ''}
         ${J.set.sabMode && J.set.announce && !J.set.tell ? '<button id="clpFault">Report a fault</button>' : ''}${J.set.tell && J.sabs.length ? `<span>· <b>${J.sabs.length} planted error${J.sabs.length > 1 ? 's' : ''}</b> (see My task)</span>` : ''}
         <button id="clpProof" title="A code to paste into your assignment: your teacher's key checks it">Proof code</button>
         <button id="clpLog">Lab log${slips ? ` (${slips} slip${slips > 1 ? 's' : ''})` : ''}</button>
@@ -9936,7 +9957,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         $('cmProofOut').innerHTML = `<table><tr><th>Code</th><th>Student</th><th>Runs</th><th>Worked</th><th>Date of last run</th><th>Last result</th><th>Slips</th></tr>${found.map((c, i) => { const o = readProof(c, K, names), r = o && o.name ? rows.find(x => x.name === o.name) : null, twice = found.slice(0, i).some(x => clean32(x) === clean32(c));
           if (!o || !o.app) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">Not a proof code from this playground</td></tr>`;
           if (!o.name) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">Not valid for anyone on the roster (made up, from another class, or the name was typed differently)</td></tr>`;
-          return `<tr><td><code>${esc(c)}</code></td><td class="ok">✓ ${esc(o.name)} <code>${r ? r.tag : ''}</code>${twice ? ' <span class="bad">(same code pasted again: handed in twice, or copied?)</span>' : ''}</td><td>${o.runs}${o.runs >= 127 ? '+' : ''}</td><td>${o.mins >= 2047 ? 'over 34 h' : o.mins + ' min'}</td><td>${esc(o.date)}</td><td>${o.result == null ? '–' : esc(String(o.result))}</td><td>${o.slips}</td></tr>`; }).join('')}</table>
+          return `<tr><td><code>${esc(c)}</code></td><td class="ok">✓ ${esc(o.name)} <code>${r ? r.tag : ''}</code>${twice ? ' <span class="bad">(same code pasted again: handed in twice, or copied?)</span>' : ''}</td><td>${o.runs}${o.runs >= 127 ? '+' : ''}</td><td>${o.mins >= 2047 ? 'over 34 h' : o.mins + ' min'}</td><td>${esc(o.date)}</td><td>${o.result == null ? '–' : esc(String(spec.resultText ? spec.resultText(o.result) : o.result))}</td><td>${o.slips}</td></tr>`; }).join('')}</table>
           <p class="muted">"Worked" is the time from joining to the last run. "Last result" is the first number in the student's last result line; compare it with the key. A valid code means this name ran the lab with this class code.</p>`;
       };
     }
@@ -9947,7 +9968,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       if (norm(name).length < 2) return 'Type your name or the ID your teacher asked for.';
       const A = assignment(set, name); A.code = code; A.xq = xqFor(set, A.seed);
       if (C.lastName && norm(C.lastName) !== norm(A.name)) C.log = []; C.lastName = A.name; // a different student on the same computer starts a fresh log
-      C.joined = A; C.trial = 0; C.preds = {}; C.runs = []; C.checkRun = null; C.fault = null; C.teacherOK = false; C.t0 = Date.now();
+      C.joined = A; C.trial = 0; C.preds = {}; C.runs = []; C.checkRun = null; C.ranOnce = false; C.hinted = false; C.fault = null; C.teacherOK = false; C.t0 = Date.now();
       const W = loadWork(); // same student, same code, same tab: carry the record on
       if (W) { C.log = W.log; C.trial = W.trial || 0; C.preds = W.preds || {}; C.runs = W.runs || []; C.checkRun = C.runs[W.check] || null; C.fault = W.fault || null; if (W.t0) C.t0 = W.t0; }
       try { sessionStorage.setItem(SS, JSON.stringify({ code, name })); } catch (e) { /* private mode */ }
@@ -10178,7 +10199,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         <p class="muted">At least 8 characters; a short phrase is best. You need the class name and password again to open the key. Neither is in the code students get. Capitals and spaces matter in the password (not in the class name).</p>
         <h3>2. What students do</h3>
         <div class="grid"><span>Level</span><span><select id="cmLevel" style="width:auto">${levels.map((l, i) => [l, i]).sort((x, y) => LVRANK(x[0]) - LVRANK(y[0]) || x[1] - y[1]).map(([l, i]) => `<option value="${i}"${+T.level === i ? ' selected' : ''}>${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[l] || l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select> <label><input type="checkbox" id="cmLock"${T.lock ? ' checked' : ''}> lock it</label> <span class="muted" id="cmLevelNote"></span>${spec.levelNote ? `<br><span class="muted">${esc(spec.levelNote)}</span>` : ''}</span>
-        <span${spec.unknowns.length ? '' : ' style="display:none"'}>Each student's own unknown</span><select id="cmUnk"${spec.unknowns.length ? '' : ' style="display:none"'}><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)} · ${esc(expName(u.exp))} (${({explore:'Level 1 · Explore',honors:'Level 2 · Build',investigate:'Level 3 · Investigate',research:'Level 4 · Research',learn:'Learn'}[u.level]||u.level)})</option>`).join('')}</select>
+        <span${spec.unknowns.length ? '' : ' style="display:none"'}>Each student's own unknown</span><select id="cmUnk"${spec.unknowns.length ? '' : ' style="display:none"'}><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)}${u.tn ? ' ' + esc(u.tn) : ''} · ${esc(expName(u.exp))} (${({explore:'any level',honors:'Level 2 · Build and up',investigate:'Level 3 · Investigate and up',research:'Level 4 · Research',learn:'Learn'}[u.level]||u.level)})</option>`).join('')}</select><span${spec.unknowns.length ? '' : ' style="display:none"'}></span><span id="cmUnkNote" class="muted"${spec.unknowns.length ? '' : ' style="display:none"'}></span>
         <span${spec.predict ? '' : ' style="display:none"'}>Predict first</span><select id="cmPred"${spec.predict ? '' : ' style="display:none"'}><option value="0"${+T.predict === 0 ? ' selected' : ''}>Off</option><option value="1"${+T.predict === 1 ? ' selected' : ''}>Before the first run</option>${spec.autoPredict ? '' : `<option value="2"${+T.predict === 2 ? ' selected' : ''}>Before every run</option>`}</select>
         <span${spec.questions ? '' : ' style="display:none"'}>Check card</span><label${spec.questions ? '' : ' style="display:none"'}><input type="checkbox" id="cmCheck"${T.check ? ' checked' : ''}> three questions about each student's own run</label></div>
         <h3>Lock settings (optional)</h3>
@@ -10256,6 +10277,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       $('cmUnk').addEventListener('change', () => { read(); T.mask &= ~sab.reduce((m, s, i) => (+T.unk && spec.unknowns[+T.unk - 1] && !canHappen(s, spec.unknowns[+T.unk - 1]) ? m | (1 << i) : m), 0); sabBox(); });
       // an app can mark its unknowns as needing their level (spec.strictLevel): the lab does not exist below it
       const needLevel = () => { const U = +$('cmUnk').value ? spec.unknowns[+$('cmUnk').value - 1] : null, i = U ? levels.indexOf(U.level) : -1;
+        const LN = { explore: 'Level 1 · Explore', honors: 'Level 2 · Build', investigate: 'Level 3 · Investigate', research: 'Level 4 · Research' }, un = $('cmUnkNote');
+        if (un) un.textContent = !U || i < 0 ? '' : LVRANK(levels[i]) > LVRANK('explore') ? `This unknown runs at ${LN[levels[i]] || levels[i]} or higher. A lower class level is raised to it.` : 'This unknown runs at any level: students keep the class level you chose.';
         const nt = $('cmLevelNote'); if (i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value])) { $('cmLevel').value = i; if (nt) nt.textContent = `Level raised to ${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: this unknown needs that level.`; } else if (nt && !(i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value]))) nt.textContent = ''; };
       $('cmUnk').addEventListener('change', needLevel); $('cmLevel').addEventListener('change', needLevel); needLevel();
       const problems = forKey => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a password of at least 4 characters.'; if (T.sabMode >= 2 && !T.mask) return 'Tick at least one error.'; if (T.xqMode === 1 && T.xqBad) return 'Universe code: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'That universe code is Earth. Pick an alien universe, or set the universe to Earth.'; if (T.xqMode === 2 && !T.xqPool) return 'Tick at least one universe for the cards.'; if (T.lockBad) return `Lock at most ${LOCKMAX} settings.`;
@@ -10311,13 +10334,13 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         if (U) { const by = {}; rows.forEach((r, i) => { const k = U.same ? U.same(r.unknown.u) : U.key(r.unknown.u); (by[k] = by[k] || []).push(i); });
           let g = 0; Object.values(by).filter(l => l.length > 1).forEach(l => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[g % 26] + (g >= 26 ? Math.floor(g / 26) : ''); g++; l.forEach(i => grp[i] = L); });
           if (g) dupNote = `<p class="note">${Object.keys(grp).length} students share an answer with someone else (marked <b>same A</b>, <b>same B</b>, …)${U.same ? ', though their measured numbers still differ' : ''}. Seat them apart, or change the password to reshuffle the whole class.</p>`; }
-        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}${set.sabMode && U && U.expected ? '<th>What this student should get with the errors</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(too short to join: needs 2 letters or digits)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'none (working lab)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'same as the true answer'}</td>` : ''}</tr>`).join('')}</table>`;
-        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Every student has all of: ' : 'Faults: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'none (working lab)') + (set.tell ? ' (students are told)' : '') + '. ' : ''}Check the tag on the student's screen matches.</p>`;
+        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}${U.tn ? ' ' + esc(U.tn) : ''}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}${set.sabMode && U && U.expected ? '<th>What this student should get with the errors</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(too short to join: needs 2 letters or digits)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'none (working lab)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'same as the true answer'}</td>` : ''}</tr>`).join('')}</table>`;
+        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n + (U.tn ? ' ' + U.tn : '')) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Every student has all of: ' : 'Faults: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'none (working lab)') + (set.tell ? ' (students are told)' : '') + '. ' : ''}Check the tag on the student's screen matches.</p>`;
         const tagOnly = !U && !set.sabMode && !set.xq ? '<p class="note">This code gives everyone the same lab, so there is no answer column: the key lists each student\'s sample tag, to check against their screen. Their answers come from their own runs; the check cards (Questions about my run) ask about those.</p>' : '';
         $('cmKeyOut').innerHTML = head + tagOnly + dupNote + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each error does to the data and the answer</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}${s.effect ? '<br><i>Answer: ' + esc(s.effect) + '</i>' : ''}</td></tr>`).join('')}</table></details>` : ''}`;
         $('cmKeyPrint').onclick = () => printHTML(head + dupNote + table);
         const xp = set.sabMode && U && U.expected;
-        $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : []).concat(xp ? ['Should get with the errors'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sabs.length ? [r.sabs.map(x => x.def.n).join(' + '), r.sabs.map(x => x.def.what(x.p)).join('; ')] : ['none', '']) : []).concat(xp ? [r.sabs.length ? expectedOf(U, r) || '' : 'true answer'] : []))).map(l => l.join('\t')).join('\n'), e.target);
+        $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n + (U.tn ? ' ' + U.tn : '')] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : []).concat(xp ? ['Should get with the errors'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sabs.length ? [r.sabs.map(x => x.def.n).join(' + '), r.sabs.map(x => x.def.what(x.p)).join('; ')] : ['none', '']) : []).concat(xp ? [r.sabs.length ? expectedOf(U, r) || '' : 'true answer'] : []))).map(l => l.join('\t')).join('\n'), e.target);
         if (set.xq) { const x0 = rows[0] && rows[0].xq, XU = G.CLP.XU, fc = !!(XU && XU.contact && XU.contactSamples);
           // First Contact answers for each universe (the same engine the student's missions read)
           const fcCells = code => { const p = XU.parse(code); if (p.error) return '<td></td><td></td><td></td><td></td>'; const u = XU.make(p.s), k = XU.contact(u);
@@ -10647,6 +10670,16 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         honors: { ngss: ['HS-PS4-1', 'HS-PS4-4'], ap: ['3.12', '3.13', '8.7'], ib: ['S1.3', 'R3.1'] },
         investigate: { ngss: ['HS-PS4-3', 'HS-PS4-4'], ap: ['1.2', '3.11', '3.12', '3.13', '8.7'], ib: ['S1.3', 'S3.2'] },
         research: { college: 'Analytical, organic and physical chemistry: NMR splitting, IR and MS interpretation, Beer’s law deviations, particle in a box, rovibrational spectra' }
+      }
+    },
+    'beers-law': {
+      name: 'Beer’s Law & Absorbance',
+      uses: 'pre-lab practice with the spectrometer software (which graph for which step); the Beer’s law lab, watercolor and fluorescence labs and the bromocresol green Ka lab when the instruments are booked; absent students; per-student unknowns and planted lab errors.',
+      levels: {
+        explore: { ngss: ['HS-PS4-1', 'HS-PS4-4'], ap: ['3.11', '3.12', '3.13'], ib: ['S1.3'] },
+        honors: { ngss: ['HS-PS4-1', 'HS-PS4-4'], ap: ['3.11', '3.12', '3.13', '7.3', '8.7'], ib: ['S1.3', 'R3.1'] },
+        investigate: { ngss: ['HS-PS4-4', 'HS-PS1-5'], ap: ['3.13', '5.1', '5.3'], ib: ['S1.3', 'R2.2'] },
+        research: { college: 'Analytical chemistry: Beer’s law deviations (stray light, bandwidth), multicomponent analysis, fluorescence spectroscopy, spectrophotometric pKa, pseudo-first-order kinetics' }
       }
     },
     symmetry: {
@@ -11312,9 +11345,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     }
     placeBar(w); nudge();
   }
+  // cfg.stackDefault: this app starts with the side panel under the bench (its own saved choice, not the suite-wide one)
+  const stackKey = () => S.cfg.stackDefault ? 'clp-stack:' + (S.cfg.app || '') : 'clp-stack';
   function setStack(on) {
     S.stack = on; document.documentElement.classList.toggle('sh-stack', on);
-    try { localStorage.setItem('clp-stack', on ? '1' : '0'); } catch (e) { }
+    try { localStorage.setItem(stackKey(), on ? '1' : '0'); } catch (e) { }
     const b = $('.sh-wb[data-act=stack]'); if (b) { b.innerHTML = on ? '⇱<span> Back to the side</span>' : '⇩<span> Under the bench</span>'; b.title = on ? 'Put this panel back beside the bench' : 'Move this panel under the bench, where it gets more room'; }
     nudge(); setTimeout(stackable, 350);
   }
@@ -11373,7 +11408,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       z.appendChild(box); z.classList.add('sh-zonerow');
       $('[data-act=stack]', box).onclick = () => setStack(!S.stack);
       $('[data-act=max]', box).onclick = () => maxWin(R);
-      let on = false; try { on = localStorage.getItem('clp-stack') === '1'; } catch (e) { }
+      let on = !!S.cfg.stackDefault; try { const v = localStorage.getItem(stackKey()); if (v != null) on = v === '1'; } catch (e) { }
       setStack(on);
     }
     // a big window stays open when a phone turns sideways (that is when it gets bigger); it is re-fitted instead

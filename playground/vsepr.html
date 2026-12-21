@@ -1396,6 +1396,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'polarity': { pick: { title: 'Pick a molecule', text: 'Pick a molecule and see its bond dipoles add up.' },
       reset: { title: 'Reset orientation', text: 'Turns the molecule back to its starting orientation.' },
       teacher: { text: 'Keep students on one level, hide measured values and copy a link to this exact setup. (Class mode is not in this playground yet.)' } },
+    'beers-law': { run: { find: () => byId('bCollect'), title: 'Collect', text: 'Collect starts reading the cuvette in the holder; press again to stop and save a run. In Absorbance vs. Concentration, Keep saves one point with the concentration you type.' } },
     'spectroscopy': { run: { title: 'Record a point', text: 'Record point saves the current reading to the calibration table. Measure unknown reads your unknown against it.' } },
     'gas-laws': { run: { find: () => btn(/^(❚❚|⏸)\s*Pause|^●\s*Record point/), title: 'Always running', text: 'This bench runs all the time. Pause freezes it; Record point saves a reading to your graph and table.' } },
     'stoichiometry': { run: { find: () => btn(/^▶\s*Mix|⚖\s*Weigh|Check/), title: 'Run it', text: 'Mix and react: press Mix and watch which reactant runs out. Bench labs: weigh first, then heat, cool and weigh again. Practice: type your answer and press Check.' } },
@@ -1789,6 +1790,16 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         result: 'Each metal gives off light only at its own wavelengths. The flame color is the mix of those lines.',
         next: 'Pick another metal and compare.' }
     ],
+    'beers-law': [
+      { exp: 'pick', icon: '📈', title: 'Pick the right graph', hook: 'Seven lab jobs. Which spectrometer graph does each one need?', go: '#bNew',
+        do: 'Press <b>File ▸ New Experiment</b> and choose a type.', watch: 'Wrong picks are fine: the graph shows what that type would give you.',
+        result: 'Peaks live on a full spectrum; a calibration line lives on Absorbance vs. Concentration; glow needs Fluorescence.',
+        next: 'Do all seven jobs, then try a real lab from the menu.' },
+      { exp: 'glow', icon: '✨', title: 'Make a molecule glow', hook: 'Shine a violet LED into chlorophyll. What color comes back out?', go: '#bNew',
+        do: 'Choose <b>Advanced Full Spectrum</b>, then Collection Settings ▸ Sensor Mode ▸ Fluorescence.', watch: 'Compare the glow peak with the 405 nm LED line.',
+        result: 'Chlorophyll glows deep red, far from the violet light that went in: some energy is lost as heat first.',
+        next: 'Try tonic water. Why doesn’t it glow here?' }
+    ],
     symmetry: [
       { exp: 'what', icon: '🔄', title: 'Spin a water molecule', hook: 'Find a move that leaves water looking exactly the same.', go: /^C₂/,
         do: 'Press <b>C₂</b>.', watch: 'Watch the numbered hydrogen atoms.',
@@ -1871,6 +1882,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     polarity: { wow: 0, ask: { i: 0, q: 'Turn on the electric field. Which end of water turns toward the positive plate?', o: ['The oxygen end', 'The hydrogen end', 'It does not turn'], a: 0 } },
     'quantum-experiments': { wow: 1, ask: { i: 0, q: 'Electrons go through two slits, one at a time. What builds up on the screen?', o: ['Two stripes, one behind each slit', 'Many stripes', 'An even smear'], a: 1 } },
     solubility: { wow: 0, ask: { i: 0, q: 'You pour clear lead nitrate into clear potassium iodide. What do you see?', o: ['It stays clear', 'A solid appears', 'It fizzes'], a: 1 } },
+    'beers-law': { wow: 1, ask: { i: 0, q: 'A dye looks blue. Where will its absorbance peak be?', o: ['Near 450 nm (blue)', 'Near 630 nm (orange)', 'Flat: no peak'], a: 1 } },
     spectroscopy: { wow: 1, ask: { i: 0, q: 'A dye looks blue. Which light does it absorb the most?', o: ['Blue', 'Orange-red', 'None'], a: 1 } },
     symmetry: { wow: 0, ask: { i: 0, q: 'Spin a water molecule half a turn around its middle. Does it look different?', o: ['Yes', 'No, it looks the same'], a: 1 } },
     stoichiometry: { wow: 1, ask: { i: 0, q: 'Seven H₂ and four O₂ molecules react: 2 H₂ + O₂ → 2 H₂O. Which runs out first?', o: ['H₂', 'O₂', 'Both at the same time'], a: 0 } },
@@ -2215,6 +2227,9 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       <div class="seg" id="srcSeg"><button data-src="kit" data-min="honors" title="Click or drag bonds and lone pairs onto an atom and watch the shape change">Shape kit</button><button data-src="lib">Library</button><button data-src="build" data-no-l2>Build your own</button><button data-src="tm" data-no-l2>Metal complexes</button></div>
     </section>
 
+    <section data-hide-tm>
+      <label class="chk" title="Leaves out beryllium compounds and any central atom with more than 4 electron domains, in the library, the Shape kit lists and practice"><input type="checkbox" id="optOctet"> Octet rule only (no Be, no expanded octets)</label>
+    </section>
     <section data-only-l2>
       <label class="chk"><input type="checkbox" id="pfOn"> Predict first: count the domains and name the shape before the 3D model appears</label>
     </section>
@@ -3582,6 +3597,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
  *   setLevel(level, lock), apply(state)  the app reconfigures itself when a student joins or leaves
  *   predict(info) -> { fields: [{ id, label, unit, choices? }], sketch: { x: [min, max, label], y: [min, max, label] } | null }
  *   questions(run) -> [{ q, look }]     at least three; three are picked per run
+ *   resultText(x) -> text               optional: how the proof checker shows a "Last result" number (e.g. a gas named by its Z)
  */
 (function (G) {
   const CLP = G.CLP = G.CLP || {};
@@ -3882,6 +3898,14 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
 
     // ---------------------------------------------------------------- student bar
     let barEl = null;
+    // a nudge for students who run the lab but never press Record (the check card only opens from a saved trial).
+    // spec.recordLabel: the app's Record button text (or a function giving it, null when there is none); CLASS.ran() marks a finished run,
+    // and without it the first change the student makes on the bench counts as their first run.
+    const recLabel = () => { const L = spec.recordLabel; const v = typeof L === 'function' ? L() : L; return v || null; };
+    const recHint = () => { const J = C.joined; return !!(J && J.set.check && !C.checkRun && C.ranOnce && recLabel()); };
+    CLASS.ran = function () { if (!C.joined || C.checkRun) return; C.ranOnce = true; bar(); if (recHint() && !C.hinted) { C.hinted = true; toast(`Press <b>${esc(recLabel())}</b> to save this trial and open your check card.`); } };
+    ['change', 'pointerup'].forEach(ev => document.addEventListener(ev, e => { if (!C.joined || C.ranOnce || !spec.recordLabel || spec.ranManual || !e.isTrusted) return; const t = e.target;
+      if (!t || !t.closest || t.closest('.clp-cbar, #clpModal, .clp-modal, .modal, header')) return; setTimeout(() => CLASS.ran(), 4000); }, true));
     function bar() {
       const J = C.joined;
       const hb = $('btnClass'); if (hb) hb.textContent = J ? 'My class lab' : 'Join class';
@@ -3893,7 +3917,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         <span class="sp"></span>
         <button id="clpTask">My task</button>
         ${J.set.predict || Object.keys(C.preds).length ? `<button id="clpPred">${J.set.predict ? 'My prediction' : 'My answer'}</button>` : ''}
-        ${J.set.check ? `<button id="clpCheck" class="${C.checkRun ? 'hot' : ''}" ${C.checkRun ? '' : 'disabled title="Ready after your first run"'}>Questions about my run</button>` : ''}
+        ${J.set.check ? `<button id="clpCheck" class="${C.checkRun ? 'hot' : ''}" ${C.checkRun ? '' : `disabled title="${recLabel() ? 'Press ' + esc(recLabel()) + ' to save a trial first' : 'Ready after your first run'}"`}>Questions about my run</button>` : ''}${recHint() ? `<span class="clp-rechint" role="status">👉 Press <b>${esc(recLabel())}</b> to save this trial and open your check card.</span>` : ''}
         ${J.set.sabMode && J.set.announce && !J.set.tell ? '<button id="clpFault">Report a fault</button>' : ''}${J.set.tell && J.sabs.length ? `<span>· <b>${J.sabs.length} planted error${J.sabs.length > 1 ? 's' : ''}</b> (see My task)</span>` : ''}
         <button id="clpProof" title="A code to paste into your assignment: your teacher's key checks it">Proof code</button>
         <button id="clpLog">Lab log${slips ? ` (${slips} slip${slips > 1 ? 's' : ''})` : ''}</button>
@@ -4079,7 +4103,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         $('cmProofOut').innerHTML = `<table><tr><th>Code</th><th>Student</th><th>Runs</th><th>Worked</th><th>Date of last run</th><th>Last result</th><th>Slips</th></tr>${found.map((c, i) => { const o = readProof(c, K, names), r = o && o.name ? rows.find(x => x.name === o.name) : null, twice = found.slice(0, i).some(x => clean32(x) === clean32(c));
           if (!o || !o.app) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">Not a proof code from this playground</td></tr>`;
           if (!o.name) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">Not valid for anyone on the roster (made up, from another class, or the name was typed differently)</td></tr>`;
-          return `<tr><td><code>${esc(c)}</code></td><td class="ok">✓ ${esc(o.name)} <code>${r ? r.tag : ''}</code>${twice ? ' <span class="bad">(same code pasted again: handed in twice, or copied?)</span>' : ''}</td><td>${o.runs}${o.runs >= 127 ? '+' : ''}</td><td>${o.mins >= 2047 ? 'over 34 h' : o.mins + ' min'}</td><td>${esc(o.date)}</td><td>${o.result == null ? '–' : esc(String(o.result))}</td><td>${o.slips}</td></tr>`; }).join('')}</table>
+          return `<tr><td><code>${esc(c)}</code></td><td class="ok">✓ ${esc(o.name)} <code>${r ? r.tag : ''}</code>${twice ? ' <span class="bad">(same code pasted again: handed in twice, or copied?)</span>' : ''}</td><td>${o.runs}${o.runs >= 127 ? '+' : ''}</td><td>${o.mins >= 2047 ? 'over 34 h' : o.mins + ' min'}</td><td>${esc(o.date)}</td><td>${o.result == null ? '–' : esc(String(spec.resultText ? spec.resultText(o.result) : o.result))}</td><td>${o.slips}</td></tr>`; }).join('')}</table>
           <p class="muted">"Worked" is the time from joining to the last run. "Last result" is the first number in the student's last result line; compare it with the key. A valid code means this name ran the lab with this class code.</p>`;
       };
     }
@@ -4090,7 +4114,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       if (norm(name).length < 2) return 'Type your name or the ID your teacher asked for.';
       const A = assignment(set, name); A.code = code; A.xq = xqFor(set, A.seed);
       if (C.lastName && norm(C.lastName) !== norm(A.name)) C.log = []; C.lastName = A.name; // a different student on the same computer starts a fresh log
-      C.joined = A; C.trial = 0; C.preds = {}; C.runs = []; C.checkRun = null; C.fault = null; C.teacherOK = false; C.t0 = Date.now();
+      C.joined = A; C.trial = 0; C.preds = {}; C.runs = []; C.checkRun = null; C.ranOnce = false; C.hinted = false; C.fault = null; C.teacherOK = false; C.t0 = Date.now();
       const W = loadWork(); // same student, same code, same tab: carry the record on
       if (W) { C.log = W.log; C.trial = W.trial || 0; C.preds = W.preds || {}; C.runs = W.runs || []; C.checkRun = C.runs[W.check] || null; C.fault = W.fault || null; if (W.t0) C.t0 = W.t0; }
       try { sessionStorage.setItem(SS, JSON.stringify({ code, name })); } catch (e) { /* private mode */ }
@@ -4321,7 +4345,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         <p class="muted">At least 8 characters; a short phrase is best. You need the class name and password again to open the key. Neither is in the code students get. Capitals and spaces matter in the password (not in the class name).</p>
         <h3>2. What students do</h3>
         <div class="grid"><span>Level</span><span><select id="cmLevel" style="width:auto">${levels.map((l, i) => [l, i]).sort((x, y) => LVRANK(x[0]) - LVRANK(y[0]) || x[1] - y[1]).map(([l, i]) => `<option value="${i}"${+T.level === i ? ' selected' : ''}>${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[l] || l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select> <label><input type="checkbox" id="cmLock"${T.lock ? ' checked' : ''}> lock it</label> <span class="muted" id="cmLevelNote"></span>${spec.levelNote ? `<br><span class="muted">${esc(spec.levelNote)}</span>` : ''}</span>
-        <span${spec.unknowns.length ? '' : ' style="display:none"'}>Each student's own unknown</span><select id="cmUnk"${spec.unknowns.length ? '' : ' style="display:none"'}><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)} · ${esc(expName(u.exp))} (${({explore:'Level 1 · Explore',honors:'Level 2 · Build',investigate:'Level 3 · Investigate',research:'Level 4 · Research',learn:'Learn'}[u.level]||u.level)})</option>`).join('')}</select>
+        <span${spec.unknowns.length ? '' : ' style="display:none"'}>Each student's own unknown</span><select id="cmUnk"${spec.unknowns.length ? '' : ' style="display:none"'}><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)}${u.tn ? ' ' + esc(u.tn) : ''} · ${esc(expName(u.exp))} (${({explore:'any level',honors:'Level 2 · Build and up',investigate:'Level 3 · Investigate and up',research:'Level 4 · Research',learn:'Learn'}[u.level]||u.level)})</option>`).join('')}</select><span${spec.unknowns.length ? '' : ' style="display:none"'}></span><span id="cmUnkNote" class="muted"${spec.unknowns.length ? '' : ' style="display:none"'}></span>
         <span${spec.predict ? '' : ' style="display:none"'}>Predict first</span><select id="cmPred"${spec.predict ? '' : ' style="display:none"'}><option value="0"${+T.predict === 0 ? ' selected' : ''}>Off</option><option value="1"${+T.predict === 1 ? ' selected' : ''}>Before the first run</option>${spec.autoPredict ? '' : `<option value="2"${+T.predict === 2 ? ' selected' : ''}>Before every run</option>`}</select>
         <span${spec.questions ? '' : ' style="display:none"'}>Check card</span><label${spec.questions ? '' : ' style="display:none"'}><input type="checkbox" id="cmCheck"${T.check ? ' checked' : ''}> three questions about each student's own run</label></div>
         <h3>Lock settings (optional)</h3>
@@ -4399,6 +4423,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       $('cmUnk').addEventListener('change', () => { read(); T.mask &= ~sab.reduce((m, s, i) => (+T.unk && spec.unknowns[+T.unk - 1] && !canHappen(s, spec.unknowns[+T.unk - 1]) ? m | (1 << i) : m), 0); sabBox(); });
       // an app can mark its unknowns as needing their level (spec.strictLevel): the lab does not exist below it
       const needLevel = () => { const U = +$('cmUnk').value ? spec.unknowns[+$('cmUnk').value - 1] : null, i = U ? levels.indexOf(U.level) : -1;
+        const LN = { explore: 'Level 1 · Explore', honors: 'Level 2 · Build', investigate: 'Level 3 · Investigate', research: 'Level 4 · Research' }, un = $('cmUnkNote');
+        if (un) un.textContent = !U || i < 0 ? '' : LVRANK(levels[i]) > LVRANK('explore') ? `This unknown runs at ${LN[levels[i]] || levels[i]} or higher. A lower class level is raised to it.` : 'This unknown runs at any level: students keep the class level you chose.';
         const nt = $('cmLevelNote'); if (i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value])) { $('cmLevel').value = i; if (nt) nt.textContent = `Level raised to ${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: this unknown needs that level.`; } else if (nt && !(i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value]))) nt.textContent = ''; };
       $('cmUnk').addEventListener('change', needLevel); $('cmLevel').addEventListener('change', needLevel); needLevel();
       const problems = forKey => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a password of at least 4 characters.'; if (T.sabMode >= 2 && !T.mask) return 'Tick at least one error.'; if (T.xqMode === 1 && T.xqBad) return 'Universe code: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'That universe code is Earth. Pick an alien universe, or set the universe to Earth.'; if (T.xqMode === 2 && !T.xqPool) return 'Tick at least one universe for the cards.'; if (T.lockBad) return `Lock at most ${LOCKMAX} settings.`;
@@ -4454,13 +4480,13 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         if (U) { const by = {}; rows.forEach((r, i) => { const k = U.same ? U.same(r.unknown.u) : U.key(r.unknown.u); (by[k] = by[k] || []).push(i); });
           let g = 0; Object.values(by).filter(l => l.length > 1).forEach(l => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[g % 26] + (g >= 26 ? Math.floor(g / 26) : ''); g++; l.forEach(i => grp[i] = L); });
           if (g) dupNote = `<p class="note">${Object.keys(grp).length} students share an answer with someone else (marked <b>same A</b>, <b>same B</b>, …)${U.same ? ', though their measured numbers still differ' : ''}. Seat them apart, or change the password to reshuffle the whole class.</p>`; }
-        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}${set.sabMode && U && U.expected ? '<th>What this student should get with the errors</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(too short to join: needs 2 letters or digits)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'none (working lab)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'same as the true answer'}</td>` : ''}</tr>`).join('')}</table>`;
-        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Every student has all of: ' : 'Faults: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'none (working lab)') + (set.tell ? ' (students are told)' : '') + '. ' : ''}Check the tag on the student's screen matches.</p>`;
+        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}${U.tn ? ' ' + esc(U.tn) : ''}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}${set.sabMode && U && U.expected ? '<th>What this student should get with the errors</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(too short to join: needs 2 letters or digits)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'none (working lab)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'same as the true answer'}</td>` : ''}</tr>`).join('')}</table>`;
+        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n + (U.tn ? ' ' + U.tn : '')) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Every student has all of: ' : 'Faults: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'none (working lab)') + (set.tell ? ' (students are told)' : '') + '. ' : ''}Check the tag on the student's screen matches.</p>`;
         const tagOnly = !U && !set.sabMode && !set.xq ? '<p class="note">This code gives everyone the same lab, so there is no answer column: the key lists each student\'s sample tag, to check against their screen. Their answers come from their own runs; the check cards (Questions about my run) ask about those.</p>' : '';
         $('cmKeyOut').innerHTML = head + tagOnly + dupNote + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each error does to the data and the answer</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}${s.effect ? '<br><i>Answer: ' + esc(s.effect) + '</i>' : ''}</td></tr>`).join('')}</table></details>` : ''}`;
         $('cmKeyPrint').onclick = () => printHTML(head + dupNote + table);
         const xp = set.sabMode && U && U.expected;
-        $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : []).concat(xp ? ['Should get with the errors'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sabs.length ? [r.sabs.map(x => x.def.n).join(' + '), r.sabs.map(x => x.def.what(x.p)).join('; ')] : ['none', '']) : []).concat(xp ? [r.sabs.length ? expectedOf(U, r) || '' : 'true answer'] : []))).map(l => l.join('\t')).join('\n'), e.target);
+        $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n + (U.tn ? ' ' + U.tn : '')] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : []).concat(xp ? ['Should get with the errors'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sabs.length ? [r.sabs.map(x => x.def.n).join(' + '), r.sabs.map(x => x.def.what(x.p)).join('; ')] : ['none', '']) : []).concat(xp ? [r.sabs.length ? expectedOf(U, r) || '' : 'true answer'] : []))).map(l => l.join('\t')).join('\n'), e.target);
         if (set.xq) { const x0 = rows[0] && rows[0].xq, XU = G.CLP.XU, fc = !!(XU && XU.contact && XU.contactSamples);
           // First Contact answers for each universe (the same engine the student's missions read)
           const fcCells = code => { const p = XU.parse(code); if (p.error) return '<td></td><td></td><td></td><td></td>'; const u = XU.make(p.s), k = XU.contact(u);
@@ -4867,12 +4893,13 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     LIB.forEach((m) => {
       const a = M.analyze(m.A, m.L, m.q);
       if (unkPoolHidden(m.id)) return;
-      if (st.mode === 'honors' && (a.SN > 4 || m.flag || !a.valid)) return; // Level 2: up to 4 electron domains, no expanded octets
+      if (st.mode === 'honors' && (m.flag || !a.valid)) return; // Level 2: textbook cases only
+      if (OCTET() && !octetOK(m)) return; // octet rule only: up to 4 electron domains, no Be, no expanded octets
       if (st.filter === 'breakdown' ? !m.flag : (st.filter !== 'all' && a.eShape !== st.filter)) return;
       const k = `${a.AXE} · ${a.shape}`; (groups[k] = groups[k] || { sn: a.SN, n: a.nLP, items: [] }).items.push(m); n++;
     });
     const keys = Object.keys(groups).sort((p, q) => (groups[p].sn - groups[q].sn) || (groups[p].n - groups[q].n));
-    $('molecule').innerHTML = (unkEntry ? `<option value="UNK" ${st.molId === 'UNK' ? 'selected' : ''}>★ ${maskMode() === 'blind' || (unkDef() && unkDef().def.id === 'vshape') ? 'Your formula: ' + esc(unkEntry.f) : 'Your unknown molecule'}</option>` : '') + keys.map((k) => `<optgroup label="${esc(k)}">${groups[k].items.map((m) => `<option value="${m.id}" ${m.id === st.molId ? 'selected' : ''}>${esc(m.f)} · ${esc(m.name)}${m.flag ? ' ⚠' : ''}</option>`).join('')}</optgroup>`).join('');
+    $('molecule').innerHTML = (unkEntry ? `<option value="UNK" ${st.molId === 'UNK' ? 'selected' : ''}>★ ${maskMode() === 'blind' || (unkDef() && task(unkDef()) === 'vshape') ? 'Your formula: ' + esc(unkEntry.f) : 'Your unknown molecule'}</option>` : '') + keys.map((k) => `<optgroup label="${esc(k)}">${groups[k].items.map((m) => `<option value="${m.id}" ${m.id === st.molId ? 'selected' : ''}>${esc(m.f)} · ${esc(m.name)}${m.flag ? ' ⚠' : ''}</option>`).join('')}</optgroup>`).join('');
     if (!$('molecule').value && n) { st.molId = $('molecule').options[0].value; }
     $('libCount').textContent = `${n} of ${LIB.length} molecules and ions · ⚠ = VSEPR breaks down`;
   }
@@ -5173,9 +5200,9 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     $('tLock').onchange = (ev) => { st.teacher.lock = ev.target.value; if (st.teacher.lock) setMode(st.teacher.lock, true); refreshModeButtons(); };
     $('tLoadBtn').onclick = () => { decodeSetup($('tLoad').value.trim()); $('modal').classList.add('hidden'); };
   }
-  function encodeSetup() { const o = { m: st.mode, s: st.src, id: st.molId, b: st.build, md: st.model, e: st.expId, T: st.teacher, tb: st.tab, sy: st.style, tm: st.tm, sym: st.sym, kit: window.CLP.vseprKit ? window.CLP.vseprKit.save() : undefined }; return btoa(unescape(encodeURIComponent(JSON.stringify(o)))); }
+  function encodeSetup() { const o = { m: st.mode, s: st.src, id: st.molId, b: st.build, md: st.model, e: st.expId, T: st.teacher, tb: st.tab, sy: st.style, tm: st.tm, sym: st.sym, oc: st.octet ? 1 : 0, kit: window.CLP.vseprKit ? window.CLP.vseprKit.save() : undefined }; return btoa(unescape(encodeURIComponent(JSON.stringify(o)))); }
   function decodeSetup(code) {
-    try { const o = JSON.parse(decodeURIComponent(escape(atob(code)))); st.src = o.s || 'lib'; st.molId = o.id || st.molId; if (o.b) st.build = o.b; st.model = o.md || st.model; st.expId = o.e || 'free'; st.teacher = o.T || st.teacher; if (o.tb) st.tab = o.tb; if (o.sy) st.style = o.sy; if (o.tm) Object.assign(st.tm, o.tm); if (o.sym) { st.sym = o.sym; $('optSym').value = o.sym; } st.fromCode = true; if (o.kit && window.CLP.vseprKit) window.CLP.vseprKit.load(o.kit); setMode(o.m || 'explore', true);
+    try { const o = JSON.parse(decodeURIComponent(escape(atob(code)))); st.src = o.s || 'lib'; st.molId = o.id || st.molId; if (o.b) st.build = o.b; st.model = o.md || st.model; st.expId = o.e || 'free'; st.teacher = o.T || st.teacher; if (o.tb) st.tab = o.tb; if (o.sy) st.style = o.sy; if (o.tm) Object.assign(st.tm, o.tm); if (o.sym) { st.sym = o.sym; $('optSym').value = o.sym; } st.octet = !!o.oc; st.fromCode = true; if (o.kit && window.CLP.vseprKit) window.CLP.vseprKit.load(o.kit); setMode(o.m || 'explore', true);
       if (o.act === 'settle') setTimeout(startSettle, 50); if (o.act === 'accuracy') setTimeout(accuracy, 50); if (o.act === 'how') setTimeout(howItWorks, 50); }
     catch (err) { alert('That code could not be read.'); }
   }
@@ -5194,18 +5221,25 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   const FORMULA_POOL = ['BeCl2', 'BF3', 'SO2', 'CH4', 'NH3', 'H2O', 'PCl5', 'SF4', 'ClF3', 'SF6', 'BrF5', 'XeF4'];                 // ORDER MATTERS
   const KIT_POOL = ['BCl3', 'SO2', 'CF4', 'PCl3', 'SCl2', 'PF5', 'SF4', 'ClF3', 'KrF2', 'SF6', 'BrF5', 'XeF4', 'NF3', 'OF2', 'BrF3', 'AsF5', // ORDER MATTERS (class codes)
     'XeF2', 'SiCl4', 'NH3', 'H2O', 'BF3', 'BeCl2', 'PCl5', 'CO2', 'H2S', 'PH3', 'SO3', 'ICl4m', 'I3m', 'NH4p', 'PF6m', 'NO3m'];
-  const kitUnkDef = () => { const u = inClass() && CLX().unknown(); return u && u.def.id === 'vkit' ? u : null; };
+  // "Octet rule only": no Be compounds and no central atom past an octet (at most 4 electron domains). Level 2 always uses it;
+  // the checkbox turns it on at any level (lockable in a class code). The *8 unknowns draw only from these species.
+  const octetOK = (m) => { const a = M.analyze(m.A, m.L, m.q); return a.valid && a.SN <= 4 && m.A !== 'Be' && !m.L.some((l) => (M.LIG[l] || {}).atom === 'Be'); };
+  const OCTET = () => st.mode === 'honors' || !!st.octet || /8$/.test(((inClass() && CLX().unknown()) || { def: { id: '' } }).def.id);
+  window.CLP.vseprOctet = { on: OCTET, ok: octetOK };
+  const task = (u) => u.def.id.replace(/8$/, '');
+  const SHAPE8 = SHAPE_POOL.filter((id) => octetOK(LIB.find((m) => m.id === id))), KIT8 = KIT_POOL.filter((id) => octetOK(LIB.find((m) => m.id === id)));
+  const kitUnkDef = () => { const u = inClass() && CLX().unknown(); return u && task(u) === 'vkit' ? u : null; };
   const E_SHAPES = ['linear', 'trigonal planar', 'tetrahedral', 'trigonal bipyramidal', 'octahedral'];
   const SHAPES = ['linear', 'bent', 'trigonal planar', 'trigonal pyramidal', 'T-shaped', 'tetrahedral', 'seesaw', 'square planar', 'trigonal bipyramidal', 'square pyramidal', 'octahedral'];
   let unkEntry = null, unkRevealed = false, builtWarned = false;
-  const unkDef = () => { const u = inClass() && CLX().unknown(); return u && /^v(shape|formula)$/.test(u.def.id) ? u : null; };
-  function maskMode() { const u = unkDef(); if (!unkEntry || unkRevealed || !u || st.src !== 'lib' || st.molId !== 'UNK') return null; return u.def.id === 'vshape' ? 'blind' : 'letters'; }
-  function unkPoolHidden(id) { const ku = kitUnkDef(); if (ku && !CLX().committed('unk')) return id === ku.u.id; const u = unkDef(); if (!u || unkRevealed) return false; return u.def.id === 'vshape' ? id === u.u.id : u.def.pool.includes(id); }
+  const unkDef = () => { const u = inClass() && CLX().unknown(); return u && /^v(shape|formula)$/.test(task(u)) ? u : null; };
+  function maskMode() { const u = unkDef(); if (!unkEntry || unkRevealed || !u || st.src !== 'lib' || st.molId !== 'UNK') return null; return task(u) === 'vshape' ? 'blind' : 'letters'; }
+  function unkPoolHidden(id) { const ku = kitUnkDef(); if (ku && !CLX().committed('unk')) return id === ku.u.id; const u = unkDef(); if (!u || unkRevealed) return false; return task(u) === 'vshape' ? id === u.u.id : u.def.pool.includes(id); }
   const smallest = (m) => Math.min(...m.ang.map((a) => a.v));
   function truthOf(m) { const an = M.analyze(m.A, m.L, m.q); return { eShape: an.eShape, shape: an.shape, nLP: an.nLP, AXE: an.AXE, SN: an.SN, electrons: an.electrons, nLig: an.nLig, angle: +smallest(m).toFixed(1), f: m.f, name: m.name, A: m.A }; }
   function checkBuiltUnknown() {
     const ku = kitUnkDef(); if (ku && !CLX().committed('unk') && !builtWarned) { const m = libMatch(st.build.A, st.build.L, st.build.q); if (m && m.id === ku.u.id) { builtWarned = true; CLX().log(`Built ${m.f} in Build your own before locking in: the model showed the shape.`, 'warn'); } }
-    const u = unkDef(); if (!u || unkRevealed || builtWarned || u.def.id !== 'vshape') return; const m = libMatch(st.build.A, st.build.L, st.build.q);
+    const u = unkDef(); if (!u || unkRevealed || builtWarned || task(u) !== 'vshape') return; const m = libMatch(st.build.A, st.build.L, st.build.q);
     if (m && m.id === u.u.id) { builtWarned = true; CLX().log(`Built ${m.f} in Build mode before locking in a prediction: the model showed the shape.`, 'warn'); }
   }
   function renderStageMasked() {
@@ -5226,16 +5260,16 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const m = LIB.find((x) => x.id === U.u.id), t = truthOf(m), pr = CLX().prediction('unk');
     if (!pr && !again) CLX().log('Answer revealed without a locked-in answer.', 'warn');
     unkRevealed = true; unkEntry = null; st.src = 'lib'; st.molId = m.id; st.sel = 0; fullRefresh(); syncCommit();
-    const values = U.def.id === 'vshape' ? { eShape: t.eShape, shape: t.shape, nLP: t.nLP, angle: t.angle } : { formula: m.f, shape: t.shape, nLP: t.nLP };
-    if (!again) CLX().runDone({ key: 'unk', what: U.def.id === 'vshape' ? `Predict the shape of ${m.f}` : 'Unknown shape: which formula', result: `${m.f}: ${t.shape} (${t.AXE}), smallest angle ${fmt(t.angle, 1)}°`, values,
-      facts: Object.assign({}, t, { task: U.def.id, chosen: pr ? pr.v : null, built: builtWarned }) });
+    const values = task(U) === 'vshape' ? { eShape: t.eShape, shape: t.shape, nLP: t.nLP, angle: t.angle } : { formula: m.f, shape: t.shape, nLP: t.nLP };
+    if (!again) CLX().runDone({ key: 'unk', what: task(U) === 'vshape' ? `Predict the shape of ${m.f}` : 'Unknown shape: which formula', result: `${m.f}: ${t.shape} (${t.AXE}), smallest angle ${fmt(t.angle, 1)}°`, values,
+      facts: Object.assign({}, t, { task: task(U), chosen: pr ? pr.v : null, built: builtWarned }) });
   }
   function classPredict(info) {
     const KU = kitUnkDef(); if (KU && info.key === 'unk') { const m = LIB.find((x) => x.id === KU.u.id);
       return { intro: `Lock in what you expect for ${m.f} before the kit tells you. There is no penalty for being wrong.`,
         fields: [{ id: 'eShape', label: 'Electron geometry', choices: E_SHAPES }, { id: 'shape', label: 'Molecular shape', choices: SHAPES }, { id: 'nLP', label: 'Lone pairs on the central atom', unit: '', tol: 0.4 }], sketch: null }; }
     const U = unkDef(); if (!U || info.key !== 'unk') return null;
-    if (U.def.id === 'vshape') return { intro: `Predict the shape of ${unkEntry ? unkEntry.f : 'your formula'} before the model shows it. There is no penalty for being wrong.`,
+    if (task(U) === 'vshape') return { intro: `Predict the shape of ${unkEntry ? unkEntry.f : 'your formula'} before the model shows it. There is no penalty for being wrong.`,
       fields: [{ id: 'eShape', label: 'Electron geometry', choices: E_SHAPES }, { id: 'shape', label: 'Molecular shape', choices: SHAPES }, { id: 'nLP', label: 'Lone pairs on the central atom', unit: '', tol: 0.4 }, { id: 'angle', label: 'Smallest angle between two bonds', unit: '°', tol: 3 }], sketch: null };
     return { intro: 'Lock in which formula your shape belongs to. There is no penalty for being wrong.',
       fields: [{ id: 'formula', label: 'My unknown is', choices: U.def.pool.map((id) => LIB.find((m) => m.id === id).f) }, { id: 'shape', label: 'Its molecular shape', choices: SHAPES }, { id: 'nLP', label: 'Lone pairs on the central atom', unit: '', tol: 0.4 }], sketch: null };
@@ -5268,13 +5302,13 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   }
   function classApply(A) {
     unkEntry = null; unkRevealed = false; builtWarned = false;
-    const U = A && A.unknown && /^v(shape|formula)$/.test(A.unknown.def.id) ? A.unknown : null;
+    const U = A && A.unknown && /^v(shape|formula)$/.test(task(A.unknown)) ? A.unknown : null;
     if (U) {
       const m = LIB.find((x) => x.id === U.u.id); unkEntry = Object.assign({}, m, { id: 'UNK', name: 'Unknown', note: '', ref: '', cas: '', flag: false });
       st.src = 'lib'; st.molId = 'UNK'; st.filter = 'all'; st.sel = 0; st.expId = 'free'; $('experiment').value = 'free'; const x = M.EXPERIMENTS.find((e) => e.id === 'free'); $('intro').textContent = x ? x.intro : '';
       if (st.anim) st.anim = null;
     } else if (st.molId === 'UNK') st.molId = 'H2O';
-    const KU = A && A.unknown && A.unknown.def.id === 'vkit' ? A.unknown : null, KT = window.CLP.vseprKit;
+    const KU = A && A.unknown && task(A.unknown) === 'vkit' ? A.unknown : null, KT = window.CLP.vseprKit;
     if (KU && KT) { const m = LIB.find((x) => x.id === KU.u.id); st.src = 'kit'; if (CLX().committed('unk')) KT.classRestore(m); else KT.classStart(m); }
     else if (KT && KT.classActive()) KT.classEnd();
     statCache.key = ''; fullRefresh(); syncCommit();
@@ -5298,11 +5332,21 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
           intro: 'You get a formula. Build its central atom in the Shape kit (bonds and lone pairs), predict the shape, then lock it in.',
           gen: (r) => ({ id: KIT_POOL[Math.floor(r() * KIT_POOL.length)] }), same: (u) => u.id,
           brief: (u) => { const m = LIB.find((x) => x.id === u.id); return `Your formula is <b>${m.f}</b> (${esc(m.name)}). Draw its Lewis structure on paper. Then, in the <b>Shape kit</b>, add one bond for each atom bonded to ${m.A} and one lone pair for each lone pair on ${m.A}. Press <b>🔒 Lock in my build</b>: you predict the shape first, then the kit shows the answer and your check card.`; },
+          key: (u) => { const t = truthOf(LIB.find((x) => x.id === u.id)); return `${t.f}: ${t.nLig} bonded atoms + ${t.nLP} lone pair(s), ${t.AXE}, ${t.eShape} electron geometry, ${t.shape}`; } },
+        // octet-rule-only versions (no Be, no expanded octets): appended, so older class codes keep their unknowns
+        { id: 'vshape8', n: 'Predict the shape of your formula (octet rule only)', exp: 'free', level: 'explore', octet: true, pool: SHAPE8,
+          intro: 'You get a formula. Work out its shape from the electron count before the model shows it.',
+          gen: (r) => ({ id: SHAPE8[Math.floor(r() * SHAPE8.length)] }), same: (u) => u.id, brief: (u) => { const m = LIB.find((x) => x.id === u.id); return `Your formula is <b>${m.f}</b> (${esc(m.name)}). Draw its Lewis structure, count the electron domains around the central atom, and decide its electron geometry, its molecular shape, how many lone pairs the central atom has, and the smallest angle between two bonds (in degrees). Then press <b>Lock in my answer</b>: the 3D model and the measured angles appear. You can explore other molecules first; your formula is kept out of the list until you lock in.`; },
+          key: (u) => { const t = truthOf(LIB.find((x) => x.id === u.id)); return `${t.f}: ${t.AXE}, ${t.eShape} electron geometry, ${t.shape}, ${t.nLP} lone pair(s), smallest angle ${fmt(t.angle, 1)}°`; } },
+        { id: 'vkit8', n: 'Build your formula in the Shape kit (octet rule only)', exp: 'free', level: 'honors', octet: true, pool: KIT8,
+          intro: 'You get a formula. Build its central atom in the Shape kit (bonds and lone pairs), predict the shape, then lock it in.',
+          gen: (r) => ({ id: KIT8[Math.floor(r() * KIT8.length)] }), same: (u) => u.id,
+          brief: (u) => { const m = LIB.find((x) => x.id === u.id); return `Your formula is <b>${m.f}</b> (${esc(m.name)}). Draw its Lewis structure on paper. Then, in the <b>Shape kit</b>, add one bond for each atom bonded to ${m.A} and one lone pair for each lone pair on ${m.A}. Press <b>🔒 Lock in my build</b>: you predict the shape first, then the kit shows the answer and your check card.`; },
           key: (u) => { const t = truthOf(LIB.find((x) => x.id === u.id)); return `${t.f}: ${t.nLig} bonded atoms + ${t.nLP} lone pair(s), ${t.AXE}, ${t.eShape} electron geometry, ${t.shape}`; } }],
       experiments: () => M.EXPERIMENTS.map((x) => [x.id, x.name, x.mode || 'explore']), currentExp: () => st.expId,
       setLevel: (lv, lock) => { if (lv) { st.teacher.lock = lock ? lv : ''; setMode(lv, true); if (lv === 'honors' && st.src === 'lib' && window.CLP.vseprKit) { st.src = 'kit'; fullRefresh(); } } else st.teacher.lock = ''; refreshModeButtons(); },
       apply: classApply, predict: classPredict, questions: classQuestions,
-      about: { unknowns: 'Three tasks. "Predict the shape" (Explore): each student gets one formula from BCl₃, SO₂, SO₃, CF₄, SiCl₄, PCl₃, NF₃, SCl₂, OF₂, PF₅, AsF₅, SF₄, ClF₃, BrF₃, KrF₂, XeF₂, I₃⁻, SF₆, PF₆⁻, BrF₅, XeF₄, ICl₄⁻, NO₃⁻, CO₃²⁻, NH₄⁺, ClO₄⁻ (26 formulas). The 3D model, electron count, shape and point-group chips, angle cards and tabs are hidden until the student locks in electron geometry, shape, lone pairs and smallest bond angle; that formula is taken out of the library list, and building it in Build mode is logged as a slip. "Identify the formula" (Investigate): one of BeCl₂, BF₃, SO₂, CH₄, NH₃, H₂O, PCl₅, SF₄, ClF₃, SF₆, BrF₅, XeF₄ (every shape is different, and SO₂ and H₂O are told apart by their angle). The shape is drawn with letters (X = central atom), neutral colors and no lone pairs, with model and measured angles; the name, formula, shape and point-group chips, electron count, sources and tabs are hidden and the candidates are taken out of the list until the student locks in. "Build your formula in the Shape kit" (Build): one of 32 formulas (BCl₃ to NO₃⁻); the student adds the bonds and lone pairs of the central atom by hand, locks in a predicted electron geometry, shape and lone-pair count, and only then sees the names, angles and a worked electron count. The formula is taken out of the library and kit lists until then.',
+      about: { unknowns: 'Three tasks. "Predict the shape" (Explore): each student gets one formula from BCl₃, SO₂, SO₃, CF₄, SiCl₄, PCl₃, NF₃, SCl₂, OF₂, PF₅, AsF₅, SF₄, ClF₃, BrF₃, KrF₂, XeF₂, I₃⁻, SF₆, PF₆⁻, BrF₅, XeF₄, ICl₄⁻, NO₃⁻, CO₃²⁻, NH₄⁺, ClO₄⁻ (26 formulas). The 3D model, electron count, shape and point-group chips, angle cards and tabs are hidden until the student locks in electron geometry, shape, lone pairs and smallest bond angle; that formula is taken out of the library list, and building it in Build mode is logged as a slip. "Identify the formula" (Investigate): one of BeCl₂, BF₃, SO₂, CH₄, NH₃, H₂O, PCl₅, SF₄, ClF₃, SF₆, BrF₅, XeF₄ (every shape is different, and SO₂ and H₂O are told apart by their angle). The shape is drawn with letters (X = central atom), neutral colors and no lone pairs, with model and measured angles; the name, formula, shape and point-group chips, electron count, sources and tabs are hidden and the candidates are taken out of the list until the student locks in. "Build your formula in the Shape kit" (Build): one of 32 formulas (BCl₃ to NO₃⁻); the student adds the bonds and lone pairs of the central atom by hand, locks in a predicted electron geometry, shape and lone-pair count, and only then sees the names, angles and a worked electron count. The formula is taken out of the library and kit lists until then. The two "(octet rule only)" versions use the same tasks but leave out beryllium compounds and every central atom with more than 4 electron domains (no PF₅, SF₄, SF₆, XeF₂, I₃⁻, BeCl₂ and so on); they also switch on Octet rule only for the library and practice lists.',
         sabotage: 'This is a theory app, so there are no equipment faults to plant.' } });
   }
 
@@ -5548,7 +5592,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       const t = document.createElement('div'); t.className = 'verdict ' + (okN && okS ? 'ok' : 'bad'); t.textContent = msg; t.style.cssText = 'position:absolute;left:8px;right:8px;bottom:8px;z-index:4'; box.parentNode.appendChild(t); setTimeout(() => t.remove(), 7000);
     };
   }
-  function fullRefresh() { document.body.dataset.src = st.src; fillTm(); fillCentral(); renderLigs(); fillFilter(); fillMolecules(); renderParams(); refresh(); }
+  function syncOctet() { const b = $('optOctet'); if (!b) return; const forced = st.mode === 'honors' || OCTET() && !st.octet; b.checked = OCTET(); if (!inClass()) b.disabled = forced; b.parentNode.title = forced ? (st.mode === 'honors' ? 'Level 2 always follows the octet rule.' : 'Your class task follows the octet rule.') : 'Leaves out beryllium compounds and any central atom with more than 4 electron domains, in the library, the Shape kit lists and practice'; }
+  function fullRefresh() { document.body.dataset.src = st.src; syncOctet(); fillTm(); fillCentral(); renderLigs(); fillFilter(); fillMolecules(); renderParams(); refresh(); }
   function refresh() {
     setTimeout(pfSync, 0);
     document.querySelectorAll('#srcSeg button').forEach((b) => b.classList.toggle('on', b.dataset.src === st.src));
@@ -5571,6 +5616,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     $('experiment').onchange = (e) => loadExperiment(e.target.value);
     $('series').onclick = (e) => { const tb = e.target.closest('[data-tmgo]'); if (tb) { const [m, l, cn] = tb.dataset.tmgo.split('|'); st.src = 'tm'; Object.assign(st.tm, { m, l, cn: +cn, show: '' }); st.sel = 0; fullRefresh(); return; } const b = e.target.closest('[data-go]'); if (!b) return; st.src = 'lib'; st.molId = b.dataset.go; st.sel = 0; st.filter = 'all'; fullRefresh(); };
     $('srcSeg').onclick = (e) => { const b = e.target.closest('[data-src]'); if (!b) return; st.src = b.dataset.src; if (st.src === 'build' && st.src === 'build') { const m = st.molId !== 'UNK' && libById(st.molId); if (m && m.L.every((l) => M.LIG[l])) st.build = { A: m.A, L: m.L.slice(), q: m.q || 0 }; } st.sel = 0; fullRefresh(); };
+    $('optOctet').onchange = (e) => { st.octet = e.target.checked; fillMolecules(); st.molId = $('molecule').value || st.molId; st.sel = 0; refresh(); if (window.CLP.vseprKit && window.CLP.vseprKit.octetChanged) window.CLP.vseprKit.octetChanged(); };
     $('filter').onchange = (e) => { st.filter = e.target.value; fillMolecules(); st.molId = $('molecule').value || st.molId; st.sel = 0; refresh(); };
     $('molecule').onchange = (e) => { st.molId = e.target.value; st.sel = 0; refresh(); };
     if ($('pfOn')) $('pfOn').onchange = () => pfSync();
@@ -5881,7 +5927,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   const REAL = M.LIB.filter((m) => !m.alien && m.L.every((l) => M.LIG[l] && !M.LIG[l].sub)).map((m) => ({ m, an: M.analyze(m.A, m.L, m.q) }))
     .filter(({ an }) => an.valid && !an.odd && an.SN >= 2 && an.SN <= 6 && an.nLig >= 2 && (an.spin || 2) === 2);
   const realKinds = (m, an) => m.L.map((l) => String(M.LIG[l].v)).concat(Array(an.nLP).fill('E'));
-  const kitUnk = () => { const u = inClass() && CLX().unknown(); return u && u.def.id === 'vkit' ? u : null; };
+  const kitUnk = () => { const u = inClass() && CLX().unknown(); return u && /^vkit8?$/.test(u.def.id) ? u : null; };
+  // octet rule only (Level 2 always; the "Octet rule only" checkbox at any level): no Be, at most 4 electron domains
+  const OCT = () => L2() || !!(window.CLP.vseprOctet && window.CLP.vseprOctet.on());
+  const octOK = (m) => (window.CLP.vseprOctet ? window.CLP.vseprOctet.ok(m) : true);
   function loadReal(id) { const r = REAL.find((x) => x.m.id === id); if (!r) return; setKinds(realKinds(r.m, r.an), r.m.L.map((l) => M.LIG[l].atom), r.m.A, id); render(); }
 
   // ---------------- practice ----------------
@@ -5905,10 +5954,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   function pick(arr, not) { let x; for (let k = 0; k < 10; k++) { x = arr[Math.floor(Math.random() * arr.length)]; if (x !== not) break; } return x; }
   function newChallenge() {
     const prev = kit.ch;
-    if (kit.task === 'shape') { const gi = pick(L2() ? goals4() : [...GOALS.keys()], prev && prev.type === 'shape' ? prev.gi : -1); kit.ch = { type: 'shape', gi, done: false, tries: 0 }; setKinds([], null, 'A', ''); }
-    else if (kit.task === 'build') { const id = pick(L2() ? BUILD_POOL.filter((x) => (REAL.find((r) => r.m.id === x) || { an: { SN: 9 } }).an.SN <= 4) : BUILD_POOL, prev && prev.id); const m = M.LIB.find((x) => x.id === id); kit.ch = { type: 'build', id, m, an: M.analyze(m.A, m.L, m.q), done: false, tries: 0 }; setKinds([], null, 'A', ''); }
+    if (kit.task === 'shape') { const gi = pick(OCT() ? goals4() : [...GOALS.keys()], prev && prev.type === 'shape' ? prev.gi : -1); kit.ch = { type: 'shape', gi, done: false, tries: 0 }; setKinds([], null, 'A', ''); }
+    else if (kit.task === 'build') { const id = pick(OCT() ? BUILD_POOL.filter((x) => octOK(M.LIB.find((m) => m.id === x))) : BUILD_POOL, prev && prev.id); const m = M.LIB.find((x) => x.id === id); kit.ch = { type: 'build', id, m, an: M.analyze(m.A, m.L, m.q), done: false, tries: 0 }; setKinds([], null, 'A', ''); }
     else if (kit.task === 'name') {
-      const key = pick(L2() ? NAME_POOL.filter((k) => k.split(',').reduce((a, b) => a + +b, 0) <= 4) : NAME_POOL, prev && prev.key); const [nB, nE] = key.split(',').map(Number); const ks = Array(nB).fill('1').concat(Array(nE).fill('E'));
+      const key = pick(OCT() ? NAME_POOL.filter((k) => k.split(',').reduce((a, b) => a + +b, 0) <= 4) : NAME_POOL, prev && prev.key); const [nB, nE] = key.split(',').map(Number); const ks = Array(nB).fill('1').concat(Array(nE).fill('E'));
       for (let i = ks.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ks[i], ks[j]] = [ks[j], ks[i]]; }
       kit.ch = { type: 'name', key, nB, nE, done: false, tries: 0, ans: {} }; setKinds(ks, null, 'A', '');
     } else kit.ch = null;
@@ -5962,12 +6011,12 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   // ---------------- panels ----------------
   function realOptions() {
     const g = {}; const hide = kitUnk() && !(kit.ch && kit.ch.done) ? kitUnk().u.id : null;
-    REAL.forEach(({ m, an }) => { if (m.id === hide || (L2() && an.SN > 4)) return; (g[an.SN] = g[an.SN] || []).push(`<option value="${m.id}">${esc(m.f)} · ${esc(m.name)}</option>`); });
+    REAL.forEach(({ m, an }) => { if (m.id === hide || (OCT() && !octOK(m))) return; (g[an.SN] = g[an.SN] || []).push(`<option value="${m.id}">${esc(m.f)} · ${esc(m.name)}</option>`); });
     return '<option value="">Generic: central atom A, outer atoms X</option>' + Object.keys(g).sort().map((sn) => `<optgroup label="Real molecules · ${sn} electron domains">${g[sn].join('')}</optgroup>`).join('');
   }
   let optKey = '';
   function renderPanel() {
-    const sel = $('kitMol'); if (sel) { const k = REAL.length + '|' + L2() + '|' + (kitUnk() && !(kit.ch && kit.ch.done) ? kitUnk().u.id : ''); if (optKey !== k) { sel.innerHTML = realOptions(); optKey = k; } sel.value = kit.mol || ''; sel.disabled = locked() || !!(kit.ch && kit.ch.type !== 'free' && !kit.ch.done); }
+    const sel = $('kitMol'); if (sel) { const k = REAL.length + '|' + OCT() + '|' + (kitUnk() && !(kit.ch && kit.ch.done) ? kitUnk().u.id : ''); if (optKey !== k) { sel.innerHTML = realOptions(); optKey = k; } sel.value = kit.mol || ''; sel.disabled = locked() || !!(kit.ch && kit.ch.type !== 'free' && !kit.ch.done); }
     if ($('kitReal')) { $('kitReal').checked = kit.real || locked(); $('kitReal').disabled = locked() || !!(kit.ch && kit.ch.cls); }
     document.querySelectorAll('#kitTask [data-task]').forEach((b) => { b.classList.toggle('on', b.dataset.task === kit.task); b.disabled = !!(kit.ch && kit.ch.cls); });
     [['kitLArcs', 'arcs'], ['kitLLP', 'lp'], ['kitLGhost', 'ghost']].forEach(([id, k]) => { if ($(id)) $(id).checked = !!st[k]; });
@@ -6085,7 +6134,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     if (o.m && REAL.some((x) => x.m.id === o.m)) { loadReal(o.m); return; }
     setKinds(String(o.k || '').split('').filter((c) => /^[123E]$/.test(c)).slice(0, K.MAX));
   }
-  window.CLP.vseprKit = { frame, render, tab, down, move, up, scramble: () => { scramble(); render(); }, save, load, state: kit, add: addDomain, remove: removeDomain, newChallenge, classStart, classRestore, classActive: () => !!(kit.ch && kit.ch.cls), classEnd: () => { if (kit.ch && kit.ch.cls) { kit.ch = null; kit.task = 'free'; } }, GOALS, REAL };
+  window.CLP.vseprKit = { frame, render, octetChanged: () => { optKey = ''; render(); }, tab, down, move, up, scramble: () => { scramble(); render(); }, save, load, state: kit, add: addDomain, remove: removeDomain, newChallenge, classStart, classRestore, classActive: () => !!(kit.ch && kit.ch.cls), classEnd: () => { if (kit.ch && kit.ch.cls) { kit.ch = null; kit.task = 'free'; } }, GOALS, REAL };
 })();
 
 </script>
@@ -8268,6 +8317,16 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         research: { college: 'Analytical, organic and physical chemistry: NMR splitting, IR and MS interpretation, Beer’s law deviations, particle in a box, rovibrational spectra' }
       }
     },
+    'beers-law': {
+      name: 'Beer’s Law & Absorbance',
+      uses: 'pre-lab practice with the spectrometer software (which graph for which step); the Beer’s law lab, watercolor and fluorescence labs and the bromocresol green Ka lab when the instruments are booked; absent students; per-student unknowns and planted lab errors.',
+      levels: {
+        explore: { ngss: ['HS-PS4-1', 'HS-PS4-4'], ap: ['3.11', '3.12', '3.13'], ib: ['S1.3'] },
+        honors: { ngss: ['HS-PS4-1', 'HS-PS4-4'], ap: ['3.11', '3.12', '3.13', '7.3', '8.7'], ib: ['S1.3', 'R3.1'] },
+        investigate: { ngss: ['HS-PS4-4', 'HS-PS1-5'], ap: ['3.13', '5.1', '5.3'], ib: ['S1.3', 'R2.2'] },
+        research: { college: 'Analytical chemistry: Beer’s law deviations (stray light, bandwidth), multicomponent analysis, fluorescence spectroscopy, spectrophotometric pKa, pseudo-first-order kinetics' }
+      }
+    },
     symmetry: {
       name: 'Symmetry and point groups',
       note: 'Group theory is past AP and IB. Explore ties symmetry to shape and polarity, which they do cover.',
@@ -8931,9 +8990,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     }
     placeBar(w); nudge();
   }
+  // cfg.stackDefault: this app starts with the side panel under the bench (its own saved choice, not the suite-wide one)
+  const stackKey = () => S.cfg.stackDefault ? 'clp-stack:' + (S.cfg.app || '') : 'clp-stack';
   function setStack(on) {
     S.stack = on; document.documentElement.classList.toggle('sh-stack', on);
-    try { localStorage.setItem('clp-stack', on ? '1' : '0'); } catch (e) { }
+    try { localStorage.setItem(stackKey(), on ? '1' : '0'); } catch (e) { }
     const b = $('.sh-wb[data-act=stack]'); if (b) { b.innerHTML = on ? '⇱<span> Back to the side</span>' : '⇩<span> Under the bench</span>'; b.title = on ? 'Put this panel back beside the bench' : 'Move this panel under the bench, where it gets more room'; }
     nudge(); setTimeout(stackable, 350);
   }
@@ -8992,7 +9053,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       z.appendChild(box); z.classList.add('sh-zonerow');
       $('[data-act=stack]', box).onclick = () => setStack(!S.stack);
       $('[data-act=max]', box).onclick = () => maxWin(R);
-      let on = false; try { on = localStorage.getItem('clp-stack') === '1'; } catch (e) { }
+      let on = !!S.cfg.stackDefault; try { const v = localStorage.getItem(stackKey()); if (v != null) on = v === '1'; } catch (e) { }
       setStack(on);
     }
     // a big window stays open when a phone turns sideways (that is when it gets bigger); it is re-fitted instead

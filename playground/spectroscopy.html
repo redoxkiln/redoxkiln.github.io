@@ -1342,6 +1342,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'polarity': { pick: { title: 'Pick a molecule', text: 'Pick a molecule and see its bond dipoles add up.' },
       reset: { title: 'Reset orientation', text: 'Turns the molecule back to its starting orientation.' },
       teacher: { text: 'Keep students on one level, hide measured values and copy a link to this exact setup. (Class mode is not in this playground yet.)' } },
+    'beers-law': { run: { find: () => byId('bCollect'), title: 'Collect', text: 'Collect starts reading the cuvette in the holder; press again to stop and save a run. In Absorbance vs. Concentration, Keep saves one point with the concentration you type.' } },
     'spectroscopy': { run: { title: 'Record a point', text: 'Record point saves the current reading to the calibration table. Measure unknown reads your unknown against it.' } },
     'gas-laws': { run: { find: () => btn(/^(❚❚|⏸)\s*Pause|^●\s*Record point/), title: 'Always running', text: 'This bench runs all the time. Pause freezes it; Record point saves a reading to your graph and table.' } },
     'stoichiometry': { run: { find: () => btn(/^▶\s*Mix|⚖\s*Weigh|Check/), title: 'Run it', text: 'Mix and react: press Mix and watch which reactant runs out. Bench labs: weigh first, then heat, cool and weigh again. Practice: type your answer and press Check.' } },
@@ -1735,6 +1736,16 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         result: 'Each metal gives off light only at its own wavelengths. The flame color is the mix of those lines.',
         next: 'Pick another metal and compare.' }
     ],
+    'beers-law': [
+      { exp: 'pick', icon: '📈', title: 'Pick the right graph', hook: 'Seven lab jobs. Which spectrometer graph does each one need?', go: '#bNew',
+        do: 'Press <b>File ▸ New Experiment</b> and choose a type.', watch: 'Wrong picks are fine: the graph shows what that type would give you.',
+        result: 'Peaks live on a full spectrum; a calibration line lives on Absorbance vs. Concentration; glow needs Fluorescence.',
+        next: 'Do all seven jobs, then try a real lab from the menu.' },
+      { exp: 'glow', icon: '✨', title: 'Make a molecule glow', hook: 'Shine a violet LED into chlorophyll. What color comes back out?', go: '#bNew',
+        do: 'Choose <b>Advanced Full Spectrum</b>, then Collection Settings ▸ Sensor Mode ▸ Fluorescence.', watch: 'Compare the glow peak with the 405 nm LED line.',
+        result: 'Chlorophyll glows deep red, far from the violet light that went in: some energy is lost as heat first.',
+        next: 'Try tonic water. Why doesn’t it glow here?' }
+    ],
     symmetry: [
       { exp: 'what', icon: '🔄', title: 'Spin a water molecule', hook: 'Find a move that leaves water looking exactly the same.', go: /^C₂/,
         do: 'Press <b>C₂</b>.', watch: 'Watch the numbered hydrogen atoms.',
@@ -1817,6 +1828,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     polarity: { wow: 0, ask: { i: 0, q: 'Turn on the electric field. Which end of water turns toward the positive plate?', o: ['The oxygen end', 'The hydrogen end', 'It does not turn'], a: 0 } },
     'quantum-experiments': { wow: 1, ask: { i: 0, q: 'Electrons go through two slits, one at a time. What builds up on the screen?', o: ['Two stripes, one behind each slit', 'Many stripes', 'An even smear'], a: 1 } },
     solubility: { wow: 0, ask: { i: 0, q: 'You pour clear lead nitrate into clear potassium iodide. What do you see?', o: ['It stays clear', 'A solid appears', 'It fizzes'], a: 1 } },
+    'beers-law': { wow: 1, ask: { i: 0, q: 'A dye looks blue. Where will its absorbance peak be?', o: ['Near 450 nm (blue)', 'Near 630 nm (orange)', 'Flat: no peak'], a: 1 } },
     spectroscopy: { wow: 1, ask: { i: 0, q: 'A dye looks blue. Which light does it absorb the most?', o: ['Blue', 'Orange-red', 'None'], a: 1 } },
     symmetry: { wow: 0, ask: { i: 0, q: 'Spin a water molecule half a turn around its middle. Does it look different?', o: ['Yes', 'No, it looks the same'], a: 1 } },
     stoichiometry: { wow: 1, ask: { i: 0, q: 'Seven H₂ and four O₂ molecules react: 2 H₂ + O₂ → 2 H₂O. Which runs out first?', o: ['H₂', 'O₂', 'Both at the same time'], a: 0 } },
@@ -2408,8 +2420,19 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     blue1: { name: 'FD&C Blue 1 (Brilliant Blue FCF)', bands: [[630, 130000, 75], [410, 9000, 60]], unit: 'µM', scale: 1e-6, max: 15, def: 5, group: 'Food dyes' },
     red40: { name: 'FD&C Red 40 (Allura Red)', bands: [[504, 25900, 105]], unit: 'µM', scale: 1e-6, max: 80, def: 30, approx: true, group: 'Food dyes' },
     yellow5: { name: 'FD&C Yellow 5 (tartrazine)', bands: [[427, 27000, 115]], unit: 'µM', scale: 1e-6, max: 80, def: 30, approx: true, group: 'Food dyes' },
+    green3: { name: 'FD&C Green 3 (Fast Green FCF)', bands: [[624, 126000, 78], [430, 22000, 95]], unit: 'µM', scale: 1e-6, max: 15, def: 5, approx: true, group: 'Food dyes' }, // ε 624 nm from JECFA specs: a = 156 L/(g·cm) × 808.86 g/mol; the 425 nm band is approximate
     yellow6: { name: 'FD&C Yellow 6 (Sunset Yellow)', bands: [[482, 22500, 115]], unit: 'µM', scale: 1e-6, max: 80, def: 30, approx: true, group: 'Food dyes' },
     red3: { name: 'FD&C Red 3 (erythrosine)', bands: [[527, 82500, 45], [492, 30000, 40]], unit: 'µM', scale: 1e-6, max: 20, def: 8, approx: true, group: 'Food dyes' },
+    // watercolor paints: a classroom set (8 colors) measured on a school spectrophotometer, Dec 2026, 400-900 nm, 1 cm;
+    // fitted with a few Gaussian bands + a flat term (light scattered by pigment grains). Fit RMS < 0.007 A. 'def: 1' = the lab's own dilution.
+    wc_yellow: { name: 'Yellow watercolor paint (in water)', bands: [[665, 0.1412, 100000], [400, 0.2715, 76.7], [454.3, 0.1268, 49.1], [639.9, 0.0257, 350]], unit: '× lab sample', scale: 1, max: 3, def: 1, paint: true, group: 'Watercolor paints' },
+    wc_red: { name: 'Red watercolor paint (in water)', bands: [[665, 0.2776, 100000], [412.6, 0.0514, 61.2], [509.2, 0.3562, 95.7]], unit: '× lab sample', scale: 1, max: 3, def: 1, paint: true, group: 'Watercolor paints' },
+    wc_blue: { name: 'Blue watercolor paint (in water)', bands: [[665, 0.2545, 100000], [400, 0.0156, 30], [489.7, 0.0384, 41.1], [586.2, 0.0942, 88.1], [631.5, 0.1284, 42.4], [720, 0.0771, 350]], unit: '× lab sample', scale: 1, max: 3, def: 1, paint: true, group: 'Watercolor paints' },
+    wc_green: { name: 'Green watercolor paint (in water)', bands: [[665, 0.1558, 100000], [403.3, 0.7372, 94.6], [586.6, 0.0459, 90.8], [628.5, 0.094, 40.5]], unit: '× lab sample', scale: 1, max: 3, def: 1, paint: true, group: 'Watercolor paints' },
+    wc_orange: { name: 'Orange watercolor paint (in water)', bands: [[665, 0.2149, 100000], [400, 0.4605, 110.2], [521.9, 0.1206, 75.9]], unit: '× lab sample', scale: 1, max: 3, def: 1, paint: true, group: 'Watercolor paints' },
+    wc_purple: { name: 'Purple watercolor paint (in water)', bands: [[665, 0.0889, 100000], [400, 0.0333, 193.8], [531.1, 0.1786, 53.7], [566, 0.4291, 30], [618.8, 0.044, 44.8]], unit: '× lab sample', scale: 1, max: 3, def: 1, paint: true, group: 'Watercolor paints' },
+    wc_brown: { name: 'Brown watercolor paint (in water)', bands: [[665, 0.222, 100000], [408.7, 0.7443, 98.7], [508.7, 0.9037, 81.7], [540.6, 0.0911, 37.8], [627.1, 0.1614, 45.6]], unit: '× lab sample', scale: 1, max: 3, def: 1, paint: true, group: 'Watercolor paints' },
+    wc_black: { name: 'Black watercolor paint (in water)', bands: [[665, 0.277, 100000], [401.8, 0.3661, 68.3], [509.5, 0.7421, 101.9], [619.9, 0.5018, 60.9], [631.6, 0.4943, 31.7]], unit: '× lab sample', scale: 1, max: 3, def: 1, paint: true, group: 'Watercolor paints' },
     cv: { name: 'Crystal violet', bands: [[590, 87000, 70], [540, 30000, 50]], unit: 'µM', scale: 1e-6, max: 20, def: 8, group: 'Dyes & indicators' },
     kmno4: { name: 'Potassium permanganate, KMnO₄', bands: [[525, 2400, 24], [545, 2300, 22], [507, 1800, 22], [565, 1400, 22], [490, 900, 25], [311, 1800, 45]], unit: 'mM', scale: 1e-3, max: 1, def: 0.3, group: 'Inorganic' },
     k2cr2o7: { name: 'Potassium dichromate (in 0.001 M HClO₄)', bands: [[350, 3150, 60], [257, 4260, 40], [440, 360, 70]], unit: 'mM', scale: 1e-3, max: 1, def: 0.2, approx: true, group: 'Inorganic' },
@@ -2447,7 +2470,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     phenolred: { name: 'Phenol red', pKa: 7.9, acid: [[433, 22000, 85]], base: [[558, 50000, 70]], unit: 'µM', scale: 1e-6, max: 40, def: 15, approx: true },
     mo: { name: 'Methyl orange', pKa: 3.4, acid: [[507, 45000, 85]], base: [[464, 26000, 105]], unit: 'µM', scale: 1e-6, max: 40, def: 15, approx: true },
     php: { name: 'Phenolphthalein', pKa: 9.4, acid: [], base: [[553, 30000, 75]], unit: 'µM', scale: 1e-6, max: 60, def: 20 },
-    bcg: { name: 'Bromocresol green', pKa: 4.7, acid: [[444, 18000, 85]], base: [[617, 40000, 80]], unit: 'µM', scale: 1e-6, max: 40, def: 15, approx: true }
+    bcg: { name: 'Bromocresol green', pKa: 4.8, acid: [[444, 18000, 85]], base: [[617, 40000, 80]], unit: 'µM', scale: 1e-6, max: 40, def: 15, approx: true }
   };
   // Fluorescence: emission bands [nm, relative height, FWHM] and quantum yield. Approximate literature shapes:
   // quinine in dilute H2SO4 (em 450 nm, yield 0.55), fluorescein in base (515 nm, 0.93), pyranine (512 nm, ~0.9),
@@ -2529,7 +2552,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     // chromaticity for naming
     const sum = X + Y + Z || 1; c.x = X / sum; c.y = Y / sum; return c;
   };
-  S.colorName = function (hue, sat) { if (sat < 0.12) return 'nearly colorless'; const n = [[15, 'red'], [40, 'orange'], [70, 'yellow'], [160, 'green'], [180, 'blue-green'], [250, 'blue'], [290, 'violet'], [340, 'purple / magenta'], [360, 'red']]; for (const [h, nm] of n) if (hue <= h) return nm; return 'red'; };
+  /* Y (luminance, optional): names dark mixtures such as paints */ S.colorName = function (hue, sat, Y) { if (Y != null && Y < 0.35 && sat < 0.15) return 'gray / black'; if (Y != null && Y < 0.35 && hue >= 5 && hue <= 45) return 'brown / dark orange'; if (sat < 0.12) return 'nearly colorless'; const n = [[15, 'red'], [40, 'orange'], [70, 'yellow'], [160, 'green'], [180, 'blue-green'], [250, 'blue'], [290, 'violet'], [340, 'purple / magenta'], [360, 'red']]; for (const [h, nm] of n) if (hue <= h) return nm; return 'red'; };
   S.wavelengthColor = function (l) {
     let r = 0, g2 = 0, b = 0; if (l >= 380 && l < 440) { r = -(l - 440) / 60; b = 1; } else if (l < 490) { g2 = (l - 440) / 50; b = 1; } else if (l < 510) { g2 = 1; b = -(l - 510) / 20; } else if (l < 580) { r = (l - 510) / 70; g2 = 1; } else if (l < 645) { r = 1; g2 = -(l - 645) / 65; } else if (l <= 780) r = 1;
     let f = 1; if (l > 700) f = 0.3 + 0.7 * (780 - l) / 80; else if (l < 420) f = 0.3 + 0.7 * (l - 380) / 40;
@@ -4269,7 +4292,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
 window.SP_EXPERIMENTS = [
   // ---------- Explore ----------
   { id: 'color', level: 'explore', name: 'Why is a solution colored?', tech: 'uv',
-    intro: 'A solution looks the color of the light it lets through. Scan the spectrum, then change the dye and watch the absorbed band and the predicted color move together.',
+    intro: 'A solution looks the color of the light it lets through. Scan the spectrum, then change the dye and watch the absorbed band and the predicted color move together. The Watercolor paints group (+ add a substance) has 8 real paint spectra: predict where each one absorbs most, then check.',
     uv: { mix: { blue1: 5 }, view: 'scan' } },
   { id: 'beer', level: 'explore', name: 'Beer’s law with food-dye blue', tech: 'uv',
     intro: 'Set the wavelength to the peak, then record absorbance at several concentrations. A straight line through zero means A = εbc.',
@@ -4590,6 +4613,7 @@ window.SP_EXPERIMENTS = [
  *   setLevel(level, lock), apply(state)  the app reconfigures itself when a student joins or leaves
  *   predict(info) -> { fields: [{ id, label, unit, choices? }], sketch: { x: [min, max, label], y: [min, max, label] } | null }
  *   questions(run) -> [{ q, look }]     at least three; three are picked per run
+ *   resultText(x) -> text               optional: how the proof checker shows a "Last result" number (e.g. a gas named by its Z)
  */
 (function (G) {
   const CLP = G.CLP = G.CLP || {};
@@ -4890,6 +4914,14 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
 
     // ---------------------------------------------------------------- student bar
     let barEl = null;
+    // a nudge for students who run the lab but never press Record (the check card only opens from a saved trial).
+    // spec.recordLabel: the app's Record button text (or a function giving it, null when there is none); CLASS.ran() marks a finished run,
+    // and without it the first change the student makes on the bench counts as their first run.
+    const recLabel = () => { const L = spec.recordLabel; const v = typeof L === 'function' ? L() : L; return v || null; };
+    const recHint = () => { const J = C.joined; return !!(J && J.set.check && !C.checkRun && C.ranOnce && recLabel()); };
+    CLASS.ran = function () { if (!C.joined || C.checkRun) return; C.ranOnce = true; bar(); if (recHint() && !C.hinted) { C.hinted = true; toast(`Press <b>${esc(recLabel())}</b> to save this trial and open your check card.`); } };
+    ['change', 'pointerup'].forEach(ev => document.addEventListener(ev, e => { if (!C.joined || C.ranOnce || !spec.recordLabel || spec.ranManual || !e.isTrusted) return; const t = e.target;
+      if (!t || !t.closest || t.closest('.clp-cbar, #clpModal, .clp-modal, .modal, header')) return; setTimeout(() => CLASS.ran(), 4000); }, true));
     function bar() {
       const J = C.joined;
       const hb = $('btnClass'); if (hb) hb.textContent = J ? 'My class lab' : 'Join class';
@@ -4901,7 +4933,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         <span class="sp"></span>
         <button id="clpTask">My task</button>
         ${J.set.predict || Object.keys(C.preds).length ? `<button id="clpPred">${J.set.predict ? 'My prediction' : 'My answer'}</button>` : ''}
-        ${J.set.check ? `<button id="clpCheck" class="${C.checkRun ? 'hot' : ''}" ${C.checkRun ? '' : 'disabled title="Ready after your first run"'}>Questions about my run</button>` : ''}
+        ${J.set.check ? `<button id="clpCheck" class="${C.checkRun ? 'hot' : ''}" ${C.checkRun ? '' : `disabled title="${recLabel() ? 'Press ' + esc(recLabel()) + ' to save a trial first' : 'Ready after your first run'}"`}>Questions about my run</button>` : ''}${recHint() ? `<span class="clp-rechint" role="status">👉 Press <b>${esc(recLabel())}</b> to save this trial and open your check card.</span>` : ''}
         ${J.set.sabMode && J.set.announce && !J.set.tell ? '<button id="clpFault">Report a fault</button>' : ''}${J.set.tell && J.sabs.length ? `<span>· <b>${J.sabs.length} planted error${J.sabs.length > 1 ? 's' : ''}</b> (see My task)</span>` : ''}
         <button id="clpProof" title="A code to paste into your assignment: your teacher's key checks it">Proof code</button>
         <button id="clpLog">Lab log${slips ? ` (${slips} slip${slips > 1 ? 's' : ''})` : ''}</button>
@@ -5087,7 +5119,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         $('cmProofOut').innerHTML = `<table><tr><th>Code</th><th>Student</th><th>Runs</th><th>Worked</th><th>Date of last run</th><th>Last result</th><th>Slips</th></tr>${found.map((c, i) => { const o = readProof(c, K, names), r = o && o.name ? rows.find(x => x.name === o.name) : null, twice = found.slice(0, i).some(x => clean32(x) === clean32(c));
           if (!o || !o.app) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">Not a proof code from this playground</td></tr>`;
           if (!o.name) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">Not valid for anyone on the roster (made up, from another class, or the name was typed differently)</td></tr>`;
-          return `<tr><td><code>${esc(c)}</code></td><td class="ok">✓ ${esc(o.name)} <code>${r ? r.tag : ''}</code>${twice ? ' <span class="bad">(same code pasted again: handed in twice, or copied?)</span>' : ''}</td><td>${o.runs}${o.runs >= 127 ? '+' : ''}</td><td>${o.mins >= 2047 ? 'over 34 h' : o.mins + ' min'}</td><td>${esc(o.date)}</td><td>${o.result == null ? '–' : esc(String(o.result))}</td><td>${o.slips}</td></tr>`; }).join('')}</table>
+          return `<tr><td><code>${esc(c)}</code></td><td class="ok">✓ ${esc(o.name)} <code>${r ? r.tag : ''}</code>${twice ? ' <span class="bad">(same code pasted again: handed in twice, or copied?)</span>' : ''}</td><td>${o.runs}${o.runs >= 127 ? '+' : ''}</td><td>${o.mins >= 2047 ? 'over 34 h' : o.mins + ' min'}</td><td>${esc(o.date)}</td><td>${o.result == null ? '–' : esc(String(spec.resultText ? spec.resultText(o.result) : o.result))}</td><td>${o.slips}</td></tr>`; }).join('')}</table>
           <p class="muted">"Worked" is the time from joining to the last run. "Last result" is the first number in the student's last result line; compare it with the key. A valid code means this name ran the lab with this class code.</p>`;
       };
     }
@@ -5098,7 +5130,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       if (norm(name).length < 2) return 'Type your name or the ID your teacher asked for.';
       const A = assignment(set, name); A.code = code; A.xq = xqFor(set, A.seed);
       if (C.lastName && norm(C.lastName) !== norm(A.name)) C.log = []; C.lastName = A.name; // a different student on the same computer starts a fresh log
-      C.joined = A; C.trial = 0; C.preds = {}; C.runs = []; C.checkRun = null; C.fault = null; C.teacherOK = false; C.t0 = Date.now();
+      C.joined = A; C.trial = 0; C.preds = {}; C.runs = []; C.checkRun = null; C.ranOnce = false; C.hinted = false; C.fault = null; C.teacherOK = false; C.t0 = Date.now();
       const W = loadWork(); // same student, same code, same tab: carry the record on
       if (W) { C.log = W.log; C.trial = W.trial || 0; C.preds = W.preds || {}; C.runs = W.runs || []; C.checkRun = C.runs[W.check] || null; C.fault = W.fault || null; if (W.t0) C.t0 = W.t0; }
       try { sessionStorage.setItem(SS, JSON.stringify({ code, name })); } catch (e) { /* private mode */ }
@@ -5329,7 +5361,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         <p class="muted">At least 8 characters; a short phrase is best. You need the class name and password again to open the key. Neither is in the code students get. Capitals and spaces matter in the password (not in the class name).</p>
         <h3>2. What students do</h3>
         <div class="grid"><span>Level</span><span><select id="cmLevel" style="width:auto">${levels.map((l, i) => [l, i]).sort((x, y) => LVRANK(x[0]) - LVRANK(y[0]) || x[1] - y[1]).map(([l, i]) => `<option value="${i}"${+T.level === i ? ' selected' : ''}>${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[l] || l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select> <label><input type="checkbox" id="cmLock"${T.lock ? ' checked' : ''}> lock it</label> <span class="muted" id="cmLevelNote"></span>${spec.levelNote ? `<br><span class="muted">${esc(spec.levelNote)}</span>` : ''}</span>
-        <span${spec.unknowns.length ? '' : ' style="display:none"'}>Each student's own unknown</span><select id="cmUnk"${spec.unknowns.length ? '' : ' style="display:none"'}><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)} · ${esc(expName(u.exp))} (${({explore:'Level 1 · Explore',honors:'Level 2 · Build',investigate:'Level 3 · Investigate',research:'Level 4 · Research',learn:'Learn'}[u.level]||u.level)})</option>`).join('')}</select>
+        <span${spec.unknowns.length ? '' : ' style="display:none"'}>Each student's own unknown</span><select id="cmUnk"${spec.unknowns.length ? '' : ' style="display:none"'}><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)}${u.tn ? ' ' + esc(u.tn) : ''} · ${esc(expName(u.exp))} (${({explore:'any level',honors:'Level 2 · Build and up',investigate:'Level 3 · Investigate and up',research:'Level 4 · Research',learn:'Learn'}[u.level]||u.level)})</option>`).join('')}</select><span${spec.unknowns.length ? '' : ' style="display:none"'}></span><span id="cmUnkNote" class="muted"${spec.unknowns.length ? '' : ' style="display:none"'}></span>
         <span${spec.predict ? '' : ' style="display:none"'}>Predict first</span><select id="cmPred"${spec.predict ? '' : ' style="display:none"'}><option value="0"${+T.predict === 0 ? ' selected' : ''}>Off</option><option value="1"${+T.predict === 1 ? ' selected' : ''}>Before the first run</option>${spec.autoPredict ? '' : `<option value="2"${+T.predict === 2 ? ' selected' : ''}>Before every run</option>`}</select>
         <span${spec.questions ? '' : ' style="display:none"'}>Check card</span><label${spec.questions ? '' : ' style="display:none"'}><input type="checkbox" id="cmCheck"${T.check ? ' checked' : ''}> three questions about each student's own run</label></div>
         <h3>Lock settings (optional)</h3>
@@ -5407,6 +5439,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       $('cmUnk').addEventListener('change', () => { read(); T.mask &= ~sab.reduce((m, s, i) => (+T.unk && spec.unknowns[+T.unk - 1] && !canHappen(s, spec.unknowns[+T.unk - 1]) ? m | (1 << i) : m), 0); sabBox(); });
       // an app can mark its unknowns as needing their level (spec.strictLevel): the lab does not exist below it
       const needLevel = () => { const U = +$('cmUnk').value ? spec.unknowns[+$('cmUnk').value - 1] : null, i = U ? levels.indexOf(U.level) : -1;
+        const LN = { explore: 'Level 1 · Explore', honors: 'Level 2 · Build', investigate: 'Level 3 · Investigate', research: 'Level 4 · Research' }, un = $('cmUnkNote');
+        if (un) un.textContent = !U || i < 0 ? '' : LVRANK(levels[i]) > LVRANK('explore') ? `This unknown runs at ${LN[levels[i]] || levels[i]} or higher. A lower class level is raised to it.` : 'This unknown runs at any level: students keep the class level you chose.';
         const nt = $('cmLevelNote'); if (i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value])) { $('cmLevel').value = i; if (nt) nt.textContent = `Level raised to ${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: this unknown needs that level.`; } else if (nt && !(i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value]))) nt.textContent = ''; };
       $('cmUnk').addEventListener('change', needLevel); $('cmLevel').addEventListener('change', needLevel); needLevel();
       const problems = forKey => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a password of at least 4 characters.'; if (T.sabMode >= 2 && !T.mask) return 'Tick at least one error.'; if (T.xqMode === 1 && T.xqBad) return 'Universe code: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'That universe code is Earth. Pick an alien universe, or set the universe to Earth.'; if (T.xqMode === 2 && !T.xqPool) return 'Tick at least one universe for the cards.'; if (T.lockBad) return `Lock at most ${LOCKMAX} settings.`;
@@ -5462,13 +5496,13 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         if (U) { const by = {}; rows.forEach((r, i) => { const k = U.same ? U.same(r.unknown.u) : U.key(r.unknown.u); (by[k] = by[k] || []).push(i); });
           let g = 0; Object.values(by).filter(l => l.length > 1).forEach(l => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[g % 26] + (g >= 26 ? Math.floor(g / 26) : ''); g++; l.forEach(i => grp[i] = L); });
           if (g) dupNote = `<p class="note">${Object.keys(grp).length} students share an answer with someone else (marked <b>same A</b>, <b>same B</b>, …)${U.same ? ', though their measured numbers still differ' : ''}. Seat them apart, or change the password to reshuffle the whole class.</p>`; }
-        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}${set.sabMode && U && U.expected ? '<th>What this student should get with the errors</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(too short to join: needs 2 letters or digits)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'none (working lab)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'same as the true answer'}</td>` : ''}</tr>`).join('')}</table>`;
-        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Every student has all of: ' : 'Faults: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'none (working lab)') + (set.tell ? ' (students are told)' : '') + '. ' : ''}Check the tag on the student's screen matches.</p>`;
+        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}${U.tn ? ' ' + esc(U.tn) : ''}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}${set.sabMode && U && U.expected ? '<th>What this student should get with the errors</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(too short to join: needs 2 letters or digits)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'none (working lab)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'same as the true answer'}</td>` : ''}</tr>`).join('')}</table>`;
+        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n + (U.tn ? ' ' + U.tn : '')) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Every student has all of: ' : 'Faults: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'none (working lab)') + (set.tell ? ' (students are told)' : '') + '. ' : ''}Check the tag on the student's screen matches.</p>`;
         const tagOnly = !U && !set.sabMode && !set.xq ? '<p class="note">This code gives everyone the same lab, so there is no answer column: the key lists each student\'s sample tag, to check against their screen. Their answers come from their own runs; the check cards (Questions about my run) ask about those.</p>' : '';
         $('cmKeyOut').innerHTML = head + tagOnly + dupNote + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each error does to the data and the answer</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}${s.effect ? '<br><i>Answer: ' + esc(s.effect) + '</i>' : ''}</td></tr>`).join('')}</table></details>` : ''}`;
         $('cmKeyPrint').onclick = () => printHTML(head + dupNote + table);
         const xp = set.sabMode && U && U.expected;
-        $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : []).concat(xp ? ['Should get with the errors'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sabs.length ? [r.sabs.map(x => x.def.n).join(' + '), r.sabs.map(x => x.def.what(x.p)).join('; ')] : ['none', '']) : []).concat(xp ? [r.sabs.length ? expectedOf(U, r) || '' : 'true answer'] : []))).map(l => l.join('\t')).join('\n'), e.target);
+        $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n + (U.tn ? ' ' + U.tn : '')] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : []).concat(xp ? ['Should get with the errors'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sabs.length ? [r.sabs.map(x => x.def.n).join(' + '), r.sabs.map(x => x.def.what(x.p)).join('; ')] : ['none', '']) : []).concat(xp ? [r.sabs.length ? expectedOf(U, r) || '' : 'true answer'] : []))).map(l => l.join('\t')).join('\n'), e.target);
         if (set.xq) { const x0 = rows[0] && rows[0].xq, XU = G.CLP.XU, fc = !!(XU && XU.contact && XU.contactSamples);
           // First Contact answers for each universe (the same engine the student's missions read)
           const fcCells = code => { const p = XU.parse(code); if (p.error) return '<td></td><td></td><td></td><td></td>'; const u = XU.make(p.s), k = XU.contact(u);
@@ -5839,6 +5873,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       h += `<div class="row2" data-min="investigate"><select id="solv" title="Solvent">${Object.keys(S.UVSOLVENTS).map(k => `<option value="${k}" ${k === u.solvent ? 'selected' : ''}>${S.UVSOLVENTS[k].name} (cut-off ${S.UVSOLVENTS[k].cutoff} nm)</option>`).join('')}</select></div></section>`;
       h += `<section><label class="lbl">Spectrometer</label><div class="seg" id="uvMode"><button data-m="abs" class="${u.fl.on ? '' : 'on'}">Absorbance</button><button data-m="fl" class="${u.fl.on ? 'on' : ''}">Fluorescence</button></div>`;
       if (u.fl.on) h += `<div class="sub"><div class="row"><span class="rl">Light shone in</span><select id="flEx">${Object.keys(S.EXCITE).map(k => `<option value="${k}" ${+k === u.fl.ex ? 'selected' : ''}>${S.EXCITE[k]}</option>`).join('')}</select></div>${row('Integration time', `<input type="range" id="flGain" min="0.1" max="4" step="0.05" value="${u.fl.gain}">`, fmt(u.fl.gain, 2) + '×')}<p class="hint">The detector looks at the light that comes back out of the sample. A flat-topped peak means the detector is overloaded: shorten the integration time.</p></div>`;
+      if (u.fl.on) h += glowCtlHTML();
       h += `<div class="seg" id="uvView"><button data-v="scan" class="${u.view === 'scan' ? 'on' : ''}">Full scan</button><button data-v="single" class="${u.view === 'single' ? 'on' : ''}">One wavelength</button></div>`;
       h += row('Wavelength', `<input type="range" id="lam" min="190" max="800" step="1" value="${u.lam}">`, u.lam + ' nm');
       h += row('Slit (bandwidth)', `<input type="range" id="slit" min="0.5" max="30" step="0.5" value="${u.slit}">`, fmt(u.slit, 1) + ' nm', 'data-min="research"');
@@ -5917,6 +5952,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     segWire('uvMode', 'm', (v) => { u.fl.on = v === 'fl'; renderControls(); renderSide(); });
     on('flEx', 'change', (e) => { u.fl.ex = +e.target.value; update(); renderSide(); });
     on('flGain', 'input', (e) => { u.fl.gain = +e.target.value; e.target.nextElementSibling.textContent = fmt(u.fl.gain, 2) + '×'; update(); });
+    wireGlow();
     segWire('uvView', 'v', (v) => { u.view = v; }); segWire('uvY', 'y', (v) => { u.yaxis = v; });
     const a = st.atomic;
     on('atSrc', 'change', (e) => { a.src = e.target.value; st.sel = null; renderControls(); update(); });
@@ -6245,7 +6281,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   }
   function defaultReadout() {
     if (st.tech === 'uv' && st.uv.fl.on && R.fl) return 'Light in: ' + st.uv.fl.ex + ' nm   ' + (R.fl.peak ? 'emission λmax ' + R.fl.peak[0] + ' nm   glows ' + S.colorName(R.glow.hue, R.glow.sat) : 'no emission above ' + (st.uv.fl.ex + 15) + ' nm') + '   A at ' + st.uv.fl.ex + ' nm = ' + fmt(R.fl.Aex, 3);
-    if (st.tech === 'uv') return st.uv.lam + ' nm   A = ' + fmt(R.read.A, 3) + '   %T = ' + fmt(100 * Math.min(1, R.read.T), 1) + (R.color ? '   looks ' + S.colorName(R.color.hue, R.color.sat) : '');
+    if (st.tech === 'uv') return st.uv.lam + ' nm   A = ' + fmt(R.read.A, 3) + '   %T = ' + fmt(100 * Math.min(1, R.read.T), 1) + (R.color ? '   looks ' + S.colorName(R.color.hue, R.color.sat, R.color.Y) : '');
     if (st.tech === 'ms') return 'M⁺• m/z ' + R.ms.M + (st.ms.resolution === 'high' ? ' (exact ' + R.ms.exact.toFixed(4) + ')' : '') + '   base peak m/z ' + (st.ms.resolution === 'high' ? R.ms.base.mz.toFixed(3) : R.ms.base.mz);
     if (st.tech === 'nmr' && R.nmr) return R.nmr.pr.groups.length + ' signals, ' + R.nmr.pr.H.length + ' H';
     if (st.tech === 'nmr') return R.c13.length + ' carbon signals';
@@ -6296,13 +6332,14 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   }
   function whyHTML() {
     if (cmpSecret() && ['ir', 'nmr', 'ms'].includes(st.tech)) return clsWhyHTML();
-    if (st.tech === 'uv' && (uvSecret() || indSecret())) return `<h3>Beer–Lambert at ${st.uv.lam} nm</h3><p class="hint">A = Σ ε·b·c over every absorbing species, then the instrument effects (stray light, slit, cut-off).</p><div class="note">While a lab error or a class unknown is on, this tab does not show the model's own numbers: work from your readings, as in a real lab.</div><div class="kv"><span>Photon energy</span><b>${fmt(1239.84 / st.uv.lam, 2)} eV = ${fmt(119627 / st.uv.lam, 0)} kJ/mol</b><span>Predicted color</span><b><i class="sw" style="background:${R.color.css}"></i> ${S.colorName(R.color.hue, R.color.sat)}</b></div><canvas id="wheel" width="320" height="200"></canvas>`;
+    if (st.tech === 'uv' && (uvSecret() || indSecret())) return `<h3>Beer–Lambert at ${st.uv.lam} nm</h3><p class="hint">A = Σ ε·b·c over every absorbing species, then the instrument effects (stray light, slit, cut-off).</p><div class="note">While a lab error or a class unknown is on, this tab does not show the model's own numbers: work from your readings, as in a real lab.</div><div class="kv"><span>Photon energy</span><b>${fmt(1239.84 / st.uv.lam, 2)} eV = ${fmt(119627 / st.uv.lam, 0)} kJ/mol</b><span>Predicted color</span><b><i class="sw" style="background:${R.color.css}"></i> ${S.colorName(R.color.hue, R.color.sat, R.color.Y)}</b></div><canvas id="wheel" width="320" height="200"></canvas>`;
     if (st.tech === 'uv' && st.uv.fl.on && R.fl) return flWhyHTML();
     if (st.tech === 'uv') {
       const u = st.uv; const lam = u.lam; let h = `<h3>Beer–Lambert at ${lam} nm</h3><p class="hint">A = Σ ε·b·c over every absorbing species, then the instrument effects.</p><table class="terms"><tr><th>Species</th><th class="num">ε (M⁻¹cm⁻¹)</th><th class="num">c</th><th class="num">A</th></tr>`;
-      let tot = 0; for (const id in R.mix) { const sp = S.lookup(id); const e = S.epsAt(sp, lam, u.slit); const a = e * u.path * R.mix[id]; tot += a; h += `<tr><td>${esc(uvName(id))}</td><td class="num">${sig(e, 3)}</td><td class="num">${sig(R.mix[id], 3)} M</td><td class="num">${fmt(a, 3)}</td></tr>`; }
+      let tot = 0; for (const id in R.mix) { const sp = S.lookup(id); const e = S.epsAt(sp, lam, u.slit); const a = e * u.path * R.mix[id]; tot += a; h += `<tr><td>${esc(uvName(id))}</td><td class="num">${sp.paint ? '—' : sig(e, 3)}</td><td class="num">${sp.paint ? sig(R.mix[id], 3) + ' × lab sample' : sig(R.mix[id], 3) + ' M'}</td><td class="num">${fmt(a, 3)}</td></tr>`; }
       h += `<tr class="tot"><td>True absorbance (b = ${fmt(u.path, 1)} cm)</td><td></td><td></td><td class="num">${fmt(tot, 3)}</td></tr></table>`;
-      h += `<div class="kv"><span>Stray light</span><b>${fmt(u.stray, 2)} % setting</b><span>Cut-off</span><b>${R.cut} nm (${esc(S.CUVETTES[u.cuv].name)}, ${esc(S.UVSOLVENTS[u.solvent].name)})</b><span>Photon energy</span><b>${fmt(1239.84 / lam, 2)} eV = ${fmt(119627 / lam, 0)} kJ/mol</b><span>Predicted color</span><b><i class="sw" style="background:${R.color.css}"></i> ${S.colorName(R.color.hue, R.color.sat)}</b></div>`;
+      if (Object.keys(R.mix).some(id => (S.lookup(id) || {}).paint)) h += '<p class="hint">Paints are pigment grains, not dissolved molecules, so they have no molar ε. Their spectra are real classroom measurements; the flat part that never drops to zero is light scattered by the grains.</p>';
+      h += `<div class="kv"><span>Stray light</span><b>${fmt(u.stray, 2)} % setting</b><span>Cut-off</span><b>${R.cut} nm (${esc(S.CUVETTES[u.cuv].name)}, ${esc(S.UVSOLVENTS[u.solvent].name)})</b><span>Photon energy</span><b>${fmt(1239.84 / lam, 2)} eV = ${fmt(119627 / lam, 0)} kJ/mol</b><span>Predicted color</span><b><i class="sw" style="background:${R.color.css}"></i> ${S.colorName(R.color.hue, R.color.sat, R.color.Y)}</b></div>`;
       if (u.ind) { const r = S.indicatorMix(u.ind.key, 1, u.ind.pH); h += isBuild() ? `<div class="note">pH ${fmt(u.ind.pH, 2)}: ${fmt(100 * (1 - r.fb), 1)} % HIn (acid form), ${fmt(100 * r.fb, 1)} % In⁻ (base form). The more H⁺ there is, the more of the dye holds on to its H.</div>` : `<div class="note">pH ${fmt(u.ind.pH, 2)}: ${fmt(100 * r.fb, 1)} % base form, from pH = pKa + log([In⁻]/[HIn]) with ${pkaHidden(u.ind.key) ? 'the listed pKa (hidden until you lock in a prediction)' : 'pKa ' + S.INDICATORS[u.ind.key].pKa}.</div>`; }
       if (u.mb) { const r = S.mbMix(u.mb * 1e-6); h += `<div class="note">2 M ⇌ M₂ with K_D = ${S.MB_KD.toExponential(1)} M⁻¹: ${fmt(100 * r.mbmono / (u.mb * 1e-6), 1)} % of the dye is monomer at ${u.mb} µM.</div>`; }
       h += `<canvas id="wheel" width="320" height="200"></canvas>`;
@@ -6382,7 +6419,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const lp = R.peak ? R.peak[0] : 600; if (lp >= 380 && lp <= 700) { const a = ((lp - 380) / 320 * 360 - 90) * Math.PI / 180; c.strokeStyle = '#1d2430'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx + Math.cos(a) * r * 0.55, cy + Math.sin(a) * r * 0.55); c.lineTo(cx + Math.cos(a) * (r + 8), cy + Math.sin(a) * (r + 8)); c.stroke(); }
     c.fillStyle = R.color.css; c.beginPath(); c.arc(cx, cy, r * 0.42, 0, 7); c.fill();
     const tx = cx + r + 24; label(c, 'Absorbed most: ' + (R.peak ? R.peak[0] + ' nm' : '—'), tx, cy - 18, { align: 'left', size: 12 });
-    label(c, 'Seen (transmitted): ' + S.colorName(R.color.hue, R.color.sat), tx, cy + 4, { align: 'left', size: 12, bold: true });
+    label(c, 'Seen (transmitted): ' + S.colorName(R.color.hue, R.color.sat, R.color.Y), tx, cy + 4, { align: 'left', size: 12, bold: true });
     label(c, 'computed with CIE 1931 color matching', tx, cy + 24, { align: 'left', size: 10.5, color: '#6b7280' });
   }
 
@@ -6666,8 +6703,17 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       gen: r => ({ key: UNK_CMP[Math.floor(r() * UNK_CMP.length)] }),
       same: u => u.key,
       brief: () => `Your compound is one of these:<table>${UNK_CMP.slice().sort((a, b) => S.LIBRARY[a].name.localeCompare(S.LIBRARY[b].name)).map(k => `<tr><td>${esc(S.LIBRARY[k].name)}</td><td>${S.formulaString(S.formula(getMol(k)))}</td></tr>`).join('')}</table>Look at all three spectra (IR, NMR and Mass spec buttons on the left). Choose your answer in the Math tab and lock it in, with one piece of evidence from each spectrum.`,
-      key: u => `${S.LIBRARY[u.key].name} (${S.formulaString(S.formula(getMol(u.key)))})` }
+      key: u => `${S.LIBRARY[u.key].name} (${S.formulaString(S.formula(getMol(u.key)))})` },
+    // added Dec 2026: the fluorescence lab (three samples, three light sources)
+    { id: 'glowUnk', n: 'Identify a glowing sample from its light', exp: 'glow', level: 'explore',
+      intro: 'Your cuvette holds one of the three lab samples. Shine each light into it, find which light makes it glow and where its glow peaks, and compare with the known samples.',
+      gen: r => ({ id: GLOW_SAMPLES[Math.floor(r() * 3) % 3], f: Math.round((0.6 + r() * 0.8) * 100) / 100 }), // per student: 0.60 to 1.40 × the usual strength
+      same: u => u.id,
+      brief: () => `Your sample is <b>Your unknown glowing sample</b> in the cuvette. It is one of these: ${GLOW_SAMPLES.map(id => '<b>' + esc(S.SPECIES[id].name) + '</b>').join(', ')}.<br>1. In Absorbance mode, find where your sample absorbs most (its excitation peak).<br>2. In Fluorescence mode, try all three lights and find where the glow peaks (its emission peak) and which light makes it brightest.<br>3. Press <b>📋 Record this glow</b> for each light you try. Then put a known sample in (the Lab samples buttons) and compare. Your answer: which sample, with both peaks.`,
+      key: u => { const id = u.id, sp = S.SPECIES[id], em = S.FLUOR[id].em[0][0], ab = glowAbsPeak(id); return `${sp.name}: absorbs most near ${ab} nm, glows near ${em} nm; ${(u.f * 100).toFixed(0)}% of the usual strength`; } }
   ];
+  const GLOW_SAMPLES = ['chlet', 'highlighter', 'quinine'];
+  function glowAbsPeak(id) { const sp = S.SPECIES[id]; let best = null; for (let l = 330; l <= 700; l++) { const e = S.epsAt(sp, l, 0); if (!best || e > best[1]) best = [l, e]; } return best[0]; }
   const STD_EXPS = ['beer', 'sports', 'mixture', 'protein', 'deviations', 'color', 'ringbom'];
   const FAULTS = [ // ORDER IS PART OF THE CLASS CODE: only add to the end
     { id: 'stray', n: 'Stray light in the spectrophotometer', student: 'The spectrophotometer reads high absorbances too low', fits: isUV,
@@ -6778,6 +6824,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   // ---- predict first and its sketch on the Analysis graph
   function clsPredict(info) {
     const key = info && info.key, u = st.uv;
+    if (key === 'glow') return { intro: 'Before you record the glow, decide what you expect to see.', fields: [{ id: 'color', label: 'Color of the glow you expect', choices: GLOW_COLORS }, { id: 'dir', label: 'Compared with the light shone in, the glow will be at', choices: GLOW_DIRS }], sketch: null };
     if (key === 'unknown') return { intro: 'Before you look at the NMR, make a first guess from the mass spectrum and the IR.', fields: [{ id: 'nsig', label: 'How many ¹H NMR signals do you expect?', unit: 'signals', tol: 0 }, { id: 'group', label: 'Main functional group', choices: GROUPS }], sketch: null };
     if (st.tech !== 'uv') return null;
     if (u.analysis === 'pka' && u.ind) return { intro: 'Before you record, decide what the absorbance will do as the pH changes.', fields: [{ id: 'pKa', label: 'pKa of the indicator', unit: '', tol: 0.3 }, { id: 'dir', label: `As the pH goes up, A at ${u.lam} nm will`, choices: ['go up', 'go down', 'stay about the same'] }], sketch: { x: [1, 13, 'pH'], y: [0, 1.5, `A at ${u.lam} nm`], hint: 'Show A from pH 1 to pH 13.' } };
@@ -6818,6 +6865,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       q.push({ q: `Why measure at ${f.lam} nm?`, look: 'Near the complex\'s λmax, where Fe³⁺ and SCN⁻ alone absorb little.' });
       return q;
     }
+    if (f.kind === 'glow') return glowQuestions(f);
     if (f.kind === 'compound') {
       q.push({ q: `You chose ${esc(f.answer)}. Give one piece of evidence from each spectrum (IR, NMR, mass spec) that supports it.`, look: `This sample: M⁺ m/z ${f.M}; ${f.nsig} ¹H signals (areas ${f.areas}, δ ${f.shifts} ppm); IR ${f.hasCO ? 'has' : 'has no'} C=O band, ${f.hasOH ? 'has' : 'has no'} O–H band.` });
       q.push({ q: `Your molecular ion was at m/z ${f.M}. What does that number tell you, and which candidates does it leave?`, look: `The molar mass, ${f.M} g/mol.${f.sameM.length ? ' Other candidates with the same M: ' + esc(f.sameM.join(', ')) + '.' : ' No other candidate has it.'}` });
@@ -6828,11 +6876,56 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     }
     return [{ q: 'Walk me through what you measured and what it shows.', look: 'Uses their own numbers.' }, { q: 'What would you repeat to be more sure?', look: 'Repeats, more points.' }, { q: 'What is the biggest source of error here?', look: 'Specific to their setup.' }];
   }
+  // ---- fluorescence lab (Molecules that glow): lab sample buttons, Record this glow, predict first and check card
+  const GLOW_SHORT = { chlet: 'Chlorophyll', highlighter: 'Highlighter ink', quinine: 'Tonic water' };
+  const GLOW_COLORS = ['violet', 'blue', 'green', 'yellow', 'orange', 'red', 'no glow'];
+  const GLOW_DIRS = ['a longer wavelength (less energy)', 'a shorter wavelength (more energy)', 'the same wavelength'];
+  const glowWord = nm => nm == null ? 'no glow' : nm < 450 ? 'violet' : nm < 495 ? 'blue' : nm < 570 ? 'green' : nm < 590 ? 'yellow' : nm < 620 ? 'orange' : 'red';
+  const glowRuns = [];
+  function glowClone(uu) { const o = S.SPECIES[uu.id]; S.SPECIES.UNKG = Object.assign({}, o, { name: 'Your unknown glowing sample', hidden: true, unit: '× sample', scale: o.def * o.scale * (uu.f || 1), max: 2, def: 1, approx: false }); S.FLUOR.UNKG = S.FLUOR[uu.id]; }
+  function glowCtlHTML() {
+    let h = '';
+    if (st.exp === 'glow') { const U = clsUnk('glowUnk'); h += `<div class="row2 glowsamp"><span class="rl">Lab samples</span>${GLOW_SAMPLES.map(id => `<button class="small${st.uv.mix[id] != null && Object.keys(st.uv.mix).length === 1 ? ' on' : ''}" data-glow="${id}">${esc(GLOW_SHORT[id])}</button>`).join('')}${U ? `<button class="small${st.uv.mix.UNKG != null ? ' on' : ''}" data-glow="UNKG">My unknown</button>` : ''}</div>`; }
+    if (inClass()) h += `<div class="row2"><button id="clsGlowRec" class="small" title="Save this light and this glow as a trial (opens your check card)">📋 Record this glow</button></div>`;
+    return h;
+  }
+  function wireGlow() {
+    document.querySelectorAll('[data-glow]').forEach(b => b.onclick = () => { const id = b.dataset.glow, U = clsUnk('glowUnk');
+      if (id === 'UNKG') { if (!U) return; glowClone(U.u); st.uv.mix = { UNKG: 1 }; } else st.uv.mix = { [id]: S.SPECIES[id].def };
+      if (CLX() && inClass()) CLX().log(`Sample: ${id === 'UNKG' ? 'my unknown' : GLOW_SHORT[id]}.`, 'info'); renderControls(); update(); renderSide(); });
+    const r = $('clsGlowRec'); if (r) r.onclick = () => CLX().gate({ key: 'glow' }, glowRecord);
+  }
+  function glowRecord() {
+    const u = st.uv, F = R.fl; if (!F) return;
+    const ex = u.fl.ex, ids = Object.keys(u.mix).filter(id => u.mix[id] > 0), name = ids.map(uvName).join(' + ') || 'empty cuvette';
+    const pk = F.peak ? F.peak[0] : null, bright = F.peak ? F.peak[1] : 0, word = glowWord(pk);
+    const row = { name, ex, pk, bright, Aex: F.Aex, unk: ids.includes('UNKG') };
+    glowRuns.push(row);
+    const tried = glowRuns.filter(g => g.name === name), best = tried.reduce((b, g) => (g.bright > b.bright ? g : b), tried[0]);
+    CLX().runDone({ key: 'glow', kind: 'glow', what: `${name} under the ${S.EXCITE[ex]}`, result: pk ? `glow peak ${pk} nm (${word}), absorbance ${fmt(F.Aex, 3)} at ${ex} nm` : `no glow (0 nm peak); absorbance ${fmt(F.Aex, 3)} at ${ex} nm`,
+      values: { color: word, dir: pk ? (pk > ex ? GLOW_DIRS[0] : GLOW_DIRS[1]) : null },
+      facts: { kind: 'glow', name, ex, pk, word, Aex: F.Aex, bright, unk: row.unk, tried: tried.map(g => ({ ex: g.ex, bright: g.bright, Aex: g.Aex })), best: best.ex, quinine: ids.includes('quinine') || (row.unk && clsUnk('glowUnk') && clsUnk('glowUnk').u.id === 'quinine') } });
+    renderSide();
+  }
+  function glowQuestions(f) {
+    const q = [], ex = f.ex;
+    if (f.pk) q.push({ q: `You shone ${ex} nm light into ${esc(f.name)} and it glowed with a peak at ${f.pk} nm (${f.word}). Why is the glow at a longer wavelength than the light you shone in?`, look: `The molecule absorbs a ${ex} nm photon, loses some of that energy as heat (vibration) in the excited state, then emits a photon with less energy. Less energy = longer wavelength (E = hc/λ).` });
+    else q.push({ q: `You shone ${ex} nm light into ${esc(f.name)} and it did not glow. Its absorbance at ${ex} nm was ${fmt(f.Aex, 3)}. Why no glow?`, look: f.Aex < 0.02 ? 'It hardly absorbs this light. A molecule has to absorb a photon before it can give one off.' : 'It absorbs, but nothing in it fluoresces (the energy all leaves as heat).' });
+    const srcs = [...new Set(f.tried.map(t => t.ex))];
+    if (srcs.length >= 2) { const b = f.tried.reduce((m, t) => (t.bright > m.bright ? t : m), f.tried[0]); q.push({ q: `You tried ${srcs.length} lights on ${esc(f.name)}. The ${b.ex} nm light made it glow brightest. Why that one?`, look: `It is the light the sample absorbs best: absorbance ${f.tried.map(t => `${fmt(t.Aex, 3)} at ${t.ex} nm`).join(', ')}. More light absorbed means more molecules excited, so more glow.` }); }
+    else q.push({ q: `Which of the three lights do you expect to make ${esc(f.name)} glow brightest, and why? How could the absorbance spectrum tell you before you try?`, look: 'The light it absorbs most. Check the absorbance spectrum at 365, 405 and 500 nm; the highest absorbance gives the most glow.' });
+    q.push({ q: 'Why does the 500 nm LED not make tonic water glow?', look: 'Quinine absorbs only in the UV (peak near 347 nm) and hardly at all at 500 nm. No absorbed photon, no glow. A 500 nm photon also has less energy than the blue light quinine gives off (about 450 nm), and a molecule cannot give out more energy than it took in.' });
+    if (f.pk) q.push({ q: `Is the color of the glow (${f.word}) the same as the color of the solution? Explain why or why not.`, look: 'Not always: the solution color is the light that is NOT absorbed (passes through); the glow is light given off. Chlorophyll looks green but glows red.' });
+    if (f.unk) q.push({ q: 'Which sample is your unknown? Give the two numbers that identify it.', look: 'Its excitation (absorbance) peak and its emission (glow) peak, matched to a known sample measured the same way.' });
+    return q;
+  }
   function clsOnLoad(e) {
+    if (e.id === 'glow' && inClass() && CLX().state().set.predict && !CLX().prediction('glow') && !(CLX().restoring && CLX().restoring())) setTimeout(() => { if (st.exp === 'glow' && !CLX().prediction('glow')) CLX().gate({ key: 'glow' }, () => {}); }, 500); // predict before the glow is on screen
     const U = inClass() && CLX().unknown(); if (!U || U.def.exp !== e.id) return; const u = st.uv;
     if (U.def.id === 'dye') { const sp = S.SPECIES[U.u.id]; u.mix = { [U.u.id]: sp.def }; u.unknown = { id: U.u.id, c: U.u.c }; u.lam = 550; u.view = 'scan'; }
     if (U.def.id === 'ind') { u.ind = { key: U.u.key, c: U.u.c || 20, pH: 7 }; u.lam = 550; }
     if (U.def.id === 'compound') { st.unknown = { key: U.u.key, revealed: false, msg: '' }; clsSeen[st.tech] = 1; }
+    if (U.def.id === 'glowUnk') { glowClone(U.u); u.mix = { UNKG: 1 }; }
     $('intro').textContent = U.def.intro;
   }
   function clsApply(A) {
@@ -6849,6 +6942,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     accuracyIntro: 'Every spectrum is predicted from structure or published constants and checked against published measurements: UV-Vis colors and Beer’s law, Balmer lines and flame colors, IR group frequencies and HCl rovibrational lines, ¹H and ¹³C shifts, and EI base peaks.',
     howItWorks: `<h2>How the spectroscopy models work</h2>
       <p><b>UV-Vis.</b> Each substance’s spectrum is a sum of published absorption bands. Beer–Lambert gives A = Σεbc. Equilibria set the absorbing forms (indicator pKa, methylene blue dimerisation, FeSCN²⁺ formation). The instrument adds a slit bandwidth (convolution), stray light (A<sub>meas</sub> = −log[(T + s)/(1 + s)]), cuvette and solvent cut-offs, and shot/dark noise. Colors come from the transmitted light through the CIE 1931 color-matching functions.</p>
+      <p><b>Watercolor paints.</b> Eight classroom watercolors (yellow, red, blue, green, orange, purple, brown, black) were measured in water on a school spectrophotometer (400–900 nm, 1 cm). Each spectrum is stored as a few bands plus a flat part (light scattered by the pigment grains) that reproduce the measurement within about 0.01 absorbance. Strength 1 = the lab's own dilution; paints have no molar ε. Below 400 nm the stored spectrum is an extrapolation.</p>
       <p><b>Fluorescence.</b> In fluorescence mode a 405 nm or 500 nm LED (or a 365 nm UV lamp) shines into the cuvette. Each glowing substance emits in proportion to the light it absorbs at that wavelength (its share of A times 1 − 10<sup>−A</sup>) and its quantum yield, with an approximate published emission band shape (chlorophyll 675 nm, highlighter pyranine 512 nm, fluorescein 515 nm, quinine 450 nm, riboflavin 530 nm). Light emitted inside the sample is partly re-absorbed on the way out. Intensities are relative, the detector tops out at 1 (a flat top means: shorten the integration time), and a small peak at the LED wavelength is scattered light, not fluorescence. Band shapes and yields are approximate, so compare peak positions, not heights.</p>
       <p><b>Atomic.</b> Hydrogen-like lines from the Rydberg formula with the reduced-mass correction and Edlén’s refractive index of air; other elements from NIST line lists, with the flame’s molecular bands, and colors from CIE color science.</p>
       <p><b>IR.</b> Band positions from published group-frequency tables read off the structure, adjusted by conjugation, ring strain, hydrogen bonding (a monomer/oligomer equilibrium) and isotope substitution (Hooke’s law). Gas-phase diatomics are computed line by line from Huber &amp; Herzberg constants with Boltzmann populations.</p>
@@ -6871,7 +6965,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     experiments: () => EXP.map(e => [e.id, e.name, e.level]), currentExp: () => st.exp,
     setLevel: (lv, lock) => { if (lv) { ctx.teacher.lockMode = false; ctx.setMode(lv, true); ctx.teacher.lockMode = !!lock; } else ctx.teacher.lockMode = false; },
     apply: clsApply, predict: clsPredict, questions: clsQuestions,
-    about: { unknowns: 'Dye in a drink: one of FD&C Blue 1, Red 40, Yellow 5, Yellow 6 or Red 3 at 15 to 60% of its slider range (for Blue 1, 2.3 to 9.0 µM; for Red 40, 12 to 48 µM), so the drink reads below A = 1.3; the dye is named, the concentration is found from the student\'s own calibration curve. Indicator (14 to 24 µM, per student): one of methyl orange (pKa 3.4), bromocresol green (4.7), bromothymol blue (7.1), phenol red (7.9) or phenolphthalein (9.4), identified from the pKa the student reads off their A vs pH data. Compound: one of 20 compounds (ketones, aldehydes, alcohols, acids, esters, ethers, an amine, alkyl halides, aromatics and nitromethane), identified from IR, ¹H NMR and MS; students lock in an answer and the app does not say if it is right. While an unknown is active the app hides the true concentration, the computed unknown concentration, the fitted and literature pKa, the indicator\'s name, the structure and formula, band assignments, shift calculations and ion labels; it shows the readings, spectra, the least-squares line and peak positions.',
+    about: { unknowns: 'Glowing sample (Molecules that glow): chlorophyll extract, yellow highlighter ink or tonic water at 0.60 to 1.40 times the usual strength, shown as “Your unknown glowing sample”; the student finds its absorbance (excitation) peak and its glow peak and matches a known sample. Dye in a drink: one of FD&C Blue 1, Red 40, Yellow 5, Yellow 6 or Red 3 at 15 to 60% of its slider range (for Blue 1, 2.3 to 9.0 µM; for Red 40, 12 to 48 µM), so the drink reads below A = 1.3; the dye is named, the concentration is found from the student\'s own calibration curve. Indicator (14 to 24 µM, per student): one of methyl orange (pKa 3.4), bromocresol green (4.8), bromothymol blue (7.1), phenol red (7.9) or phenolphthalein (9.4), identified from the pKa the student reads off their A vs pH data. Compound: one of 20 compounds (ketones, aldehydes, alcohols, acids, esters, ethers, an amine, alkyl halides, aromatics and nitromethane), identified from IR, ¹H NMR and MS; students lock in an answer and the app does not say if it is right. While an unknown is active the app hides the true concentration, the computed unknown concentration, the fitted and literature pKa, the indicator\'s name, the structure and formula, band assignments, shift calculations and ion labels; it shows the readings, spectra, the least-squares line and peak positions.',
       sabotage: 'The faults are: stray light, a wavelength scale that is off by a few nm, a spectrophotometer zeroed on a dirty blank (all readings low), standards made from a stock weaker than its label, fingerprints on the unknown\'s cuvette, a lamp near the end of its life (noise), and rinse water left in the cuvette (a harmless trap: about 1% low on everything, which cancels in a calibration). They apply to the UV-Vis experiments. In sabotage mode the app hides the "true absorbance" overlay and the model\'s own ε × c table in the Why? tab for everyone, because they would show the fault directly; the published ε and λmax stay available, so comparing with them is one way to find a fault.' } });
 })();
 
@@ -7047,6 +7141,16 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         honors: { ngss: ['HS-PS4-1', 'HS-PS4-4'], ap: ['3.12', '3.13', '8.7'], ib: ['S1.3', 'R3.1'] },
         investigate: { ngss: ['HS-PS4-3', 'HS-PS4-4'], ap: ['1.2', '3.11', '3.12', '3.13', '8.7'], ib: ['S1.3', 'S3.2'] },
         research: { college: 'Analytical, organic and physical chemistry: NMR splitting, IR and MS interpretation, Beer’s law deviations, particle in a box, rovibrational spectra' }
+      }
+    },
+    'beers-law': {
+      name: 'Beer’s Law & Absorbance',
+      uses: 'pre-lab practice with the spectrometer software (which graph for which step); the Beer’s law lab, watercolor and fluorescence labs and the bromocresol green Ka lab when the instruments are booked; absent students; per-student unknowns and planted lab errors.',
+      levels: {
+        explore: { ngss: ['HS-PS4-1', 'HS-PS4-4'], ap: ['3.11', '3.12', '3.13'], ib: ['S1.3'] },
+        honors: { ngss: ['HS-PS4-1', 'HS-PS4-4'], ap: ['3.11', '3.12', '3.13', '7.3', '8.7'], ib: ['S1.3', 'R3.1'] },
+        investigate: { ngss: ['HS-PS4-4', 'HS-PS1-5'], ap: ['3.13', '5.1', '5.3'], ib: ['S1.3', 'R2.2'] },
+        research: { college: 'Analytical chemistry: Beer’s law deviations (stray light, bandwidth), multicomponent analysis, fluorescence spectroscopy, spectrophotometric pKa, pseudo-first-order kinetics' }
       }
     },
     symmetry: {
@@ -9701,9 +9805,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     }
     placeBar(w); nudge();
   }
+  // cfg.stackDefault: this app starts with the side panel under the bench (its own saved choice, not the suite-wide one)
+  const stackKey = () => S.cfg.stackDefault ? 'clp-stack:' + (S.cfg.app || '') : 'clp-stack';
   function setStack(on) {
     S.stack = on; document.documentElement.classList.toggle('sh-stack', on);
-    try { localStorage.setItem('clp-stack', on ? '1' : '0'); } catch (e) { }
+    try { localStorage.setItem(stackKey(), on ? '1' : '0'); } catch (e) { }
     const b = $('.sh-wb[data-act=stack]'); if (b) { b.innerHTML = on ? '⇱<span> Back to the side</span>' : '⇩<span> Under the bench</span>'; b.title = on ? 'Put this panel back beside the bench' : 'Move this panel under the bench, where it gets more room'; }
     nudge(); setTimeout(stackable, 350);
   }
@@ -9762,7 +9868,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       z.appendChild(box); z.classList.add('sh-zonerow');
       $('[data-act=stack]', box).onclick = () => setStack(!S.stack);
       $('[data-act=max]', box).onclick = () => maxWin(R);
-      let on = false; try { on = localStorage.getItem('clp-stack') === '1'; } catch (e) { }
+      let on = !!S.cfg.stackDefault; try { const v = localStorage.getItem(stackKey()); if (v != null) on = v === '1'; } catch (e) { }
       setStack(on);
     }
     // a big window stays open when a phone turns sideways (that is when it gets bigger); it is re-fitted instead

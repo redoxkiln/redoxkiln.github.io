@@ -177,6 +177,16 @@ details.lablog summary { cursor: pointer; font-weight: 600; }
 .labloglist { font-family: ui-monospace, Consolas, monospace; font-size: .76rem; max-height: 160px; overflow: auto; background: #fbfaf6; border: 1px solid #eee7da; border-radius: 6px; padding: 4px 6px; margin: 4px 0; user-select: text; }
 .labloglist div { padding: 2px 0; border-bottom: 1px dotted #eee; }
 .labloglist .warn { color: #b45309; }
+/* Le Chatelier test tubes */
+.lcbtns{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
+.lcbtns button{flex:1 1 46%;min-height:36px;font-size:.84rem}
+.lcbtns select{flex:1 1 46%}
+.lcbtns .lctrow{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%;margin-top:2px}
+.lcbtns .lctrow button{flex:1 1 30%;background:#eef4f7}
+.lcknote{font-size:.86rem;margin:4px 0 0;padding:6px 8px;background:#f3f7f9;border-left:3px solid #14323a;border-radius:4px}
+#lcSys button{font-size:.82rem;padding:6px 4px}
+.lcdir{font-weight:700}
+body.eq-lconly .clp-nav,body.eq-lconly [data-t=nav]{display:none!important}
 
 </style>
 <style>
@@ -1398,6 +1408,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'polarity': { pick: { title: 'Pick a molecule', text: 'Pick a molecule and see its bond dipoles add up.' },
       reset: { title: 'Reset orientation', text: 'Turns the molecule back to its starting orientation.' },
       teacher: { text: 'Keep students on one level, hide measured values and copy a link to this exact setup. (Class mode is not in this playground yet.)' } },
+    'beers-law': { run: { find: () => byId('bCollect'), title: 'Collect', text: 'Collect starts reading the cuvette in the holder; press again to stop and save a run. In Absorbance vs. Concentration, Keep saves one point with the concentration you type.' } },
     'spectroscopy': { run: { title: 'Record a point', text: 'Record point saves the current reading to the calibration table. Measure unknown reads your unknown against it.' } },
     'gas-laws': { run: { find: () => btn(/^(❚❚|⏸)\s*Pause|^●\s*Record point/), title: 'Always running', text: 'This bench runs all the time. Pause freezes it; Record point saves a reading to your graph and table.' } },
     'stoichiometry': { run: { find: () => btn(/^▶\s*Mix|⚖\s*Weigh|Check/), title: 'Run it', text: 'Mix and react: press Mix and watch which reactant runs out. Bench labs: weigh first, then heat, cool and weigh again. Practice: type your answer and press Check.' } },
@@ -1791,6 +1802,16 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         result: 'Each metal gives off light only at its own wavelengths. The flame color is the mix of those lines.',
         next: 'Pick another metal and compare.' }
     ],
+    'beers-law': [
+      { exp: 'pick', icon: '📈', title: 'Pick the right graph', hook: 'Seven lab jobs. Which spectrometer graph does each one need?', go: '#bNew',
+        do: 'Press <b>File ▸ New Experiment</b> and choose a type.', watch: 'Wrong picks are fine: the graph shows what that type would give you.',
+        result: 'Peaks live on a full spectrum; a calibration line lives on Absorbance vs. Concentration; glow needs Fluorescence.',
+        next: 'Do all seven jobs, then try a real lab from the menu.' },
+      { exp: 'glow', icon: '✨', title: 'Make a molecule glow', hook: 'Shine a violet LED into chlorophyll. What color comes back out?', go: '#bNew',
+        do: 'Choose <b>Advanced Full Spectrum</b>, then Collection Settings ▸ Sensor Mode ▸ Fluorescence.', watch: 'Compare the glow peak with the 405 nm LED line.',
+        result: 'Chlorophyll glows deep red, far from the violet light that went in: some energy is lost as heat first.',
+        next: 'Try tonic water. Why doesn’t it glow here?' }
+    ],
     symmetry: [
       { exp: 'what', icon: '🔄', title: 'Spin a water molecule', hook: 'Find a move that leaves water looking exactly the same.', go: /^C₂/,
         do: 'Press <b>C₂</b>.', watch: 'Watch the numbered hydrogen atoms.',
@@ -1873,6 +1894,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     polarity: { wow: 0, ask: { i: 0, q: 'Turn on the electric field. Which end of water turns toward the positive plate?', o: ['The oxygen end', 'The hydrogen end', 'It does not turn'], a: 0 } },
     'quantum-experiments': { wow: 1, ask: { i: 0, q: 'Electrons go through two slits, one at a time. What builds up on the screen?', o: ['Two stripes, one behind each slit', 'Many stripes', 'An even smear'], a: 1 } },
     solubility: { wow: 0, ask: { i: 0, q: 'You pour clear lead nitrate into clear potassium iodide. What do you see?', o: ['It stays clear', 'A solid appears', 'It fizzes'], a: 1 } },
+    'beers-law': { wow: 1, ask: { i: 0, q: 'A dye looks blue. Where will its absorbance peak be?', o: ['Near 450 nm (blue)', 'Near 630 nm (orange)', 'Flat: no peak'], a: 1 } },
     spectroscopy: { wow: 1, ask: { i: 0, q: 'A dye looks blue. Which light does it absorb the most?', o: ['Blue', 'Orange-red', 'None'], a: 1 } },
     symmetry: { wow: 0, ask: { i: 0, q: 'Spin a water molecule half a turn around its middle. Does it look different?', o: ['Yes', 'No, it looks the same'], a: 1 } },
     stoichiometry: { wow: 1, ask: { i: 0, q: 'Seven H₂ and four O₂ molecules react: 2 H₂ + O₂ → 2 H₂O. Which runs out first?', o: ['H₂', 'O₂', 'Both at the same time'], a: 0 } },
@@ -2191,7 +2213,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 <body data-mode="explore" class="ab">
 <header class="top">
   <a class="brand" href="index.html"><span class="logo">⚗</span><div><b>Chem Lab Playground</b><small>Acid-base and equilibrium</small></div></a>
-  <div class="modes"><button data-setmode="explore" class="on" title="Level 1 · Explore: curve shape, end point, indicator colors"><span class="lvn">1</span>Explore</button><button data-setmode="honors" title="Level 2 · Build: polyprotic acids, indicator error, percent error"><span class="lvn">2</span>Build</button><button data-setmode="investigate" title="Level 3 · Investigate: pKa from half-equivalence, unknown weak acid, derivatives"><span class="lvn">3</span>Investigate</button><button data-setmode="research" title="Level 4 · Research: activity, Gran plots, CO2 error"><span class="lvn">4</span>Research</button><button id="levelInfo" class="lvlinfo" title="Which level should I use?">?</button></div>
+  <div class="modes"><button data-setmode="explore" class="on" title="Level 1 · Explore: curve shape, end point, indicator colors"><span class="lvn">1</span>Explore</button><button data-setmode="honors" title="Level 2 · Build: Le Chatelier test tubes (cobalt chloride, iron thiocyanate) with Kc"><span class="lvn">2</span>Build</button><button data-setmode="investigate" title="Level 3 · Investigate: pKa from half-equivalence, unknown weak acid, derivatives"><span class="lvn">3</span>Investigate</button><button data-setmode="research" title="Level 4 · Research: activity, Gran plots, CO2 error"><span class="lvn">4</span>Research</button><button id="levelInfo" class="lvlinfo" title="Which level should I use?">?</button></div>
   <div class="topbtns"><button id="btnAccuracy">Model accuracy</button><button id="btnTeacher">Teacher</button></div>
 </header>
 <main class="layout ablayout">
@@ -2276,10 +2298,23 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 
     <!-- ============ Le Chatelier ============ -->
     <div id="sec-gas" class="hidden">
+      <section><label class="lbl">System</label>
+        <div class="seg" id="lcSys"><button data-sys="co">Cobalt chloride</button><button data-sys="fe">Iron thiocyanate</button><button data-sys="no2">N₂O₄ gas</button></div></section>
+      <div id="lcGas">
       <section class="card"><div class="cardh"><span class="dot flaskdot"></span><b>N₂O₄ (colorless) ⇌ 2 NO₂ (brown)</b></div>
         <div class="fld"><div class="fh"><span>Temperature</span><span class="fv"><input type="number" id="gT_n" min="-20" max="100" step="5"><em>°C</em></span></div><input type="range" id="gT" min="-20" max="100" step="5"></div>
         <div class="fld"><div class="fh"><span>Total pressure</span><span class="fv"><input type="number" id="gP_n" min="0.25" max="4" step="0.25"><em>atm</em></span></div><input type="range" id="gP" min="0.25" max="4" step="0.25"></div>
         <p class="hint">Push the syringe in (higher pressure) or warm it, and watch the color and the molecules shift.</p></section>
+      </div>
+      <div id="lcSol" class="hidden">
+      <section class="card"><div class="cardh"><span class="dot flaskdot"></span><b id="lcEqn"></b></div>
+        <p class="hint" id="lcStart"></p>
+        <label class="lbl">Add a stress</label>
+        <div class="lcbtns" id="lcBtns"></div>
+        <div class="fld"><div class="fh"><span>Water bath</span><span class="fv"><input type="number" id="lcT_n" min="0" max="90" step="5"><em>°C</em></span></div><input type="range" id="lcT" min="0" max="90" step="5"></div>
+        <div class="lcbtns"><button id="lcNew" class="small">↺ New tube</button><select id="lcStartPick" aria-label="Starting tube"></select></div>
+        <p class="hint">Add something, change the bath, then watch which way the color shifts. The graph keeps a record of every stress.</p></section>
+      </div>
     </div>
   </aside>
 
@@ -2715,6 +2750,37 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   Q.molarSolubility = function (a, b, Ksp) { return Math.pow(Ksp / (Math.pow(a, a) * Math.pow(b, b)), 1 / (a + b)); };
   // N2O4 <-> 2 NO2, Kp(298) = 0.148 atm, dH = +57.2 kJ/mol
   Q.n2o4 = function (T, P) { const Kp = 0.148 * Math.exp(-57200 / 8.314 * (1 / (T + 273.15) - 1 / 298.15)); const a = Math.sqrt(Kp / (4 * P + Kp)); return { Kp, alpha: a, xNO2: 2 * a / (1 + a), pNO2: 2 * a / (1 + a) * P }; };
+  // Kc of the same reaction (concentrations in mol/L): Kc = Kp / (RT)^Δn with Δn = +1, R = 0.08206 L·atm/(mol·K)
+  Q.n2o4Kc = function (T) { return Q.n2o4(T, 1).Kp / (0.08206 * (T + 273.15)); };
+
+  // Two solution equilibria for Le Chatelier test tubes (Kc only; water is the solvent and stays out of K).
+  // co: Co(H2O)6^2+ (pink) + 4 Cl- <-> CoCl4^2- (blue) + 6 H2O, endothermic. Concentrated HCl is far from ideal, so
+  //     K is an effective value chosen to put the purple color near 6-7 M Cl- at 25 C (the classroom demo), with
+  //     dH about +50 kJ/mol (a typical published value; reported values vary with the medium).
+  // fe: Fe^3+ + SCN- <-> FeSCN^2+ (blood red), K = 138 at 25 C (ionic strength about 0.5 M, the value used for the
+  //     classic Job's-method lab), dH about -6 kJ/mol (small and exothermic, so warming lightens the color a little).
+  Q.LC = {
+    co: { K25: 4.0e-6, dH: 50000, n: 4, metal: 'Co(H₂O)₆²⁺', lig: 'Cl⁻', cx: 'CoCl₄²⁻', Kunit: 'M⁻⁴',
+      eqn: 'Co(H₂O)₆²⁺ (pink) + 4 Cl⁻ ⇌ CoCl₄²⁻ (blue) + 6 H₂O',
+      eps: { metal: [0.3, 4, 0.8], cx: [550, 120, 5], lig: [0, 0, 0] } },
+    fe: { K25: 138, dH: -6300, n: 1, metal: 'Fe³⁺', lig: 'SCN⁻', cx: 'FeSCN²⁺', Kunit: 'M⁻¹',
+      eqn: 'Fe³⁺ (pale yellow) + SCN⁻ (colorless) ⇌ FeSCN²⁺ (blood red)',
+      eps: { metal: [2, 8, 60], cx: [40, 1900, 4700], lig: [0, 0, 0] } }
+  };
+  Q.lcK = function (sys, T) { const d = Q.LC[sys]; return d.K25 * Math.exp(-d.dH / 8.314 * (1 / (T + 273.15) - 1 / 298.15)); };
+  // equilibrium amount of complex (mol/L) from total metal M and total ligand L (mol/L)
+  Q.lcSolve = function (sys, M, L, T) {
+    const d = Q.LC[sys], K = Q.lcK(sys, T), n = d.n; let lo = 0, hi = Math.min(M, L / n);
+    if (!(hi > 0)) return 0;
+    for (let i = 0; i < 100; i++) { const b = (lo + hi) / 2, a = M - b, l = L - n * b; if (b > K * a * Math.pow(l, n)) hi = b; else lo = b; }
+    return (lo + hi) / 2;
+  };
+  Q.lcQ = function (sys, M, L, b) { const n = Q.LC[sys].n, a = M - b, l = L - n * b; return a > 0 && l > 0 ? b / (a * Math.pow(l, n)) : Infinity; };
+  // color seen through a 1.2 cm test tube (Beer's law in three broad bands)
+  Q.lcColor = function (sys, M, L, b) {
+    const e = Q.LC[sys].eps, a = Math.max(0, M - b), path = 1.2;
+    return [0, 1, 2].map(i => Math.round(255 * Math.pow(10, -path * (e.metal[i] * a + e.cx[i] * b))));
+  };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 </script>
@@ -3286,6 +3352,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
  *   setLevel(level, lock), apply(state)  the app reconfigures itself when a student joins or leaves
  *   predict(info) -> { fields: [{ id, label, unit, choices? }], sketch: { x: [min, max, label], y: [min, max, label] } | null }
  *   questions(run) -> [{ q, look }]     at least three; three are picked per run
+ *   resultText(x) -> text               optional: how the proof checker shows a "Last result" number (e.g. a gas named by its Z)
  */
 (function (G) {
   const CLP = G.CLP = G.CLP || {};
@@ -3586,6 +3653,14 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
 
     // ---------------------------------------------------------------- student bar
     let barEl = null;
+    // a nudge for students who run the lab but never press Record (the check card only opens from a saved trial).
+    // spec.recordLabel: the app's Record button text (or a function giving it, null when there is none); CLASS.ran() marks a finished run,
+    // and without it the first change the student makes on the bench counts as their first run.
+    const recLabel = () => { const L = spec.recordLabel; const v = typeof L === 'function' ? L() : L; return v || null; };
+    const recHint = () => { const J = C.joined; return !!(J && J.set.check && !C.checkRun && C.ranOnce && recLabel()); };
+    CLASS.ran = function () { if (!C.joined || C.checkRun) return; C.ranOnce = true; bar(); if (recHint() && !C.hinted) { C.hinted = true; toast(`Press <b>${esc(recLabel())}</b> to save this trial and open your check card.`); } };
+    ['change', 'pointerup'].forEach(ev => document.addEventListener(ev, e => { if (!C.joined || C.ranOnce || !spec.recordLabel || spec.ranManual || !e.isTrusted) return; const t = e.target;
+      if (!t || !t.closest || t.closest('.clp-cbar, #clpModal, .clp-modal, .modal, header')) return; setTimeout(() => CLASS.ran(), 4000); }, true));
     function bar() {
       const J = C.joined;
       const hb = $('btnClass'); if (hb) hb.textContent = J ? 'My class lab' : 'Join class';
@@ -3597,7 +3672,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         <span class="sp"></span>
         <button id="clpTask">My task</button>
         ${J.set.predict || Object.keys(C.preds).length ? `<button id="clpPred">${J.set.predict ? 'My prediction' : 'My answer'}</button>` : ''}
-        ${J.set.check ? `<button id="clpCheck" class="${C.checkRun ? 'hot' : ''}" ${C.checkRun ? '' : 'disabled title="Ready after your first run"'}>Questions about my run</button>` : ''}
+        ${J.set.check ? `<button id="clpCheck" class="${C.checkRun ? 'hot' : ''}" ${C.checkRun ? '' : `disabled title="${recLabel() ? 'Press ' + esc(recLabel()) + ' to save a trial first' : 'Ready after your first run'}"`}>Questions about my run</button>` : ''}${recHint() ? `<span class="clp-rechint" role="status">👉 Press <b>${esc(recLabel())}</b> to save this trial and open your check card.</span>` : ''}
         ${J.set.sabMode && J.set.announce && !J.set.tell ? '<button id="clpFault">Report a fault</button>' : ''}${J.set.tell && J.sabs.length ? `<span>· <b>${J.sabs.length} planted error${J.sabs.length > 1 ? 's' : ''}</b> (see My task)</span>` : ''}
         <button id="clpProof" title="A code to paste into your assignment: your teacher's key checks it">Proof code</button>
         <button id="clpLog">Lab log${slips ? ` (${slips} slip${slips > 1 ? 's' : ''})` : ''}</button>
@@ -3783,7 +3858,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         $('cmProofOut').innerHTML = `<table><tr><th>Code</th><th>Student</th><th>Runs</th><th>Worked</th><th>Date of last run</th><th>Last result</th><th>Slips</th></tr>${found.map((c, i) => { const o = readProof(c, K, names), r = o && o.name ? rows.find(x => x.name === o.name) : null, twice = found.slice(0, i).some(x => clean32(x) === clean32(c));
           if (!o || !o.app) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">Not a proof code from this playground</td></tr>`;
           if (!o.name) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">Not valid for anyone on the roster (made up, from another class, or the name was typed differently)</td></tr>`;
-          return `<tr><td><code>${esc(c)}</code></td><td class="ok">✓ ${esc(o.name)} <code>${r ? r.tag : ''}</code>${twice ? ' <span class="bad">(same code pasted again: handed in twice, or copied?)</span>' : ''}</td><td>${o.runs}${o.runs >= 127 ? '+' : ''}</td><td>${o.mins >= 2047 ? 'over 34 h' : o.mins + ' min'}</td><td>${esc(o.date)}</td><td>${o.result == null ? '–' : esc(String(o.result))}</td><td>${o.slips}</td></tr>`; }).join('')}</table>
+          return `<tr><td><code>${esc(c)}</code></td><td class="ok">✓ ${esc(o.name)} <code>${r ? r.tag : ''}</code>${twice ? ' <span class="bad">(same code pasted again: handed in twice, or copied?)</span>' : ''}</td><td>${o.runs}${o.runs >= 127 ? '+' : ''}</td><td>${o.mins >= 2047 ? 'over 34 h' : o.mins + ' min'}</td><td>${esc(o.date)}</td><td>${o.result == null ? '–' : esc(String(spec.resultText ? spec.resultText(o.result) : o.result))}</td><td>${o.slips}</td></tr>`; }).join('')}</table>
           <p class="muted">"Worked" is the time from joining to the last run. "Last result" is the first number in the student's last result line; compare it with the key. A valid code means this name ran the lab with this class code.</p>`;
       };
     }
@@ -3794,7 +3869,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       if (norm(name).length < 2) return 'Type your name or the ID your teacher asked for.';
       const A = assignment(set, name); A.code = code; A.xq = xqFor(set, A.seed);
       if (C.lastName && norm(C.lastName) !== norm(A.name)) C.log = []; C.lastName = A.name; // a different student on the same computer starts a fresh log
-      C.joined = A; C.trial = 0; C.preds = {}; C.runs = []; C.checkRun = null; C.fault = null; C.teacherOK = false; C.t0 = Date.now();
+      C.joined = A; C.trial = 0; C.preds = {}; C.runs = []; C.checkRun = null; C.ranOnce = false; C.hinted = false; C.fault = null; C.teacherOK = false; C.t0 = Date.now();
       const W = loadWork(); // same student, same code, same tab: carry the record on
       if (W) { C.log = W.log; C.trial = W.trial || 0; C.preds = W.preds || {}; C.runs = W.runs || []; C.checkRun = C.runs[W.check] || null; C.fault = W.fault || null; if (W.t0) C.t0 = W.t0; }
       try { sessionStorage.setItem(SS, JSON.stringify({ code, name })); } catch (e) { /* private mode */ }
@@ -4025,7 +4100,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         <p class="muted">At least 8 characters; a short phrase is best. You need the class name and password again to open the key. Neither is in the code students get. Capitals and spaces matter in the password (not in the class name).</p>
         <h3>2. What students do</h3>
         <div class="grid"><span>Level</span><span><select id="cmLevel" style="width:auto">${levels.map((l, i) => [l, i]).sort((x, y) => LVRANK(x[0]) - LVRANK(y[0]) || x[1] - y[1]).map(([l, i]) => `<option value="${i}"${+T.level === i ? ' selected' : ''}>${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[l] || l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select> <label><input type="checkbox" id="cmLock"${T.lock ? ' checked' : ''}> lock it</label> <span class="muted" id="cmLevelNote"></span>${spec.levelNote ? `<br><span class="muted">${esc(spec.levelNote)}</span>` : ''}</span>
-        <span${spec.unknowns.length ? '' : ' style="display:none"'}>Each student's own unknown</span><select id="cmUnk"${spec.unknowns.length ? '' : ' style="display:none"'}><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)} · ${esc(expName(u.exp))} (${({explore:'Level 1 · Explore',honors:'Level 2 · Build',investigate:'Level 3 · Investigate',research:'Level 4 · Research',learn:'Learn'}[u.level]||u.level)})</option>`).join('')}</select>
+        <span${spec.unknowns.length ? '' : ' style="display:none"'}>Each student's own unknown</span><select id="cmUnk"${spec.unknowns.length ? '' : ' style="display:none"'}><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)}${u.tn ? ' ' + esc(u.tn) : ''} · ${esc(expName(u.exp))} (${({explore:'any level',honors:'Level 2 · Build and up',investigate:'Level 3 · Investigate and up',research:'Level 4 · Research',learn:'Learn'}[u.level]||u.level)})</option>`).join('')}</select><span${spec.unknowns.length ? '' : ' style="display:none"'}></span><span id="cmUnkNote" class="muted"${spec.unknowns.length ? '' : ' style="display:none"'}></span>
         <span${spec.predict ? '' : ' style="display:none"'}>Predict first</span><select id="cmPred"${spec.predict ? '' : ' style="display:none"'}><option value="0"${+T.predict === 0 ? ' selected' : ''}>Off</option><option value="1"${+T.predict === 1 ? ' selected' : ''}>Before the first run</option>${spec.autoPredict ? '' : `<option value="2"${+T.predict === 2 ? ' selected' : ''}>Before every run</option>`}</select>
         <span${spec.questions ? '' : ' style="display:none"'}>Check card</span><label${spec.questions ? '' : ' style="display:none"'}><input type="checkbox" id="cmCheck"${T.check ? ' checked' : ''}> three questions about each student's own run</label></div>
         <h3>Lock settings (optional)</h3>
@@ -4103,6 +4178,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       $('cmUnk').addEventListener('change', () => { read(); T.mask &= ~sab.reduce((m, s, i) => (+T.unk && spec.unknowns[+T.unk - 1] && !canHappen(s, spec.unknowns[+T.unk - 1]) ? m | (1 << i) : m), 0); sabBox(); });
       // an app can mark its unknowns as needing their level (spec.strictLevel): the lab does not exist below it
       const needLevel = () => { const U = +$('cmUnk').value ? spec.unknowns[+$('cmUnk').value - 1] : null, i = U ? levels.indexOf(U.level) : -1;
+        const LN = { explore: 'Level 1 · Explore', honors: 'Level 2 · Build', investigate: 'Level 3 · Investigate', research: 'Level 4 · Research' }, un = $('cmUnkNote');
+        if (un) un.textContent = !U || i < 0 ? '' : LVRANK(levels[i]) > LVRANK('explore') ? `This unknown runs at ${LN[levels[i]] || levels[i]} or higher. A lower class level is raised to it.` : 'This unknown runs at any level: students keep the class level you chose.';
         const nt = $('cmLevelNote'); if (i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value])) { $('cmLevel').value = i; if (nt) nt.textContent = `Level raised to ${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: this unknown needs that level.`; } else if (nt && !(i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value]))) nt.textContent = ''; };
       $('cmUnk').addEventListener('change', needLevel); $('cmLevel').addEventListener('change', needLevel); needLevel();
       const problems = forKey => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a password of at least 4 characters.'; if (T.sabMode >= 2 && !T.mask) return 'Tick at least one error.'; if (T.xqMode === 1 && T.xqBad) return 'Universe code: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'That universe code is Earth. Pick an alien universe, or set the universe to Earth.'; if (T.xqMode === 2 && !T.xqPool) return 'Tick at least one universe for the cards.'; if (T.lockBad) return `Lock at most ${LOCKMAX} settings.`;
@@ -4158,13 +4235,13 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         if (U) { const by = {}; rows.forEach((r, i) => { const k = U.same ? U.same(r.unknown.u) : U.key(r.unknown.u); (by[k] = by[k] || []).push(i); });
           let g = 0; Object.values(by).filter(l => l.length > 1).forEach(l => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[g % 26] + (g >= 26 ? Math.floor(g / 26) : ''); g++; l.forEach(i => grp[i] = L); });
           if (g) dupNote = `<p class="note">${Object.keys(grp).length} students share an answer with someone else (marked <b>same A</b>, <b>same B</b>, …)${U.same ? ', though their measured numbers still differ' : ''}. Seat them apart, or change the password to reshuffle the whole class.</p>`; }
-        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}${set.sabMode && U && U.expected ? '<th>What this student should get with the errors</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(too short to join: needs 2 letters or digits)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'none (working lab)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'same as the true answer'}</td>` : ''}</tr>`).join('')}</table>`;
-        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Every student has all of: ' : 'Faults: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'none (working lab)') + (set.tell ? ' (students are told)' : '') + '. ' : ''}Check the tag on the student's screen matches.</p>`;
+        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}${U.tn ? ' ' + esc(U.tn) : ''}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}${set.sabMode && U && U.expected ? '<th>What this student should get with the errors</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(too short to join: needs 2 letters or digits)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'none (working lab)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'same as the true answer'}</td>` : ''}</tr>`).join('')}</table>`;
+        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n + (U.tn ? ' ' + U.tn : '')) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Every student has all of: ' : 'Faults: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'none (working lab)') + (set.tell ? ' (students are told)' : '') + '. ' : ''}Check the tag on the student's screen matches.</p>`;
         const tagOnly = !U && !set.sabMode && !set.xq ? '<p class="note">This code gives everyone the same lab, so there is no answer column: the key lists each student\'s sample tag, to check against their screen. Their answers come from their own runs; the check cards (Questions about my run) ask about those.</p>' : '';
         $('cmKeyOut').innerHTML = head + tagOnly + dupNote + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each error does to the data and the answer</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}${s.effect ? '<br><i>Answer: ' + esc(s.effect) + '</i>' : ''}</td></tr>`).join('')}</table></details>` : ''}`;
         $('cmKeyPrint').onclick = () => printHTML(head + dupNote + table);
         const xp = set.sabMode && U && U.expected;
-        $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : []).concat(xp ? ['Should get with the errors'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sabs.length ? [r.sabs.map(x => x.def.n).join(' + '), r.sabs.map(x => x.def.what(x.p)).join('; ')] : ['none', '']) : []).concat(xp ? [r.sabs.length ? expectedOf(U, r) || '' : 'true answer'] : []))).map(l => l.join('\t')).join('\n'), e.target);
+        $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n + (U.tn ? ' ' + U.tn : '')] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : []).concat(xp ? ['Should get with the errors'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sabs.length ? [r.sabs.map(x => x.def.n).join(' + '), r.sabs.map(x => x.def.what(x.p)).join('; ')] : ['none', '']) : []).concat(xp ? [r.sabs.length ? expectedOf(U, r) || '' : 'true answer'] : []))).map(l => l.join('\t')).join('\n'), e.target);
         if (set.xq) { const x0 = rows[0] && rows[0].xq, XU = G.CLP.XU, fc = !!(XU && XU.contact && XU.contactSamples);
           // First Contact answers for each universe (the same engine the student's missions read)
           const fcCells = code => { const p = XU.parse(code); if (p.error) return '<td></td><td></td><td></td><td></td>'; const u = XU.make(p.s), k = XU.contact(u);
@@ -4867,7 +4944,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   // Which level fits which course. Shown by the "?" button next to the mode buttons and in the Teacher panel.
   const LEVEL_GUIDE = `<h3>Which level should I use?</h3><table class="lvltable"><tr><th>Level</th><th>What you do</th><th>Often used in (for teachers)</th></tr>
     <tr><td><b>1 · Explore</b></td><td>Curve shape, end point, indicator colors, particle close-up</td><td>First-year high school chemistry (grades 9–11), physical science, middle-school enrichment</td></tr>
-    <tr><td><b>2 · Build</b></td><td>Adds diprotic and triprotic acids, every indicator with its end-point error, percent error, unknown concentration</td><td>High school chemistry with more math, pre-AP</td></tr>
+    <tr><td><b>2 · Build</b></td><td>Le Chatelier test tubes: cobalt chloride (add HCl, add water, heat or cool) and iron thiocyanate, with Kc and "Q &lt; K, shifts right" in words. Titration, buffers and qual analysis are hidden here; a Teacher setting brings them back (diprotic and triprotic acids, indicator error, percent error, unknown concentration)</td><td>High school chemistry with more math, pre-AP</td></tr>
     <tr><td><b>3 · Investigate</b></td><td>Adds pKa from half-equivalence, species and derivative charts, the unknown weak acid</td><td>AP Chemistry, IB Chemistry SL/HL, college General Chemistry I–II, dual enrollment</td></tr>
     <tr><td><b>4 · Research</b></td><td>Adds Gran plots, activity (Davies), background salt, CO₂ error in NaOH, mixtures</td><td>Undergraduate Analytical / Quantitative Analysis, Instrumental Analysis, upper-division labs (and anyone who wants to go further)</td></tr></table>
     <p class="hint">Worksheets and answer keys for each level: <a href="${/\/apps\/equilibrium\//.test(location.pathname) ? '../../docs/teacher-pack/titration/README.md' : 'titration-teacher-pack.html'}" target="_blank" rel="noopener">titration teacher pack</a>. To keep a class on one level, tick "Keep students on this level" under Settings and sharing.</p>`;
@@ -4922,7 +4999,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     predV: null, predPH: null, honC: null, unknownSeed: 1, prange: 'auto', det: 'ph', dc: false, dropVol: 0.040, dil: false, drops: 0,
     bPair: 'acetic:0', bpH: 4.76, bC: 0.1, bV: 100, bAct: false, bAdd: 'hcl:0.1', bAddV: 0,
     cats: ['Ag⁺', 'Cu²⁺'], tube: null, tubes: [], reag: 'hcl', hidden: false,
-    gT: 25, gP: 1, gShown: null,
+    gT: 25, gP: 1, gShown: null, lcSys: 'co', lcT: 25, lc: null, lcStart: { co: 'purple', fe: 'std' },
     solid: { id: 'oxalic2', m: 0.250 }
   };
   const setup = () => ({ analytes: st.analytes.map(a => ({ id: a.id, C: a.C })), Va: st.Va, titrant: { id: st.titrant.id, C: st.titrant.C }, T: 25, activity: LV() === 2 && st.activity, bgSalt: LV() === 2 ? st.bg : 0, co2: LV() === 2 ? st.co2 / 100 : 0 });
@@ -5123,7 +5200,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   function drawBench() {
     const { c, W, H } = UI.sizeCanvas(rig); c.clearRect(0, 0, W, H);
     const [VW, VH] = BENCH_SIZE[st.tech]; const s = Math.min(W / VW, H / VH); c.save(); c.translate((W - VW * s) / 2, (H - VH * s) / 2); c.scale(s, s);
-    ({ titr: benchTitr, buf: benchBuf, ppt: benchPpt, gas: benchGas })[st.tech](c);
+    if (lcSol()) benchLc(c); else ({ titr: benchTitr, buf: benchBuf, ppt: benchPpt, gas: benchGas })[st.tech](c);
     c.restore();
   }
   function rgba(a) { return `rgba(${a[0]},${a[1]},${a[2]},${a[3]})`; }
@@ -5330,11 +5407,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   function shade(hex, f) { const n = parseInt(hex.slice(1), 16); let r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255; const t = f < 0 ? 0 : 255, p = Math.abs(f); r = Math.round((t - r) * p + r); g = Math.round((t - g) * p + g); b = Math.round((t - b) * p + b); return `rgb(${r},${g},${b})`; }
   const waters = []; for (let i = 0; i < 70; i++) waters.push({ x: Math.random(), y: Math.random(), a: Math.random() * 6.28 });
   function drawZoom(dt) {
-    const dpr = window.devicePixelRatio || 1; const W = zc.clientWidth, H = zc.clientHeight; if (!W) return;
+    const dpr = window.devicePixelRatio || 1; const W = zc.clientWidth, H = zc.clientHeight; if (!W) { if (st.tech === 'gas' || st.tech === 'ppt') $('zoomLegend').innerHTML = ''; return; } // never leave titration counts under a test tube
     if (zc.width !== Math.round(W * dpr)) { zc.width = W * dpr; zc.height = H * dpr; }
     const c = zc.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
     const { cx, cy, R } = zoomRadius();
-    if (st.tech === 'ppt') return drawZoomPpt(c, cx, cy, R, dt); if (st.tech === 'gas') return drawZoomGas(c, cx, cy, R, dt);
+    if (st.tech === 'ppt') return drawZoomPpt(c, cx, cy, R, dt); if (lcSol()) return drawZoomLc(c, cx, cy, R, dt); if (st.tech === 'gas') return drawZoomGas(c, cx, cy, R, dt);
     let tint = [214, 228, 240, 0.25]; if (st.tech === 'titr') tint = AB.indicatorRGBA(st.ind, livePoint().pH); else tint = AB.indicatorRGBA('universal', bufState().pHb);
     const g = c.createRadialGradient(cx - R * 0.3, cy - R * 0.3, R * 0.1, cx, cy, R); g.addColorStop(0, '#ffffff'); g.addColorStop(1, `rgba(${tint[0]},${tint[1]},${tint[2]},${Math.min(0.45, tint[3] * 0.6 + 0.08)})`);
     c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R, 0, 7); c.fill();
@@ -5429,10 +5506,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   const CHART_TABS = {
     titr: [['curve', 'pH curve', 0, 'ph'], ['cond', 'Conductivity curve', 0, 'k'], ['species', 'Species vs volume', 1], ['deriv', 'Derivatives', 1, 'ph'], ['gran', 'Gran plots', 2, 'ph'], ['beta', 'Buffer capacity', 2]],
     buf: [['bcurve', 'pH as you add acid or base', 0], ['bspec', 'Species vs pH', 1], ['bbeta', 'Buffer capacity vs pH', 1]],
-    gas: [['gcurve', '% dissociated vs temperature', 0]], ppt: []
+    gas: [['gcurve', '% dissociated vs temperature', 0], ['lhist', 'Concentrations over time', 0]], ppt: []
   };
   function fillChartTabs() {
-    const tabs = CHART_TABS[st.tech].filter(t => t[2] <= LV() && (!t[3] || (t[3] === 'ph' ? hasPH() : hasK())) && !(st.tech === 'titr' && hideConc() && (t[0] === 'species' || t[0] === 'beta'))); if (!tabs.some(t => t[0] === st.ct)) st.ct = tabs.length ? tabs[0][0] : '';
+    const tabs = CHART_TABS[st.tech].filter(t => t[2] <= LV() && (!t[3] || (t[3] === 'ph' ? hasPH() : hasK())) && !(st.tech === 'titr' && hideConc() && (t[0] === 'species' || t[0] === 'beta')) && !(st.tech === 'gas' && (t[0] === 'gcurve') !== (st.lcSys === 'no2'))); if (!tabs.some(t => t[0] === st.ct)) st.ct = tabs.length ? tabs[0][0] : '';
     $('chartCard').classList.toggle('hidden', !tabs.length);
     const extra = st.tech === 'titr' && (st.ct === 'curve' || st.ct === 'cond') ? `<span class="sp"></span><label class="chk inline" data-min="investigate"><input type="checkbox" id="showModel" ${st.showModel ? 'checked' : ''}> Model curve</label><label class="chk inline"><input type="checkbox" id="showRegions" ${st.showRegions ? 'checked' : ''}> Color by what controls pH</label>` : '';
     $('chartTabs').innerHTML = tabs.map(t => `<button data-ct="${t[0]}" class="${t[0] === st.ct ? 'on' : ''}">${t[1]}</button>`).join('') + extra;
@@ -5450,7 +5527,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   function shortRegion(r) { return { start: 'start', strong: 'strong ' + (r.title.includes('OH') ? 'base' : 'acid'), buffer: 'buffer', amph: 'amphiprotic', eq: 'equiv.', excess: 'excess titrant', buffer2: 'titrant buffer', none: '' }[r.kind]; }
   function renderChart() {
     if (st.tech === 'ppt') return;
-    if (st.tech === 'buf') return renderBufChart(); if (st.tech === 'gas') return renderGasChart();
+    if (st.tech === 'buf') return renderBufChart(); if (lcSol()) return renderLcChart(); if (st.tech === 'gas') return renderGasChart();
     const m = model(); chartCv.style.height = ['species', 'deriv', 'gran'].includes(st.ct) ? '480px' : '340px'; const { c, W, H } = canvasCtx(chartCv); const rect = { x: 0, y: 0, w: W, h: H };
     const blind = hideConc(); const showReg = st.showRegions && !blind;
     const vMax = (st.pts || []).reduce((a, p) => Math.max(a, p[0] || 0), st.Vt || 0), own = LV() > 0 && st.showModel; // the equivalence line appears once your titration passes it (Dec 14 audit: it gave the answer away before any titrant went in)
@@ -5565,7 +5642,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     return Object.assign({}, reg, { title: gen(reg.title), eq: gen(reg.eq) });
   }
   function renderNow() {
-    if (st.tech === 'buf') return renderNowBuf(); if (st.tech === 'ppt') return renderNowPpt(); if (st.tech === 'gas') return renderNowGas();
+    if (st.tech === 'buf') return renderNowBuf(); if (st.tech === 'ppt') return renderNowPpt(); if (lcSol()) return renderNowLc(); if (st.tech === 'gas') return renderNowGas();
     const m = model(); const r = livePoint(); const reg = regShown(AB.region(setup(), st.Vt, m.info)); const col = AB.REGION_COLORS[reg.kind];
     const sp = speciesNow(); const lv = LV();
     const lp = st.pts[st.pts.length - 1];
@@ -5649,7 +5726,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     }
   }
   function whyNow() {
-    if (st.tech === 'buf') return whyNowBuf(); if (st.tech === 'ppt') return whyNowPpt(); if (st.tech === 'gas') return whyNowGas();
+    if (st.tech === 'buf') return whyNowBuf(); if (st.tech === 'ppt') return whyNowPpt(); if (lcSol()) return whyNowLc(); if (st.tech === 'gas') return whyNowGas();
     const m = model(); const r = AB.titrationPoint(setup(), st.Vt); const reg = regShown(AB.region(setup(), st.Vt, m.info)); const lv = LV(), hon = HON();
     const blind = hideConc() || hideIdentity(); const base = m.info.titrantIsBase; const tIon = base ? 'OH⁻' : 'H₃O⁺';
     let h = '';
@@ -5704,6 +5781,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   }
   function whyNowGas() {
     const t = Q.n2o4(st.gT, st.gP), t25 = Q.n2o4(25, st.gP);
+    if (HON()) return `<h3>Right now</h3><div class="kv"><span>N₂O₄ split into NO₂</span><b>${fmt(t.alpha * 100, 1)}%</b><span>Kc at ${st.gT} °C</span><b>${sig(Q.n2o4Kc(st.gT), 3)} M</b>${st.gT !== 25 ? `<span>K(${st.gT} °C) ÷ K(25 °C)</span><b>${sig(Q.n2o4Kc(st.gT) / Q.n2o4Kc(25), 3)}</b>` : ''}</div>`;
     return `<h3>Right now</h3><div class="kv"><span>N₂O₄ split into NO₂</span><b>${fmt(t.alpha * 100, 1)}%${st.gT !== 25 ? ` (${fmt(t25.alpha * 100, 1)}% at 25 °C)` : ''}</b><span>Kp at ${st.gT} °C</span><b>${sig(t.Kp, 3)} atm</b>${st.gT !== 25 ? `<span>K(${st.gT} °C) ÷ K(25 °C)</span><b>${sig(t.Kp / t25.Kp, 3)} (van ’t Hoff)</b>` : ''}</div>`;
   }
 
@@ -5731,10 +5809,24 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     } else if (st.tech === 'ppt') {
       h += `<h3>Why does a solid form?</h3><p>A solid that touches water is always dissolving a little and re-forming a little. When the dissolved ions are crowded enough (Q larger than Ksp), they meet and stick faster than the solid falls apart, so solid appears until the two rates match again. Ksp is small when the ions attract each other in the crystal more strongly than water molecules can hold onto them.</p>`;
       h += `<h3>Why can a solid dissolve again?</h3><p>A ligand such as NH₃, or extra OH⁻, can grab the dissolved metal ion and hold it as a complex. That takes free metal ions away, Q drops below Ksp, and the solid dissolves to replace them. Two equilibria share the same ion and pull on it.</p>`;
+    } else if (lcSol() && st.lcSys === 'co') {
+      h += `<h3>Why does adding HCl turn it blue?</h3><p>HCl brings in more Cl⁻. A pink Co(H₂O)₆²⁺ ion now meets Cl⁻ more often, so swapping its waters for four Cl⁻ speeds up while the reverse does not. The tube shifts toward blue CoCl₄²⁻ until the two rates match again.</p>`;
+      h += `<h3>Why does adding water turn it pink?</h3><p>Water spreads every particle out. Building CoCl₄²⁻ needs four Cl⁻ to find one cobalt ion, so it slows down far more than the complex falls apart. The tube shifts back toward pink.</p>`;
+      if (lv > 0 || hon) h += `<p class="mini">Water is the solvent, so it stays out of Kc = [CoCl₄²⁻]/([Co(H₂O)₆²⁺][Cl⁻]⁴). Doubling the volume halves every concentration: the top halves, but the bottom drops 2⁵ = 32 times, so Q &gt; K and it shifts left. Many books say "water is a product, so adding it shifts left": same answer, but dilution is the real reason.</p>`;
+      h += `<h3>Why does heating turn it blue?</h3><p>The forward reaction absorbs heat (it is endothermic), so you can treat heat like a reactant. Warming makes the forward reaction speed up more than the reverse, K gets bigger, and the tube turns blue. An ice bath does the opposite.</p>`;
+      h += `<h3>Why can it look purple when so little is blue?</h3><p>A blue CoCl₄²⁻ ion absorbs about a hundred times more light than a pink ion. When only one cobalt in a hundred is blue, the tube already looks purple.</p>`;
+      if (lv === 2) h += `<p class="mini">van 't Hoff: ln(K₂/K₁) = −(ΔH°/R)(1/T₂ − 1/T₁). With ΔH° ≈ +50 kJ/mol, K grows about 20 times from 25 °C to 80 °C. Six waters are released for every four Cl⁻ bound, so ΔS° &gt; 0 as well.</p>`;
+    } else if (lcSol()) {
+      h += `<h3>Why does adding Fe³⁺ or SCN⁻ make it redder?</h3><p>More of either ion means they meet more often, so the red FeSCN²⁺ forms faster than it falls apart. The tube shifts right until the rates match again.</p>`;
+      h += `<h3>Why does AgNO₃ make it lighter?</h3><p>Ag⁺ grabs SCN⁻ and drops out as white solid AgSCN. With less SCN⁻ around, FeSCN²⁺ falls apart faster than it forms, so the red fades. Removing a reactant shifts the reaction left.</p>`;
+      h += `<h3>Why does water make it lighter?</h3><p>Two things happen. The color is spread through more liquid, and the shift goes left because Fe³⁺ and SCN⁻ now meet less often while FeSCN²⁺ falls apart at the same rate.</p>`;
+      if (lv > 0 || hon) h += `<p class="mini">Kc = [FeSCN²⁺]/([Fe³⁺][SCN⁻]). Doubling the volume halves the top but quarters the bottom, so Q doubles: Q &gt; K, and it shifts left.</p>`;
+      h += `<h3>Why does heating make it only a little lighter?</h3><p>Forming FeSCN²⁺ gives off only a little heat (ΔH ≈ −6 kJ/mol), so K changes only slightly with temperature. Compare the cobalt tube, where ΔH is much larger.</p>`;
     } else if (st.tech === 'gas') {
       h += `<h3>Why does heating make more brown NO₂?</h3><p>Splitting N₂O₄ into two NO₂ breaks a bond, which takes energy (ΔH = +57.2 kJ/mol). At a higher temperature more collisions have enough energy to break it, and the forward reaction speeds up more than the reverse. K grows, so the mixture shifts toward NO₂.</p>`;
       h += `<h3>Why does squeezing make less NO₂?</h3><p>Squeezing crowds the molecules. Two NO₂ molecules have to meet to join, and they meet more often when crowded, so joining speeds up more than splitting. The mixture shifts toward N₂O₄, which has fewer molecules and lowers the pressure. K itself does not change with pressure; Q does.</p>`;
-      if (lv > 0 || hon) h += `<p class="mini">Qp = P(NO₂)² / P(N₂O₄). Doubling the pressure doubles both partial pressures, so the top grows four times and the bottom only twice: Q &gt; K, and the reaction goes left.</p>`;
+      if (hon) h += `<p class="mini">Kc = [NO₂]² / [N₂O₄]. Squeezing to half the volume doubles both concentrations, so the top grows four times and the bottom only twice: Q &gt; K, and the reaction goes left.</p>`;
+      else if (lv > 0) h += `<p class="mini">Qp = P(NO₂)² / P(N₂O₄). Doubling the pressure doubles both partial pressures, so the top grows four times and the bottom only twice: Q &gt; K, and the reaction goes left.</p>`;
       if (lv === 2) h += `<p class="mini">ΔG° = ΔH° − TΔS° = −RT ln K. Making two molecules from one raises the entropy (ΔS° &gt; 0), so the TΔS° term wins as T rises, which is the same result written in energy terms.</p>`;
     }
     if (lv === 2 && st.tech !== 'gas') h += `<p class="mini">Every K here is ΔG° in disguise: K = e^(−ΔG°/RT). A pKa of 4.76 means ionizing acetic acid costs about 27 kJ/mol of standard free energy.</p>`;
@@ -6011,7 +6103,7 @@ molar mass = ${st.solid.m.toFixed(3)} g ÷ (mmol acid ÷ 1000)</div></div>`;
     c.fillStyle = '#1e2b31'; roundRect(c, 160, 24, 200, 84, 8); c.fill(); c.fillStyle = '#7fffd4'; c.font = 'bold 28px Consolas, monospace'; c.textAlign = 'center'; c.fillText(fmt(pNO2, 2) + ' atm', 260, 64); c.font = '13px Segoe UI'; c.fillStyle = '#cfe'; c.fillText('P(NO₂), total ' + fmt(st.gP, 2) + ' atm', 260, 92);
     c.fillStyle = '#1d2430'; c.font = '600 16px Segoe UI'; c.fillText(st.gT + ' °C', 260, 300); $('benchInfo').innerHTML = `<span>Syringe</span><b>N₂O₄ ⇌ 2 NO₂ at ${st.gT} °C, ${fmt(st.gP, 2)} atm total</b>`;
   }
-  function drawZoomGas(c, cx, cy, R, dt) {
+  function drawZoomGas(c, cx, cy, R, dt) { Z.parts = [];
     const g = st.gShown || { x: 0.3, P: 1 }; const n = Math.round(20 * g.P + 6); const nNO2 = Math.round(n * g.x * 2 / (1 + g.x)); const nN2O4 = Math.max(0, Math.round((n - nNO2) / 1));
     if (!Z.gas) Z.gas = [];
     const want = { NO2: nNO2, N2O4: Math.round(nN2O4 / 1.5) }; const have = { NO2: Z.gas.filter(p => p.k === 'NO2'), N2O4: Z.gas.filter(p => p.k === 'N2O4') };
@@ -6030,12 +6122,235 @@ molar mass = ${st.solid.m.toFixed(3)} g ÷ (mmol acid ÷ 1000)</div></div>`;
   }
   function renderNowGas() {
     const t = Q.n2o4(st.gT, st.gP), g = st.gShown; const Qp = g ? Math.pow(g.x * g.P, 2) / ((1 - g.x) * g.P) : t.Kp;
+    if (HON()) { // Level 2: Kc only, and Q vs K in words
+      const r = Qp / t.Kp, dir = Math.abs(r - 1) < 0.02 ? 'Q = K, so nothing shifts' : r < 1 ? 'Q < K, so it shifts right (more brown NO₂)' : 'Q > K, so it shifts left (more colorless N₂O₄)';
+      $('now').innerHTML = `<div class="bigph"><b>Kc = ${sig(Q.n2o4Kc(st.gT), 3)}</b><span>M at ${st.gT} °C</span></div><div class="kv"><span>Direction</span><b class="lcdir">${dir}</b><span>% of N₂O₄ split</span><b>${fmt(t.alpha * 100, 1)}%</b></div><p style="font-size:.88rem">Kc = [NO₂]² / [N₂O₄]. Squeezing raises both concentrations, which favors the side with fewer gas molecules (N₂O₄). The forward reaction absorbs heat (ΔH° = +57.2 kJ/mol), so warming shifts it right and raises K.</p>`;
+      return;
+    }
     $('now').innerHTML = `<div class="bigph"><b>Kp = ${sig(t.Kp, 3)}</b><span>atm at ${st.gT} °C</span></div><div class="kv"><span>Qp right now</span><b>${sig(Qp, 3)}</b><span>Direction</span><b>${Math.abs(Qp / t.Kp - 1) < 0.02 ? 'at equilibrium' : Qp < t.Kp ? 'shifting right (more NO₂)' : 'shifting left (more N₂O₄)'}</b><span>% dissociated</span><b>${fmt(t.alpha * 100, 1)}%</b></div><p style="font-size:.88rem">Higher pressure favors the side with fewer gas molecules (N₂O₄). The forward reaction absorbs heat (ΔH° = +57.2 kJ/mol), so warming shifts it right and raises K (van 't Hoff equation).</p>`;
   }
   function renderGasChart() {
     chartCv.style.height = '340px'; const { c, W, H } = canvasCtx(chartCv); const pts = []; for (let T = -20; T <= 100; T += 2) pts.push([T, Q.n2o4(T, st.gP).alpha * 100]);
     lastPlot = plotIn(c, { x: 0, y: 0, w: W, h: H }, { series: [{ points: pts, color: '#b5651d', width: 2.4 }], markers: [{ x: st.gT, y: Q.n2o4(st.gT, st.gP).alpha * 100 }], xlabel: 'Temperature (°C)', ylabel: '% of N₂O₄ dissociated', ymin: 0, xmin: -20, xmax: 100, vlines: [{ x: st.gT, label: 'now ' + st.gT + ' °C', color: '#14323a' }] });
     $('regionKey').innerHTML = `<span><i style="background:#b5651d"></i>at ${fmt(st.gP, 2)} atm total pressure</span>`;
+  }
+
+  // ------------------------------------------------------------------ Le Chatelier test tubes (cobalt chloride, iron thiocyanate; Kc, CLP.EQ.LC)
+  const LC_STARTS = {
+    co: { purple: { t: 'Purple: 5 mL of 0.050 M CoCl₂ in 6.5 M HCl', V: 5, M: 0.05, L: 6.5 }, pink: { t: 'Pink: 5 mL of 0.050 M CoCl₂ in water', V: 5, M: 0.05, L: 0.10 }, blue: { t: 'Blue: 5 mL of 0.050 M CoCl₂ in 12 M HCl', V: 5, M: 0.05, L: 12.1 } },
+    fe: { std: { t: 'Orange: 10 mL of 0.0010 M Fe(NO₃)₃ and 0.0010 M KSCN', V: 10, M: 0.001, L: 0.001 }, dark: { t: 'Red: 10 mL of 0.0020 M Fe(NO₃)₃ and 0.0020 M KSCN', V: 10, M: 0.002, L: 0.002 } }
+  };
+  // each stress: volume added (mL) and moles of metal (M), ligand (L), silver ion (Ag, removes the ligand as a solid) or
+  // an iron(III) binder (X: HPO₄²⁻ or F⁻ tie Fe³⁺ up as colorless FeHPO₄⁺ / FeF²⁺) it brings; T = a water bath (°C)
+  const LC_ADD = {
+    co: [{ id: 'hcl', t: '+1 mL 12 M HCl', V: 1, L: 0.012, short: '+HCl' }, { id: 'nacl', t: '+0.3 g NaCl (solid)', V: 0, L: 0.3 / 58.44, short: '+NaCl' }, { id: 'water', t: '+1 mL water', V: 1, short: '+water' },
+      { id: 'ag', t: '+1 mL 1.0 M AgNO₃', tip: 'Silver ions remove Cl⁻ as white AgCl', V: 1, Ag: 1.0e-3, short: '+Ag⁺' }, { id: 'hot', t: 'Hot bath 80 °C', T: 80, short: 'hot bath' }, { id: 'ice', t: 'Ice bath 0 °C', T: 0, short: 'ice bath' }, { id: 'room', t: 'Room temp 25 °C', T: 25, short: '25 °C' }],
+    fe: [{ id: 'fe', t: '+3 drops 0.10 M Fe(NO₃)₃', V: 0.15, M: 1.5e-5, short: '+Fe³⁺' }, { id: 'scn', t: '+3 drops 0.10 M KSCN', V: 0.15, L: 1.5e-5, short: '+SCN⁻' },
+      { id: 'hpo4', t: '+2 drops 0.10 M Na₂HPO₄', tip: 'Phosphate ties up Fe³⁺ as colorless FeHPO₄⁺', V: 0.1, X: 1.0e-5, short: '+Na₂HPO₄' }, { id: 'naf', t: '+a few NaF crystals', tip: 'Fluoride ties up Fe³⁺ as colorless FeF²⁺', V: 0, X: 0.02 / 41.99, short: '+NaF' },
+      { id: 'ag', t: '+3 drops 0.10 M AgNO₃', tip: 'Silver ions remove SCN⁻ as white AgSCN', V: 0.15, Ag: 1.5e-5, short: '+Ag⁺' }, { id: 'water', t: '+1 mL water', V: 1, short: '+water' },
+      { id: 'hot', t: 'Hot bath 80 °C', T: 80, short: 'hot bath' }, { id: 'ice', t: 'Ice bath 0 °C', T: 0, short: 'ice bath' }, { id: 'room', t: 'Room temp 25 °C', T: 25, short: '25 °C' }]
+  };
+  const LC_TUBE_MAX = 20; // mL a test tube holds
+  const lcSol = () => st.tech === 'gas' && st.lcSys !== 'no2';
+  const lcD = () => Q.LC[st.lcSys];
+  function lcNew() {
+    st.lcT = 25; $('lcT').value = 25; $('lcT_n').value = 25; // a fresh tube comes from the stock bottle at room temperature
+    const s0 = LC_STARTS[st.lcSys][st.lcStart[st.lcSys]] || Object.values(LC_STARTS[st.lcSys])[0], v = s0.V / 1000;
+    st.lc = { sys: st.lcSys, V: s0.V, M: s0.M * v, L: s0.L * v, Ag: 0, ppt: 0, X: 0, fx: 0, b: Q.lcSolve(st.lcSys, s0.M, s0.L, st.lcT) * v, clock: 0, hold: 0.6, hist: [], marks: [{ t: 0, label: 'start' }], spilled: false, recAt: -1 };
+    lcRecord(); Z.lc = null;
+  }
+  const lcLit = () => st.lc.V / 1000;
+  function lcConc() { const l = st.lc, v = lcLit(), n = lcD().n; return { a: Math.max(0, l.M - l.b) / v, l: Math.max(0, l.L - n * l.b) / v, b: l.b / v, M: l.M / v, L: l.L / v, ag: l.Ag / v }; }
+  function lcTarget() { const l = st.lc, v = lcLit(); return Q.lcSolve(st.lcSys, l.M / v, l.L / v, st.lcT) * v; }
+  function lcPrecip(l0, sys) { const l = l0 || st.lc, n = Q.LC[sys || st.lcSys].n;
+    if (l.Ag > 0) { const free = l.L - n * l.b; if (free > 0) { const q = Math.min(l.Ag, free); l.L -= q; l.Ag -= q; l.ppt += q; } }
+    if (l.X > 0) { const free = l.M - l.b; if (free > 0) { const q = Math.min(l.X, free); l.M -= q; l.X -= q; l.fx += q; } } }
+  function lcRecord() { const l = st.lc, c = lcConc(); l.hist.push([l.clock, c.a * 1000, c.l * 1000, c.b * 1000]); if (l.hist.length > 1200) l.hist.splice(0, l.hist.length - 1200); l.recAt = l.clock; }
+  function lcMark(label) { const l = st.lc; lcRecord(); const last = l.marks[l.marks.length - 1]; if (last && /°C$/.test(last.label) && /°C$/.test(label) && l.clock - last.t < 0.4) last.label = label; else l.marks.push({ t: l.clock, label }); l.hold = 2.5; }
+  function lcStress(a) {
+    const go = () => {
+      const l = st.lc, ev = lcTask() ? lcEvent(st.lc, st.lcSys, st.lcT, a) : null;
+      if (a.T != null) { st.lcT = a.T; $('lcT').value = a.T; $('lcT_n').value = a.T; lcMark(a.T + ' °C'); }
+      else {
+        l.V += a.V; l.M += a.M || 0; l.L += a.L || 0; l.Ag += a.Ag || 0; l.X += a.X || 0; lcPrecip();
+        if (l.V > LC_TUBE_MAX) { const f = LC_TUBE_MAX / l.V; for (const k of ['M', 'L', 'Ag', 'b', 'X']) l[k] *= f; l.V = LC_TUBE_MAX; l.spilled = true; }
+        lcMark(a.short);
+      }
+      renderNow(); renderWhy(); renderChart(); drawBench();
+      if (ev) lcClassDone(a, ev, key);
+    };
+    const key = 'lc:' + a.id + ':' + st.lc.marks.length;
+    if (lcTask() && CLX().gate) CLX().gate({ key }, go); else go();
+  }
+  // ---- class task: predict each shift (pure helpers, also used to write the teacher's key)
+  const LC_DIRS = ['toward the products (right)', 'toward the reactants (left)', 'no shift'], LC_KS = ['K gets bigger', 'K gets smaller', 'K stays the same'];
+  const LC_COLS = { co: ['bluer', 'pinker', 'no change'], fe: ['darker red', 'lighter (less red)', 'no change'] };
+  const lcTask = () => !!(inClass() && CLX().unknown && CLX().unknown() && CLX().unknown().def.id === 'lcTubes');
+  function lcFresh(sys, start) { const s0 = LC_STARTS[sys][start], v = s0.V / 1000; return { V: s0.V, M: s0.M * v, L: s0.L * v, Ag: 0, ppt: 0, X: 0, fx: 0, b: Q.lcSolve(sys, s0.M, s0.L, 25) * v }; }
+  function lcEquil(l, sys, T) { for (let i = 0; i < 60; i++) { const v = l.V / 1000; l.b = Q.lcSolve(sys, l.M / v, l.L / v, T) * v; lcPrecip(l, sys); } return l; }
+  function lcColorOf(l, sys) { const v = l.V / 1000; return Q.lcColor(sys, l.M / v, l.L / v, l.b / v); }
+  // what a stress does: Q against the new K right after it (before the tube relaxes), and the color once it has relaxed
+  function lcEvent(l0, sys, T0, a) {
+    const l = Object.assign({}, l0), T = a.T != null ? a.T : T0;
+    if (a.T == null) { l.V += a.V; l.M += a.M || 0; l.L += a.L || 0; l.Ag += a.Ag || 0; l.X += a.X || 0; lcPrecip(l, sys); if (l.V > LC_TUBE_MAX) { const f = LC_TUBE_MAX / l.V; for (const k of ['M', 'L', 'Ag', 'b', 'X']) l[k] *= f; l.V = LC_TUBE_MAX; } }
+    const v = l.V / 1000, Qc = Q.lcQ(sys, l.M / v, l.L / v, l.b / v), K0 = Q.lcK(sys, T0), K = Q.lcK(sys, T), r = Qc / K;
+    const di = Math.abs(r - 1) < 0.02 ? 2 : r < 1 ? 0 : 1, ki = Math.abs(K / K0 - 1) < 0.01 ? 2 : K > K0 ? 0 : 1;
+    const c0 = lcColorOf(lcEquil(Object.assign({}, l0), sys, T0), sys), after = lcEquil(l, sys, T), c1 = lcColorOf(after, sys);
+    return { Qc, K, K0, dir: LC_DIRS[di], kch: LC_KS[ki], col: LC_COLS[sys][di], from: colorWordRGB(c0, sys), to: colorWordRGB(c1, sys), after, T };
+  }
+  function lcClassDone(a, ev, key) {
+    const d = lcD(), w = st.lcSys === 'co' ? 'cobalt chloride' : 'iron thiocyanate';
+    CLX().runDone({ key, kind: 'lc', what: `${w} tube: ${a.t}`, result: `${a.short}: Q ${ev.dir === LC_DIRS[2] ? '=' : ev.Qc < ev.K ? '<' : '>'} K, shifted ${ev.dir}, ${ev.from} → ${ev.to}; ${ev.kch}`,
+      values: { dir: ev.dir, color: ev.col, K: ev.kch }, facts: { lc: true, sys: st.lcSys, a: { id: a.id, t: a.t, short: a.short, T: a.T }, dir: ev.dir, kch: ev.kch, from: ev.from, to: ev.to, eqn: d.eqn, dH: d.dH } });
+  }
+  function lcTaskSteps(u) { // the teacher's key: run the student's list from the starting tube
+    const start = u.sys === 'co' ? 'purple' : 'std'; let l = lcFresh(u.sys, start), T = 25; const out = [];
+    for (const id of u.order) { const a = LC_ADD[u.sys].find(x => x.id === id); const ev = lcEvent(l, u.sys, T, a); out.push({ a, ev }); l = ev.after; T = ev.T; }
+    return out;
+  }
+  function lcPredict(info) {
+    const co = st.lcSys === 'co', id = String(info.key).split(':')[1], a = LC_ADD[st.lcSys].find(x => x.id === id);
+    return { intro: `Before you ${a ? (a.T != null ? 'move the tube to the ' + a.t.toLowerCase() : 'add ' + a.t.replace(/^\+/, '')) : 'change the tube'}, predict what happens. There is no penalty for being wrong.`,
+      fields: [{ id: 'dir', label: 'The equilibrium will shift', choices: LC_DIRS }, { id: 'color', label: 'The tube will turn', choices: LC_COLS[co ? 'co' : 'fe'] }, { id: 'K', label: 'K', choices: LC_KS }], sketch: null };
+  }
+  function lcQuestions(run) {
+    const f = run.facts || {}, a = f.a || {}, co = f.sys === 'co', q = [], temp = a.T != null;
+    q.push({ q: `After “${esc(a.t || '')}” the tube went ${esc(f.from || '')} → ${esc(f.to || '')}. Explain the shift with Q and K: which one changed, and which way?`, look: temp ? `Temperature changes K (${co ? 'the forward reaction absorbs heat' : 'the forward reaction gives off heat'}); Q stays the same at first, so Q ≠ K and the tube shifts ${f.dir}.` : `K stays the same. The ${a.short} changed a concentration, so Q changed: ${f.dir === LC_DIRS[0] ? 'Q < K, it shifts right' : f.dir === LC_DIRS[1] ? 'Q > K, it shifts left' : 'Q = K, no shift'}.` });
+    q.push({ q: 'Which of your stresses could change the value of K, and why only that kind?', look: 'Only a temperature change. Adding or removing a chemical changes Q, not K.' });
+    if (a.id === 'ag') q.push({ q: `Silver ions are not in the equation. How can adding Ag⁺ shift it?`, look: `Ag⁺ removes ${co ? 'Cl⁻ as white AgCl' : 'SCN⁻ as white AgSCN'}; less ${co ? 'Cl⁻' : 'SCN⁻'} means Q > K, so it shifts left.` });
+    if (a.id === 'hpo4' || a.id === 'naf') q.push({ q: `How does ${a.id === 'naf' ? 'NaF' : 'Na₂HPO₄'} make the tube lighter?`, look: `It ties up Fe³⁺ as a colorless ${a.id === 'naf' ? 'FeF²⁺' : 'FeHPO₄⁺'} complex. Less free Fe³⁺ means Q > K, so FeSCN²⁺ falls apart (shift left).` });
+    if (a.id === 'water') q.push({ q: 'Water is not in the K expression. Why does adding water still shift the tube?', look: co ? 'Diluting lowers every concentration; the reactant side has 5 dissolved particles (1 + 4 Cl⁻) and the product side 1, so Q goes up (Q > K) and it shifts left (pinker).' : 'Diluting lowers every concentration; 2 particles on the left, 1 on the right, so Q > K and it shifts left (lighter).' });
+    if (temp) q.push({ q: `Is the forward reaction endothermic or exothermic? Use what the ${esc(a.short)} did to the color.`, look: co ? 'Endothermic: heating makes it bluer (more CoCl₄²⁻); cooling makes it pinker.' : 'Exothermic (only slightly): heating makes it lighter, cooling makes it a little darker.' });
+    q.push({ q: 'Did your prediction match? If not, what would you look at first next time?', look: 'They name the concentration or temperature that changed and compare Q with K.' });
+    return q;
+  }
+  // advance the tube toward equilibrium; the sim clock only runs while something is changing (so the graph shows each shift)
+  function lcStep(dt) {
+    const l = st.lc; if (!l) return false; const tg = lcTarget(), d = tg - l.b; l.b += d * Math.min(1, dt * 0.9); lcPrecip();
+    const moving = Math.abs(d) > 0.002 * Math.max(tg, l.b, 1e-15);
+    if (moving || l.hold > 0) { l.clock += dt; l.hold -= dt; if (l.clock - l.recAt >= 0.2) lcRecord(); return true; }
+    return false;
+  }
+  function lcDirection() {
+    const c = lcConc(), K = Q.lcK(st.lcSys, st.lcT), Qc = Q.lcQ(st.lcSys, c.M, c.L, c.b), r = Qc / K, d = lcD();
+    const right = st.lcSys === 'co' ? 'more blue CoCl₄²⁻' : 'more red FeSCN²⁺', left = st.lcSys === 'co' ? 'more pink Co(H₂O)₆²⁺' : 'less red FeSCN²⁺';
+    if (Math.abs(r - 1) < 0.02) return { Qc, K, at: true, word: 'at equilibrium', short: 'Q = K, so nothing shifts' };
+    return r < 1 ? { Qc, K, word: `shifting right (${right})`, short: `Q < K, so it shifts right (${right})` } : { Qc, K, word: `shifting left (${left})`, short: `Q > K, so it shifts left (${left})` };
+  }
+  function lcColorNow() { const c = lcConc(); return Q.lcColor(st.lcSys, c.M, c.L, c.b); }
+  function colorWordRGB(rgb, sys) { sys = sys || st.lcSys;
+    const [r, g, b] = rgb, mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx - mn < 24) return mx > 200 ? 'nearly colorless' : 'gray';
+    let h = 0; const d = mx - mn; if (mx === r) h = ((g - b) / d + 6) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4; h *= 60;
+    const pale = mx > 200 && mn > 150 ? 'pale ' : '';
+    if (sys === 'co') return h > 290 || h < 20 ? pale + 'pink' : h > 238 ? 'purple' : h > 230 ? 'violet-blue' : 'blue';
+    return h < 15 ? 'deep red' : h < 28 ? 'red-orange' : h < 42 ? 'orange' : pale + 'yellow';
+  }
+  function benchLc(c) {
+    const l = st.lc, rgb = lcColorNow(), T = st.lcT;
+    // water bath
+    const bath = T <= 5 ? '#d6ecfa' : T >= 60 ? '#fde3c8' : T >= 40 ? '#fbeedd' : '#eef4f7';
+    c.fillStyle = bath; roundRect(c, 150, 120, 220, 190, 12); c.fill(); c.strokeStyle = '#7d98a3'; c.lineWidth = 3; c.beginPath(); c.moveTo(150, 100); c.lineTo(150, 300); c.arcTo(150, 310, 160, 310, 10); c.lineTo(360, 310); c.arcTo(370, 310, 370, 300, 10); c.lineTo(370, 100); c.stroke();
+    if (T <= 5) { c.fillStyle = 'rgba(255,255,255,.85)'; c.strokeStyle = '#a9cfe6'; c.lineWidth = 1.5; for (const [x, y] of [[172, 135], [310, 140], [190, 250], [330, 230], [300, 280]]) { roundRect(c, x, y, 26, 22, 4); c.fill(); c.stroke(); } }
+    if (T >= 60) { c.strokeStyle = 'rgba(160,160,160,.55)'; c.lineWidth = 2; for (const x of [185, 225, 300, 335]) { c.beginPath(); c.moveTo(x, 112); c.bezierCurveTo(x - 8, 98, x + 8, 86, x, 72); c.stroke(); } c.fillStyle = 'rgba(255,255,255,.8)'; for (const [x, y] of [[180, 280], [205, 240], [320, 265], [340, 200], [190, 180]]) { c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); } }
+    // test tube
+    const tx = 236, tw = 48, top = 30, bot = 290, len = bot - top - tw / 2, h = len * l.V / LC_TUBE_MAX, ly = bot - tw / 2 - h;
+    c.save(); c.beginPath(); c.moveTo(tx, top); c.lineTo(tx, bot - tw / 2); c.arc(tx + tw / 2, bot - tw / 2, tw / 2, Math.PI, 0, true); c.lineTo(tx + tw, top); c.clip();
+    c.fillStyle = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`; c.fillRect(tx, ly, tw, bot - ly + 2);
+    if (l.ppt > 0) { const ph = Math.min(44, 14 + l.ppt / 1.5e-5 * 12); c.fillStyle = '#f7f7f3'; c.fillRect(tx, bot - ph, tw, ph); c.strokeStyle = 'rgba(0,0,0,.18)'; c.lineWidth = 1; c.beginPath(); c.moveTo(tx, bot - ph); c.lineTo(tx + tw, bot - ph); c.stroke(); c.fillStyle = 'rgba(0,0,0,.08)'; for (let i = 0; i < 18; i++) { c.beginPath(); c.arc(tx + 4 + (i * 13) % (tw - 8), bot - 3 - (i * 7) % ph, 1.6, 0, 7); c.fill(); } }
+    c.fillStyle = 'rgba(255,255,255,.28)'; c.fillRect(tx + 7, top, 6, bot - top); c.restore();
+    c.strokeStyle = '#5d7480'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(tx, top); c.lineTo(tx, bot - tw / 2); c.arc(tx + tw / 2, bot - tw / 2, tw / 2, Math.PI, 0, true); c.lineTo(tx + tw, top); c.stroke();
+    c.beginPath(); c.moveTo(tx - 4, top); c.lineTo(tx + tw + 4, top); c.stroke();
+    // labels
+    c.fillStyle = '#1e2b31'; roundRect(c, 392, 40, 118, 74, 8); c.fill(); c.fillStyle = '#7fffd4'; c.textAlign = 'center'; c.font = 'bold 22px Consolas, monospace'; c.fillText(T + ' °C', 451, 72); c.font = '12px Segoe UI'; c.fillStyle = '#cfe'; c.fillText(T <= 5 ? 'ice bath' : T >= 60 ? 'hot water bath' : T >= 35 ? 'warm water bath' : 'room temperature', 451, 98);
+    c.fillStyle = '#1d2430'; c.font = '600 22px Segoe UI'; c.textAlign = 'left'; c.fillText(fmt(l.V, 1) + ' mL', 14, 60); c.font = '18px Segoe UI'; c.fillStyle = '#4a5560'; c.fillText(colorWordRGB(rgb), 14, 88);
+    if (l.ppt > 0) { c.font = '15px Segoe UI'; c.fillText('white solid:', 14, 118); c.fillText(st.lcSys === 'fe' ? 'AgSCN' : 'AgCl', 14, 138); }
+    if (l.fx > 0) { c.font = '15px Segoe UI'; c.fillStyle = '#4a5560'; c.fillText('Fe³⁺ tied up:', 14, l.ppt > 0 ? 162 : 118); c.fillText('colorless', 14, l.ppt > 0 ? 182 : 138); }
+    if (l.spilled) { c.font = '15px Segoe UI'; c.fillStyle = '#b3261e'; c.fillText('Overflowed!', 14, (l.ppt > 0 ? 162 : 118) + (l.fx > 0 ? 48 : 0)); }
+    $('benchInfo').innerHTML = `<span>Test tube</span><b>${fmt(l.V, 1)} mL at ${T} °C</b>`;
+  }
+  function drawZoomLc(c, cx, cy, R, dt) { Z.parts = [];
+    const k = lcConc(), co = st.lcSys === 'co';
+    // particles in a fixed-volume window: counts follow concentration (dilution thins them out)
+    const per = co ? 2400 : 30000; // particles per mol/L of metal
+    const want = { metal: Math.round(k.a * per), cx: Math.round(k.b * per) }; let ligCap = false;
+    want.lig = Math.round(k.l * per); if (want.lig > 40) { want.lig = 40; ligCap = true; }
+    const tot = want.metal + want.cx; if (tot > 160) { const f = 160 / tot; want.metal = Math.round(want.metal * f); want.cx = Math.round(want.cx * f); }
+    if (!Z.lc || Z.lcSys !== st.lcSys) { Z.lc = []; Z.lcSys = st.lcSys; }
+    const P = Z.lc, cnt = q => P.filter(p => p.k === q).length, mk = q => ({ k: q, x: cx + (Math.random() - 0.5) * R * 1.4, y: cy + (Math.random() - 0.5) * R * 1.4, vx: (Math.random() - 0.5) * 40, vy: (Math.random() - 0.5) * 40, a: Math.random() * 6, flash: 0 });
+    let guard = 0;
+    while (cnt('metal') > want.metal && cnt('cx') < want.cx && guard++ < 50) { const p = P.find(q => q.k === 'metal'); p.k = 'cx'; p.flash = 1; }
+    while (cnt('cx') > want.cx && cnt('metal') < want.metal && guard++ < 100) { const p = P.find(q => q.k === 'cx'); p.k = 'metal'; p.flash = 1; }
+    for (const q of ['metal', 'cx', 'lig']) { while (cnt(q) < want[q]) P.push(mk(q)); while (cnt(q) > want[q]) P.splice(P.findIndex(p => p.k === q), 1); }
+    c.fillStyle = '#fbfbfd'; c.beginPath(); c.arc(cx, cy, R, 0, 7); c.fill(); c.save(); c.beginPath(); c.arc(cx, cy, R, 0, 7); c.clip();
+    const sp = 14 + st.lcT * 0.35;
+    for (const p of P) {
+      p.vx += (Math.random() - 0.5) * 60 * dt; p.vy += (Math.random() - 0.5) * 60 * dt; const v = Math.hypot(p.vx, p.vy) || 1; p.vx *= sp / v; p.vy *= sp / v; p.x += p.vx * dt; p.y += p.vy * dt; p.a += dt;
+      const dx = p.x - cx, dy = p.y - cy, d = Math.hypot(dx, dy); if (d > R - 8) { const nx = dx / d, ny = dy / d, dot = p.vx * nx + p.vy * ny; p.vx -= 2 * dot * nx; p.vy -= 2 * dot * ny; p.x = cx + nx * (R - 8); p.y = cy + ny * (R - 8); }
+      if (p.flash > 0) { c.fillStyle = `rgba(255,235,59,${p.flash * 0.6})`; c.beginPath(); c.arc(p.x, p.y, 12, 0, 7); c.fill(); p.flash -= dt * 0.7; }
+      if (co) {
+        if (p.k === 'metal') { c.fillStyle = '#e68fb8'; c.beginPath(); c.arc(p.x, p.y, 4, 0, 7); c.fill(); }
+        else if (p.k === 'cx') { c.fillStyle = '#43a047'; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(p.x + Math.cos(p.a + i * 1.571) * 6, p.y + Math.sin(p.a + i * 1.571) * 6, 2.4, 0, 7); c.fill(); } c.fillStyle = '#2340c8'; c.beginPath(); c.arc(p.x, p.y, 4.5, 0, 7); c.fill(); }
+        else { c.fillStyle = '#7cb342'; c.beginPath(); c.arc(p.x, p.y, 2.2, 0, 7); c.fill(); }
+      } else {
+        const rod = (x, y, a) => { const ux = Math.cos(a), uy = Math.sin(a); c.fillStyle = '#d4ac0d'; c.beginPath(); c.arc(x - ux * 4, y - uy * 4, 2.6, 0, 7); c.fill(); c.fillStyle = '#555'; c.beginPath(); c.arc(x, y, 2.2, 0, 7); c.fill(); c.fillStyle = '#3949ab'; c.beginPath(); c.arc(x + ux * 4, y + uy * 4, 2.4, 0, 7); c.fill(); };
+        if (p.k === 'metal') { c.fillStyle = '#e3a33b'; c.beginPath(); c.arc(p.x, p.y, 4.5, 0, 7); c.fill(); }
+        else if (p.k === 'cx') { c.fillStyle = '#b3261e'; c.beginPath(); c.arc(p.x, p.y, 5, 0, 7); c.fill(); rod(p.x + Math.cos(p.a) * 10, p.y + Math.sin(p.a) * 10, p.a); }
+        else rod(p.x, p.y, p.a);
+      }
+    }
+    c.restore(); c.strokeStyle = '#7d98a3'; c.lineWidth = 3; c.beginPath(); c.arc(cx, cy, R, 0, 7); c.stroke();
+    $('zoomScale').textContent = 'water molecules not shown';
+    const d = lcD();
+    $('zoomLegend').innerHTML = co
+      ? `<span class="li"><i style="background:#e68fb8"></i><b>${d.metal}</b> pink, ${want.metal}</span><span class="li"><i style="background:#2340c8"></i><b>${d.cx}</b> blue, ${want.cx}</span><span class="li"><i style="background:#7cb342"></i><b>Cl⁻</b>${ligCap ? ': about ' + Math.round(k.l / Math.max(1e-9, k.M)) + ' per cobalt, a few shown' : ' ' + want.lig}</span>`
+      : `<span class="li"><i style="background:#e3a33b"></i><b>Fe³⁺</b> ${want.metal}</span><span class="li"><i style="background:#555"></i><b>SCN⁻</b> ${want.lig}${ligCap ? '+' : ''}</span><span class="li"><i style="background:#b3261e"></i><b>FeSCN²⁺</b> ${want.cx}</span>`;
+  }
+  function renderNowLc() {
+    const c = lcConc(), d = lcD(), dir = lcDirection(), lv = LV(), hon = HON(), co = st.lcSys === 'co', f = c.b / Math.max(1e-12, c.M) * 100;
+    const kv = [];
+    kv.push(['Color', colorWordRGB(lcColorNow())]);
+    if (lv === 0 && !hon) kv.push(['Direction', dir.word]);
+    else kv.push(['Direction', dir.short]);
+    if (lv >= 1 || hon) kv.push(['Qc right now', (isFinite(dir.Qc) ? sig(dir.Qc, 3) : 'very large') + ' ' + d.Kunit], ['Kc at ' + st.lcT + ' °C', sig(dir.K, 3) + ' ' + d.Kunit]);
+    if (hon || lv >= 1) {
+      kv.push([`[${d.metal}]`, fmtM(c.a)], [`[${d.lig}]`, fmtM(c.l)], [`[${d.cx}]`, fmtM(c.b)]);
+      if (c.ag > 1e-9) kv.push(['[Ag⁺] left over', fmtM(c.ag)]);
+      if (st.lc.fx > 0) kv.push(['Fe³⁺ tied up (colorless)', fmtM(st.lc.fx / lcLit())]);
+    }
+    if (co) kv.push(['Cobalt as blue CoCl₄²⁻', fmt(f, f < 10 ? 2 : 1) + '%']);
+    const big = lv === 0 && !hon ? `<div class="bigph"><b>${esc(colorWordRGB(lcColorNow()))}</b><span>at ${st.lcT} °C</span></div>` : `<div class="bigph"><b>Kc = ${sig(dir.K, 3)}</b><span>${d.Kunit} at ${st.lcT} °C</span></div>`;
+    const kexpr = co ? 'Kc = [CoCl₄²⁻] / ([Co(H₂O)₆²⁺][Cl⁻]⁴)' : 'Kc = [FeSCN²⁺] / ([Fe³⁺][SCN⁻])';
+    $('now').innerHTML = big + `<div class="kv">${kv.map(([a, b]) => `<span>${a}</span><b class="${a === 'Direction' ? 'lcdir' : ''}">${b}</b>`).join('')}</div>`
+      + `<p style="font-size:.88rem">${esc(d.eqn)}.${hon || lv >= 1 ? ' ' + kexpr + (co ? '. Water is the solvent, so it stays out of K.' : '.') : ''} ${co ? 'The forward reaction absorbs heat, so heating shifts it right (bluer) and cooling shifts it left (pinker).' : 'The forward reaction gives off a little heat, so heating shifts it slightly left (lighter).'}</p>`
+      + (hon || lv >= 1 ? '<p class="lcknote"><b>K changes only with temperature.</b> Adding or removing a chemical changes Q, not K; the tube shifts until Q = K again.</p>' : '');
+  }
+  function fmtM(v) { return v >= 0.1 ? fmt(v, 2) + ' M' : v >= 1e-4 ? sig(v * 1000, 3) + ' mM' : sig(v * 1e6, 3) + ' µM'; }
+  function renderLcChart() {
+    const l = st.lc, co = st.lcSys === 'co', d = lcD(); chartCv.style.height = '360px'; const { c, W, H } = canvasCtx(chartCv);
+    const xs = l.hist.map(p => p[0]), xmax = Math.max(6, (xs[xs.length - 1] || 0) + 0.5);
+    const vl = l.marks.filter(m => m.t > 0).map(m => ({ x: m.t, label: m.label, color: '#14323a' }));
+    const h1 = Math.round(H * 0.5);
+    plotIn(c, { x: 0, y: 0, w: W, h: h1 }, { title: `[${d.cx}] (mM)`, series: [{ points: l.hist.map(p => [p[0], p[3]]), color: co ? '#2340c8' : '#b3261e', width: 2.4 }], xmin: 0, xmax, ymin: 0, vlines: vl });
+    const ser = [{ points: l.hist.map(p => [p[0], p[1]]), color: co ? '#d6619b' : '#d4890f', width: 2.2 }];
+    if (!co) ser.push({ points: l.hist.map(p => [p[0], p[2]]), color: '#555', width: 2, dash: [5, 3] });
+    lastPlot = plotIn(c, { x: 0, y: h1, w: W, h: H - h1 }, { title: co ? `[${d.metal}] (mM)` : `[Fe³⁺] and [SCN⁻] (mM)`, series: ser, xmin: 0, xmax, ymin: 0, xlabel: 'Time (s)', vlines: vl.map(v => ({ x: v.x, color: v.color })) });
+    $('regionKey').innerHTML = co ? `<span><i style="background:#2340c8"></i>CoCl₄²⁻ (blue)</span><span><i style="background:#d6619b"></i>Co(H₂O)₆²⁺ (pink)</span><span>[Cl⁻] now ${fmtM(lcConc().l)}</span>` : `<span><i style="background:#b3261e"></i>FeSCN²⁺</span><span><i style="background:#d4890f"></i>Fe³⁺</span><span><i style="background:#555"></i>SCN⁻</span>`;
+  }
+  function whyNowLc() {
+    const K = Q.lcK(st.lcSys, st.lcT), K25 = Q.lcK(st.lcSys, 25), c = lcConc(), d = lcD();
+    return `<h3>Right now</h3><div class="kv"><span>Kc at ${st.lcT} °C</span><b>${sig(K, 3)} ${d.Kunit}</b>${st.lcT !== 25 ? `<span>K(${st.lcT} °C) ÷ K(25 °C)</span><b>${sig(K / K25, 3)}</b>` : ''}${st.lcSys === 'co' ? `<span>Cobalt in the blue complex</span><b>${fmt(c.b / Math.max(1e-12, c.M) * 100, 2)}%</b>` : `<span>[FeSCN²⁺]</span><b>${fmtM(c.b)}</b>`}</div>`;
+  }
+  function fillLc() {
+    document.querySelectorAll('#lcSys button').forEach(b => b.classList.toggle('on', b.dataset.sys === st.lcSys));
+    $('lcGas').classList.toggle('hidden', st.lcSys !== 'no2'); $('lcSol').classList.toggle('hidden', st.lcSys === 'no2');
+    if (st.lcSys === 'no2') return;
+    $('lcEqn').textContent = lcD().eqn;
+    const btn = a => `<button data-add="${a.id}"${a.T != null ? ' class="lctemp"' : ''}${a.tip ? ` title="${esc(a.tip)}"` : ''}>${esc(a.t)}</button>`;
+    $('lcBtns').innerHTML = LC_ADD[st.lcSys].filter(a => a.T == null).map(btn).join('') + '<div class="lctrow">' + LC_ADD[st.lcSys].filter(a => a.T != null).map(btn).join('') + '</div>';
+    $('lcBtns').querySelectorAll('[data-add]').forEach(b => b.onclick = () => lcStress(LC_ADD[st.lcSys].find(a => a.id === b.dataset.add)));
+    const S = LC_STARTS[st.lcSys]; $('lcStartPick').innerHTML = Object.entries(S).map(([k, v]) => `<option value="${k}" ${k === st.lcStart[st.lcSys] ? 'selected' : ''}>${esc(v.t)}</option>`).join('');
+    $('lcStart').textContent = 'Starting tube: ' + (S[st.lcStart[st.lcSys]] || Object.values(S)[0]).t + '.';
+    if (!st.lc || st.lc.sys !== st.lcSys) lcNew();
   }
 
   // ------------------------------------------------------------------ render all
@@ -6045,14 +6360,20 @@ molar mass = ${st.solid.m.toFixed(3)} g ÷ (mmol acid ÷ 1000)</div></div>`;
     $('phRO').classList.toggle('hidden', !hasPH()); $('kRO').classList.toggle('hidden', !hasK()); $('dropsRO').classList.toggle('hidden', !st.dc);
     reconcile(); drawBench(); renderChart(); renderNow(); renderWhy(); renderInd(); renderAnalysis(); renderData();
   }
+  // Level 2 (Build) shows only the Le Chatelier test tubes, unless the teacher opens every activity or a class titration unknown is loaded.
+  const buildLC = () => HON() && !ctx.teacher.buildAll && !leftClass;
   function fillTech() {
-    document.querySelectorAll('#tech button').forEach(b => b.classList.toggle('on', b.dataset.tech === st.tech));
+    if (buildLC() && st.tech !== 'gas') st.tech = 'gas';
+    document.querySelectorAll('#tech button').forEach(b => { b.classList.toggle('on', b.dataset.tech === st.tech); b.classList.toggle('hidden', buildLC() && b.dataset.tech !== 'gas'); });
+    $('tech').closest('section').classList.toggle('hidden', buildLC());
+    document.body.classList.toggle('eq-lconly', buildLC()); // the experiment bar lists titration runs, which Level 2 hides
+    fillLc();
     ['titr', 'buf', 'ppt', 'gas'].forEach(t => $('sec-' + t).classList.toggle('hidden', t !== st.tech));
     document.querySelector('.stage').classList.toggle('wide', st.tech === 'ppt' || st.tech === 'gas');
     $('titrTools').classList.toggle('hidden', st.tech !== 'titr');
     document.querySelectorAll('#rtabs [data-tab=ind],#rtabs [data-tab=analysis],#rtabs [data-tab=data]').forEach(b => b.classList.toggle('hidden', st.tech !== 'titr'));
     if (st.tech !== 'titr') UI.showTab($('rtabs'), 'now');
-    fillChartTabs(); Z.reset = true; Z.parts = []; Z.gas = null; Z.ppt = null;
+    fillChartTabs(); Z.reset = true; Z.parts = []; Z.gas = null; Z.ppt = null; Z.lc = null;
   }
 
   // ------------------------------------------------------------------ controls
@@ -6151,6 +6472,10 @@ molar mass = ${st.solid.m.toFixed(3)} g ÷ (mmol acid ÷ 1000)</div></div>`;
   on('unknown', 'click', () => { const all = Object.keys(Q.CATIONS); const r = C.rng(Date.now() % 100000); const n = 1 + Math.floor(r() * 3); const pick = []; while (pick.length < n) { const k = all[Math.floor(r() * all.length)]; if (!pick.includes(k)) pick.push(k); } st.cats = pick; st.hidden = true; fillPpt(); newTube(); });
   // gas
   const showGT = bindField('gT', () => st.gT, v => st.gT = v, 0, () => { renderChart(); renderNow(); renderWhy(); drawBench(); });
+  document.querySelectorAll('#lcSys button').forEach(b => b.onclick = () => { st.lcSys = b.dataset.sys; fillLc(); fillChartTabs(); Z.lc = null; renderAll(); });
+  const showLcT = bindField('lcT', () => st.lcT, v => st.lcT = v, 0, () => { if (st.lc) lcMark(st.lcT + ' °C'); renderNow(); renderWhy(); drawBench(); renderChart(); });
+  on('lcNew', 'click', () => { lcNew(); renderAll(); });
+  on('lcStartPick', 'change', e => { st.lcStart[st.lcSys] = e.target.value; fillLc(); lcNew(); renderAll(); });
   const showGP = bindField('gP', () => st.gP, v => { st.gP = v; if (st.gShown) st.gShown.P = v; }, 2, () => { renderChart(); renderNow(); renderWhy(); drawBench(); });
 
   // ------------------------------------------------------------------ class mode set-up (unknowns, faults, predictions, check-card questions)
@@ -6192,6 +6517,17 @@ molar mass = ${st.solid.m.toFixed(3)} g ÷ (mmol acid ÷ 1000)</div></div>`;
       key: u => `${SOLIDS[u.sid].name}, ${SOLIDS[u.sid].MW.toFixed(2)} g/mol (sample ${u.m.toFixed(3)} g, end point ${(u.m / SOLIDS[u.sid].MW * 2 / 0.1 * 1000).toFixed(2)} mL if pure)`,
       expected: (u, sabs) => { const F = faultedTitr(sabs || []); if (!F.any) return ''; const n = Math.max(0, u.m - F.tare) / SOLIDS[u.sid].MW * F.mf, V = 2 * n / (0.1 * F.tf) * 1000 + F.bub, M = u.m / (0.1 * V / 1000 / 2), id = nearest(SOLID_POOL, M, x => SOLIDS[x].MW);
         return `with the ${u.m.toFixed(3)} g reading: end point about ${V.toFixed(2)} mL, molar mass about ${M.toFixed(1)} g/mol (closest acid: ${SOLIDS[id].name}${id === u.sid ? ', the right one' : ', the WRONG one'})`; } }
+,
+    // Dec 2026: Le Chatelier test tubes (Level 2). Each student gets cobalt chloride or iron thiocyanate and their own list of 4 stresses;
+    // with Predict first on, they predict the shift, the color and K before each one
+    { id: 'lcTubes', n: 'Le Chatelier test tube: predict each shift', exp: 'lc', lc: true, level: 'honors',
+      intro: 'You get a test tube and your own list of stresses. Before each one, predict which way the equilibrium shifts, the color change and whether K changes.',
+      gen: r => { const sys = r() < 0.5 ? 'co' : 'fe', pool = sys === 'co' ? ['hcl', 'nacl', 'water', 'ag', 'hot', 'ice'] : ['fe', 'scn', 'hpo4', 'naf', 'ag', 'water', 'hot', 'ice'];
+        const a = pool.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } const order = a.slice(0, 4);
+        if (!order.some(x => x === 'hot' || x === 'ice')) order[3] = r() < 0.5 ? 'hot' : 'ice'; return { sys, order }; },
+      same: u => u.sys + ':' + u.order.join(','),
+      brief: u => `Your tube: <b>${esc(LC_STARTS[u.sys][u.sys === 'co' ? 'purple' : 'std'].t)}</b>.<br>Do these in order (the buttons under the tube), and predict before each one:<ol>${u.order.map(id => `<li>${esc(LC_ADD[u.sys].find(x => x.id === id).t)}</li>`).join('')}</ol>For each, explain the shift with Q and K, and say whether K changed.`,
+      key: u => `${u.sys === 'co' ? 'Cobalt chloride (purple start)' : 'Iron thiocyanate (orange start)'}: ` + lcTaskSteps(u).map(({ a, ev }, i) => `${i + 1}. ${a.short}: ${ev.dir === LC_DIRS[2] ? 'no shift' : (ev.dir === LC_DIRS[0] ? 'right, ' : 'left, ') + LC_COLS[u.sys][ev.dir === LC_DIRS[0] ? 0 : 1]}, ${ev.kch}`).join('; ') }
   ];
   const FAULTS = [ // ORDER IS PART OF THE CLASS CODE: only add to the end
     { id: 'phOffset', kind: 'equipment', n: 'pH meter calibrated wrong', student: 'The pH meter reads wrong (offset)', story: p => `The pH meter was calibrated wrong: every reading is ${p.d > 0 ? '+' : ''}${p.d.toFixed(2)} pH units off.`,
@@ -6285,11 +6621,11 @@ molar mass = ${st.solid.m.toFixed(3)} g ÷ (mmol acid ÷ 1000)</div></div>`;
   let rz = null; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(renderAll, 80); });
   const ctx = UI.init({
     app: 'equilibrium', hideNames: true,
-    onMode: () => { fillTitr(); fillBuf(); fillChartTabs(); M = null; renderAll(); }, onTab: () => renderAll(), onTeacher: () => { noiseR = null; if (hideConc()) applyScenario(st.scen); else { fillTitr(); restart(); } }, // a new data set # draws a new unknown
-    getSetup: () => ({ tech: st.tech, scen: st.scen, analytes: st.analytes, Va: st.Va, titrant: st.titrant, ind: st.ind, T: st.T, activity: st.activity, bg: st.bg, co2: st.co2, bPair: st.bPair, bpH: st.bpH, bC: st.bC, unknownSeed: st.unknownSeed, det: st.det, prange: st.prange, dc: st.dc, dropVol: st.dropVol, dil: st.dil }),
-    setSetup: (s) => { if (s) Object.assign(st, s); fillTech(); fillTitr(); fillBuf(); fillPpt(); restart(); },
-    teacherExtra: () => LEVEL_GUIDE + (CLX() ? CLX().teacherSection() : '') + `<h3>Unknown acid</h3><p class="hint">The "Unknown weak acid" and "Unknown concentration" scenarios pick the sample from the data set number and this unknown number, so each student gets a different one.</p><div class="row"><span>Unknown #</span><input type="number" id="tUnk" value="${st.unknownSeed}"></div>`,
-    teacherWire: () => { if (CLX()) CLX().wireTeacherSection(); const u = $('tUnk'); if (u) u.onchange = () => { st.unknownSeed = +u.value || 1; if (hideConc()) applyScenario(st.scen); }; },
+    onMode: () => { fillTech(); fillTitr(); fillBuf(); fillChartTabs(); M = null; renderAll(); }, onTab: () => renderAll(), onTeacher: () => { noiseR = null; if (hideConc()) applyScenario(st.scen); else { fillTitr(); restart(); } }, // a new data set # draws a new unknown
+    getSetup: () => ({ tech: st.tech, scen: st.scen, analytes: st.analytes, Va: st.Va, titrant: st.titrant, ind: st.ind, T: st.T, activity: st.activity, bg: st.bg, co2: st.co2, bPair: st.bPair, bpH: st.bpH, bC: st.bC, unknownSeed: st.unknownSeed, det: st.det, prange: st.prange, dc: st.dc, dropVol: st.dropVol, dil: st.dil, gT: st.gT, gP: st.gP, lcSys: st.lcSys, lcT: st.lcT, lcStart: st.lcStart }),
+    setSetup: (s) => { if (s) Object.assign(st, s); st.lc = null; fillTech(); fillTitr(); fillBuf(); fillPpt(); restart(); },
+    teacherExtra: () => LEVEL_GUIDE + `<h3>Level 2 (Build)</h3><div class="row"><span>Level 2 shows</span><select id="tBuildAll"><option value="0" ${ctx.teacher.buildAll ? '' : 'selected'}>Le Chatelier test tubes only</option><option value="1" ${ctx.teacher.buildAll ? 'selected' : ''}>Every activity (titration, buffers, qual analysis too)</option></select></div>` + (CLX() ? CLX().teacherSection() : '') + `<h3>Unknown acid</h3><p class="hint">The "Unknown weak acid" and "Unknown concentration" scenarios pick the sample from the data set number and this unknown number, so each student gets a different one.</p><div class="row"><span>Unknown #</span><input type="number" id="tUnk" value="${st.unknownSeed}"></div>`,
+    teacherWire: () => { if (CLX()) CLX().wireTeacherSection(); const ba = $('tBuildAll'); if (ba) ba.onchange = () => { ctx.teacher.buildAll = ba.value === '1'; fillTech(); renderAll(); }; const u = $('tUnk'); if (u) u.onchange = () => { st.unknownSeed = +u.value || 1; if (hideConc()) applyScenario(st.scen); }; },
     accuracyIntro: 'pH values come from the full charge balance with published pKa values. They are compared with textbook answers, with NIST standard buffer pH values (activity model on), and with known titration results.',
     howItWorks: `<h2>How the predictions are made</h2>
       <p><b>pH</b> is found by solving the charge balance numerically: [H₃O⁺] + Σ cations = [OH⁻] + Σ anions. Every protonation state of every acid-base system comes from its published thermodynamic pKa values (CRC Handbook, Martell &amp; Smith), and the spectator ions (Na⁺, K⁺, Cl⁻, ...) from the compounds you add. There are no shortcut formulas: the same solver handles strong, weak, polyprotic, amphiprotic and mixed systems at every point of the curve.</p>
@@ -6302,17 +6638,18 @@ molar mass = ${st.solid.m.toFixed(3)} g ÷ (mmol acid ÷ 1000)</div></div>`;
       <p><b>Solubility limits</b>: solid acids, bases and salts cannot be made more concentrated than their 25 °C solubility (for example benzoic acid 0.028 M, phthalic acid 0.036 M, KHP 0.40 M, sodium oxalate 0.27 M, Ca(OH)₂ 0.020 M).</p>
       <p><b>Research refinements</b>: activities from the Davies equation, iterated to a self-consistent ionic strength, with pH reported as −log a(H⁺) as a pH meter reads it; Ca²⁺, Sr²⁺ and Ba²⁺ form MOH⁺ ion pairs; CO₂ absorbed by NaOH titrant is added as carbonate.</p>
       <p><b>Analysis</b>: derivatives use differences on your recorded points; Gran plots use Vb·10^−pH (before) and (Va+Vb)·10^(pH−pKw) (after) and fit the linear parts.</p>
-      <p><b>Qualitative analysis</b> compares the ion product Q with published Ksp values, with complex formation constants for NH₃, OH⁻, Cl⁻ and SCN⁻. <b>Le Chatelier</b> uses Kp(298 K) = 0.148 atm and ΔH° = +57.2 kJ/mol for N₂O₄ ⇌ 2 NO₂.</p>
-      <p><b>Honest limits</b>: the Davies equation is good to about I = 0.5 M; Ksp is applied with activity corrections only when the activity option is on; Le Chatelier (N₂O₄ ⇌ 2 NO₂) is the one activity where temperature is the variable.</p>`
+      <p><b>Qualitative analysis</b> compares the ion product Q with published Ksp values, with complex formation constants for NH₃, OH⁻, Cl⁻ and SCN⁻. <b>Le Chatelier</b> uses Kp(298 K) = 0.148 atm and ΔH° = +57.2 kJ/mol for N₂O₄ ⇌ 2 NO₂ (Kc = Kp/RT at Level 2).</p>
+      <p><b>Le Chatelier test tubes</b>: each stress adds a real volume and amount (1 mL of 12 M HCl, 0.3 g NaCl, 3 drops = 0.15 mL of 0.10 M reagent). Ag⁺ removes Cl⁻ or SCN⁻ as AgCl or AgSCN; HPO₄²⁻ and F⁻ tie up Fe³⁺ one to one as colorless FeHPO₄⁺ and FeF²⁺ (treated as complete, since those complexes are far stronger than FeSCN²⁺). The hot and ice baths only change the temperature, so only they change K. Then the tube relaxes to the new equilibrium, solved exactly from Kc and the totals. Fe³⁺ + SCN⁻ ⇌ FeSCN²⁺ uses Kc = 138 at 25 °C (the value measured at about 0.5 M ionic strength, as in the usual Job's-method lab) and ΔH° ≈ −6 kJ/mol. Ag⁺ removes SCN⁻ as AgSCN (Ksp 1 × 10⁻¹²), so it is treated as complete. Co(H₂O)₆²⁺ + 4 Cl⁻ ⇌ CoCl₄²⁻ uses ΔH° ≈ +50 kJ/mol and an <i>effective</i> Kc = 4 × 10⁻⁶ M⁻⁴: concentrated HCl is far from ideal, so this K is chosen to put the purple color near 6–7 M Cl⁻ at room temperature, where it appears in the classroom demonstration. It is a teaching value, not a measured constant. Colors come from Beer's law in three color bands with molar absorptivities near the published spectra (CoCl₄²⁻ absorbs about 100 times more strongly than the pink ion; FeSCN²⁺ about 4700 M⁻¹cm⁻¹ at 447 nm).</p>
+      <p><b>Honest limits</b>: the Davies equation is good to about I = 0.5 M; Ksp is applied with activity corrections only when the activity option is on; Le Chatelier (N₂O₄ and the two test tubes) is where temperature is the variable; published ΔH values for the cobalt and iron systems vary with the medium, so their temperature effects are approximate.</p>`
   });
   $('levelInfo').onclick = () => UI.modal(LEVEL_GUIDE);
   if (ERR()) ERR().init({ list: FAULTS, ctx, currentExp: () => st.scen, onChange: () => { M = null; restart(); } });
   fillTech(); fillTitr(); fillBuf(); fillPpt(); restart();
-  if (CLX()) CLX().init({ app: 'equilibrium', title: 'Titration', levels: ['explore', 'honors', 'investigate', 'research'], unknowns: CLASS_UNKNOWNS, sabotage: FAULTS,
-    experiments: () => SCEN.map(x => [x.id, x.t, ['explore', 'investigate', 'research'][x.tier] || 'explore']), currentExp: () => st.scen,
+  if (CLX()) CLX().init({ app: 'equilibrium', title: 'Acid-base and equilibrium', levels: ['explore', 'honors', 'investigate', 'research'], unknowns: CLASS_UNKNOWNS, sabotage: FAULTS,
+    experiments: () => SCEN.map(x => [x.id, x.t, ['explore', 'investigate', 'research'][x.tier] || 'explore']).concat([['lc', 'Le Chatelier test tubes', 'honors']]), currentExp: () => (st.tech === 'gas' ? 'lc' : st.scen),
     setLevel: (lv, lock) => { if (lv) { ctx.teacher.lockMode = false; ctx.setMode(lv, true); ctx.teacher.lockMode = !!lock; } else ctx.teacher.lockMode = false; },
-    apply: A => { const U = A && A.unknown; if (U) { leftClass = { scen: U.def.scen, id: U.u.sid || U.u.id }; st.tech = 'titr'; fillTech(); applyScenario(U.def.scen); } else if (scenObj().unknown || scenObj().unknownConc || scenObj().solid) { if (scenObj().solid) st.solid.m = 0.250; applyScenario(st.scen); } else restart(); }, // leaving: a fresh practice sample, never the class one
-    predict: titrPredict, questions: titrQuestions,
+    apply: A => { const U = A && A.unknown; if (U && U.def.lc) { leftClass = null; st.tech = 'gas'; st.lcSys = U.u.sys; st.lcStart[U.u.sys] = U.u.sys === 'co' ? 'purple' : 'std'; st.lc = null; fillTech(); fillLc(); renderAll(); } else if (U) { leftClass = { scen: U.def.scen, id: U.u.sid || U.u.id }; st.tech = 'titr'; fillTech(); applyScenario(U.def.scen); } else if (scenObj().unknown || scenObj().unknownConc || scenObj().solid) { if (scenObj().solid) st.solid.m = 0.250; applyScenario(st.scen); } else restart(); }, // leaving: a fresh practice sample, never the class one
+    predict: info => (info && /^lc:/.test(info.key) ? lcPredict(info) : titrPredict(info)), questions: run => (run.facts && run.facts.lc ? lcQuestions(run) : titrQuestions(run)),
     about: { unknowns: 'Unknown weak acid: one of nine monoprotic weak acids (pKa 2.9 to 9.3) at 0.04 to 0.16 M (benzoic acid, which dissolves only to 0.028 M, at 0.017 to 0.025 M); students report concentration and pKa and identify it from the table. Unknown concentration: HCl, acetic, oxalic, maleic, malic or citric acid at 0.02 to 0.06 M; students must count the protons. In a class unknown the Math tab finds the end point but leaves the concentration and pKa calculation to the student. A trial ends when the student starts a new trial or goes well past the last end point (refilling the buret mid-run does not end it).',
       sabotage: 'In this app the faults are: a pH meter offset, a worn electrode (low slope), a titrant weaker than its label, an air bubble in the buret tip, a pipet that delivers too little, rinse water left in the flask (a harmless trap: it changes nothing that matters), a wrong conductivity cell constant and NaOH that has absorbed CO₂. For the molar-mass lab there are also an impure sample (inert impurity), an acid that was not dried, solid lost in the transfer and a balance that was not zeroed; and a buret or pipet rinsed with water instead of the solution. "Everyone gets all the errors I tick" plus "tell students" turns any of them into a what-if question students answer from their own data. The model curve stays at the labeled values, so comparing data with the model is one way to find a fault, as in a real lab.' } });
 
@@ -6328,7 +6665,8 @@ molar mass = ${st.solid.m.toFixed(3)} g ÷ (mmol acid ÷ 1000)</div></div>`;
       if (recAcc >= stepV) { recAcc = 0; addVol(stepV); if (st.Vt >= 100) { st.flowing = false; $('flow').textContent = '▶ Open stopcock'; } renderAll(); }
       else if (Math.random() < 0.15 && drops.length < 3) drops.push({ y: 250 });
     }
-    if (st.tech === 'gas') { const t = Q.n2o4(st.gT, st.gP); if (!st.gShown) st.gShown = { x: t.xNO2, P: st.gP }; const before = st.gShown.x; st.gShown.x += (t.xNO2 - st.gShown.x) * Math.min(1, dt * 1.5); if (Math.abs(before - st.gShown.x) > 1e-4 && Math.floor(ts / 250) !== Math.floor((ts - dt * 1000) / 250)) renderNow(); }
+    if (lcSol()) { if (lcStep(dt) && Math.floor(ts / 250) !== Math.floor((ts - dt * 1000) / 250)) { renderNow(); renderChart(); } }
+    else if (st.tech === 'gas') { const t = Q.n2o4(st.gT, st.gP); if (!st.gShown) st.gShown = { x: t.xNO2, P: st.gP }; const before = st.gShown.x; st.gShown.x += (t.xNO2 - st.gShown.x) * Math.min(1, dt * 1.5); if (Math.abs(before - st.gShown.x) > 1e-4 && Math.floor(ts / 250) !== Math.floor((ts - dt * 1000) / 250)) renderNow(); }
     drawBench(); drawZoom(dt);
     requestAnimationFrame(tick);
   }
@@ -6509,6 +6847,16 @@ molar mass = ${st.solid.m.toFixed(3)} g ÷ (mmol acid ÷ 1000)</div></div>`;
         honors: { ngss: ['HS-PS4-1', 'HS-PS4-4'], ap: ['3.12', '3.13', '8.7'], ib: ['S1.3', 'R3.1'] },
         investigate: { ngss: ['HS-PS4-3', 'HS-PS4-4'], ap: ['1.2', '3.11', '3.12', '3.13', '8.7'], ib: ['S1.3', 'S3.2'] },
         research: { college: 'Analytical, organic and physical chemistry: NMR splitting, IR and MS interpretation, Beer’s law deviations, particle in a box, rovibrational spectra' }
+      }
+    },
+    'beers-law': {
+      name: 'Beer’s Law & Absorbance',
+      uses: 'pre-lab practice with the spectrometer software (which graph for which step); the Beer’s law lab, watercolor and fluorescence labs and the bromocresol green Ka lab when the instruments are booked; absent students; per-student unknowns and planted lab errors.',
+      levels: {
+        explore: { ngss: ['HS-PS4-1', 'HS-PS4-4'], ap: ['3.11', '3.12', '3.13'], ib: ['S1.3'] },
+        honors: { ngss: ['HS-PS4-1', 'HS-PS4-4'], ap: ['3.11', '3.12', '3.13', '7.3', '8.7'], ib: ['S1.3', 'R3.1'] },
+        investigate: { ngss: ['HS-PS4-4', 'HS-PS1-5'], ap: ['3.13', '5.1', '5.3'], ib: ['S1.3', 'R2.2'] },
+        research: { college: 'Analytical chemistry: Beer’s law deviations (stray light, bandwidth), multicomponent analysis, fluorescence spectroscopy, spectrophotometric pKa, pseudo-first-order kinetics' }
       }
     },
     symmetry: {
@@ -9167,9 +9515,11 @@ molar mass = ${st.solid.m.toFixed(3)} g ÷ (mmol acid ÷ 1000)</div></div>`;
     }
     placeBar(w); nudge();
   }
+  // cfg.stackDefault: this app starts with the side panel under the bench (its own saved choice, not the suite-wide one)
+  const stackKey = () => S.cfg.stackDefault ? 'clp-stack:' + (S.cfg.app || '') : 'clp-stack';
   function setStack(on) {
     S.stack = on; document.documentElement.classList.toggle('sh-stack', on);
-    try { localStorage.setItem('clp-stack', on ? '1' : '0'); } catch (e) { }
+    try { localStorage.setItem(stackKey(), on ? '1' : '0'); } catch (e) { }
     const b = $('.sh-wb[data-act=stack]'); if (b) { b.innerHTML = on ? '⇱<span> Back to the side</span>' : '⇩<span> Under the bench</span>'; b.title = on ? 'Put this panel back beside the bench' : 'Move this panel under the bench, where it gets more room'; }
     nudge(); setTimeout(stackable, 350);
   }
@@ -9228,7 +9578,7 @@ molar mass = ${st.solid.m.toFixed(3)} g ÷ (mmol acid ÷ 1000)</div></div>`;
       z.appendChild(box); z.classList.add('sh-zonerow');
       $('[data-act=stack]', box).onclick = () => setStack(!S.stack);
       $('[data-act=max]', box).onclick = () => maxWin(R);
-      let on = false; try { on = localStorage.getItem('clp-stack') === '1'; } catch (e) { }
+      let on = !!S.cfg.stackDefault; try { const v = localStorage.getItem(stackKey()); if (v != null) on = v === '1'; } catch (e) { }
       setStack(on);
     }
     // a big window stays open when a phone turns sideways (that is when it gets bigger); it is re-fitted instead

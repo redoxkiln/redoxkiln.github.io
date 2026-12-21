@@ -1351,6 +1351,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'polarity': { pick: { title: 'Pick a molecule', text: 'Pick a molecule and see its bond dipoles add up.' },
       reset: { title: 'Reset orientation', text: 'Turns the molecule back to its starting orientation.' },
       teacher: { text: 'Keep students on one level, hide measured values and copy a link to this exact setup. (Class mode is not in this playground yet.)' } },
+    'beers-law': { run: { find: () => byId('bCollect'), title: 'Collect', text: 'Collect starts reading the cuvette in the holder; press again to stop and save a run. In Absorbance vs. Concentration, Keep saves one point with the concentration you type.' } },
     'spectroscopy': { run: { title: 'Record a point', text: 'Record point saves the current reading to the calibration table. Measure unknown reads your unknown against it.' } },
     'gas-laws': { run: { find: () => btn(/^(❚❚|⏸)\s*Pause|^●\s*Record point/), title: 'Always running', text: 'This bench runs all the time. Pause freezes it; Record point saves a reading to your graph and table.' } },
     'stoichiometry': { run: { find: () => btn(/^▶\s*Mix|⚖\s*Weigh|Check/), title: 'Run it', text: 'Mix and react: press Mix and watch which reactant runs out. Bench labs: weigh first, then heat, cool and weigh again. Practice: type your answer and press Check.' } },
@@ -1744,6 +1745,16 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         result: 'Each metal gives off light only at its own wavelengths. The flame color is the mix of those lines.',
         next: 'Pick another metal and compare.' }
     ],
+    'beers-law': [
+      { exp: 'pick', icon: '📈', title: 'Pick the right graph', hook: 'Seven lab jobs. Which spectrometer graph does each one need?', go: '#bNew',
+        do: 'Press <b>File ▸ New Experiment</b> and choose a type.', watch: 'Wrong picks are fine: the graph shows what that type would give you.',
+        result: 'Peaks live on a full spectrum; a calibration line lives on Absorbance vs. Concentration; glow needs Fluorescence.',
+        next: 'Do all seven jobs, then try a real lab from the menu.' },
+      { exp: 'glow', icon: '✨', title: 'Make a molecule glow', hook: 'Shine a violet LED into chlorophyll. What color comes back out?', go: '#bNew',
+        do: 'Choose <b>Advanced Full Spectrum</b>, then Collection Settings ▸ Sensor Mode ▸ Fluorescence.', watch: 'Compare the glow peak with the 405 nm LED line.',
+        result: 'Chlorophyll glows deep red, far from the violet light that went in: some energy is lost as heat first.',
+        next: 'Try tonic water. Why doesn’t it glow here?' }
+    ],
     symmetry: [
       { exp: 'what', icon: '🔄', title: 'Spin a water molecule', hook: 'Find a move that leaves water looking exactly the same.', go: /^C₂/,
         do: 'Press <b>C₂</b>.', watch: 'Watch the numbered hydrogen atoms.',
@@ -1826,6 +1837,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     polarity: { wow: 0, ask: { i: 0, q: 'Turn on the electric field. Which end of water turns toward the positive plate?', o: ['The oxygen end', 'The hydrogen end', 'It does not turn'], a: 0 } },
     'quantum-experiments': { wow: 1, ask: { i: 0, q: 'Electrons go through two slits, one at a time. What builds up on the screen?', o: ['Two stripes, one behind each slit', 'Many stripes', 'An even smear'], a: 1 } },
     solubility: { wow: 0, ask: { i: 0, q: 'You pour clear lead nitrate into clear potassium iodide. What do you see?', o: ['It stays clear', 'A solid appears', 'It fizzes'], a: 1 } },
+    'beers-law': { wow: 1, ask: { i: 0, q: 'A dye looks blue. Where will its absorbance peak be?', o: ['Near 450 nm (blue)', 'Near 630 nm (orange)', 'Flat: no peak'], a: 1 } },
     spectroscopy: { wow: 1, ask: { i: 0, q: 'A dye looks blue. Which light does it absorb the most?', o: ['Blue', 'Orange-red', 'None'], a: 1 } },
     symmetry: { wow: 0, ask: { i: 0, q: 'Spin a water molecule half a turn around its middle. Does it look different?', o: ['Yes', 'No, it looks the same'], a: 1 } },
     stoichiometry: { wow: 1, ask: { i: 0, q: 'Seven H₂ and four O₂ molecules react: 2 H₂ + O₂ → 2 H₂O. Which runs out first?', o: ['H₂', 'O₂', 'Both at the same time'], a: 0 } },
@@ -2172,6 +2184,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     <section id="pracSec">
       <label class="lbl">Practice</label>
       <div class="seg" id="pracSeg"><button data-prac="off" class="on">Off</button><button data-prac="polar">Polar or not?</button><button data-prac="arrow">Predict the arrow</button><button data-prac="flat">Lewis vs 3D</button></div>
+      <label class="chk" title="Leaves out beryllium compounds and any atom with more than 4 electron domains (no expanded octets) in the molecule list, practice and Build shapes"><input type="checkbox" id="optOctet"> Octet rule only (no Be, no expanded octets)</label>
       <label class="chk" data-only-l2><input type="checkbox" id="pfOn"> Predict first: decide polar or nonpolar before the arrows show</label>
       <div id="pracBox"></div>
     </section>
@@ -3078,6 +3091,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
  *   setLevel(level, lock), apply(state)  the app reconfigures itself when a student joins or leaves
  *   predict(info) -> { fields: [{ id, label, unit, choices? }], sketch: { x: [min, max, label], y: [min, max, label] } | null }
  *   questions(run) -> [{ q, look }]     at least three; three are picked per run
+ *   resultText(x) -> text               optional: how the proof checker shows a "Last result" number (e.g. a gas named by its Z)
  */
 (function (G) {
   const CLP = G.CLP = G.CLP || {};
@@ -3378,6 +3392,14 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
 
     // ---------------------------------------------------------------- student bar
     let barEl = null;
+    // a nudge for students who run the lab but never press Record (the check card only opens from a saved trial).
+    // spec.recordLabel: the app's Record button text (or a function giving it, null when there is none); CLASS.ran() marks a finished run,
+    // and without it the first change the student makes on the bench counts as their first run.
+    const recLabel = () => { const L = spec.recordLabel; const v = typeof L === 'function' ? L() : L; return v || null; };
+    const recHint = () => { const J = C.joined; return !!(J && J.set.check && !C.checkRun && C.ranOnce && recLabel()); };
+    CLASS.ran = function () { if (!C.joined || C.checkRun) return; C.ranOnce = true; bar(); if (recHint() && !C.hinted) { C.hinted = true; toast(`Press <b>${esc(recLabel())}</b> to save this trial and open your check card.`); } };
+    ['change', 'pointerup'].forEach(ev => document.addEventListener(ev, e => { if (!C.joined || C.ranOnce || !spec.recordLabel || spec.ranManual || !e.isTrusted) return; const t = e.target;
+      if (!t || !t.closest || t.closest('.clp-cbar, #clpModal, .clp-modal, .modal, header')) return; setTimeout(() => CLASS.ran(), 4000); }, true));
     function bar() {
       const J = C.joined;
       const hb = $('btnClass'); if (hb) hb.textContent = J ? 'My class lab' : 'Join class';
@@ -3389,7 +3411,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         <span class="sp"></span>
         <button id="clpTask">My task</button>
         ${J.set.predict || Object.keys(C.preds).length ? `<button id="clpPred">${J.set.predict ? 'My prediction' : 'My answer'}</button>` : ''}
-        ${J.set.check ? `<button id="clpCheck" class="${C.checkRun ? 'hot' : ''}" ${C.checkRun ? '' : 'disabled title="Ready after your first run"'}>Questions about my run</button>` : ''}
+        ${J.set.check ? `<button id="clpCheck" class="${C.checkRun ? 'hot' : ''}" ${C.checkRun ? '' : `disabled title="${recLabel() ? 'Press ' + esc(recLabel()) + ' to save a trial first' : 'Ready after your first run'}"`}>Questions about my run</button>` : ''}${recHint() ? `<span class="clp-rechint" role="status">👉 Press <b>${esc(recLabel())}</b> to save this trial and open your check card.</span>` : ''}
         ${J.set.sabMode && J.set.announce && !J.set.tell ? '<button id="clpFault">Report a fault</button>' : ''}${J.set.tell && J.sabs.length ? `<span>· <b>${J.sabs.length} planted error${J.sabs.length > 1 ? 's' : ''}</b> (see My task)</span>` : ''}
         <button id="clpProof" title="A code to paste into your assignment: your teacher's key checks it">Proof code</button>
         <button id="clpLog">Lab log${slips ? ` (${slips} slip${slips > 1 ? 's' : ''})` : ''}</button>
@@ -3575,7 +3597,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         $('cmProofOut').innerHTML = `<table><tr><th>Code</th><th>Student</th><th>Runs</th><th>Worked</th><th>Date of last run</th><th>Last result</th><th>Slips</th></tr>${found.map((c, i) => { const o = readProof(c, K, names), r = o && o.name ? rows.find(x => x.name === o.name) : null, twice = found.slice(0, i).some(x => clean32(x) === clean32(c));
           if (!o || !o.app) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">Not a proof code from this playground</td></tr>`;
           if (!o.name) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">Not valid for anyone on the roster (made up, from another class, or the name was typed differently)</td></tr>`;
-          return `<tr><td><code>${esc(c)}</code></td><td class="ok">✓ ${esc(o.name)} <code>${r ? r.tag : ''}</code>${twice ? ' <span class="bad">(same code pasted again: handed in twice, or copied?)</span>' : ''}</td><td>${o.runs}${o.runs >= 127 ? '+' : ''}</td><td>${o.mins >= 2047 ? 'over 34 h' : o.mins + ' min'}</td><td>${esc(o.date)}</td><td>${o.result == null ? '–' : esc(String(o.result))}</td><td>${o.slips}</td></tr>`; }).join('')}</table>
+          return `<tr><td><code>${esc(c)}</code></td><td class="ok">✓ ${esc(o.name)} <code>${r ? r.tag : ''}</code>${twice ? ' <span class="bad">(same code pasted again: handed in twice, or copied?)</span>' : ''}</td><td>${o.runs}${o.runs >= 127 ? '+' : ''}</td><td>${o.mins >= 2047 ? 'over 34 h' : o.mins + ' min'}</td><td>${esc(o.date)}</td><td>${o.result == null ? '–' : esc(String(spec.resultText ? spec.resultText(o.result) : o.result))}</td><td>${o.slips}</td></tr>`; }).join('')}</table>
           <p class="muted">"Worked" is the time from joining to the last run. "Last result" is the first number in the student's last result line; compare it with the key. A valid code means this name ran the lab with this class code.</p>`;
       };
     }
@@ -3586,7 +3608,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       if (norm(name).length < 2) return 'Type your name or the ID your teacher asked for.';
       const A = assignment(set, name); A.code = code; A.xq = xqFor(set, A.seed);
       if (C.lastName && norm(C.lastName) !== norm(A.name)) C.log = []; C.lastName = A.name; // a different student on the same computer starts a fresh log
-      C.joined = A; C.trial = 0; C.preds = {}; C.runs = []; C.checkRun = null; C.fault = null; C.teacherOK = false; C.t0 = Date.now();
+      C.joined = A; C.trial = 0; C.preds = {}; C.runs = []; C.checkRun = null; C.ranOnce = false; C.hinted = false; C.fault = null; C.teacherOK = false; C.t0 = Date.now();
       const W = loadWork(); // same student, same code, same tab: carry the record on
       if (W) { C.log = W.log; C.trial = W.trial || 0; C.preds = W.preds || {}; C.runs = W.runs || []; C.checkRun = C.runs[W.check] || null; C.fault = W.fault || null; if (W.t0) C.t0 = W.t0; }
       try { sessionStorage.setItem(SS, JSON.stringify({ code, name })); } catch (e) { /* private mode */ }
@@ -3817,7 +3839,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         <p class="muted">At least 8 characters; a short phrase is best. You need the class name and password again to open the key. Neither is in the code students get. Capitals and spaces matter in the password (not in the class name).</p>
         <h3>2. What students do</h3>
         <div class="grid"><span>Level</span><span><select id="cmLevel" style="width:auto">${levels.map((l, i) => [l, i]).sort((x, y) => LVRANK(x[0]) - LVRANK(y[0]) || x[1] - y[1]).map(([l, i]) => `<option value="${i}"${+T.level === i ? ' selected' : ''}>${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[l] || l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select> <label><input type="checkbox" id="cmLock"${T.lock ? ' checked' : ''}> lock it</label> <span class="muted" id="cmLevelNote"></span>${spec.levelNote ? `<br><span class="muted">${esc(spec.levelNote)}</span>` : ''}</span>
-        <span${spec.unknowns.length ? '' : ' style="display:none"'}>Each student's own unknown</span><select id="cmUnk"${spec.unknowns.length ? '' : ' style="display:none"'}><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)} · ${esc(expName(u.exp))} (${({explore:'Level 1 · Explore',honors:'Level 2 · Build',investigate:'Level 3 · Investigate',research:'Level 4 · Research',learn:'Learn'}[u.level]||u.level)})</option>`).join('')}</select>
+        <span${spec.unknowns.length ? '' : ' style="display:none"'}>Each student's own unknown</span><select id="cmUnk"${spec.unknowns.length ? '' : ' style="display:none"'}><option value="0">None (same lab for everyone)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)}${u.tn ? ' ' + esc(u.tn) : ''} · ${esc(expName(u.exp))} (${({explore:'any level',honors:'Level 2 · Build and up',investigate:'Level 3 · Investigate and up',research:'Level 4 · Research',learn:'Learn'}[u.level]||u.level)})</option>`).join('')}</select><span${spec.unknowns.length ? '' : ' style="display:none"'}></span><span id="cmUnkNote" class="muted"${spec.unknowns.length ? '' : ' style="display:none"'}></span>
         <span${spec.predict ? '' : ' style="display:none"'}>Predict first</span><select id="cmPred"${spec.predict ? '' : ' style="display:none"'}><option value="0"${+T.predict === 0 ? ' selected' : ''}>Off</option><option value="1"${+T.predict === 1 ? ' selected' : ''}>Before the first run</option>${spec.autoPredict ? '' : `<option value="2"${+T.predict === 2 ? ' selected' : ''}>Before every run</option>`}</select>
         <span${spec.questions ? '' : ' style="display:none"'}>Check card</span><label${spec.questions ? '' : ' style="display:none"'}><input type="checkbox" id="cmCheck"${T.check ? ' checked' : ''}> three questions about each student's own run</label></div>
         <h3>Lock settings (optional)</h3>
@@ -3895,6 +3917,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       $('cmUnk').addEventListener('change', () => { read(); T.mask &= ~sab.reduce((m, s, i) => (+T.unk && spec.unknowns[+T.unk - 1] && !canHappen(s, spec.unknowns[+T.unk - 1]) ? m | (1 << i) : m), 0); sabBox(); });
       // an app can mark its unknowns as needing their level (spec.strictLevel): the lab does not exist below it
       const needLevel = () => { const U = +$('cmUnk').value ? spec.unknowns[+$('cmUnk').value - 1] : null, i = U ? levels.indexOf(U.level) : -1;
+        const LN = { explore: 'Level 1 · Explore', honors: 'Level 2 · Build', investigate: 'Level 3 · Investigate', research: 'Level 4 · Research' }, un = $('cmUnkNote');
+        if (un) un.textContent = !U || i < 0 ? '' : LVRANK(levels[i]) > LVRANK('explore') ? `This unknown runs at ${LN[levels[i]] || levels[i]} or higher. A lower class level is raised to it.` : 'This unknown runs at any level: students keep the class level you chose.';
         const nt = $('cmLevelNote'); if (i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value])) { $('cmLevel').value = i; if (nt) nt.textContent = `Level raised to ${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: this unknown needs that level.`; } else if (nt && !(i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value]))) nt.textContent = ''; };
       $('cmUnk').addEventListener('change', needLevel); $('cmLevel').addEventListener('change', needLevel); needLevel();
       const problems = forKey => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a password of at least 4 characters.'; if (T.sabMode >= 2 && !T.mask) return 'Tick at least one error.'; if (T.xqMode === 1 && T.xqBad) return 'Universe code: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'That universe code is Earth. Pick an alien universe, or set the universe to Earth.'; if (T.xqMode === 2 && !T.xqPool) return 'Tick at least one universe for the cards.'; if (T.lockBad) return `Lock at most ${LOCKMAX} settings.`;
@@ -3950,13 +3974,13 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         if (U) { const by = {}; rows.forEach((r, i) => { const k = U.same ? U.same(r.unknown.u) : U.key(r.unknown.u); (by[k] = by[k] || []).push(i); });
           let g = 0; Object.values(by).filter(l => l.length > 1).forEach(l => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[g % 26] + (g >= 26 ? Math.floor(g / 26) : ''); g++; l.forEach(i => grp[i] = L); });
           if (g) dupNote = `<p class="note">${Object.keys(grp).length} students share an answer with someone else (marked <b>same A</b>, <b>same B</b>, …)${U.same ? ', though their measured numbers still differ' : ''}. Seat them apart, or change the password to reshuffle the whole class.</p>`; }
-        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}${set.sabMode && U && U.expected ? '<th>What this student should get with the errors</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(too short to join: needs 2 letters or digits)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'none (working lab)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'same as the true answer'}</td>` : ''}</tr>`).join('')}</table>`;
-        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Every student has all of: ' : 'Faults: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'none (working lab)') + (set.tell ? ' (students are told)' : '') + '. ' : ''}Check the tag on the student's screen matches.</p>`;
+        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}${U.tn ? ' ' + esc(U.tn) : ''}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}${set.sabMode && U && U.expected ? '<th>What this student should get with the errors</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(too short to join: needs 2 letters or digits)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'none (working lab)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'same as the true answer'}</td>` : ''}</tr>`).join('')}</table>`;
+        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n + (U.tn ? ' ' + U.tn : '')) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Every student has all of: ' : 'Faults: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'none (working lab)') + (set.tell ? ' (students are told)' : '') + '. ' : ''}Check the tag on the student's screen matches.</p>`;
         const tagOnly = !U && !set.sabMode && !set.xq ? '<p class="note">This code gives everyone the same lab, so there is no answer column: the key lists each student\'s sample tag, to check against their screen. Their answers come from their own runs; the check cards (Questions about my run) ask about those.</p>' : '';
         $('cmKeyOut').innerHTML = head + tagOnly + dupNote + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each error does to the data and the answer</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}${s.effect ? '<br><i>Answer: ' + esc(s.effect) + '</i>' : ''}</td></tr>`).join('')}</table></details>` : ''}`;
         $('cmKeyPrint').onclick = () => printHTML(head + dupNote + table);
         const xp = set.sabMode && U && U.expected;
-        $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : []).concat(xp ? ['Should get with the errors'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sabs.length ? [r.sabs.map(x => x.def.n).join(' + '), r.sabs.map(x => x.def.what(x.p)).join('; ')] : ['none', '']) : []).concat(xp ? [r.sabs.length ? expectedOf(U, r) || '' : 'true answer'] : []))).map(l => l.join('\t')).join('\n'), e.target);
+        $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n + (U.tn ? ' ' + U.tn : '')] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : []).concat(xp ? ['Should get with the errors'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sabs.length ? [r.sabs.map(x => x.def.n).join(' + '), r.sabs.map(x => x.def.what(x.p)).join('; ')] : ['none', '']) : []).concat(xp ? [r.sabs.length ? expectedOf(U, r) || '' : 'true answer'] : []))).map(l => l.join('\t')).join('\n'), e.target);
         if (set.xq) { const x0 = rows[0] && rows[0].xq, XU = G.CLP.XU, fc = !!(XU && XU.contact && XU.contactSamples);
           // First Contact answers for each universe (the same engine the student's missions read)
           const fcCells = code => { const p = XU.parse(code); if (p.error) return '<td></td><td></td><td></td><td></td>'; const u = XU.make(p.s), k = XU.contact(u);
@@ -4128,9 +4152,9 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   function fillMolecules() {
     const sel = $('molecule'), q = st.search.trim().toLowerCase();
     sel.innerHTML = '';
-    let n = 0;
+    let n = 0; const oct = OCTET(); syncOctet();
     (unk && !unkRevealed ? ['★ Your unknown'].concat(P.CATS) : P.CATS).forEach((c) => {
-      const ms = P.LIB.filter((m) => m.cat === c && !unkHidden(m.id) && (!q || m.name.toLowerCase().includes(q) || m.formula.toLowerCase().includes(q) || m.id.toLowerCase().includes(q)));
+      const ms = P.LIB.filter((m) => m.cat === c && !unkHidden(m.id) && (!oct || octetOK(m.id)) && (!q || m.name.toLowerCase().includes(q) || m.formula.toLowerCase().includes(q) || m.id.toLowerCase().includes(q)));
       if (!ms.length) return;
       const g = document.createElement('optgroup'); g.label = c;
       ms.forEach((m) => { const o = document.createElement('option'); o.value = m.id; o.textContent = m.name + ' (' + m.formula + ')'; g.appendChild(o); n++; });
@@ -4954,9 +4978,9 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const mo = /\/apps\/polarity\//.test(location.pathname) ? '../molecular-orbitals/index.html' : 'molecular-orbitals.html';
     modal('<h2>Orbital hint</h2><p>The small label on each middle atom (sp, sp², sp³) is a nickname for how that atom\'s orbitals point. The faint dashed lobes point at its bonds and lone pairs. A double or triple bond also uses a sideways <b>p</b> orbital, drawn across the bond.</p><p class="hint">That is all this hint shows. Hybrid orbitals are one model of bonding; molecular orbitals are another, and they explain more.</p><p><a href="' + mo + '">Open the Molecular Orbitals playground →</a></p>');
   }
-  function encodeSetup() { const o = { m: st.mode, id: st.molId === 'BUILD' ? 'H2O' : st.molId, md: st.model, sc: st.scale, f: st.field, o: st.opt, t: st.teacher, e: st.expId }; if (st.build.on) o.b = { s: st.build.shape, c: st.build.center, x: st.build.outer }; return btoa(unescape(encodeURIComponent(JSON.stringify(o)))); }
+  function encodeSetup() { const o = { m: st.mode, id: st.molId === 'BUILD' ? 'H2O' : st.molId, md: st.model, sc: st.scale, f: st.field, o: st.opt, t: st.teacher, e: st.expId, oc: st.octet ? 1 : 0 }; if (st.build.on) o.b = { s: st.build.shape, c: st.build.center, x: st.build.outer }; return btoa(unescape(encodeURIComponent(JSON.stringify(o)))); }
   function decodeSetup(code) {
-    try { const o = JSON.parse(decodeURIComponent(escape(atob(code)))); if (o.m) st.mode = o.m; if (o.id && P.byId(o.id)) st.molId = o.id; if (o.md) st.model = o.md; if (o.sc) st.scale = o.sc; if (o.f) Object.assign(st.field, o.f); if (o.o) Object.assign(st.opt, o.o); if (o.t) Object.assign(st.teacher, o.t); if (o.b && o.b.s) { st.build.shape = o.b.s; st.build.center = o.b.c; st.build.outer = o.b.x; pendingBuild = true; } if (o.e) st.expId = o.e; return o; } catch (e) { /* ignore bad codes */ }
+    try { const o = JSON.parse(decodeURIComponent(escape(atob(code)))); if (o.m) st.mode = o.m; if (o.id && P.byId(o.id)) st.molId = o.id; if (o.md) st.model = o.md; if (o.sc) st.scale = o.sc; if (o.f) Object.assign(st.field, o.f); if (o.o) Object.assign(st.opt, o.o); if (o.t) Object.assign(st.teacher, o.t); if (o.b && o.b.s) { st.build.shape = o.b.s; st.build.center = o.b.c; st.build.outer = o.b.x; pendingBuild = true; } if (o.e) st.expId = o.e; if ('oc' in o) { st.octet = !!o.oc; st.octetSet = true; } return o; } catch (e) { /* ignore bad codes */ }
   }
 
 
@@ -4983,6 +5007,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   ];
   const OUTER = ['H', 'F', 'Cl', 'Br', 'I'];
   const SUBS = '₀₁₂₃₄₅₆₇₈₉';
+  const OCT_SHAPES = ['tri', 'tet', 'pyr', 'bent']; // Build shapes inside the octet rule (no Be, at most 4 domains)
   const bShape = () => BSHAPES.find((x) => x.id === st.build.shape) || BSHAPES[2];
   let built = null;
   const byId0 = P.byId; P.byId = (id) => (id === 'BUILD' ? built : byId0(id)); // the build is found like any library entry
@@ -5028,7 +5053,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     document.querySelectorAll('#buildSrc button').forEach((b) => b.classList.toggle('on', (b.dataset.bsrc === 'build') === st.build.on));
     if (!st.build.on) { box.innerHTML = '<p class="hint">Make your own molecule: pick a shape, then click the outer atoms to swap them. Start with CH₄ and change one H to Cl.</p>'; return; }
     const sh = bShape();
-    let h = '<div class="row"><span>Shape</span><select id="bShape">' + BSHAPES.map((x) => '<option value="' + x.id + '"' + (x.id === sh.id ? ' selected' : '') + '>' + x.n + ' (' + x.axe + ')</option>').join('') + '</select><b></b></div>';
+    let h = '<div class="row"><span>Shape</span><select id="bShape">' + BSHAPES.filter((x) => !OCTET() || OCT_SHAPES.includes(x.id)).map((x) => '<option value="' + x.id + '"' + (x.id === sh.id ? ' selected' : '') + '>' + x.n + ' (' + x.axe + ')</option>').join('') + '</select><b></b></div>';
     h += '<div class="row"><span>Middle atom</span><select id="bCenter">' + sh.c.map((c) => '<option' + (c === st.build.center ? ' selected' : '') + '>' + c + '</option>').join('') + '</select><b></b></div>';
     h += '<label class="lbl" style="margin-top:6px">Outer atom to place</label><p class="hint" style="margin:0 0 4px">Pick one, then click an outer atom on the molecule.</p><div class="bpick">' + OUTER.map((e) => '<button data-bpick="' + e + '" class="' + (e === st.build.pick ? 'on' : '') + '"' + (noNum() ? '' : ' title="χ = ' + P.chi(e, 'pauling') + '"') + '>' + e + (noNum() ? '' : '<small>χ ' + P.chi(e, 'pauling').toFixed(2) + '</small>') + '</button>').join('') + '</div>';
     h += '<div class="btnrow"><button class="small" id="bAll">Make them all ' + st.build.pick + '</button><button class="small" id="bRand">Surprise me</button></div>';
@@ -5064,7 +5089,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   const PR_ARROW = ['H2O', 'NH3', 'SO2', 'CHCl3', 'CH2Cl2', 'CH3Cl', 'HCl', 'HF', 'PCl3', 'NF3', 'OF2', 'H2S', 'SF4', 'ClF3', 'BrF5', 'cisDCE', '11DCE', 'CH3F', 'CHF3', 'H2CO', 'OCS', 'HCN', 'CH3OH', 'acetone', 'CO2', 'BF3', 'CCl4', 'XeF4', 'SF6'];
   // "Lewis vs 3D": molecules whose flat Lewis drawing looks symmetric but the 3D shape is not (traps), plus real cancellers
   const PR_FLAT = ['CH2F2', 'CH2Cl2', 'CH3OCH3', 'Et2O', 'H2O', 'NH3', 'OF2', 'SCl2', 'H2S', 'PCl3', 'NF3', 'CHCl3', 'CH3Cl', 'CH3OH', 'CCl4', 'CF4', 'CO2', 'BF3', 'XeF4', 'CH4', 'SF6', 'transDCE', 'SO2', 'XeF2', 'PH3'];
-  const pool = (a) => a.filter((id) => byId0(id));
+  const pool = (a) => a.filter((id) => byId0(id) && (!OCTET() || octetOK(id)));
   function flatNow() { const f = st.flat; if (!f || st.molId !== f.id) return null; const t = f.t; return Object.assign(f, { e: t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2 }); }
   // a Lewis-style 2D layout in screen space: the busiest atom in the middle, its bonds and lone pairs on a cross
   // (two bonds drawn straight across, a third straight down), each further atom continuing outward on a cross
@@ -5211,8 +5236,19 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   const DEBYE_POOL = ['HF', 'HCl', 'HBr', 'H2O', 'H2S', 'SO2', 'OCS', 'HCN', 'NH3', 'PH3', 'CH3F', 'CH3Cl', 'CH3Br', 'CH3I', 'CH2F2', 'CH2Cl2', 'CHF3', 'CHCl3', 'CH3OH', 'C2H5OH', 'CH3OCH3', 'CH3NH2', 'H2CO', 'CH3CHO', 'acetone', 'CH3CN']; // ORDER MATTERS
   const WHY_CHOICES = ['no polar bonds', 'polar bonds that cancel by symmetry', 'polar bonds that do not cancel'];
   let unk = null, unkRevealed = false, unkSolo = null;
-  const unkDef = () => { const u = inClass() && CLX().unknown(); return u && /^p(polar|debye|arrow)$/.test(u.def.id) ? u : null; };
+  const unkDef = () => { const u = inClass() && CLX().unknown(); return u && /^p(polar|debye|arrow)8?$/.test(u.def.id) ? u : null; };
+  const task = (U) => U.def.id.replace(/8$/, '');
   const ARROW_POOL = ['H2O', 'NH3', 'SO2', 'CHCl3', 'CH2Cl2', 'CH3Cl', 'HCl', 'PCl3', 'NF3', 'OF2', 'H2S', 'SF4', 'ClF3', 'BrF5', 'cisDCE', '11DCE', 'CH3F', 'CHF3', 'H2CO', 'OCS', 'HCN', 'CH3OH', 'acetone', 'CO2', 'BF3', 'CCl4', 'XeF4']; // ORDER MATTERS
+  // "Octet rule only" (lockable checkbox; on by default at Level 2): no Be and no atom with more than 4 electron domains
+  // (bonded atoms + lone pairs) in the library, practice, Build shapes and the *8 class unknowns
+  const OCT_OK = {};
+  function octetOK(id) {
+    if (id in OCT_OK) return OCT_OK[id]; const m = byId0(id); if (!m) return (OCT_OK[id] = false);
+    const nb = P.neighbors(m), lps = m.ionic ? [] : P.lonePairs(m);
+    return (OCT_OK[id] = !m.atoms.some((a, i) => a.el === 'Be' || (a.el !== 'H' && nb[i].length + lps.filter((l) => l.atom === i).length > 4)));
+  }
+  const OCTET = () => !!st.octet || /8$/.test(((inClass() && CLX().unknown()) || { def: { id: '' } }).def.id);
+  const POLAR8 = POLAR_POOL.filter(octetOK), ARROW8 = ARROW_POOL.filter(octetOK);
   function inArrowClass() { return masked() && unk && unk.task === 'arrow'; }
   function classArrowLock(cancel) { // the drawn arrow IS the answer: score it before the molecule is turned back to its start
     if (!inArrowClass()) return;
@@ -5268,16 +5304,16 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     unkRevealed = true; const realId = id; unk = null;
     const i = P.LIB.findIndex((m) => m.id === 'UNK'); if (i >= 0) P.LIB.splice(i, 1);
     fillMolecules(); setMolecule(realId); syncCommit();
-    const arw = U.def.id === 'parrow', ch = chosen || {};
-    const values = arw ? { arrow: ch.arrow || '–', err: ch.err == null ? '–' : ch.err, right: ch.ok ? 'yes' : 'no' } : U.def.id === 'ppolar' ? { polar: t.polar ? 'Polar' : 'Nonpolar', why: whyOf(realId) } : { mu: +t.mu.toFixed(3), alpha: t.alpha };
-    CLX().runDone({ key: 'unk', what: arw ? 'Draw the dipole arrow: ' + t.f : U.def.id === 'ppolar' ? 'Polar or nonpolar: ' + t.f : 'Mystery gas, Debye method',
-      result: arw ? t.f + ': ' + (t.polar ? 'μ = ' + fmt(t.mu, 2) + ' D' : 'nonpolar') + '; ' + (ch.arrow === 'cancels' ? 'said it cancels' : 'arrow ' + (ch.err == null ? '' : 'off by ' + ch.err + '°')) + (ch.ok ? ' ✓' : ' ✗') : U.def.id === 'ppolar' ? t.f + ': ' + (t.polar ? 'polar, μ = ' + fmt(t.mu, 2) + ' D' : 'nonpolar (μ = 0)') : t.f + ': μ = ' + fmt(t.mu, 3) + ' D (your slope gave ' + (db ? fmt(db.mu, 3) : '–') + ' D)', values,
-      facts: { task: U.def.id, f: t.f, name: t.name, mu: t.mu, polar: t.polar, why: whyOf(realId), alpha: t.alpha, chosen: chosen || null, fit: db ? { mu: db.mu, alpha: db.alpha, lo: st.db.lo, hi: st.db.hi } : null } });
+    const arw = task(U) === 'parrow', ch = chosen || {};
+    const values = arw ? { arrow: ch.arrow || '–', err: ch.err == null ? '–' : ch.err, right: ch.ok ? 'yes' : 'no' } : task(U) === 'ppolar' ? { polar: t.polar ? 'Polar' : 'Nonpolar', why: whyOf(realId) } : { mu: +t.mu.toFixed(3), alpha: t.alpha };
+    CLX().runDone({ key: 'unk', what: arw ? 'Draw the dipole arrow: ' + t.f : task(U) === 'ppolar' ? 'Polar or nonpolar: ' + t.f : 'Mystery gas, Debye method',
+      result: arw ? t.f + ': ' + (t.polar ? 'μ = ' + fmt(t.mu, 2) + ' D' : 'nonpolar') + '; ' + (ch.arrow === 'cancels' ? 'said it cancels' : 'arrow ' + (ch.err == null ? '' : 'off by ' + ch.err + '°')) + (ch.ok ? ' ✓' : ' ✗') : task(U) === 'ppolar' ? t.f + ': ' + (t.polar ? 'polar, μ = ' + fmt(t.mu, 2) + ' D' : 'nonpolar (μ = 0)') : t.f + ': μ = ' + fmt(t.mu, 3) + ' D (your slope gave ' + (db ? fmt(db.mu, 3) : '–') + ' D)', values,
+      facts: { task: task(U), f: t.f, name: t.name, mu: t.mu, polar: t.polar, why: whyOf(realId), alpha: t.alpha, chosen: chosen || null, fit: db ? { mu: db.mu, alpha: db.alpha, lo: st.db.lo, hi: st.db.hi } : null } });
   }
   function classPredict(info) {
     const U = unkDef(); if (!U || info.key !== 'unk') return null;
-    if (U.def.id === 'parrow') return null; // the drawn arrow is the answer
-    if (U.def.id === 'ppolar') return { intro: 'Decide whether ' + (unk ? unk.f : 'your molecule') + ' is polar before any dipole arrow or number is shown. There is no penalty for being wrong.',
+    if (task(U) === 'parrow') return null; // the drawn arrow is the answer
+    if (task(U) === 'ppolar') return { intro: 'Decide whether ' + (unk ? unk.f : 'your molecule') + ' is polar before any dipole arrow or number is shown. There is no penalty for being wrong.',
       fields: [{ id: 'polar', label: 'My molecule is', choices: ['Polar', 'Nonpolar'] }, { id: 'why', label: 'Because it has', choices: WHY_CHOICES }], sketch: null };
     return { intro: 'Lock in the dipole moment you worked out from your graph. There is no penalty for being wrong.',
       fields: [{ id: 'mu', label: 'Dipole moment μ', unit: 'D', tol: 0.15 }, { id: 'alpha', label: 'Polarizability α (from the intercept)', unit: 'Å³', tol: 0.6 }], sketch: null };
@@ -5309,9 +5345,9 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   function classApply(A) {
     const old = P.LIB.findIndex((m) => m.id === 'UNK'); if (old >= 0) P.LIB.splice(old, 1);
     unk = null; unkRevealed = false; unkSolo = null;
-    const U = A && A.unknown && /^p(polar|debye|arrow)$/.test(A.unknown.def.id) ? A.unknown : null;
+    const U = A && A.unknown && /^p(polar|debye|arrow)8?$/.test(A.unknown.def.id) ? A.unknown : null;
     if (U) {
-      const m = P.byId(U.u.id), task = U.def.id === 'ppolar' ? 'polar' : U.def.id === 'parrow' ? 'arrow' : 'debye';
+      const m = P.byId(U.u.id), task = U.def.id.startsWith('ppolar') ? 'polar' : U.def.id.startsWith('parrow') ? 'arrow' : 'debye';
       if (st.build.on) { st.build.on = false; document.body.dataset.build = ''; renderBuild(); } if (st.prac.mode !== 'off') pracOff(true); st.prac.arrow = null; st.prac.done = false;
       const e = Object.assign({}, m, { id: 'UNK', cat: '★ Your unknown', name: task !== 'debye' ? 'Your molecule' : 'Mystery gas', formula: task !== 'debye' ? m.formula : '?', note: '', src: 'hidden until you lock in' });
       P.LIB.unshift(e); unk = { task, realId: m.id, f: m.formula };
@@ -5339,11 +5375,22 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
           intro: 'You get a molecule in 3D with no arrows. Draw where its molecular dipole points, or say it cancels. The app scores how close your arrow is.',
           gen: (r) => ({ id: ARROW_POOL[Math.floor(r() * ARROW_POOL.length)] }), same: (u) => u.id,
           brief: (u) => { const m = P.byId(u.id); return 'Your molecule is <b>' + m.formula + '</b> (<b>★ Your molecule</b>), drawn in 3D with its lone pairs but no dipole arrows or numbers. Turn it so you see it side-on, then drag from its middle toward the end the dipole points to (chemistry arrow: toward δ−). If you think the bond dipoles cancel, press <b>It cancels</b>. Then press <b>Lock in my arrow</b>. Within 30° counts as right.'; },
+          key: (u) => { const t = truthOf(u.id); return t.f + ': ' + (t.polar ? 'μ = ' + fmt(t.mu, 2) + ' D toward ' + negEnd(u.id) : 'nonpolar, cancels'); } },
+        // octet-rule-only versions (no Be, no expanded octets): appended so older class codes keep their unknowns
+        { id: 'ppolar8', n: 'Polar or nonpolar? Predict from the shape (octet rule only)', exp: 'free', level: 'explore', pool: POLAR8,
+          intro: 'You get a formula and its 3D shape. Decide whether it is polar before any dipole arrow or number is shown.',
+          gen: (r) => ({ id: POLAR8[Math.floor(r() * POLAR8.length)] }), same: (u) => u.id,
+          brief: (u) => { const m = P.byId(u.id); return 'Your molecule is <b>' + m.formula + '</b>. It is in the list as <b>★ Your molecule</b>, drawn in 3D with its lone pairs but no dipole arrows, charges or numbers. Turn it, find the polar bonds (the Δχ tab helps), and decide whether their dipoles cancel. Then press <b>Lock in my answer</b>: the arrows and the measured dipole appear. You can look at any other molecule first; yours is kept out of the list until you lock in.'; },
+          key: (u) => { const t = truthOf(u.id); return t.f + ': ' + (t.polar ? 'polar, μ = ' + fmt(t.mu, 2) + ' D' : 'nonpolar') + ' (' + whyOf(u.id) + ')'; } },
+        { id: 'parrow8', n: 'Draw the dipole arrow (octet rule only)', exp: 'free', level: 'honors', pool: ARROW8,
+          intro: 'You get a molecule in 3D with no arrows. Draw where its molecular dipole points, or say it cancels. The app scores how close your arrow is.',
+          gen: (r) => ({ id: ARROW8[Math.floor(r() * ARROW8.length)] }), same: (u) => u.id,
+          brief: (u) => { const m = P.byId(u.id); return 'Your molecule is <b>' + m.formula + '</b> (<b>★ Your molecule</b>), drawn in 3D with its lone pairs but no dipole arrows or numbers. Turn it so you see it side-on, then drag from its middle toward the end the dipole points to (chemistry arrow: toward δ−). If you think the bond dipoles cancel, press <b>It cancels</b>. Then press <b>Lock in my arrow</b>. Within 30° counts as right.'; },
           key: (u) => { const t = truthOf(u.id); return t.f + ': ' + (t.polar ? 'μ = ' + fmt(t.mu, 2) + ' D toward ' + negEnd(u.id) : 'nonpolar, cancels'); } }],
       experiments: () => P.EXPERIMENTS.map((x) => [x.id, x.title, x.level || 'explore']), currentExp: () => st.expId,
       setLevel: (lvl, lock) => { if (lvl) { st.teacher.lock = !!lock; setMode(lvl, true); } else st.teacher.lock = false; },
       apply: classApply, predict: classPredict, questions: classQuestions,
-      about: { unknowns: 'Three tasks. "Draw the dipole arrow" (Level 2 Build): each student gets one of ' + ARROW_POOL.length + ' molecules, draws where the molecular dipole points (or says it cancels) and locks it in; the log keeps the angle error (within 30° counts as right). The other two: "Polar or nonpolar?" (Explore): each student gets one of ' + POLAR_POOL.length + ' molecules (CO₂, SO₂, BF₃, NH₃, CCl₄, CHCl₃, H₂O, CS₂, PCl₃, SiF₄, CH₂Cl₂, XeF₄, SF₄, both dichloroethenes, BCl₃, NF₃, SO₃, OCS, PF₅, H₂S, CH₄, HCN, p-dichlorobenzene, SF₆, ClF₃, BrF₅, XeF₂, CH₃Cl, OF₂). The 3D shape and lone pairs show; dipole arrows, charges, numbers, the close-up, field, stream and data tabs stay hidden until the student locks in polar or nonpolar and why. "Mystery gas" (Research): one of ' + DEBYE_POOL.length + ' polar gases with measured polarizabilities; each student gets their own noise, starting temperature range and random draw. The gas, the computed μ and the true values stay hidden until the student locks in μ (accepted ±0.15 D) and α.',
+      about: { unknowns: 'Three tasks. "Draw the dipole arrow" (Level 2 Build): each student gets one of ' + ARROW_POOL.length + ' molecules, draws where the molecular dipole points (or says it cancels) and locks it in; the log keeps the angle error (within 30° counts as right). The other two: "Polar or nonpolar?" (Explore): each student gets one of ' + POLAR_POOL.length + ' molecules (CO₂, SO₂, BF₃, NH₃, CCl₄, CHCl₃, H₂O, CS₂, PCl₃, SiF₄, CH₂Cl₂, XeF₄, SF₄, both dichloroethenes, BCl₃, NF₃, SO₃, OCS, PF₅, H₂S, CH₄, HCN, p-dichlorobenzene, SF₆, ClF₃, BrF₅, XeF₂, CH₃Cl, OF₂). The 3D shape and lone pairs show; dipole arrows, charges, numbers, the close-up, field, stream and data tabs stay hidden until the student locks in polar or nonpolar and why. "Mystery gas" (Research): one of ' + DEBYE_POOL.length + ' polar gases with measured polarizabilities; each student gets their own noise, starting temperature range and random draw. The gas, the computed μ and the true values stay hidden until the student locks in μ (accepted ±0.15 D) and α. The two "(octet rule only)" versions use the same tasks but draw only from molecules with no Be and no atom past an octet (no SF₄, ClF₃, BrF₅, XeF₄, PF₅, SF₆, XeF₂); they also switch on Octet rule only for the molecule list, practice and Build shapes.',
         sabotage: 'This is a theory app, so there are no equipment faults to plant.' } });
   }
 
@@ -5357,6 +5404,16 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     if (m === 'honors' && (st.tab === 'en' || st.tab === 'data')) setTab('zoom');
     if (m !== 'honors' && st.prac.pf) pracOff(true);
     if (lv(m) < lv('honors') && st.build.on) buildOff();
+    if (m === 'honors' && !st.octetSet && !inClass()) { st.octet = true; syncOctet(); } // Level 2 starts with Octet rule only on
+    refresh();
+  }
+  function syncOctet() { const b = $('optOctet'); if (b) b.checked = OCTET(); }
+  function octetChanged() {
+    syncOctet(); fillMolecules();
+    if (st.build.on && OCTET() && !OCT_SHAPES.includes(st.build.shape)) { st.build.shape = 'tet'; st.build.center = 'C'; st.build.last = null; rebuild(true); }
+    else if (st.build.on) renderBuild();
+    if (OCTET() && st.molId !== 'BUILD' && st.molId !== 'UNK' && !octetOK(st.molId)) setMolecule('H2O');
+    if (st.prac.mode !== 'off' && st.prac.id && OCTET() && !octetOK(st.prac.id)) pracNext();
     refresh();
   }
   function setMolecule(id, keep) {
@@ -5434,6 +5491,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const opts = { optBond: 'bond', optMol: 'mol', optCharge: 'charge', optCloud: 'cloud', optLP: 'lp', optLabels: 'labels', optNums: 'nums', optPairs: 'pairs', optOrb: 'orb', optCH: 'ch' };
     Object.entries(opts).forEach(([id, k]) => { $(id).checked = st.opt[k]; $(id).onchange = (e) => { st.opt[k] = e.target.checked; }; });
     $('optCH').addEventListener('change', () => refresh());
+    $('optOctet').onchange = (e) => { st.octet = e.target.checked; st.octetSet = true; octetChanged(); };
     $('pfOn').onchange = (e) => { if (e.target.checked) { if (st.prac.mode !== 'off') pracOff(true); if (st.molId !== 'BUILD' && st.molId !== 'UNK') startPF(st.molId); } else if (st.prac.pf) pracOff(); };
     $('orbWhy').onclick = (e) => { e.preventDefault(); orbWhy(); };
     document.querySelectorAll('#buildSrc button').forEach((b) => { b.onclick = () => (b.dataset.bsrc === 'build' ? buildOn() : buildOff()); });
@@ -7695,6 +7753,16 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         research: { college: 'Analytical, organic and physical chemistry: NMR splitting, IR and MS interpretation, Beer’s law deviations, particle in a box, rovibrational spectra' }
       }
     },
+    'beers-law': {
+      name: 'Beer’s Law & Absorbance',
+      uses: 'pre-lab practice with the spectrometer software (which graph for which step); the Beer’s law lab, watercolor and fluorescence labs and the bromocresol green Ka lab when the instruments are booked; absent students; per-student unknowns and planted lab errors.',
+      levels: {
+        explore: { ngss: ['HS-PS4-1', 'HS-PS4-4'], ap: ['3.11', '3.12', '3.13'], ib: ['S1.3'] },
+        honors: { ngss: ['HS-PS4-1', 'HS-PS4-4'], ap: ['3.11', '3.12', '3.13', '7.3', '8.7'], ib: ['S1.3', 'R3.1'] },
+        investigate: { ngss: ['HS-PS4-4', 'HS-PS1-5'], ap: ['3.13', '5.1', '5.3'], ib: ['S1.3', 'R2.2'] },
+        research: { college: 'Analytical chemistry: Beer’s law deviations (stray light, bandwidth), multicomponent analysis, fluorescence spectroscopy, spectrophotometric pKa, pseudo-first-order kinetics' }
+      }
+    },
     symmetry: {
       name: 'Symmetry and point groups',
       note: 'Group theory is past AP and IB. Explore ties symmetry to shape and polarity, which they do cover.',
@@ -8358,9 +8426,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     }
     placeBar(w); nudge();
   }
+  // cfg.stackDefault: this app starts with the side panel under the bench (its own saved choice, not the suite-wide one)
+  const stackKey = () => S.cfg.stackDefault ? 'clp-stack:' + (S.cfg.app || '') : 'clp-stack';
   function setStack(on) {
     S.stack = on; document.documentElement.classList.toggle('sh-stack', on);
-    try { localStorage.setItem('clp-stack', on ? '1' : '0'); } catch (e) { }
+    try { localStorage.setItem(stackKey(), on ? '1' : '0'); } catch (e) { }
     const b = $('.sh-wb[data-act=stack]'); if (b) { b.innerHTML = on ? '⇱<span> Back to the side</span>' : '⇩<span> Under the bench</span>'; b.title = on ? 'Put this panel back beside the bench' : 'Move this panel under the bench, where it gets more room'; }
     nudge(); setTimeout(stackable, 350);
   }
@@ -8419,7 +8489,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       z.appendChild(box); z.classList.add('sh-zonerow');
       $('[data-act=stack]', box).onclick = () => setStack(!S.stack);
       $('[data-act=max]', box).onclick = () => maxWin(R);
-      let on = false; try { on = localStorage.getItem('clp-stack') === '1'; } catch (e) { }
+      let on = !!S.cfg.stackDefault; try { const v = localStorage.getItem(stackKey()); if (v != null) on = v === '1'; } catch (e) { }
       setStack(on);
     }
     // a big window stays open when a phone turns sideways (that is when it gets bigger); it is re-fitted instead
