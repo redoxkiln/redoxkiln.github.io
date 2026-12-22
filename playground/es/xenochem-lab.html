@@ -978,6 +978,9 @@ html.clp-shell .topbtns .sh-stash{display:none}
 html.clp-shell .toolbar .go,html.clp-shell .toolbar #runBtns .go{background:var(--acc,#0f6e6e);color:#fff;border-color:var(--acc,#0f6e6e);font-weight:700}
 .sh-speedlbl{font-size:.8rem;color:var(--muted,#6b7280);margin-left:4px}
 html.clp-shell .toolbar>.sh-reset{order:99}
+/* the status line: "2 · Run" and "Speed" above take room, so it takes a line of its own rather than shrink to a letter or two */
+html.clp-shell .toolbar>.sh-status:not(:empty){flex:1 1 220px;white-space:normal;overflow:visible;line-height:1.3;order:100}
+html.clp-shell .toolbar:has(>.sh-status:not(:empty))>.sp{display:none}
 
 /* ---------- Look closer tabs ---------- */
 html.clp-shell .panel.right .tabs{flex-wrap:wrap}
@@ -1163,6 +1166,8 @@ html.clp-shell .modes button small{font-size:.72rem}
 html.sh-maxing .sh-max:has(>.sh-maxbar){border-radius:14px 14px 0 0!important}
 /* readable small labels; run-bar buttons keep their words on one line */
 html.clp-shell .panel .lbl{font-size:.78rem}
+/* labels keep their own letters: capitals would turn λ into Λ, γ into Γ, pH into PH, 1s into 1S */
+html.clp-shell :is(.lbl,.lbl2,.card .lab,.mcard .k,.hud .k,.rcres span,.readout span,table.sto th){text-transform:none;letter-spacing:.01em}
 html.clp-shell .toolbar button{white-space:nowrap}
 html.clp-shell .stage>.foot{font-size:.8rem}
 /* a pinned phone bench (sticky, fixed height) still opens full screen */
@@ -3268,6 +3273,11 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
  *   unknowns may also carry sets: ['controlId', ...]: controls the unknown fills in for each student. A lock on one of them is
  *        dropped when the code is made, and ignored on the student's page (codes made before this rule).
  *   run.also = { fieldId: [other fair answers] }   optional: a prediction that matches one of these counts as right
+ *   run.got = { fieldId: value }   optional: what to compare a prediction with, when the recorded columns have other names
+ *   run.num = number or null       optional: the "Last result" number in the proof code (else the first number in run.result)
+ *   lockIn(unknown, u) -> { id, choices, n } or null   optional, for unknowns whose locked-in form IS the answer (run key 'unk'): the id and the choices
+ *        of its main question (the ORDER is part of the proof code) and how many parts are marked. The result then says what the
+ *        student answered and how much was right, for the teacher view and the proof code. run.more = [bool]: extra marked parts.
  *   resultText(x, unknown) -> text      optional: how the proof checker shows a "Last result" number (e.g. a gas named by its Z)
  */
 (function (G) {
@@ -3298,6 +3308,14 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     if (ex != null && !/[eE]/.test(m[0].split(/[×x*]/)[0])) x = parseFloat(m[0]) * Math.pow(10, +ex);
     return isFinite(x) ? x : null;
   }
+  CLASS.num = firstNum;
+  // For apps whose Record button saves one table row: the run for runDone(). lead: column names that hold a result (not a setting), best first.
+  const EMPTY = /^(—|–|-|\?|unknown|sealed|mystery|none|\(measure it\))$/i, filled = v => v != null && v !== '' && !EMPTY.test(String(v));
+  CLASS.entryRun = function (exp, entry, o) {
+    const lead = (o.lead || []).find(k => filled(entry[k]) && firstNum(entry[k]) != null), keys = Object.keys(entry).filter(k => k !== lead && filled(entry[k]));
+    return { key: exp.id, what: exp.t, result: (lead ? [lead] : []).concat(keys).slice(0, 3).map(k => `${k} ${entry[k]}`).join(', '), values: entry, lead, got: o.got || {}, num: o.num !== undefined ? o.num : lead ? firstNum(entry[lead]) : null };
+  };
+  CLASS.entryKeys = run => { const v = run.values || {}; return Object.keys(v).filter(k => filled(v[k])).sort((a, b) => (b === run.lead) - (a === run.lead)); }; // the result first, no hidden or empty cells
   const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford: no I, L, O, U
   function toB32(bytes) { let bits = 0, val = 0, out = ''; for (const b of bytes) { val = (val << 8) | b; bits += 8; while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; } val &= (1 << bits) - 1; } if (bits) out += B32[(val << (5 - bits)) & 31]; return out; }
   function fromB32(s, n) { s = s.toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0').replace(/U/g, 'V'); let bits = 0, val = 0; const out = []; for (const ch of s) { const v = B32.indexOf(ch); if (v < 0) return null; val = (val << 5) | v; bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; val &= (1 << bits) - 1; } } return out.length >= n ? out.slice(0, n) : null; }
@@ -3439,7 +3457,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     function saveWork() {
       if (!C.joined || C.restoring) return;
       const pack = runs => JSON.stringify({ who: who(), sealed: 1, log: C.log.slice(-400), trial: C.trial, preds: C.preds, runs, check: C.checkRun ? C.runs.indexOf(C.checkRun) : -1, fault: C.fault, t0: C.t0 });
-      try { let t; try { t = pack(C.runs); } catch (e) { t = pack(C.runs.map(r => ({ key: r.key, trial: r.trial, t: r.t, ts: r.ts, what: r.what, result: r.result, values: r.values }))); } sessionStorage.setItem(SW, seal(t) + t); } catch (e) { /* private mode or full */ }
+      try { let t; try { t = pack(C.runs); } catch (e) { t = pack(C.runs.map(r => ({ key: r.key, trial: r.trial, t: r.t, ts: r.ts, what: r.what, result: r.result, values: r.values, num: r.num }))); } sessionStorage.setItem(SW, seal(t) + t); } catch (e) { /* private mode or full */ }
     }
     function loadWork() { try { const s = sessionStorage.getItem(SW) || 'null', m = /^#[0-9a-z]*#/.exec(s), t = m ? s.slice(m[0].length) : s, w = JSON.parse(t); if (!(w && w.who === who() && Array.isArray(w.log))) return null; w.changed = m ? m[0] !== seal(t) : !!w.sealed; return w; /* a record saved before hashes existed has neither */ } catch (e) { return null; } }
 
@@ -3511,6 +3529,7 @@ html.clp-phone .clp-toast{bottom:calc(84px + env(safe-area-inset-bottom))} /* ab
 #clpPrint{display:none}
 html #clpModal .box.clp-cm{background:#fff!important;color:#1d2430!important;opacity:1!important;backdrop-filter:none!important;border:1px solid #d9d3c6;overflow-y:auto;overscroll-behavior:contain;max-height:100vh;box-sizing:border-box}
 html #clpModal .box.clp-cm h2,html #clpModal .box.clp-cm h3,html #clpModal .box.clp-cm b{color:#14323a}
+#clpModal{touch-action:none}#clpModal .clp-cm{touch-action:auto}
 #clpModal .clp-cm [id]{scroll-margin-top:12px}
 .modes .clp-lvlock{opacity:.45!important;cursor:not-allowed!important}.modes .clp-lvlock:disabled{pointer-events:none}
 .clp-locked{opacity:.6;cursor:not-allowed!important;outline:1px dashed #c2a46a;outline-offset:1px}
@@ -3525,6 +3544,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         m.innerHTML = '<div class="box clp-cm"><button class="x" id="clpModalX">×</button><div id="clpModalBody"></div></div>';
         m.style.zIndex = 1500; document.body.appendChild(m);
         m.addEventListener('click', e => { if (e.target === m) close(); });
+        m.addEventListener('wheel', e => { if (e.target === m) e.preventDefault(); }, { passive: false }); // beside the panel: the page behind stays put (fingers: touch-action)
         document.getElementById('clpModalX').onclick = () => close();
         document.getElementById('clpModalX').setAttribute('aria-label', 'Cerrar');
         document.addEventListener('keydown', e => {
@@ -3810,7 +3830,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       const day = Math.max(0, Math.min(4095, Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 0, 1)) / 864e5)));
       const slips = C.log.filter(e => e.kind === 'err' || e.kind === 'warn').length, b = [];
       putBits(b, 1, 3); putBits(b, h32(app) & 255, 8); putBits(b, Math.min(127, C.runs.length), 7); putBits(b, Math.min(2047, Math.round((tl - t0) / 60000)), 11); putBits(b, day, 12); putBits(b, Math.min(127, slips), 7);
-      const r = firstNum(last.result); putBits(b, r == null ? 0 : 1, 1); putBits(b, r == null ? 0 : encNum(r), 20);
+      const r = last.num !== undefined ? last.num : firstNum(last.result); putBits(b, r == null ? 0 : 1, 1); putBits(b, r == null ? 0 : encNum(r), 20);
       const pay = bitsTo32(b), sig = []; putBits(sig, h32(J.set.K + '|' + norm(J.name) + '|' + pay) & 0xFFFFFF, 25);
       return 'P-' + (pay + bitsTo32(sig)).replace(/(.{5})(?=.)/g, '$1-');
     }
@@ -3833,6 +3853,13 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       return `<h3>Revisar códigos de comprobación</h3><p class="muted">Pega lo que entregaron los estudiantes (un código o una página entera de texto: se encuentra cada código que empieza con P-). Cada código se revisa contra la lista de arriba. No se guarda nada.</p>
         <textarea id="cmProof" aria-label="Códigos de comprobación para revisar" rows="3" placeholder="P-XXXXX-XXXXX-XXXXX-XXXX"></textarea><div class="btns"><button id="cmProofGo">Revisar códigos de comprobación</button></div><div id="cmProofOut"></div>`;
     }
+    // a locked-in answer travels in the proof code as one number: right parts, all parts, place of the main answer in its list (2401 = 2 of 4, first choice)
+    const lockInOf = (U, u) => (U && spec.lockIn ? spec.lockIn(U, u) : null);
+    function lastResult(x, r) {
+      const U = r && r.unknown ? spec.unknowns.find(q => q.id === r.unknown.def.id) : null, LI = U && lockInOf(U, r.unknown.u);
+      if (LI && Number.isInteger(x) && x >= 100 && Math.floor(x / 100) % 10 === LI.n) { const c = LI.choices[x % 100 - 1]; return `${c ? `respondió “${c}”, ` : ''}${Math.floor(x / 1000)} de ${LI.n} correctas`; }
+      return String(spec.resultText ? spec.resultText(x, U) : x);
+    }
     function wireProofCheck(K, rows) {
       const b = $('cmProofGo'); if (!b) return;
       b.onclick = () => {
@@ -3842,8 +3869,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         $('cmProofOut').innerHTML = `<table><tr><th>Código</th><th>Estudiante</th><th>Corridas</th><th>Tiempo de trabajo</th><th>Fecha de la última corrida</th><th>Último resultado</th><th>Descuidos</th></tr>${found.map((c, i) => { const o = readProof(c, K, names), r = o && o.name ? rows.find(x => x.name === o.name) : null, twice = found.slice(0, i).some(x => clean32(x) === clean32(c));
           if (!o || !o.app) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">No es un código de comprobación de este playground</td></tr>`;
           if (!o.name) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">No es válido para nadie de la lista (inventado, de otro grupo, o el nombre se escribió distinto)</td></tr>`;
-          return `<tr><td><code>${esc(c)}</code></td><td class="ok">✓ ${esc(o.name)} <code>${r ? r.tag : ''}</code>${twice ? ' <span class="bad">(el mismo código pegado otra vez: ¿entregado dos veces, o copiado?)</span>' : ''}</td><td>${o.runs}${o.runs >= 127 ? '+' : ''}</td><td>${o.mins >= 2047 ? 'más de 34 h' : o.mins + ' min'}</td><td>${esc(o.date)}</td><td>${o.result == null ? '–' : esc(String(spec.resultText ? spec.resultText(o.result, T.unk ? spec.unknowns[T.unk - 1] : null) : o.result))}</td><td>${o.slips}</td></tr>`; }).join('')}</table>
-          <p class="muted">"Tiempo de trabajo" es el tiempo desde que se unió hasta la última corrida. "Último resultado" es el primer número de la última línea de resultado del estudiante; compáralo con la clave. Un código válido significa que este nombre hizo la práctica con este código de grupo.</p>`;
+          return `<tr><td><code>${esc(c)}</code></td><td class="ok">✓ ${esc(o.name)} <code>${r ? r.tag : ''}</code>${twice ? ' <span class="bad">(el mismo código pegado otra vez: ¿entregado dos veces, o copiado?)</span>' : ''}</td><td>${o.runs}${o.runs >= 127 ? '+' : ''}</td><td>${o.mins >= 2047 ? 'más de 34 h' : o.mins + ' min'}</td><td>${esc(o.date)}</td><td>${o.result == null ? '–' : esc(lastResult(o.result, r))}</td><td>${o.slips}</td></tr>`; }).join('')}</table>
+          <p class="muted">"Tiempo de trabajo" es el tiempo desde que se unió hasta la última corrida. "Último resultado" es el número principal de la última corrida del estudiante, o qué parte de su respuesta fijada fue correcta. Si la clave muestra la misma cantidad, compáralos. Un código válido significa que este nombre hizo la práctica con este código de grupo.</p>`;
       };
     }
 
@@ -3872,7 +3899,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       bar(); if (!silent) showTask();
       return null;
     }
-    function leave() {
+    function leave(auto) { // auto: the saved class could not be joined again on load, so nobody chose to leave
+      if (C.joined && !auto) C.logEvent('Saliste del modo de clase');
       C.joined = null; document.documentElement.classList.remove('clp-joined'); try { sessionStorage.removeItem(SS); } catch (e) { }
       lockRelease(); levelMarks(null); if (spec.setLevel) spec.setLevel(null, false); if (spec.apply) spec.apply(null); xqApply(null); bar();
       if (/class=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
@@ -3948,7 +3976,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     function showPrediction() {
       const all = Object.values(C.preds), old = predOf(nowInfo().key) || all.sort((a, b) => b.trial - a.trial)[0];
       if (old) { const P = { fields: old.fields || [] };
-        modal(`<h2>Tu predicción</h2><p class="muted">Hecha a las ${old.t} para la prueba ${old.trial}. ${old.sketch ? ' Tu dibujo aparece en la gráfica como una línea morada punteada.' : ''}</p><table>${P.fields.map(f => `<tr><td>${esc(f.label)}</td><td><b>${esc(old.v[f.id] == null ? '–' : old.v[f.id])}</b> ${esc(f.unit || '')}</td></tr>`).join('')}${old.why ? `<tr><td>Razonamiento</td><td>${esc(old.why)}</td></tr>` : ''}</table>${old.cmp ? `<h3>Tu predicción y tu resultado</h3>${old.cmp}` : ''}`);
+        modal(`<h2>Tu predicción</h2><p class="muted">Hecha a las ${old.t} para la prueba ${old.trial}. ${old.sketch ? ' Tu dibujo aparece en la gráfica como una línea morada punteada.' : ''}</p><table>${P.fields.map(f => `<tr><td>${esc(f.label)}</td><td><b>${esc(old.v[f.id] == null ? '–' : old.v[f.id])}</b> ${esc(f.unit || '')}</td></tr>`).join('')}${old.why ? `<tr><td>Razonamiento</td><td>${esc(old.why)}</td></tr>` : ''}</table>${old.cmp ? `<h3>Tu predicción y tu resultado</h3>${old.cmp}` : C.runs.some(r => r.trial === old.trial) ? '<p class="muted">Esta página no compara esta predicción por ti. Revísala con tus propios resultados.</p>' : ''}`);
         return;
       }
       if (formFor(nowInfo())) openPredict(nowInfo(), null);
@@ -4019,14 +4047,21 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     CLASS.runDone = function (run) {
       const J = C.joined; if (!J || C.restoring) return;
       run.trial = C.trial + 1; run.t = clock(); run.ts = Date.now(); C.runs.push(run); C.checkRun = run;
-      const pr = predOf(run.key || 'run');
+      const pr = predOf(run.key || 'run'), vals = Object.assign({}, run.values, run.got);
+      const right = (f, a, p) => String(a) === String(p) || ((run.also || {})[f.id] || []).includes(p);
+      const bothNum = (a, p) => typeof a === 'number' && typeof p === 'number', near = (f, a, p) => Math.abs(a - p) <= Math.max(Math.abs(a) * 0.05, f.tol || 0);
+      const LI = J.unknown && run.key === 'unk' ? lockInOf(J.unknown.def, J.unknown.u) : null, ans = LI && (pr || run.locked);
+      if (ans) { // the locked-in form is the answer: say what the student chose and how much of it was right, then the true answer
+        const marked = ans.fields.filter(f => f.id in vals), ok = marked.map(f => { const a = vals[f.id], p = ans.v[f.id]; return a == null ? p == null : p != null && (bothNum(a, p) ? near(f, a, p) : right(f, a, p)); }).concat(run.more || []), n = ok.filter(Boolean).length;
+        run.num = n * 1000 + ok.length * 100 + LI.choices.indexOf(ans.v[LI.id]) + 1;
+        run.result = `respondió ${marked.filter(f => ans.v[f.id] != null).map(f => `${f.label}: ${ans.v[f.id]}${f.unit ? ' ' + f.unit : ''}`).join('; ')} (${n} de ${ok.length} correctas). Respuesta correcta: ${run.result}`;
+      }
       if (pr && pr.trial === run.trial) {
-        const right = (f, a, p) => String(a) === String(p) || ((run.also || {})[f.id] || []).includes(p);
-        const rows = pr.fields.filter(f => pr.v[f.id] != null && run.values && run.values[f.id] != null).map(f => {
-          const a = run.values[f.id], p = pr.v[f.id]; const num = typeof a === 'number' && typeof p === 'number';
-          return `<tr><td>${esc(f.label)}</td><td>${esc(p)} ${esc(f.unit || '')}</td><td>${esc(num ? +a.toPrecision(4) : a)} ${esc(f.unit || '')}</td><td>${num ? (Math.abs(a - p) <= Math.max(Math.abs(a) * 0.05, f.tol || 0) ? '<span class="ok">cerca</span>' : `diferencia de ${+(p - a).toPrecision(3)}`) : (right(f, a, p) ? '<span class="ok">correcto</span>' : '<span class="bad">distinto</span>')}</td></tr>`;
+        const rows = pr.fields.filter(f => pr.v[f.id] != null && vals[f.id] != null).map(f => {
+          const a = vals[f.id], p = pr.v[f.id]; const num = bothNum(a, p);
+          return `<tr><td>${esc(f.label)}</td><td>${esc(p)} ${esc(f.unit || '')}</td><td>${esc(num ? +a.toPrecision(4) : a)} ${esc(f.unit || '')}</td><td>${num ? (near(f, a, p) ? '<span class="ok">cerca</span>' : `diferencia de ${+(p - a).toPrecision(3)}`) : (right(f, a, p) ? '<span class="ok">correcto</span>' : '<span class="bad">distinto</span>')}</td></tr>`;
         });
-        if (rows.length) { pr.cmp = `<table><tr><th></th><th>Predicción</th><th>Medido</th><th></th></tr>${rows.join('')}</table>`; C.logEvent(`Prueba ${run.trial} contra la predicción: ` + pr.fields.filter(f => pr.v[f.id] != null && run.values && run.values[f.id] != null).map(f => `${f.label}: predijiste ${pr.v[f.id]}, resultado ${typeof run.values[f.id] === 'number' ? +run.values[f.id].toPrecision(4) : run.values[f.id]}`).join('; '), 'pred'); }
+        if (rows.length) { pr.cmp = `<table><tr><th></th><th>Predicción</th><th>Medido</th><th></th></tr>${rows.join('')}</table>`; C.logEvent(`Prueba ${run.trial} contra la predicción: ` + pr.fields.filter(f => pr.v[f.id] != null && vals[f.id] != null).map(f => `${f.label}: predijiste ${pr.v[f.id]}, resultado ${typeof vals[f.id] === 'number' ? +vals[f.id].toPrecision(4) : vals[f.id]}`).join('; '), 'pred'); }
       }
       C.logEvent(`Prueba ${run.trial} terminada: ${run.what || ''}${run.result ? ' → ' + run.result : ''}`);
       C.trial++; saveWork(); bar();
@@ -4087,14 +4122,14 @@ ${C.fault ? `<p class="muted">Tu reporte actual: ${esc(C.fault.label)} (${C.faul
       return `<details><summary>Sobre el modo clase (para profesores)</summary>
         <p><b>Cómo funcionan las muestras desconocidas.</b> El nombre de tu clase y tu contraseña se mezclan en un solo número (la clave de la clase), que va dentro del código. El nombre de cada estudiante, sin importar mayúsculas, espacios ni acentos, se mezcla con esa clave para formar una semilla, y la semilla elige la muestra desconocida. La vista de la clave repite los mismos pasos, así que obtiene las mismas respuestas sin guardar nada. Dos clases con nombres distintos reciben muestras desconocidas distintas, aunque usen la misma contraseña.</p>
         <p><b>Contra qué protege.</b> Copiar los números de un compañero de práctica, una tabla de datos encontrada en internet o una respuesta de IA: la muestra de cada estudiante es distinta y la respuesta correcta depende de sus propias mediciones. La etiqueta de muestra de 4 letras en la pantalla del estudiante coincide con la etiqueta de tu clave, así que puedes saber si alguien escribió otro nombre.</p>
-        <p><b>Límites.</b> Es un solo archivo sin conexión, así que un estudiante decidido, con las herramientas de desarrollador del navegador y algo de JavaScript, puede sacar el valor. Tu contraseña nunca está en el código, así que la vista de la clave y las notas del profesor siguen bloqueadas, pero un programa podría adivinar una contraseña corta. Los nombres deben escribirse igual cada vez.</p>
+        <p><b>Límites.</b> Es un solo archivo sin conexión, así que un estudiante decidido, con las herramientas de desarrollador del navegador y algo de JavaScript, puede sacar el valor. Tu contraseña nunca está en el código, así que la vista de la clave y las notas del profesor siguen bloqueadas, pero un programa podría adivinar una contraseña corta. Los nombres deben escribirse igual cada vez. Un estudiante que abre la página en una pestaña nueva o borra los datos del navegador puede volver a unirse y volver a predecir.</p>
         <p><b>Privacidad.</b> Nada sale de la computadora. Sin cuentas, sin servidor, sin analíticas. El nombre del estudiante, el código, la bitácora, las respuestas fijadas y los resultados de las pruebas se guardan solo en esa pestaña del navegador (sessionStorage) hasta que se cierra, así que al recargar se conserva la misma muestra y el mismo registro. Una pestaña nueva empieza con la bitácora vacía: pide a tus estudiantes que se queden en la misma pestaña y que copien su código de comprobación antes de cerrarla. Tu lista de estudiantes solo se usa para dibujar la clave en tu pantalla y no se guarda.</p>
         ${spec.predict ? '<p><b>Predecir primero.</b> Los estudiantes se comprometen con números, una razón y (donde la app lo ofrece) un dibujo de la gráfica antes de la corrida. El dibujo se pone encima de su gráfica real y los números se comparan cuando termina la corrida. Ambos van a la bitácora.</p>' : ''}
-        <p><b>Tarjetas de revisión.</b> Tres preguntas hechas a partir de la corrida del propio estudiante (sus números, sus decisiones). La primera siempre es sobre su resultado principal; las otras dos las elige la semilla, así que los compañeros de al lado reciben tarjetas distintas. Las "Notas del profesor" (se abren con el nombre de tu clase y tu contraseña) dicen qué incluye una buena respuesta.</p>
+        <p><b>Tarjetas de revisión.</b> Tres preguntas hechas a partir de la corrida del propio estudiante (sus números, sus decisiones). La primera siempre es sobre su resultado principal; las otras dos las elige la semilla, así que los compañeros de al lado reciben tarjetas distintas. Para ver qué incluye una buena respuesta, abre la tarjeta de revisión de un estudiante y presiona Notas del profesor (te pide el nombre de tu clase y tu contraseña).</p>
         ${(spec.sabotage || []).length ? `<p><b>Sabotaje.</b> La falla se aplica dentro del modelo, así que solo aparece en los datos, nunca en la pantalla: la etiqueta, el control deslizante y el dibujo se ven normales. ${a.sabotage || ''} Elige "todos reciben la misma falla" y haz un código por falla si quieres decidir quién recibe cuál (por ejemplo, un código distinto por equipo de laboratorio).</p>` : ''}
         <p><b>Bitácora.</b> Cada corrida, predicción y descuido de procedimiento se registra con la hora y el número de prueba en el momento en que pasa, no se reconstruye al final.</p>
         <p><b>Ajustes bloqueados.</b> Hasta ${LOCKMAX} menús, deslizadores o casillas, guardados en el código con los valores que mostraba tu página. En la pantalla del estudiante quedan fijados, en gris, y vuelven a su valor si algo los mueve, hasta que el estudiante sale del modo clase. El código se alarga con cada bloqueo, así que reparte el enlace.</p>
-        <p><b>Códigos de comprobación.</b> El botón Código de comprobación le da a cada estudiante un código corto (también al final de una bitácora copiada) con su número de corridas terminadas, los minutos desde que se unió hasta su última corrida, la fecha, los descuidos y el primer número de su último resultado. Va firmado con la clave del grupo y su nombre, así que “Revisar códigos de comprobación” bajo la clave lo acepta solo para ese nombre de tu lista. Muestra que la práctica se hizo; no muestra quién pensó. Los mismos límites de arriba aplican a un estudiante que sabe JavaScript.</p>
+        <p><b>Códigos de comprobación.</b> El botón Código de comprobación le da a cada estudiante un código corto (también al final de una bitácora copiada) con su número de corridas terminadas, los minutos desde que se unió hasta su última corrida, la fecha, los descuidos y su último resultado (un número). Va firmado con la clave de la clase y su nombre, así que “Revisar códigos de comprobación” bajo la clave lo acepta solo para ese nombre de tu lista. Muestra que la práctica se hizo; no muestra quién pensó. Los mismos límites de arriba aplican a un estudiante que sabe JavaScript.</p>
         ${a.unknowns ? `<p><b>Las muestras desconocidas de esta app.</b> ${a.unknowns}</p>` : ''}</details>`;
     }
     // locks are read from the page, so the page must be at the class level when the code is made (the key only reads the code)
@@ -4102,7 +4137,7 @@ ${C.fault ? `<p class="muted">Tu reporte actual: ${esc(C.fault.label)} (${C.faul
         return (T.lockSet || []).length && pm && levels.includes(pm) && levels[+T.level] !== pm ? `La página está en el nivel ${LVN[pm] || pm}, donde configuraste los ajustes bloqueados, pero el nivel del grupo es ${LVN[levels[+T.level]] || levels[+T.level]}. Puede que algunas opciones no existan ahí. Cambia el Nivel a ${LVN[pm] || pm}, o cierra esto, cambia la página a ${LVN[levels[+T.level]] || levels[+T.level]} y configúralo de nuevo.` : null; };
     function openSetup(msg, opt) {
       const exps = spec.experiments ? spec.experiments() : [];
-      const expName = id => (exps.find(x => x[0] === id) || [id, id])[1];
+      const expName = id => { const x = exps.find(q => q[0] === id), u = x ? null : spec.unknowns.find(q => q.exp === id && q.rxName); return x ? x[1] : u ? u.rxName.replace(/^★ /, '') : id; }; // an experiment only the class unknown opens has no menu entry
       const sab = spec.sabotage || [];
       if (!sab.length) T.sabMode = 0;
       const html = `<h2>Modo clase</h2><p class="sh-jumpkey" style="margin:0 0 6px"><a href="#" id="cmJumpKey">¿Ya les diste un código a tus estudiantes? Salta a la clave de respuestas ↓</a></p><p class="muted">${spec.unknowns.length || sab.length ? 'Opciones: ' + [spec.unknowns.length ? 'una muestra desconocida propia para cada estudiante' : '', spec.predict ? 'una predicción antes de la corrida (activada al inicio)' : '', spec.questions ? 'tarjetas de revisión con preguntas sobre sus propios datos' : '', sab.length ? 'errores de laboratorio que tú pones a propósito' : ''].filter(Boolean).join(', ') + '.' : XUq() ? 'Da al grupo un solo universo, o a cada estudiante su propia tarjeta de universo.' : 'Da al grupo una sola preparación, con predecir primero y tarjetas de revisión donde este playground las tenga.'} Todo funciona sin conexión: no se envía ni se guarda nada.</p>
@@ -4192,9 +4227,11 @@ ${aboutHTML()}`;
       // an app can mark its unknowns as needing their level (spec.strictLevel): the lab does not exist below it
       const needLevel = () => { const U = +$('cmUnk').value ? spec.unknowns[+$('cmUnk').value - 1] : null, i = U ? levels.indexOf(U.level) : -1;
         const LN = { explore: 'Nivel 1 · Explorar', honors: 'Nivel 2 · Construir', investigate: 'Nivel 3 · Investigar', research: 'Nivel 4 · Investigación' }, un = $('cmUnkNote');
-        if (un) un.textContent = !U || i < 0 ? '' : LVRANK(levels[i]) > LVRANK('explore') ? `Esta muestra desconocida funciona en ${LN[levels[i]] || levels[i]} o superior. Un nivel de grupo más bajo se sube a ese nivel.` : 'Esta muestra desconocida funciona en cualquier nivel: los estudiantes mantienen el nivel de grupo que elegiste.';
+        const nav = navSel(), k = nav && lockKey(nav), tick = nav && document.querySelector(`#cmLockBox [data-lk="${k}"]`); // where the unknown takes students, and a ticked experiment lock that says otherwise
+        const nl = U && U.exp && tick && tick.checked && !setsIt(U, nav) ? (T.lockSet || []).find(l => l.k === k) || lockOf(nav) : null, clash = nl && lockValue(nav, nl) !== U.exp;
+        if (un) un.innerHTML = (U && U.exp ? `Los estudiantes empiezan en “${esc(U.rxName ? U.rxName.replace(/^★ /, '') : expName(U.exp))}”. ` : '') + (clash ? `<b class="bad">El experimento bloqueado es “${esc(lockText(nav, nl))}”: desmárcalo en Bloquear ajustes.</b> ` : '') + (!U || i < 0 ? '' : LVRANK(levels[i]) > LVRANK('explore') ? `Esta muestra desconocida funciona en ${LN[levels[i]] || levels[i]} o superior. Un nivel de grupo más bajo se sube a ese nivel.` : 'Esta muestra desconocida funciona en cualquier nivel: los estudiantes mantienen el nivel de grupo que elegiste.');
         const nt = $('cmLevelNote'); if (i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value])) { $('cmLevel').value = i; if (nt) nt.textContent = `Nivel subido a ${({ explore: 'Explorar', honors: 'Construir', investigate: 'Investigar', research: 'Investigación' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: esta muestra desconocida necesita ese nivel.`; } else if (nt && !(i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value]))) nt.textContent = ''; };
-      $('cmUnk').addEventListener('change', needLevel); $('cmLevel').addEventListener('change', needLevel); needLevel();
+      $('cmUnk').addEventListener('change', needLevel); $('cmLevel').addEventListener('change', needLevel); $('cmLockBox').addEventListener('change', needLevel); needLevel();
       const problems = forKey => { if (norm(T.cls).length < 1) return 'Ponle nombre al grupo.'; const pl = String(T.pass).trim().length; if (forKey && pl < 4) return 'Usa una contraseña de al menos 4 caracteres.'; /* old codes may have short ones */ if (!forKey && pl < 8) return 'Usa una contraseña de al menos 8 caracteres (una frase corta es más fácil de recordar). Un programa podría adivinar una corta.'; if (T.sabMode >= 2 && !T.mask) return 'Marca al menos un error.'; if (T.xqMode === 1 && T.xqBad) return 'Código de universo: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'Ese código de universo es la Tierra. Elige un universo extraterrestre, o pon el universo en Tierra.'; if (T.xqMode === 2 && !T.xqPool) return 'Marca al menos un universo para las tarjetas.'; if (T.lockBad) return `Bloquea como máximo ${LOCKMAX} ajustes.`;
         if (!T.unk && !T.predict && !T.check && !T.sabMode && !T.xqMode && !(T.lockSet || []).length) return 'Todavía no hay nada activado. Elige al menos uno: ' + [spec.unknowns.length ? 'una muestra desconocida para cada estudiante' : '', spec.predict ? 'Predecir primero' : '', spec.questions ? 'Tarjeta de revisión' : '', sab.length ? 'un error plantado' : '', XUq() ? 'un universo Xenochem' : ''].filter(Boolean).join(', ') + '.';
         const U = T.unk && !forKey ? spec.unknowns[T.unk - 1] : null; // a fault that cannot show up with the unknown would silently do nothing (a key for a code already given out still shows: those students have a working lab)
@@ -4252,8 +4289,8 @@ ${aboutHTML()}`;
           let g = 0; Object.values(by).filter(l => l.length > 1).forEach(l => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[g % 26] + (g >= 26 ? Math.floor(g / 26) : ''); g++; l.forEach(i => grp[i] = L); });
           if (g) dupNote = `<p class="note">${Object.keys(grp).length} estudiantes comparten una respuesta con alguien más (marcados <b>igual A</b>, <b>igual B</b>, …)${U.same ? ', aunque sus números medidos siguen siendo distintos' : ''}. Siéntalos separados, o cambia la contraseña para revolver a todo el grupo.</p>`; }
         const table = `<table><tr><th>Nombre</th><th>Etiqueta</th>${U ? `<th>${esc(U.n)}${U.tn ? ' ' + esc(U.tn) : ''}</th>` : ''}${set.sabMode ? '<th>Falla plantada</th>' : ''}${set.sabMode && U && U.expected ? '<th>Lo que este estudiante debería obtener con los errores</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(muy corto para unirse: necesita 2 letras o dígitos)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(igual a otra línea)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(igual ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'ninguna (práctica sin falla)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'igual a la respuesta verdadera'}</td>` : ''}</tr>`).join('')}</table>`;
-        const head = `<h2>Clave de respuestas: ${esc(spec.title)} · ${esc(T.cls)}</h2><p class="muted">Código ${code}. ${U ? esc(U.n + (U.tn ? ' ' + U.tn : '')) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Cada estudiante tiene todos estos: ' : 'Fallas: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'ninguna (práctica sin falla)') + (set.tell ? ' (se les dice a los estudiantes)' : '') + '. ' : ''}Revisa que la etiqueta en la pantalla del estudiante coincida.</p>`;
-        const tagOnly = !U && !set.sabMode && !set.xq ? '<p class="note">Este código les da a todos la misma práctica, así que no hay columna de respuestas: la clave muestra la etiqueta de muestra de cada estudiante, para compararla con su pantalla. Sus respuestas salen de sus propias corridas; las tarjetas de revisión (Preguntas sobre mi experimento) preguntan sobre ellas.</p>' : '';
+        const head = `<h2>Clave de respuestas: ${esc(spec.title)} · ${esc(T.cls)}</h2><p class="muted">Código ${code}. ${U ? esc(U.n + (U.tn ? ' ' + U.tn : '')) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Cada estudiante tiene todos estos: ' : 'Fallas: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'ninguna (práctica sin falla)') + (set.tell ? ' (se les dice a los estudiantes)' : '') + '. ' : ''}Cada etiqueta debe coincidir con la que aparece junto al nombre del estudiante, en la barra de arriba de su pantalla.</p>`;
+        const tagOnly = !U && !set.sabMode && !set.xq ? '<p class="note">Este código les da a todos la misma práctica, así que no hay columna de respuestas: la clave muestra la etiqueta de muestra de cada estudiante, para compararla con su pantalla. Sus respuestas salen de sus propias corridas; las tarjetas de revisión (Preguntas sobre mi corrida) preguntan sobre ellas. Para ver qué incluye una buena respuesta, abre la tarjeta de revisión de un estudiante y presiona Notas del profesor.</p>' : '';
         $('cmKeyOut').innerHTML = head + tagOnly + dupNote + table + `<div class="btns"><button id="cmKeyPrint">Imprimir la clave</button><button id="cmKeyCSV">Copiar como hoja de cálculo</button></div>${set.sabMode ? `<details><summary>Qué le hace cada error a los datos y a la respuesta</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}${s.effect ? '<br><i>Respuesta: ' + esc(s.effect) + '</i>' : ''}</td></tr>`).join('')}</table></details>` : ''}`;
         $('cmKeyPrint').onclick = () => printHTML(head + dupNote + table);
         const xp = set.sabMode && U && U.expected;
@@ -4308,7 +4345,8 @@ ${aboutHTML()}`;
       modal(`<h2>Controles del profesor</h2><p class="muted">Esta práctica está en modo clase, así que los controles del profesor están bloqueados. Escribe el nombre del grupo y la contraseña con que se hizo el código de grupo. Estudiantes: usen <b>Mi tarea</b> en la barra debajo del encabezado.</p>${unlockForm('clpT', 'Desbloquear')}`);
       $('clpTGo').onclick = () => { if (checkUnlock('clpT')) { close(); C.teacherOK = true; try { t.click(); } finally { C.teacherOK = false; } } }; // lets this one click through; the next one asks again
     }, true);
-    CLASS.needsPrediction = () => !!(C.joined && formFor(nowInfo()) && needPrediction(nowInfo().key)); // the student still has to predict before the next run
+    // the student still has to predict before the next run. Without a key: the experiment on screen, if it has a form to fill in
+    CLASS.needsPrediction = key => key ? needPrediction(key) : needPrediction(nowInfo().key) && !!formFor(nowInfo());
     CLASS.active = () => !!C.joined;
     CLASS.committed = key => !!(C.joined && C.preds[key || 'run']); // an answer or prediction is locked in for this key (also after a reload)
     CLASS.restoring = () => !!C.restoring;
@@ -4321,13 +4359,12 @@ ${aboutHTML()}`;
     CLASS.showLog = showLog; // apps can open the lab log even without joining a class (solo use)
     // no CLASS._C: the internal state stays inside this closure. The notebook and apps get only what they need:
     CLASS.notebook = () => ({ log: (C.joined ? C.log : C.solo || []).slice(), cls: !!C.joined, who: C.joined ? ` · ${C.joined.name} · muestra ${C.joined.tag}` : '', end: C.joined && C.runs.length ? '\nCódigo de comprobación: ' + proofCode() : '' }); // who and end: a copied notebook says whose it is and ends with the proof code
-    CLASS.needsPrediction = key => needPrediction(key || 'run');
     if (CLP.ERRORS && CLP.ERRORS.autoInit) CLP.ERRORS.autoInit(spec); // open-playground lab errors share this app's fault list
 
     setTimeout(() => {
       const m = location.hash.match(/(?:class|code)=(?!XQ)([0-9A-Za-z-]{18,})/i);
       let saved = null; try { saved = JSON.parse(sessionStorage.getItem(SS) || 'null'); } catch (e) { }
-      if (saved && (!m || norm(m[1]) === norm(saved.code))) { if (join(saved.code, saved.name, true)) leave(); }
+      if (saved && (!m || norm(m[1]) === norm(saved.code))) { if (join(saved.code, saved.name, true)) leave(true); }
       else if (m) joinDialog(m[1].toUpperCase());
     }, 60);
     return CLASS;
@@ -6640,6 +6677,12 @@ ${aboutHTML()}`;
     const w = el('span', 'sh-help'), b = el('button', '', 'Ayuda'); b.type = 'button'; b.id = 'btnHelp';
     b.setAttribute('aria-haspopup', 'true'); b.setAttribute('aria-expanded', 'false');
     b.onclick = e => { e.stopPropagation(); S.menu ? closeMenu() : openMenu(w, b); };
+    w.addEventListener('keydown', e => {
+      if (e.altKey || e.ctrlKey || e.metaKey || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+      if (!S.menu) { if (!/^Arrow/.test(e.key)) return; openMenu(w, b); }
+      else { const it = $$('button', S.menu), i = it.indexOf(document.activeElement), n = it.length; it[e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : e.key === 'ArrowDown' ? (i + 1) % n : (Math.max(i, 0) + n - 1) % n].focus(); }
+      e.preventDefault(); e.stopPropagation();
+    });
     w.appendChild(b); return w;
   }
   function helpItems() {
@@ -6716,7 +6759,15 @@ ${aboutHTML()}`;
     if (T) {
       const rs = $('#reset', T) || $$('button', T).find(b => /^\s*(↺|⟲)|^\s*(Reset|Restart|Start over|Reiniciar|Empezar de nuevo)\b/.test(b.textContent));
       if (rs && rs.parentElement === T) { rs.classList.add('sh-reset'); T.appendChild(rs); }
-      const sp = $('#speedSeg', T); if (sp && !$('.sh-speedlbl', T)) sp.before(el('span', 'sh-speedlbl', 'Velocidad'));
+      const sp = $('#speedSeg', T); if (sp && !$('.sh-speedlbl', T)) {
+        const lb = el('span', 'sh-speedlbl', 'Velocidad'); sp.before(lb);
+        // apps hide the speed buttons in experiments with nothing moving: the word goes with them
+        const sync = () => { const d = getComputedStyle(sp).display === 'none' ? 'none' : ''; if (lb.style.display !== d) lb.style.display = d; };
+        new MutationObserver(sync).observe(sp, { attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+        new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['data-ws', 'data-mode'] }); sync();
+      }
+      // a status line that may shrink to nothing: shell.css keeps it readable
+      const rd = $('#reading', T); if (rd && getComputedStyle(rd).textOverflow === 'ellipsis') rd.classList.add('sh-status');
     }
   }
 
@@ -7141,7 +7192,7 @@ ${aboutHTML()}`;
     if (e.key !== 'Escape') return;
     if ($('.sh-max') && !$('.clpT-card') && !S.menu) { maxWin($('.sh-max'), false); e.stopPropagation(); return; }
     if ($('.clpT-card')) return; // the tour closes itself
-    if (S.menu) { closeMenu(); const b = $('#btnHelp'); if (b) b.focus(); return; }
+    if (S.menu) { closeMenu(); const b = $('#btnHelp'); if (b) b.focus(); e.stopPropagation(); return; }
     if ($('.clpstd-ov')) return; // the standards panel closes itself
     // one layer per key press: stop here so other Escape handlers don't close the layer underneath too
     const cm = $('#clpModal'); if (cm && !cm.classList.contains('hidden')) { const x = $('#clpModalX', cm); if (x) x.click(); else cm.classList.add('hidden'); e.stopPropagation(); return; } // its own Close gives the focus back
@@ -7153,6 +7204,8 @@ ${aboutHTML()}`;
   const CTRL = 'input,select,textarea,button';
   const mine = new WeakSet(); // buttons whose pressed state this pass keeps in step with their "on" class
   function pressed() {
+    // the level switch is a set of pressed / not pressed buttons, not tabs
+    $$('.modes[role=tablist]').forEach(g => { if ($('[role=tab]', g)) return; g.setAttribute('role', 'group'); if (!g.hasAttribute('aria-label')) g.setAttribute('aria-label', 'Nivel'); });
     $$('.tabs,.modes,.seg,#speedSeg,#zoomSeg,#plotSeg').forEach(g => {
       const bs = $$('button', g).filter(b => mine.has(b) || !(b.hasAttribute('aria-pressed') || b.hasAttribute('aria-selected') || b.hasAttribute('aria-current')));
       if (!bs.some(b => mine.has(b) || b.classList.contains('on'))) return; // plain action buttons, not a choice
