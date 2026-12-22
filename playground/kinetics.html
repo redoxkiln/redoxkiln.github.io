@@ -514,6 +514,11 @@ html.xq:not(.clp-look) :is(.chartwrap, .specwrap, .diagwrap, .stripbox, .plotwra
    Notebook tab, Teacher drawer, class strip and Help menu.
    Loaded after the app's own style sheet and core/mobile.css. Opt-in: the page links this file and core/shell.js. */
 
+/* ---------- skip link: first Tab stop, seen only while it has the focus ---------- */
+.sh-skip{position:fixed;left:8px;top:-80px;z-index:99970;background:#fff;color:#14323a;border:2px solid #0f6e6e;border-radius:10px;padding:12px 16px;font:600 16px/1.2 system-ui,sans-serif;text-decoration:none}
+.sh-skip:focus{top:8px}
+@media print{.sh-skip{display:none}}
+
 /* ---------- header ---------- */
 html.clp-shell .top .brand small{opacity:.8}
 html.clp-shell .top .brand .crumb{display:block;font-size:.74rem;opacity:.7;font-weight:400}
@@ -526,9 +531,9 @@ html.clp-shell .topbtns .sh-stash{display:none}
 .sh-help{position:relative}
 .sh-help>button::after{content:" ▾";font-size:.75em}
 .sh-menu{position:absolute;right:0;top:calc(100% + 6px);background:#fff;color:#1d2430;border:1px solid #e2ddd2;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);min-width:230px;padding:6px;z-index:60}
-.sh-menu button{display:block;width:100%;text-align:left;background:#fff!important;color:#1d2430!important;border:0!important;border-radius:7px;padding:8px 10px!important;font-size:.92rem}
+.sh-menu button{display:block;width:100%;white-space:normal;text-align:left;background:#fff!important;color:#1d2430!important;border:0!important;border-radius:7px;padding:8px 10px!important;font-size:.92rem}
 .sh-menu button:hover{background:#e9f3f2!important}
-.sh-menu small{display:block;color:#6b7280;font-size:.8rem}
+.sh-menu small{display:block;white-space:normal;color:#6b7280;font-size:.8rem}
 .sh-menu{max-width:calc(100vw - 16px)}
 .sh-menu hr{border:0;border-top:1px solid #eee8dc;margin:4px 0}
 
@@ -777,7 +782,7 @@ html.clp-phone p.sh-credit{margin-bottom:88px}
 .clp-nav-sheet{position:fixed;inset:0;z-index:1300;background:rgba(15,30,40,.5);display:flex;justify-content:center;align-items:flex-start;padding:40px 12px}
 .clp-nav-box{background:#fffdf8;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.35);width:min(680px,100%);max-height:calc(100dvh - 80px);display:flex;flex-direction:column;overflow:hidden}
 .clp-nav-head{position:relative;padding:16px 20px 12px;border-bottom:1px solid #e2ddd2}
-.clp-nav-head b{display:block;font-size:1.3rem;color:#14323a}
+.clp-nav-head b{display:block;font-size:1.3rem;color:#14323a;padding-right:108px}
 .clp-nav-head small{display:block;font-size:.95rem;color:#4b5563;margin-top:2px;padding-right:90px}
 .clp-nav-x{position:absolute;top:14px;right:14px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #d6d0c4;background:#fff;font:inherit;font-weight:700;cursor:pointer}
 .clp-nav-list{overflow:auto;padding:6px 14px 18px;overscroll-behavior:contain}
@@ -1188,10 +1193,11 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     document.querySelectorAll('.clp-pbar button').forEach(b => { const on = b.dataset.t === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     if (scroll) { // land at the top of the new panel, just under the pinned bench
       const first = t === 'setup' ? document.querySelector('.layout > .panel.left, .klayout > .panel.left') : t === 'closer' ? document.querySelector('.layout > .panel.right, .klayout > .panel.right') : null;
-      if (t === 'results' && document.body.classList.contains('pin-bench')) { // Results: the first graph under the pinned bench comes into view
-        const g = Array.from(document.querySelectorAll('.layout > .stage > *, .klayout > .stage > *')).find(x => !x.matches('.mbench, .toolbar, .sh-zone') && !x.querySelector('.mbench-first') && x.offsetParent && Array.from(x.querySelectorAll('canvas, svg')).some(c => c.getBoundingClientRect().height > 120));
-        const bench = document.querySelector('.stage .mbench, .stage .mbench-first'), bh = bench ? bench.getBoundingClientRect().height : 0;
-        if (g && (g.getBoundingClientRect().top < bh || g.getBoundingClientRect().top > innerHeight * 0.62)) setTimeout(() => g.scrollIntoView({ block: 'start' }), 60);
+      if (t === 'results' && document.body.classList.contains('pin-bench')) { // Results: the first card or graph lands just under the pinned bench and run bar
+        const g = Array.from(document.querySelectorAll('.layout > .stage > *, .klayout > .stage > *')).find(x => !x.matches('.mbench, .toolbar, .sh-zone') && !x.querySelector('.mbench-first') && x.offsetParent && x.getBoundingClientRect().height > 24);
+        const bench = document.querySelector('.stage > .mbench:not(.mbench-multi), .stage .mbench-first'), tb = document.querySelector('.stage > .toolbar'), h = x => x ? x.getBoundingClientRect().height : 0;
+        const pinned = x => x && getComputedStyle(x).position === 'sticky', cover = (pinned(bench) ? h(bench) : 0) + (pinned(tb) ? h(tb) : 0) + 8;
+        if (g) setTimeout(() => { const y = g.getBoundingClientRect().top; if (y < cover || y > innerHeight * 0.62) scrollTo({ top: Math.max(0, y + scrollY - cover) }); }, 60);
       }
       if (first) { const bench = document.querySelector('.stage .mbench, .stage .mbench-first'), bh = bench && document.body.classList.contains('pin-bench') ? bench.getBoundingClientRect().height : 0;
         const y = first.getBoundingClientRect().top + scrollY - bh - 8; if (y < scrollY || first.getBoundingClientRect().top > innerHeight * 0.62) scrollTo({ top: Math.max(0, y) }); } // also when the panel sits low on the screen (Dec 14 audit: a tap on the lit Set up tab did nothing)
@@ -1323,7 +1329,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 .clpT-row button.skip{border-color:transparent;color:#6b7280;padding:5px 6px}
 .clpT-row button.go{background:#0f6e6e;border-color:#0f6e6e;color:#fff}
 .clpT-hint{position:fixed;z-index:99989;right:14px;bottom:14px;background:#14323a;color:#fff;border-radius:10px;padding:10px 12px;font:13px/1.4 "Segoe UI",system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);display:flex;gap:10px;align-items:center;max-width:320px}
-.clpT-hint button{font:inherit;border:0;border-radius:7px;padding:5px 10px;cursor:pointer}
+.clpT-hint button{font:inherit;border:0;border-radius:7px;padding:5px 10px;cursor:pointer;white-space:nowrap}
 .clpT-hint .go{background:#f2b84b;color:#14323a;font-weight:600}
 .clpT-hint .x{background:transparent;color:#fff;opacity:.75;padding:4px 6px}
 @media (max-width:640px){.clpT-card{max-width:none}}
@@ -1484,7 +1490,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     hintEl = document.createElement('div'); hintEl.className = 'clpT-hint';
     hintEl.innerHTML = '<span>New here? A one-minute tour shows what every button does.</span><button class="go">Take the tour</button><button class="x" title="No thanks">✕</button>';
     hintEl.querySelector('.go').onclick = () => T.start();
-    hintEl.querySelector('.x').onclick = () => hint(false);
+    hintEl.querySelector('.x').onclick = () => hint(false); hintEl.querySelector('.x').setAttribute('aria-label', 'Close');
     document.body.appendChild(hintEl);
     setTimeout(() => { if (hintEl) hint(false); }, 15000);
     // phones: the hint sits over the controls, so it steps aside as soon as the visitor scrolls or taps anything else
@@ -1858,7 +1864,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     equilibrium: { wow: 1, ask: { i: 1, q: 'You add base drop by drop to acid with an indicator. How does the pink show up?', o: ['A little pinker with every drop', 'All at once, with one drop', 'It never turns pink'], a: 1 } },
     extraction: { wow: 0, ask: { i: 0, q: 'Ether and water are shaken together and left to settle. Which is on top?', o: ['Water', 'Ether', 'Neither: they stay mixed'], a: 1 } },
     'gas-laws': { wow: 1, ask: { i: 0, q: 'You squeeze a syringe to half its volume (same temperature). The pressure…', o: ['halves', 'stays the same', 'doubles'], a: 2 } },
-    'intermolecular-forces': { wow: 0, ask: { i: 0, q: 'Several liquids evaporate side by side. Which ones are gone first?', o: ['The ones with the weakest forces between molecules', 'The ones with the heaviest molecules', 'They all go at the same rate'], a: 0 } },
+    'intermolecular-forces': { wow: 0, ask: { i: 0, q: 'Several liquids evaporate side by side. Which ones evaporate first?', o: ['The ones with the weakest forces between molecules', 'The ones with the heaviest molecules', 'They all go at the same rate'], a: 0 } },
     kinetics: { wow: 1, ask: { i: 1, q: 'Two clear solutions are mixed. What will the color do?', o: ['Turn blue slowly and steadily', 'Stay clear, then turn dark blue all at once', 'Never change'], a: 1 } },
     lewis: { wow: 0, ask: { i: 0, q: 'CH₂Cl₂ has two C–Cl bond dipoles. Do they cancel?', o: ['Yes: it is nonpolar', 'No: it is polar'], a: 1 } },
     'molecular-orbitals': { wow: 0, ask: { i: 0, q: 'O₂ has two electrons left for two orbitals of the same energy. How do they sit?', o: ['Paired up in one orbital', 'One in each, unpaired'], a: 1 } },
@@ -2099,7 +2105,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     const w = wrap.querySelector('.clpS-back'); if (w) w.onclick = () => S.ask();
     wrap.addEventListener('click', e => { if (e.target === wrap) { done(); closeCard(); } });
     const h = document.querySelector('.clpT-hint'); if (h) h.remove(); ls.set('clp-tour-hint', '1');
-    setTimeout(() => { const c = wrap && wrap.querySelector('.clpS-card'); if (c) { c.tabIndex = -1; c.style.outline = 'none'; c.focus({ preventScroll: true }); } });   // focus the dialog, not a choice: nothing looks picked already
+    const w0 = wrap; // keyboard: start on the first choice, not on the small print
+    setTimeout(() => { if (wrap !== w0) return; const c = w0.querySelector('.clpS-tile') || w0.querySelector('[data-a=x]'); if (c) c.focus({ preventScroll: true }); });
     return wrap;
   }
   function done() { if (wrap && wrap.querySelector('#clpSoff').checked) ls.set(OFF, '1'); }
@@ -2210,8 +2217,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     </section>
     <section data-min="research" id="instSec">
       <label class="lbl">Instrument</label>
-      <div class="ctl"><div class="ctl-h"><span>Data points per run</span><b id="ptsV"></b></div><input type="range" id="pts" min="15" max="200" step="5" value="40"></div>
-      <div class="ctl"><div class="ctl-h"><span>Measurement noise</span><b id="noiseV"></b></div><input type="range" id="noise" min="0" max="3" step="0.25" value="0"></div>
+      <div class="ctl"><div class="ctl-h"><span>Data points per run</span><b id="ptsV"></b></div><input type="range" id="pts" aria-label="Data points per run" min="15" max="200" step="5" value="40"></div>
+      <div class="ctl"><div class="ctl-h"><span>Measurement noise</span><b id="noiseV"></b></div><input type="range" id="noise" aria-label="Measurement noise" min="0" max="3" step="0.25" value="0"></div>
     </section>
     <section>
       <label class="lbl">Think about</label>
@@ -2222,9 +2229,9 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   <section class="stage kstage">
     <div class="toolbar">
       <button id="run" class="primary">▶ Run</button>
-      <button id="pause" title="Pause">❚❚</button>
+      <button id="pause" title="Pause" aria-label="Pause">❚❚</button>
       <button id="reset" title="Reset">↺ Reset</button>
-      <label class="spd"><span class="spdl">Speed</span> <select id="speed"><option value="auto" selected>auto (20 s)</option><option value="1">real time</option><option value="10">10×</option><option value="100">100×</option><option value="1000">1000×</option></select></label>
+      <label class="spd"><span class="spdl">Speed</span> <select id="speed" aria-label="Simulation speed"><option value="auto" selected>auto (20 s)</option><option value="1">real time</option><option value="10">10×</option><option value="100">100×</option><option value="1000">1000×</option></select></label>
       <span class="sp"></span>
       <span class="clockbox"><span class="lbl2">time</span><span class="clock" id="clock">0 s</span></span>
     </div>
@@ -2309,6 +2316,13 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   UI.esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   UI.fmt = (x, d) => (x == null || isNaN(x)) ? '' : (+x).toFixed(d == null ? 2 : d);
   UI.sig = (x, n) => { if (x == null || isNaN(x)) return ''; if (x === 0) return '0'; const a = Math.abs(x); if (a >= 1e4 || a < 1e-3) return x.toExponential(n - 1); return (+x.toPrecision(n)).toString(); };
+  // The same number for the screen: keeps trailing zeros (1.30) and writes 3.8 × 10⁻⁴, not 3.8e-4. Use UI.sig where the text goes into a file, a box or more math.
+  const sup = n => String(n).replace(/[-\d]/g, c => c === '-' ? '⁻' : '⁰¹²³⁴⁵⁶⁷⁸⁹'[c]);
+  const sciText = (m, e) => String(m).replace('-', '−') + ' × 10' + sup(+e);
+  UI.sigText = (x, n) => { if (x == null || isNaN(x)) return ''; if (+x === 0) return '0'; const a = Math.abs(x);
+    if (a >= 1e4 || a < 1e-3) { const [m, e] = (+x).toExponential(n - 1).split('e'); return sciText(m, e); }
+    const s = (+x).toPrecision(n); return s.includes('e') ? String(+s) : s; };
+  const tickText = x => { const s = UI.sig(x, 4), [m, e] = s.split('e'); return e == null ? s : sciText(+m, e); }; // graph axes: no trailing zeros
   UI.LEVEL = { explore: 0, investigate: 1, research: 2 };
   UI.store = (app) => ({
     get(k) { try { return JSON.parse(localStorage.getItem('clp-' + app + '-' + k)); } catch (e) { return null; } },
@@ -2436,7 +2450,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     c.textAlign = 'center';
     for (let x = Math.ceil(xmin / xs) * xs, k = 0; x <= xmax + 1e-9 && k < 60; x += xs, k++) { c.beginPath(); c.moveTo(X(x), pad.t); c.lineTo(X(x), H - pad.b); c.stroke(); c.fillText(+x.toPrecision(6) + '', X(x), H - pad.b + 14); }
     c.textAlign = 'right';
-    for (let y = Math.ceil(ymin / ys) * ys, k = 0; y <= ymax + 1e-9 && k < 60; y += ys, k++) { c.beginPath(); c.moveTo(pad.l, Y(y)); c.lineTo(W - pad.r, Y(y)); c.stroke(); c.fillText(UI.sig(+y.toPrecision(6), 4), pad.l - 5, Y(y) + 4); }
+    for (let y = Math.ceil(ymin / ys) * ys, k = 0; y <= ymax + 1e-9 && k < 60; y += ys, k++) { c.beginPath(); c.moveTo(pad.l, Y(y)); c.lineTo(W - pad.r, Y(y)); c.stroke(); c.fillText(tickText(+y.toPrecision(6)), pad.l - 5, Y(y) + 4); }
     c.strokeStyle = '#999'; c.strokeRect(pad.l, pad.t, W - pad.l - pad.r, H - pad.t - pad.b);
     c.fillStyle = '#333'; c.textAlign = 'center'; c.font = '12px Segoe UI, sans-serif';
     if (o.xlabel) c.fillText(o.xlabel, (pad.l + W - pad.r) / 2, H - 6);
@@ -2469,7 +2483,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     let h = opt.intro ? `<p class="hint">${opt.intro}</p>` : '';
     for (const t of terms.slice().sort((a, b) => Math.abs(b.v) - Math.abs(a.v))) {
       const w = Math.abs(t.v) / mx * 50;
-      h += `<div class="whyrow"><span>${UI.esc(t.label)}</span><div class="whybar"><i style="${t.v > 0 ? 'left:50%;background:' + (opt.pos || '#c2571a') : 'right:50%;background:' + (opt.neg || '#0f6e6e')};width:${w}%"></i></div><b>${t.v > 0 ? '+' : ''}${UI.fmt(t.v, opt.d == null ? 2 : opt.d)}</b></div>`;
+      h += `<div class="whyrow"><span>${UI.esc(t.label)}</span><div class="whybar"><i style="${t.v > 0 ? 'left:50%;background:' + (opt.pos || '#c2571a') : 'right:50%;background:' + (opt.neg || '#0f6e6e')};width:${w}%"></i></div><b>${t.v > 0 ? '+' : ''}${String(UI.fmt(t.v, opt.d == null ? 2 : opt.d)).replace(/^-/, '−')}</b></div>`;
     }
     return h;
   };
@@ -2591,7 +2605,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     profile: [{ l: 'CV⁺ + OH⁻', e: 0 }, { l: 'TS', e: 60.6, ts: true }, { l: 'CVOH', e: -70 }],
     src: 'k = 0.25 M⁻¹ s⁻¹ at 25 °C and I = 0.05 M (Felix, 2018); corrected to I → 0 with the Brønsted–Bjerrum equation (k₀ = 0.387 M⁻¹ s⁻¹). Ea = 60.6 kJ/mol (Fabian et al., Sci. Rep. 2020, 10, 21871). ε₅₉₀ = 87,000 M⁻¹ cm⁻¹.',
     est: ['ΔH of reaction (−70 kJ/mol) is an estimate used only to draw the energy diagram.'],
-    think: ['Plot A, ln A and 1/A against time. Which one is straight, and what does that say about the order in CV⁺?', 'Double [OH⁻]. What happens to k_obs? Use that to find the order in OH⁻.', 'Why can you treat [OH⁻] as constant? Compare how many OH⁻ ions there are for every CV⁺.']
+    think: ['Plot A, ln A and 1/A against time. Which one is straight? What does that say about the order in CV⁺?', 'Double [OH⁻]. What happens to k_obs? Use that to find the order in OH⁻.', 'Why can you treat [OH⁻] as constant? Compare how many OH⁻ ions there are for every CV⁺.']
   };
 
   // 2. Blue food coloring (FD&C Blue 1, Brilliant Blue FCF) + bleach (the "BFC" lab).
@@ -2620,7 +2634,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   // 3. Iodine clock (persulfate-iodide), thiosulfate as the clock.
   RX.clock = {
     name: 'Iodine clock (persulfate + iodide)', group: 'Classic labs', min: 'explore', tag: 'clock reaction',
-    eq: 'S₂O₈²⁻ + 2 I⁻ → 2 SO₄²⁻ + I₂;  clock: I₂ + 2 S₂O₃²⁻ → 2 I⁻ + S₄O₆²⁻ (instant)',
+    eq: 'S₂O₈²⁻(aq) + 2 I⁻(aq) → 2 SO₄²⁻(aq) + I₂(aq);  clock: I₂(aq) + 2 S₂O₃²⁻(aq) → 2 I⁻(aq) + S₄O₆²⁻(aq) (instant)',
     law: 'rate = k[S₂O₈²⁻][I⁻]', orders: { S2O8: 1, I: 1 }, track: 'S2O8', clock: true,
     species: { S2O8: { label: 'S₂O₈²⁻', name: 'persulfate', glyph: 'S2O8' }, I: { label: 'I⁻', name: 'iodide', glyph: 'I' }, I2: { label: 'I₂', name: 'iodine (blue with starch)', glyph: 'I2' }, S2O3: { label: 'S₂O₃²⁻', name: 'thiosulfate (the clock)', glyph: 'S2O3' }, SO4: { label: 'SO₄²⁻', name: 'sulfate', glyph: 'SO4' } },
     controls: [
@@ -2641,7 +2655,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     deriv(c, k) { const r = k * c.S2O8 * c.I; return { S2O8: -r, I: -2 * r, I2: r, SO4: 2 * r }; },
     fast(c) { const eat = Math.min(c.I2, c.S2O3 / 2); if (eat > 0) { c.I2 -= eat; c.S2O3 -= 2 * eat; c.I += 2 * eat; } },
     measure: { type: 'clock', color: '#141a5c' },
-    steps: [{ r: ['S2O8', 'I'], p: ['SO4', 'SO4', 'I'], label: 'S₂O₈²⁻ + I⁻ → 2 SO₄²⁻ + ½ I₂ (slow)', main: true, show: 'I2half' }, { r: ['I2', 'S2O3', 'S2O3'], p: ['I', 'I'], label: 'I₂ + 2 S₂O₃²⁻ → 2 I⁻ (instant, hides the I₂)' }],
+    steps: [{ r: ['S2O8', 'I'], p: ['SO4', 'SO4', 'I'], label: 'S₂O₈²⁻ + I⁻ → 2 SO₄²⁻ + I⁺ (slow)', main: true }, { r: ['I'], p: ['I2'], label: 'I⁺ + I⁻ → I₂ (fast)' }, { r: ['I2', 'S2O3', 'S2O3'], p: ['I', 'I'], label: 'I₂ + 2 S₂O₃²⁻ → 2 I⁻ + S₄O₆²⁻ (instant, hides the I₂)' }],
     profile: [{ l: 'S₂O₈²⁻ + I⁻', e: 0 }, { l: 'TS (uncatalyzed)', e: 51.5, ts: true }, { l: 'products', e: -350 }],
     src: 'k ≈ 0.011 M⁻¹ s⁻¹ at 25 °C in a typical clock mixture (I ≈ 0.4 M), Ea ≈ 51.5 kJ/mol (persulfate–iodide literature, e.g. Moews & Petrucci, J. Chem. Educ. 1964). Positive primary salt effect (zAzB = +2) from the Brønsted–Bjerrum equation.',
     est: ['The Cu²⁺ catalysis constant (50 M⁻¹ per µM scale) and its 35 kJ/mol Ea are estimates showing the trend only.', 'The Brønsted–Bjerrum equation is only reliable below I ≈ 0.1 M; at clock-mixture ionic strengths the salt effect is approximate.'],
@@ -2725,7 +2739,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     k(P) { return this.kParts(P.T).k; },
     deriv(c, k) { const r = k * c.O3 * c.O3 / Math.max(c.O2, 1e-12); return { O3: -r, O2: 1.5 * r }; },
     measure: { type: 'abs', nm: 254, eps: { O3: 2980 }, path: 0.2, color: '#7fb3d5', gasCell: true, blank: 0.002 },
-    steps: [{ r: ['O3'], p: ['O2', 'O'], label: 'O₃ ⇌ O₂ + O (fast equilibrium, K)' }, { r: ['O', 'O2'], p: ['O3'], label: 'O + O₂ → O₃ (the back reaction: O₂ steals the O atom)', back: true }, { r: ['O', 'O3'], p: ['O2', 'O2'], label: 'O + O₃ → 2 O₂ (slow, rate-determining, k₂)', main: true }],
+    steps: [{ r: ['O3'], p: ['O2', 'O'], label: 'O₃ ⇌ O₂ + O (fast equilibrium, K; in the back reaction O₂ steals the O atom)' }, { r: ['O', 'O3'], p: ['O2', 'O2'], label: 'O + O₃ → 2 O₂ (slow, rate-determining, k₂)', main: true }],
     profile: [{ l: '2 O₃', e: 0 }, { l: 'TS₁', e: 108, ts: true }, { l: 'O₂ + O + O₃', e: 106.5 }, { l: 'TS₂', e: 123.6, ts: true }, { l: '3 O₂', e: -285.4 }],
     src: 'Mechanism rate law rate = 2k₂K[O₃]²/[O₂]. K from NIST-JANAF thermochemistry (ΔH = 106.5 kJ/mol, ΔS = 127.4 J mol⁻¹ K⁻¹ for O₃ → O₂ + O); k₂ = 8.0 × 10⁻¹² e^(−2060/T) cm³ molecule⁻¹ s⁻¹ (JPL Evaluation 19-5). Apparent Ea = ΔH + Ea₂ ≈ 124 kJ/mol.',
     est: ['The pre-equilibrium approximation is assumed (valid when O + O₂ → O₃ is much faster than O + O₃ → 2 O₂, true at these O₂ pressures).'],
@@ -2736,7 +2750,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   // IUPAC: k = 3.3e-39 exp(530/T) cm6 molecule-2 s-1 (d[NO2]/dt = 2k[NO]^2[O2]).
   RX.noo2 = {
     name: '2 NO + O₂ (third order, negative Ea)', group: 'Odd orders and mechanisms', min: 'research', tag: 'termolecular, rate falls as T rises',
-    eq: '2 NO(g) + O₂(g) → 2 NO₂(g)', law: 'rate = k[NO]²[O₂]', orders: { NO: 2, O2: 1 }, track: 'NO', excess: ['O2'],
+    eq: '2 NO(g) + O₂(g) → 2 NO₂(g)', law: 'rate = k[NO]²[O₂]', orders: { NO: 2, O2: 1 }, track: 'NO', trackCoef: 2, excess: ['O2'], // trackCoef: −d[NO]/dt = 2 × rate
     species: { NO: { label: 'NO', name: 'nitric oxide', glyph: 'NO' }, O2: { label: 'O₂', name: 'oxygen', glyph: 'O2' }, N2O2: { label: 'N₂O₂', name: 'weakly bound dimer (intermediate)', glyph: 'N2O2' }, NO2: { label: 'NO₂', name: 'nitrogen dioxide (brown)', glyph: 'NO2' } },
     controls: [
       { key: 'NO', label: 'P(NO)₀', unit: 'torr', gas: true, min: 1, max: 40, step: 1, def: 10 },
@@ -2747,7 +2761,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     k(P) { return 3.3e-39 * Math.exp(this.aT / TK(P.T)) * Math.pow(6.02214e20, 2); },
     deriv(c, k) { const r = k * c.NO * c.NO * c.O2; return { NO: -2 * r, O2: -r, NO2: 2 * r }; },
     measure: { type: 'abs', nm: 400, eps: { NO2: 157 }, path: 10, color: '#b5651d', gasCell: true, blank: 0.002, rising: true },
-    steps: [{ r: ['NO', 'NO'], p: ['N2O2'], label: '2 NO ⇌ N₂O₂ (fast, exothermic: the dimer falls apart when hot)' }, { r: ['N2O2'], p: ['NO', 'NO'], label: 'N₂O₂ → 2 NO (dimer breaks up)', back: true }, { r: ['N2O2', 'O2'], p: ['NO2', 'NO2'], label: 'N₂O₂ + O₂ → 2 NO₂ (slow)', main: true }],
+    steps: [{ r: ['NO', 'NO'], p: ['N2O2'], label: '2 NO ⇌ N₂O₂ (fast, exothermic: the dimer falls apart when hot)' }, { r: ['N2O2', 'O2'], p: ['NO2', 'NO2'], label: 'N₂O₂ + O₂ → 2 NO₂ (slow)', main: true }],
     profile: [{ l: '2 NO + O₂', e: 0 }, { l: '', e: 2, ts: true }, { l: 'N₂O₂ + O₂', e: -12 }, { l: 'TS', e: -4.4, ts: true }, { l: '2 NO₂', e: -114 }],
     src: 'k = 3.3 × 10⁻³⁹ e^(530/T) cm⁶ molecule⁻² s⁻¹ (IUPAC Subcommittee evaluation), = 7.1 × 10³ M⁻² s⁻¹ at 25 °C. Apparent Ea = −4.4 kJ/mol.',
     est: ['The N₂O₂ well depth in the energy diagram (−12 kJ/mol) is approximate.'],
@@ -2938,7 +2952,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   K.timescale = function (rx, c0, P) {
     if (rx.clock) { let t = 10; for (let g = 0; g < 30; g++) { const r = integrate(rx, c0, P, t, 120, 4); if (r.clockT) return r.clockT * 1.4 + 5; t *= 2; } return t; }
     const tr = rx.track, ord = rx.orders[tr]; const target = (typeof ord === 'number' && ord >= 2 ? 0.10 : 0.03) * c0[tr]; let t = 1;
-    for (let g = 0; g < 60; g++) { const r = integrate(rx, c0, P, t, 80, 5); const last = r.pts[r.pts.length - 1].c[tr]; if (last <= target) return t; t *= 1.8; }
+    const others = Object.keys(rx.orders).filter(s => s !== tr && c0[s] > 0 && (typeof rx.orders[s] === 'number' ? rx.orders[s] : P[rx.orders[s]]) > 0); // the run also ends when another reactant runs out first
+    for (let g = 0; g < 60; g++) { const r = integrate(rx, c0, P, t, 80, 5); const end = r.pts[r.pts.length - 1].c; if (end[tr] <= target || others.some(s => end[s] <= 0.03 * c0[s])) return t; t *= 1.8; }
     return t;
   };
   K.simulate = function (id, setup, opts) {
@@ -3218,20 +3233,21 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
 
   // ---------- close-up scripts ----------
   // mode: sol (solution), gas, surface, enzyme. main: the step that consumes the tracked species.
+  // q: draw the tracked species in multiples of this, so the products come out in whole particles; per: how many of it one drawn cycle uses up.
   const SCRIPTS = {
-    cv: { mode: 'sol', show: ['CV', 'OH', 'CVOH'], extra: { Na: 'OH' }, main: { r: ['CV', 'OH'], p: ['CVOH'] } },
-    bfc: { mode: 'sol', show: ['DYE', 'OCl', 'DYEOX'], main: { r: ['DYE', 'OCl'], p: ['DYEOX'] } },
-    clock: { mode: 'sol', show: ['S2O8', 'I', 'S2O3', 'I2', 'SO4'], own: { S2O3: 6 }, main: { r: ['S2O8', 'I', 'I'], p: ['SO4', 'SO4', 'I2'] },
-      deco: [{ r: ['I2', 'S2O3', 'S2O3'], p: ['I', 'I'], fast: true, label: 'I₂ + 2 S₂O₃²⁻ → 2 I⁻: the thiosulfate destroys the iodine as fast as it forms' }] },
-    h2o2: { mode: 'sol', show: ['H2O2', 'I', 'IO', 'O2', 'H2O'], main: { r: ['H2O2', 'I'], p: ['H2O', 'IO'] }, keepCount: ['I'],
+    cv: { mode: 'sol', ions: true, show: ['CV', 'OH', 'CVOH'], extra: { Na: 'OH' }, main: { r: ['CV', 'OH'], p: ['CVOH'] } },
+    bfc: { mode: 'sol', ions: true, show: ['DYE', 'OCl', 'DYEOX'], main: { r: ['DYE', 'OCl'], p: ['DYEOX'] } },
+    clock: { mode: 'sol', ions: true, show: ['S2O8', 'I', 'S2O3', 'I2', 'SO4'], own: { S2O3: 6, I2: 6 }, main: { r: ['S2O8', 'I', 'I'], p: ['SO4', 'SO4', 'I2'], label: 'S₂O₈²⁻ + 2 I⁻ → 2 SO₄²⁻ + I₂ (a slow step, then a fast one)' },
+      deco: [{ r: ['I2', 'S2O3', 'S2O3'], p: ['I', 'I'], fast: true, label: 'I₂ + 2 S₂O₃²⁻ → 2 I⁻ + S₄O₆²⁻: the thiosulfate destroys the iodine as fast as it forms' }] },
+    h2o2: { mode: 'sol', ions: true, q: 2, per: 2, show: ['H2O2', 'I', 'IO', 'O2', 'H2O'], main: { r: ['H2O2', 'I'], p: ['H2O', 'IO'] }, keepCount: ['I'],
       deco: [{ r: ['IO', 'H2O2'], p: ['H2O', 'O2', 'I'], fast: true, label: 'H₂O₂ + IO⁻ → H₂O + O₂ + I⁻: the catalyst comes back' }] },
-    n2o5: { mode: 'gas', show: ['N2O5', 'NO2', 'O2'], main: { r: ['N2O5'], p: ['NO2', 'NO2', 'O2?'] } },
-    no2: { mode: 'gas', show: ['NO2', 'NO', 'O2'], main: { r: ['NO2', 'NO2'], p: ['NO', 'NO', 'O2'] } },
-    o3: { mode: 'gas', show: ['O3', 'O2', 'O'], main: { r: ['O', 'O3'], p: ['O2', 'O2'] }, ozone: true },
-    noo2: { mode: 'gas', show: ['NO', 'O2', 'N2O2', 'NO2'], main: { r: ['N2O2', 'O2'], p: ['NO2', 'NO2'] }, dimer: true },
+    n2o5: { mode: 'gas', q: 2, show: ['N2O5', 'NO2', 'O2'], main: { r: ['N2O5'], p: ['NO2', 'NO2', 'O2?'] } },
+    no2: { mode: 'gas', q: 2, per: 2, show: ['NO2', 'NO', 'O2'], main: { r: ['NO2', 'NO2'], p: ['NO', 'NO', 'O2'] } },
+    o3: { mode: 'gas', q: 2, cap: { O2: 12 }, show: ['O3', 'O2', 'O'], main: { r: ['O', 'O3'], p: ['O2', 'O2'] }, ozone: true },
+    noo2: { mode: 'gas', q: 2, show: ['NO', 'O2', 'N2O2', 'NO2'], main: { r: ['N2O2', 'O2'], p: ['NO2', 'NO2'] }, dimer: true },
     mecho: { mode: 'gas', show: ['MeCHO', 'CH3', 'CH3CO', 'CH4', 'CO'], main: { r: ['CH3', 'MeCHO'], p: ['CH4', 'CH3CO'] }, chain: true },
     copt: { mode: 'surface', site: 'CO', show: ['CO', 'O2', 'CO2'] },
-    nh3w: { mode: 'surface', site: 'NH3', show: ['NH3', 'N2', 'H2'] },
+    nh3w: { mode: 'surface', base: 8, q: 2, site: 'NH3', show: ['NH3', 'N2', 'H2'] },
     etoh: { mode: 'enzyme', show: ['EtOH', 'ACH'] },
     enzyme: { mode: 'enzyme', show: ['S', 'P'], inhib: true },
     custom: { mode: 'sol', show: ['A', 'B', 'P'], main: { r: ['A', 'B'], p: ['P'] } }
@@ -3256,16 +3272,34 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     if (sim) { const tg = targets(sim.pts[0].c, sim.c0); for (const sp in tg) for (let i = 0; i < tg[sp]; i++) spawn(sp, false); }
   };
   const BASE = { sol: 12, gas: 14, surface: 9, enzyme: 10 }, CAP = 24;
+  // How many of each particle to draw. The tracked species sets the scale; the others follow the balanced equation from the number of
+  // tracked particles drawn as used up, so a student who counts particles finds nothing made or lost. A species in big excess starts at a cap.
   function targets(c, c0) {
-    const sc = S.sc, rx = S.rx, out = {}; const ref = c0[rx.track] || 1; const base = BASE[sc.mode];
+    const sc = S.sc, rx = S.rx, out = {}, tr = rx.track; const ref = c0[tr] || 1; const base = sc.base || BASE[sc.mode], q = sc.q || 1;
+    const nTr = q * Math.round(base * (c[tr] || 0) / ref / q), used = ref - (c[tr] || 0);
     S.notes = {};
     for (const sp of sc.show) {
-      if (sc.own && sc.own[sp]) { out[sp] = Math.round(sc.own[sp] * (c[sp] || 0) / (c0[sp] || 1)); S.notes[sp] = 'own'; continue; }
+      if (sc.own && sc.own[sp]) { // the clock: thiosulfate and iodine are few, so they share a scale of their own
+        const n = sc.own[sp] * (c[sp] || 0) / (c0.S2O3 || 1), blue = c.S2O3 <= 1e-12 && c.I2 > 1e-9;
+        out[sp] = sp === 'S2O3' ? (blue ? 0 : Math.max(1, Math.round(n))) : (blue ? Math.min(CAP, Math.max(1, Math.round(n))) : 0); S.notes[sp] = 'own'; continue;
+      }
       if (sp === 'O' || sp === 'CH3' || sp === 'CH3CO' || sp === 'N2O2' || sp === 'IO') { out[sp] = -1; continue; } // intermediates: event-driven only
-      const n = base * (c[sp] || 0) / ref; out[sp] = Math.min(CAP, Math.round(n)); if (n > CAP * 1.05) S.notes[sp] = n / base;
+      if (sp === tr) { out[sp] = nTr; continue; }
+      const start = base * (c0[sp] || 0) / ref, cap = (sc.cap && sc.cap[sp]) || (sc.mode === 'surface' ? 16 : CAP), big = start > cap * 1.05;
+      const made = used > 1e-9 * ref ? ((c[sp] || 0) - (c0[sp] || 0)) / used * (base - nTr) : 0;
+      if (big) S.notes[sp] = start / base; // how many there really are for each tracked particle at the start
+      out[sp] = Math.max(0, Math.round(big ? cap + Math.max(0, made) : start + made));
+      if (sc.keepCount && sc.keepCount.includes(sp) && c0[sp] > 0) out[sp] = Math.max(1, out[sp]);
     }
     if (sc.extra) for (const e in sc.extra) out[e] = Math.min(5, out[sc.extra[e]] > 0 ? Math.ceil(out[sc.extra[e]] / 5) : 0);
     return out;
+  }
+  const coming = sp => S.events.reduce((n, e) => n + (e.p ? e.p.filter(x => x === sp).length : 0), 0); // products of events still playing
+  // bring one species to its drawn count: fade one in, or fade the extras out (all at once when none should be left)
+  function settle(sp, want, dt) {
+    const list = free(sp), diff = want - list.length - coming(sp);
+    if (diff > 0 && Math.random() < dt * 6) spawn(sp, true);
+    if (diff < 0 && list.length && (want === 0 || Math.random() < dt * 4)) for (let i = 0; i < (want === 0 ? list.length : 1); i++) list[i].fade = -1;
   }
   B.notes = () => (S && S.notes) || {};
   function inside(x, y, m) { const dx = x, dy = y; if (S.sc.mode === 'surface') { return dx * dx + dy * dy < (S.R - m) * (S.R - m) && y < S.R * 0.18; } if (S.sc.mode === 'enzyme') return dx * dx + dy * dy < (S.R - m) * (S.R - m); return dx * dx + dy * dy < (S.R - m) * (S.R - m); }
@@ -3281,7 +3315,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     // gather reactants: first one random, rest nearest
     const used = []; let first = null;
     for (const sp of step.r) {
-      let pool = free(sp).filter(p => !used.includes(p)); if (!pool.length) { if (sp === S.rx.track) return false; pool = [spawn(sp, false)]; }
+      let pool = free(sp).filter(p => !used.includes(p)); if (!pool.length) { if (sp === S.rx.track || (S.sc.keepCount && S.sc.keepCount.includes(sp))) { used.forEach(p => p.busy = false); return false; } pool = [spawn(sp, false)]; } // a catalyst is never made up: the step waits for one to come back
       const p = first ? nearest(first, pool) : pool[Math.floor(Math.random() * pool.length)]; if (!first) first = p; used.push(p); p.busy = true;
     }
     const mx = used.reduce((s, p) => s + p.x, 0) / used.length, my = used.reduce((s, p) => s + p.y, 0) / used.length;
@@ -3385,39 +3419,39 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
       if (sc.ozone) {
         // O3 <=> O2 + O, then O picks a partner: O3 (main, net loss) or O2 (back reaction)
         const need = have - tg.O3 - pend; S.ozAcc += dt * (st.running ? 3 : 0);
-        if (need > 0 && free('O').length < 2) { if (fire({ r: ['O3'], p: ['O2', 'O'] }, 'O₃ ⇌ O₂ + O: an ozone falls apart (fast, reversible)')) S.ozNeed = true; }
+        if (need > 1 && free('O').length < 2) { if (fire({ r: ['O3'], p: ['O2', 'O'] }, 'O₃ ⇌ O₂ + O: an ozone falls apart (fast, reversible)')) S.ozNeed = true; }
         const os = free('O');
         for (const o of os) { if (Math.random() > dt * 3) continue; const pO2 = Math.min(0.85, Math.max(0.15, 3 * (c.O2 || 0) / (3 * (c.O2 || 0) + (c.O3 || 1e-30) * 8)));
-          const toO2 = Math.random() < pO2 && (have - tg.O3 - pend) <= 1; if (toO2) fireWith(o, { r: ['O2'], p: ['O3'] }, 'O + O₂ → O₃: O₂ grabs the O atom back (this is why O₂ slows the reaction)'); else fireWith(o, { r: ['O3'], p: ['O2', 'O2'] }, 'O + O₃ → 2 O₂: the slow, rate-determining step'); }
+          const over = have - tg.O3, toO2 = over < 1 || (Math.random() < pO2 && over - pend <= 1); if (toO2) fireWith(o, { r: ['O2'], p: ['O3'] }, 'O + O₂ → O₃: O₂ grabs the O atom back (this is why O₂ slows the reaction)'); else fireWith(o, { r: ['O3'], p: ['O2', 'O2'] }, 'O + O₃ → 2 O₂: the slow, rate-determining step'); }
       } else if (sc.dimer) {
         const need = have - tg.NO - pend; const dimers = free('N2O2');
         if (need >= 2 && dimers.length < 2) fire({ r: ['NO', 'NO'], p: ['N2O2'] }, '2 NO ⇌ N₂O₂: a loose dimer forms');
-        for (const d of dimers) { if (Math.random() > dt * 2.5) continue; const hot = Math.min(0.8, 0.25 + S.T / 500); if (Math.random() < hot && need < 2) fireWith(d, { r: [], p: ['NO', 'NO'] }, 'N₂O₂ → 2 NO: the dimer falls apart (more often when hot)'); else fireWith(d, { r: ['O2'], p: ['NO2', 'NO2'] }, 'N₂O₂ + O₂ → 2 NO₂ (slow step)'); }
+        for (const d of dimers) { if (Math.random() > dt * 2.5) continue; const hot = Math.min(0.8, 0.25 + S.T / 500); if (have < tg.NO || (Math.random() < hot && need < 2 && st.running)) fireWith(d, { r: [], p: ['NO', 'NO'] }, 'N₂O₂ → 2 NO: the dimer falls apart (more often when hot)'); else fireWith(d, { r: ['O2'], p: ['NO2', 'NO2'] }, 'N₂O₂ + O₂ → 2 NO₂ (slow step)'); }
       } else if (sc.chain) {
         const need = have - tg.MeCHO - pend; const rad = free('CH3').length + free('CH3CO').length + S.events.filter(e => e.p.includes('CH3') || e.p.includes('CH3CO')).length;
         if (rad < 2 && need > 0) fire({ r: ['MeCHO'], p: ['CH3', 'CH3CO'] }, 'Initiation: CH₃CHO → CH₃• + CHO• (rare; makes the first radicals)');
         if (need > 0 && free('CH3').length) fire(S.sc.main, 'Propagation: CH₃• + CH₃CHO → CH₄ + CH₃CO•');
         for (const a of free('CH3CO')) if (Math.random() < dt * 4) fireWith(a, { r: [], p: ['CH3', 'CO'] }, 'Propagation: CH₃CO• → CH₃• + CO (the radical is regenerated)');
+        if (st.finished && need <= 0) { settle('CH3', 0, dt); settle('CH3CO', 0, dt); } // real radicals are far too few to draw one at the end
         if (free('CH3').length > 3 && Math.random() < dt) fire({ r: ['CH3', 'CH3'], p: ['C2H6'] }, 'Termination: 2 CH₃• → C₂H₆');
       } else {
-        let need = have - tg[tr] - pend;
-        while (need-- > 0) { if (!fire(sc.main, (S.rx.steps.find(s => s.main) || {}).label)) break; }
+        const per = sc.per || 1; let need = have - tg[tr] - pend - (sc.per && sc.deco ? free('IO').length : 0); // each IO⁻ will use one more H₂O₂
+        const bare = sc.keepCount && !(sim.c0[sc.keepCount[0]] > 0); // no catalyst at all
+        while (need >= per) { need -= per; if (!(bare ? fire({ r: ['H2O2', 'H2O2'], p: ['H2O', 'H2O', 'O2'] }, '2 H₂O₂ → 2 H₂O + O₂ with no catalyst: very slow') : fire(sc.main, sc.main.label || (S.rx.steps.find(s => s.main) || {}).label))) break; }
       }
       // fast follow-up steps
       if (sc.deco) for (const d of sc.deco) { const lead = free(d.r[0]); for (const p of lead) { if (d.r.slice(1).every(sp => free(sp).length)) fireWith(p, { r: d.r.slice(1), p: d.p }, d.label); } }
       // keep non-tracked species in line with the model (spawn or fade gently)
       for (const sp in tg) {
         if (sp === tr || tg[sp] < 0) continue; if (sc.keepCount && sc.keepCount.includes(sp)) continue;
-        const list = free(sp); const diff = tg[sp] - list.length;
-        if (diff > 0 && Math.random() < dt * 6) spawn(sp, true);
-        if (diff < -1 && Math.random() < dt * 4) { const p = list[Math.floor(Math.random() * list.length)]; p.fade = -1; }
+        settle(sp, tg[sp], dt);
       }
     } else if (sc.mode === 'surface') {
       stepSurface(dt, c, S.T, rateFrac);
-      for (const sp of sc.show) { const list = free(sp); const want = Math.min(16, tg[sp]); const diff = want - list.length; if (diff > 0 && Math.random() < dt * 6) spawn(sp, true); if (diff < -1 && Math.random() < dt * 4) list[0].fade = -1; }
+      for (const sp of sc.show) settle(sp, tg[sp], dt);
     } else if (sc.mode === 'enzyme') {
       stepEnzyme(dt, c, rateFrac);
-      for (const sp of sc.show) { const list = free(sp); const want = tg[sp]; const diff = want - list.length; if (diff > 0 && Math.random() < dt * 6) spawn(sp, true); if (diff < -1 && Math.random() < dt * 4) list[0].fade = -1; }
+      for (const sp of sc.show) settle(sp, tg[sp], dt);
     }
     // gas bubbles for O2 evolution
     if (S.rx.measure.type === 'gas' && st.running) { if (Math.random() < rateFrac * dt * 30) S.bubbles.push({ x: Math.random(), y: 0, r: 1.5 + Math.random() * 2.5 }); }
@@ -3425,7 +3459,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   };
   function fireWith(p, step, label) {
     p.busy = true; const used = [p];
-    for (const sp of step.r) { const pool = free(sp).filter(q => !used.includes(q)); if (!pool.length) { p.busy = false; return false; } const q = nearest(p, pool); q.busy = true; used.push(q); }
+    for (const sp of step.r) { const pool = free(sp).filter(q => !used.includes(q)); if (!pool.length) { used.forEach(x => x.busy = false); return false; } const q = nearest(p, pool); q.busy = true; used.push(q); }
     const mx = used.reduce((s, q) => s + q.x, 0) / used.length, my = used.reduce((s, q) => s + q.y, 0) / used.length;
     S.events.push({ parts: used, p: step.p, t: 0, dur: 0.5, x: mx, y: my, label }); if (label) { S.stepLabel = label; S.msgT = 2.2; } return true;
   }
@@ -3461,12 +3495,13 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
   function liquid(c, x, y, w, h, color) { const g = c.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, color); g.addColorStop(0.5, color.replace(/,[\d.]+\)$/, ',0.75)')); g.addColorStop(1, color); c.fillStyle = g; c.fillRect(x, y, w, h); }
   function glass(c, x, y, w, h) { c.strokeStyle = 'rgba(90,110,120,0.75)'; c.lineWidth = 1.6; c.strokeRect(x, y, w, h); c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(x + 3, y + 4, 3, h - 8); }
   function stir(c, x, y, w, on) { c.fillStyle = '#d9dde0'; roundRect(c, x, y, w, 26, 5); c.fill(); c.strokeStyle = '#aab2b8'; c.stroke(); c.fillStyle = on ? '#34c38f' : '#9aa5ab'; c.beginPath(); c.arc(x + 14, y + 13, 4, 0, 7); c.fill(); }
-  function fmtT(t) { if (t < 120) return t.toFixed(t < 10 ? 1 : 0) + ' s'; if (t < 7200) return (t / 60).toFixed(1) + ' min'; return (t / 3600).toFixed(2) + ' h'; }
+  function fmtT(t) { if (t < 120) return t.toFixed(t < 10 ? 1 : 0) + ' s'; if (t < 7200) return (t / 60).toFixed(1) + ' min'; if (t >= 3.156e7) return (+(t / 3.156e7).toPrecision(3)).toLocaleString('en-US') + ' years'; return (t / 3600).toFixed(2) + ' h'; }
   B.fmtT = fmtT;
   function drawApparatus(c, st) {
     const rx = S.rx, m = rx.measure, sim = st.sim; const aw = S.appW, x0 = 18 + (S.ox || 0); const cc = st.c || (sim && sim.pts[0].c) || {};
     const sig = sim ? K().signal(sim, cc) : 0; const tc = sim ? sim.P.T : rx.T.def;
     c.save();
+    const narrow = aw < 270; // phones: the readout goes above the vessel, clear of the close-up circle
     // focus point for the magnifier line
     let fx = x0 + aw * 0.5, fy = H * 0.5;
     if (m.type === 'abs' && !m.gasCell) {
@@ -3486,7 +3521,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
       glass(c, cuvX, cuvY, cuvW, cuvH);
       c.fillStyle = '#5b6b73'; roundRect(c, detX - 8, cyb - 14, 18, 28, 4); c.fill();
       fx = cuvX + cuvW / 2; fy = cuvY + cuvH * 0.55;
-      lcd(c, bx + 10, by + bh + 12, bw - 20, 48, [['A ' + m.nm + ' nm', A.toFixed(3)], ['%T', (100 * Tr).toFixed(1)]]);
+      lcd(c, narrow ? x0 : bx + 10, by + bh + 12, narrow ? aw : bw - 20, 48, [['A ' + m.nm + ' nm', A.toFixed(3)], ['%T', (100 * Tr).toFixed(1)]]);
     } else if (m.type === 'abs' && m.gasCell) {
       // heated gas cell with windows in an oven
       const bx = x0 + 4, by = H * 0.18, bw = aw - 8, bh = H * 0.52; const hot = Math.min(1, Math.max(0, (tc - 25) / 400));
@@ -3504,17 +3539,17 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
       c.fillStyle = '#3a3f44'; roundRect(c, bx, oy, ow, oh, 12); c.fill();
       const bcx = bx + ow / 2, bcy = oy + oh / 2, br = Math.min(ow * 0.36, oh * 0.38);
       const g = c.createRadialGradient(bcx, bcy, 10, bcx, bcy, ow * 0.6); g.addColorStop(0, `rgba(255,140,60,${0.2 + 0.5 * hot})`); g.addColorStop(1, 'rgba(255,90,40,0)'); c.fillStyle = g; roundRect(c, bx + 6, oy + 6, ow - 12, oh - 12, 8); c.fill();
-      const tint = rx.id === 'n2o5' ? Math.min(0.75, (cc.NO2 || 0) / Math.max(1e-12, (sim ? sim.c0.N2O5 : 1)) * 0.4) : 0;
+      const tint = rx.id === 'n2o5' ? 0.8 * (1 - Math.exp(-(cc.NO2 || 0) * 62364 * (tc + 273.15) / 300)) : 0; // depth follows the real NO₂ pressure (torr), so runs can be compared
       c.fillStyle = tint ? `rgba(181,101,29,${tint})` : 'rgba(220,235,240,0.35)'; c.beginPath(); c.arc(bcx, bcy, br, 0, 7); c.fill(); c.strokeStyle = 'rgba(220,235,240,0.9)'; c.lineWidth = 2; c.stroke();
       if (rx.id === 'nh3w') { c.strokeStyle = '#ffcf6b'; c.lineWidth = 2.5; c.beginPath(); for (let i = 0; i < 7; i++) c.lineTo(bcx - 24 + i * 8, bcy + 14 + (i % 2 ? 7 : -7)); c.stroke(); }
       const rw = aw - ow - 12, gx = bx + ow + 12 + rw / 2, gr = Math.max(26, Math.min(rw / 2 - 4, 44)), gy = H * 0.06 + gr + 4;
       c.strokeStyle = '#9aa5ab'; c.lineWidth = 4; c.beginPath(); c.moveTo(bcx, bcy - br); c.lineTo(bcx, gy); c.lineTo(gx - gr, gy); c.stroke();
       c.fillStyle = '#f7f7f5'; c.beginPath(); c.arc(gx, gy, gr, 0, 7); c.fill(); c.strokeStyle = '#6b757b'; c.lineWidth = 3; c.stroke();
-      const P0 = sim ? K().signal(sim, sim.pts[0].c) : 1; const Pmax = P0 * (rx.id === 'n2o5' ? 2.6 : 2.1); const fr = Math.min(1, sig / Pmax);
+      const Pmax = rx.id === 'nh3w' ? 650 : 1050; const fr = Math.min(1, sig / Pmax);
       c.strokeStyle = '#c9ced1'; c.lineWidth = 1; for (let i = 0; i <= 10; i++) { const a = Math.PI * (0.75 + 1.5 * i / 10); c.beginPath(); c.moveTo(gx + Math.cos(a) * gr * 0.78, gy + Math.sin(a) * gr * 0.78); c.lineTo(gx + Math.cos(a) * gr * 0.92, gy + Math.sin(a) * gr * 0.92); c.stroke(); }
       const a = Math.PI * (0.75 + 1.5 * fr); c.strokeStyle = '#c0392b'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(gx, gy); c.lineTo(gx + Math.cos(a) * gr * 0.8, gy + Math.sin(a) * gr * 0.8); c.stroke(); c.fillStyle = '#333'; c.beginPath(); c.arc(gx, gy, 3.5, 0, 7); c.fill();
       fx = bcx; fy = bcy;
-      lcd(c, bx + ow + 10, gy + gr + 16, rw, 60, [['P', sig.toFixed(1) + ' torr'], ['T', tc.toFixed(0) + ' °C']]);
+      lcd(c, ...(narrow ? [x0, Math.min(oy + oh + 8, H - 50), aw, 46] : [bx + ow + 10, gy + gr + 16, rw, 60]), [['P', sig.toFixed(1) + ' torr'], ['T', tc.toFixed(0) + ' °C']]);
     } else if (m.type === 'gas') {
       // flask on stirrer + gas syringe
       const fxm = x0 + aw * 0.28, base = H * 0.80, fw = Math.min(aw * 0.42, 130), fh = H * 0.42;
@@ -3533,7 +3568,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
       c.strokeStyle = '#97a3a9'; c.lineWidth = 1; for (let i = 1; i < 10; i++) { const xx = syX + syW * i / 10; c.beginPath(); c.moveTo(xx, syY); c.lineTo(xx, syY + (i % 5 ? 7 : 12)); c.stroke(); }
       const px = syX + 4 + (syW - 12) * fr; c.fillStyle = '#5b6b73'; c.fillRect(px, syY + 2, 6, syH - 4); c.fillRect(px + 6, syY + syH / 2 - 2, syW, 4);
       fx = fxm; fy = base - fh * 0.25;
-      lcd(c, syX, syY + syH + 14, syW, 48, [['V(O₂)', sig.toFixed(1) + ' mL'], ['T', tc.toFixed(0) + ' °C']]);
+      lcd(c, ...(narrow ? [x0, H * 0.16 - 50, aw, 44] : [syX, syY + syH + 14, syW, 48]), [['V(O₂)', sig.toFixed(1) + ' mL'], ['T', tc.toFixed(0) + ' °C']]);
     } else if (m.type === 'clock') {
       const bxm = x0 + aw * 0.36, base = H * 0.82, bw = Math.min(aw * 0.5, 150), bh = H * 0.46;
       stir(c, bxm - bw / 2 - 12, base, bw + 24, st.running);
@@ -3541,25 +3576,25 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
       c.fillStyle = blue ? `rgba(${30 - 10 * f},${30 - 10 * f},${90 + 20 * f},${0.35 + 0.6 * f})` : 'rgba(235,242,245,0.6)'; c.fillRect(bxm - bw / 2 + 3, base - bh * 0.72, bw - 6, bh * 0.72 - 3);
       glass(c, bxm - bw / 2, base - bh, bw, bh);
       fx = bxm; fy = base - bh * 0.4;
-      lcd(c, bxm + bw / 2 + 12, H * 0.22, Math.max(110, aw - bw - 36 - (bxm - bw / 2 - x0)), 64, [['timer', fmtT(st.t || 0)], ['color', blue ? 'BLUE' : 'clear']]);
+      lcd(c, ...(narrow ? [x0, H * 0.07, aw, 64] : [bxm + bw / 2 + 12, H * 0.22, Math.max(110, aw - bw - 36 - (bxm - bw / 2 - x0)), 64]), [['timer', fmtT(st.t || 0)], ['color', blue ? 'BLUE' : 'clear']]);
     } else if (m.type === 'surface') {
       const bx = x0 + 4, by = H * 0.12, bw = aw - 8, bh = H * 0.58; const hot = Math.min(1, Math.max(0, (tc - 100) / 300));
-      const mw = Math.max(110, bw * 0.34), rw = bw - mw - 14;
-      c.fillStyle = 'rgba(220,230,236,0.5)'; roundRect(c, bx, by, rw, bh, 40); c.fill(); c.strokeStyle = 'rgba(120,140,150,0.8)'; c.lineWidth = 2; c.stroke();
+      const mw = narrow ? 66 : Math.max(110, bw * 0.34), rw = bw - mw - (narrow ? 8 : 14);
+      c.fillStyle = 'rgba(220,230,236,0.5)'; roundRect(c, bx, by, rw, bh, Math.min(40, rw / 2)); c.fill(); c.strokeStyle = 'rgba(120,140,150,0.8)'; c.lineWidth = 2; c.stroke();
       const fx0 = bx + rw * 0.18, fw = rw * 0.64, fy0 = by + bh * 0.6;
       c.fillStyle = '#b9bec7'; c.fillRect(fx0, fy0, fw, 8); c.fillStyle = `rgba(255,${160 - 70 * hot},60,${0.15 + 0.6 * hot})`; c.fillRect(fx0, fy0 + 8, fw, 4);
       c.strokeStyle = '#6b757b'; c.lineWidth = 2; c.beginPath(); c.moveTo(fx0 + 6, fy0 + 12); c.lineTo(fx0 + 6, by + bh); c.moveTo(fx0 + fw - 6, fy0 + 12); c.lineTo(fx0 + fw - 6, by + bh); c.stroke();
       // mass spec bars (labels sit in their own row below the bars)
-      const mx = bx + rw + 14, mbot = by + bh * 0.78, mtop = by + 6; c.fillStyle = '#26343a'; roundRect(c, mx, mtop - 4, mw, mbot - mtop + 30, 8); c.fill();
+      const mx = bx + rw + (narrow ? 8 : 14), mbot = by + bh * 0.78, mtop = by + 6; c.fillStyle = '#26343a'; roundRect(c, mx, mtop - 4, mw, mbot - mtop + 30, 8); c.fill();
       const sp = ['CO', 'O2', 'CO2'], lab = ['CO', 'O₂', 'CO₂'], cols = ['#9aa5ab', '#e0473c', '#7fd1c7']; const pmax = sim ? Math.max(sim.c0.CO, sim.c0.O2) : 1;
-      const slot = (mw - 16) / 3;
-      sp.forEach((s, i) => { const bwid = slot - 8, xx = mx + 8 + i * slot + 4; const h = (mbot - mtop - 10) * Math.min(1, (cc[s] || 0) / pmax); c.fillStyle = cols[i]; c.fillRect(xx, mbot - h, bwid, h); c.fillStyle = '#cfe'; c.font = '11px "Segoe UI",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top'; c.fillText(lab[i], xx + bwid / 2, mbot + 6); });
+      const slot = (mw - (narrow ? 4 : 16)) / 3;
+      sp.forEach((s, i) => { const bwid = slot - 8, xx = mx + (narrow ? 2 : 8) + i * slot + 4; const h = (mbot - mtop - 10) * Math.min(1, (cc[s] || 0) / pmax); c.fillStyle = cols[i]; c.fillRect(xx, mbot - h, bwid, h); c.fillStyle = '#cfe'; c.font = (narrow ? '9px ' : '11px ') + '"Segoe UI",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top'; c.fillText(lab[i], xx + bwid / 2, mbot + 6); });
       fx = fx0 + fw / 2; fy = fy0;
       lcd(c, bx, by + bh + 12, bw, 48, [['P(CO)', (sig || 0).toFixed(2) + ' torr'], ['Pt foil', tc.toFixed(0) + ' °C']]);
     } else if (m.type === 'blood') {
-      const bx = x0 + aw * 0.12, by = H * 0.2, bw = aw * 0.76, bh = H * 0.42;
+      const bx = narrow ? x0 - 6 : x0 + aw * 0.12, by = H * 0.2, bw = narrow ? aw + 12 : aw * 0.76, bh = H * 0.42;
       c.fillStyle = '#2f3b40'; roundRect(c, bx, by, bw, bh, 16); c.fill(); c.fillStyle = '#c2571a'; roundRect(c, bx + bw * 0.4, by - 30, bw * 0.2, 34, 6); c.fill();
-      lcd(c, bx + 14, by + 16, bw - 28, bh - 32, [['BAC', (sig || 0).toFixed(3) + ' g/dL'], ['time', fmtT(st.t || 0)]]);
+      lcd(c, bx + (narrow ? 5 : 14), by + 16, bw - (narrow ? 10 : 28), bh - 32, [['BAC', (sig || 0).toFixed(3) + ' g/dL'], ['time', fmtT(st.t || 0)]]);
       fx = bx + bw / 2; fy = by + bh;
       // liver hint
       c.fillStyle = '#8e3b2c'; c.beginPath(); c.ellipse(bx + bw / 2, H * 0.82, bw * 0.28, 22, 0, 0, 7); c.fill(); fy = H * 0.82;
@@ -3568,7 +3603,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
       stir(c, fxm - bw / 2 - 10, base, bw + 20, st.running);
       c.fillStyle = `rgba(42,111,219,${0.1 + 0.6 * fr})`; c.fillRect(fxm - bw / 2 + 3, base - bh * 0.7, bw - 6, bh * 0.7 - 3); glass(c, fxm - bw / 2, base - bh, bw, bh);
       fx = fxm; fy = base - bh * 0.35;
-      lcd(c, fxm + bw / 2 + 14, H * 0.2, Math.max(110, aw - bw - 40 - (fxm - bw / 2 - x0)), 48, [['[' + (rx.species[rx.track].label) + ']', (sig || 0).toPrecision(3) + ' ' + (S.rx.id === 'enzyme' ? 'M' : 'M')], ['T', tc.toFixed(0) + ' °C']]);
+      lcd(c, ...(narrow ? [x0, H * 0.07, aw, 48] : [fxm + bw / 2 + 14, H * 0.2, Math.max(110, aw - bw - 40 - (fxm - bw / 2 - x0)), 48]), [['[' + (rx.species[rx.track].label) + ']', (sig || 0).toPrecision(3) + ' ' + (S.rx.id === 'enzyme' ? 'M' : 'M')], ['T', tc.toFixed(0) + ' °C']]);
     }
     S.focus = { x: fx, y: fy };
     c.restore();
@@ -3818,12 +3853,15 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
     // reload, or leaving and joining again under the same name, cannot wipe a slip or take back a locked-in answer.
     const SW = SS + '-work';
     const who = () => C.joined ? clean32(C.joined.code) + '|' + norm(C.joined.name) : '';
+    // The record is stored with a short hash of itself, so a hand-edited one is noticed (and logged) when it is loaded.
+    // It only raises the effort: the code that makes the hash is on this page too.
+    const seal = t => '#' + h53(SW + '|' + (C.joined ? C.joined.seed : '') + '|' + t).toString(36) + '#';
     function saveWork() {
       if (!C.joined || C.restoring) return;
-      const pack = runs => JSON.stringify({ who: who(), log: C.log.slice(-400), trial: C.trial, preds: C.preds, runs, check: C.checkRun ? C.runs.indexOf(C.checkRun) : -1, fault: C.fault, t0: C.t0 });
-      try { let t; try { t = pack(C.runs); } catch (e) { t = pack(C.runs.map(r => ({ key: r.key, trial: r.trial, t: r.t, ts: r.ts, what: r.what, result: r.result, values: r.values }))); } sessionStorage.setItem(SW, t); } catch (e) { /* private mode or full */ }
+      const pack = runs => JSON.stringify({ who: who(), sealed: 1, log: C.log.slice(-400), trial: C.trial, preds: C.preds, runs, check: C.checkRun ? C.runs.indexOf(C.checkRun) : -1, fault: C.fault, t0: C.t0 });
+      try { let t; try { t = pack(C.runs); } catch (e) { t = pack(C.runs.map(r => ({ key: r.key, trial: r.trial, t: r.t, ts: r.ts, what: r.what, result: r.result, values: r.values }))); } sessionStorage.setItem(SW, seal(t) + t); } catch (e) { /* private mode or full */ }
     }
-    function loadWork() { try { const w = JSON.parse(sessionStorage.getItem(SW) || 'null'); return w && w.who === who() && Array.isArray(w.log) ? w : null; } catch (e) { return null; } }
+    function loadWork() { try { const s = sessionStorage.getItem(SW) || 'null', m = /^#[0-9a-z]*#/.exec(s), t = m ? s.slice(m[0].length) : s, w = JSON.parse(t); if (!(w && w.who === who() && Array.isArray(w.log))) return null; w.changed = m ? m[0] !== seal(t) : !!w.sealed; return w; /* a record saved before hashes existed has neither */ } catch (e) { return null; } }
 
     // a student's assignment, rebuilt from the code settings and the name: the same inputs always give the same lab
     function assignment(set, name) {
@@ -3888,6 +3926,7 @@ globalThis.CLP=globalThis.CLP||{};CLP.VALIDATION_APPS={"electrochem":{"summary":
 html #clpModal .box.clp-cm{background:#fff!important;color:#1d2430!important;opacity:1!important;backdrop-filter:none!important;border:1px solid #d9d3c6;overflow-y:auto;overscroll-behavior:contain;max-height:100vh;box-sizing:border-box}
 html #clpModal .box.clp-cm h2,html #clpModal .box.clp-cm h3,html #clpModal .box.clp-cm b{color:#14323a}
 #clpModal .clp-cm [id]{scroll-margin-top:12px}
+.modes .clp-lvlock{opacity:.45!important;cursor:not-allowed!important}.modes .clp-lvlock:disabled{pointer-events:none}
 .clp-locked{opacity:.6;cursor:not-allowed!important;outline:1px dashed #c2a46a;outline-offset:1px}
 body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp-locked .clp-nav-all{visibility:hidden}`;
     document.head.appendChild(css);
@@ -3924,7 +3963,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     }
     const close = () => { const m = document.getElementById('clpModal'); if (!m || m.classList.contains('hidden')) return; m.classList.add('hidden'); const o = C.opener; C.opener = null; if (o && o.focus && document.contains(o) && o.offsetParent !== null) try { o.focus({ preventScroll: true }); } catch (_) { /* old browsers */ } };
     const $ = id => document.getElementById(id);
-    function toast(t) { const d = document.createElement('div'); d.className = 'clp-toast'; d.innerHTML = t; document.body.appendChild(d); setTimeout(() => d.remove(), 4200); }
+    function toast(t) { const d = document.createElement('div'); d.className = 'clp-toast'; d.setAttribute('role', 'status'); d.innerHTML = t; document.body.appendChild(d); setTimeout(() => d.remove(), 4200); }
     function copy(text, el) { try { navigator.clipboard.writeText(text); } catch (e) { /* older browsers */ const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); } if (el) { const o = el.textContent; el.textContent = 'Copied'; setTimeout(() => el.textContent = o, 1200); } }
     function printHTML(html) {
       let p = $('clpPrint'); if (!p) { p = document.createElement('div'); p.id = 'clpPrint'; document.body.appendChild(p); }
@@ -4033,7 +4072,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       const clean = t => String(t || '').replace(/\s+/g, ' ').replace(/[:：]\s*$/, '').trim();
       const ok = t => t && t.length < 70;
       let t = el.labels && el.labels[0] ? clean(Array.from(el.labels[0].childNodes).filter(n => !(n.nodeType === 1 && CTL.test(n.tagName))).map(n => n.textContent).join(' ')) : '';
-      if (!t) t = clean(el.getAttribute('aria-label'));
+      if (!t && el.dataset.clpNm == null) t = clean(el.getAttribute('aria-label')); // a name core/shell.js filled in does not count: it would change the key in class codes already handed out
       for (let p = el.previousElementSibling; !t && p; p = p.previousElementSibling) { const x = clean(textOf(p)); if (ok(x)) t = x; }
       for (let a = el.parentElement, up = 0; !t && a && up < 4; a = a.parentElement, up++) for (let p = a.previousElementSibling; !t && p; p = p.previousElementSibling) { if (p.querySelector && p.querySelector('select,input[type=range]')) break; const x = clean(textOf(p)); if (ok(x)) t = x; }
       if (!t) t = clean(el.title || el.id || el.name || 'setting');
@@ -4088,6 +4127,24 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     function markLocked(el) {
       for (const x of [el, partner(el)]) { if (!x) continue; if (!x.dataset.clpLocked) { x.dataset.clpLocked = '1'; x.dataset.clpTitle = x.title || ''; } x.disabled = true; x.title = 'Set by your teacher for this class lab'; x.classList.add('clp-locked'); }
     }
+    // Level lock: the other level buttons look unavailable, and pressing one says why (the app itself ignores the press).
+    const LVB = '.modes [data-setmode], .modes [data-level]', LV = { on: null, timer: 0 };
+    const lvOf = b => b.dataset.setmode || b.dataset.level;
+    function levelMarks(level) {
+      LV.on = level; clearInterval(LV.timer);
+      const mark = () => document.querySelectorAll(LVB).forEach(b => {
+        const off = !!LV.on && lvOf(b) !== LV.on && !b.classList.contains('on'), had = b.classList.contains('clp-lvlock'); if (off === had) return;
+        b.classList.toggle('clp-lvlock', off); if (off) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+      });
+      mark(); if (level) LV.timer = setInterval(mark, 800); // apps redraw these buttons
+    }
+    document.addEventListener('click', e => {
+      if (!LV.on || !e.target.closest) return; const box = e.target.closest('.modes, header.top'); if (!box) return;
+      // a disabled button lets the press through to what is behind it: find the button under the finger
+      const b = e.target.closest(LVB) || (e.target.closest('button, a, select, input') ? null : Array.from(box.querySelectorAll('.clp-lvlock')).find(x => { const r = x.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; }));
+      if (!b || !b.classList.contains('clp-lvlock')) return; const n = LVRANK(LV.on) + 1;
+      setTimeout(() => { if (LV.on && !b.classList.contains('on')) toast(n < 9 ? `Your teacher set Level ${n} for this class.` : 'Your teacher set the level for this class.'); }, 0);
+    }, true);
     const LK = { timer: 0, ids: [] };
     function lockFind(l) { const all = lockables(true); return all.find(x => x.k === l.k); }
     function lockEnforce(first) {
@@ -4178,18 +4235,20 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       try {
         let lv = set.level; if (spec.strictLevel && A.unknown && LVRANK(A.unknown.def.level) > LVRANK(levels[lv])) lv = levels.indexOf(A.unknown.def.level); // the unknown's lab does not exist below its own level
         if (spec.setLevel) spec.setLevel(levels[lv] || levels[0], set.lock);
+        levelMarks(set.lock ? levels[lv] || levels[0] : null);
         if (spec.apply) spec.apply(A);
         xqApply(A.xq);
       } finally { C.restoring = false; }
       lockApply(A);
       if (W) C.logEvent(`Back in the class lab as ${A.name} (sample ${A.tag}) after a reload or rejoin. The log, locked-in answers and ${C.runs.length} finished trial${C.runs.length === 1 ? '' : 's'} were kept; the bench starts fresh.`);
-      else C.logEvent(`Joined class lab as ${A.name} (sample ${A.tag})${A.unknown ? '. Unknown: ' + A.unknown.def.n : ''}${A.xq ? '. Universe: ' + (A.xq.mystery ? 'a mystery' : A.xq.name + ' ' + A.xq.code) : ''}`);
+      if (W && W.changed) C.logEvent('The saved record was changed outside the app.', 'warn');
+      if (!W) C.logEvent(`Joined class lab as ${A.name} (sample ${A.tag})${A.unknown ? '. Unknown: ' + A.unknown.def.n : ''}${A.xq ? '. Universe: ' + (A.xq.mystery ? 'a mystery' : A.xq.name + ' ' + A.xq.code) : ''}`);
       bar(); if (!silent) showTask();
       return null;
     }
     function leave() {
       C.joined = null; try { sessionStorage.removeItem(SS); } catch (e) { }
-      lockRelease(); if (spec.setLevel) spec.setLevel(null, false); if (spec.apply) spec.apply(null); xqApply(null); bar();
+      lockRelease(); levelMarks(null); if (spec.setLevel) spec.setLevel(null, false); if (spec.apply) spec.apply(null); xqApply(null); bar();
       if (/class=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
     }
     function joinDialog(prefill) {
@@ -4483,7 +4542,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         if (un) un.textContent = !U || i < 0 ? '' : LVRANK(levels[i]) > LVRANK('explore') ? `This unknown runs at ${LN[levels[i]] || levels[i]} or higher. A lower class level is raised to it.` : 'This unknown runs at any level: students keep the class level you chose.';
         const nt = $('cmLevelNote'); if (i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value])) { $('cmLevel').value = i; if (nt) nt.textContent = `Level raised to ${({ explore: 'Explore', honors: 'Build', investigate: 'Investigate', research: 'Research' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: this unknown needs that level.`; } else if (nt && !(i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value]))) nt.textContent = ''; };
       $('cmUnk').addEventListener('change', needLevel); $('cmLevel').addEventListener('change', needLevel); needLevel();
-      const problems = forKey => { if (norm(T.cls).length < 1) return 'Give the class a name.'; if (String(T.pass).trim().length < 4) return 'Use a password of at least 4 characters.'; if (T.sabMode >= 2 && !T.mask) return 'Tick at least one error.'; if (T.xqMode === 1 && T.xqBad) return 'Universe code: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'That universe code is Earth. Pick an alien universe, or set the universe to Earth.'; if (T.xqMode === 2 && !T.xqPool) return 'Tick at least one universe for the cards.'; if (T.lockBad) return `Lock at most ${LOCKMAX} settings.`;
+      const problems = forKey => { if (norm(T.cls).length < 1) return 'Give the class a name.'; const pl = String(T.pass).trim().length; if (forKey && pl < 4) return 'Use a password of at least 4 characters.'; /* old codes may have short ones */ if (!forKey && pl < 8) return 'Use a password of at least 8 characters (a short phrase is easiest to remember). A short one could be guessed by a program.'; if (T.sabMode >= 2 && !T.mask) return 'Tick at least one error.'; if (T.xqMode === 1 && T.xqBad) return 'Universe code: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'That universe code is Earth. Pick an alien universe, or set the universe to Earth.'; if (T.xqMode === 2 && !T.xqPool) return 'Tick at least one universe for the cards.'; if (T.lockBad) return `Lock at most ${LOCKMAX} settings.`;
         if (!T.unk && !T.predict && !T.check && !T.sabMode && !T.xqMode && !(T.lockSet || []).length) return 'Nothing is turned on yet. Choose at least one: ' + [spec.unknowns.length ? 'an unknown for each student' : '', spec.predict ? 'Predict first' : '', spec.questions ? 'Check card' : '', sab.length ? 'a planted mistake' : '', XUq() ? 'a Xenochem universe' : ''].filter(Boolean).join(', ') + '.';
         const U = T.unk && !forKey ? spec.unknowns[T.unk - 1] : null; // a fault that cannot show up with the unknown would silently do nothing (a key for a code already given out still shows: those students have a working lab)
         if (U && T.sabMode === 1 && sab[T.sab] && (U.noFaults || []).includes(sab[T.sab].id)) return `The fault “${esc(sab[T.sab].n)}” cannot happen with this unknown (it would change the very thing students must find). Pick another fault, or set the unknown to None.`;
@@ -4494,7 +4553,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         if (U && U.exp && nl && lockValue(nav, nl) !== U.exp) return `This unknown runs in “${esc(expName(U.exp))}”, but the locked experiment is “${esc(lockText(nav, nl))}”. Untick the experiment lock (the unknown already sets it), or pick that experiment first.`;
         return null; };
       $('cmMake').onclick = () => {
-        read(); T.lockSet = (T.lockSet || []).map(l => snapLock(l.k) || l); T.v = 2; const p = problems() || levelClash() || (String(T.pass).trim().length < 8 ? 'Use a password of at least 8 characters (a short phrase is easiest to remember). A short one could be guessed by a program.' : null); if (p) { $('cmOut').innerHTML = `<p class="bad">${p}</p>`; scrollTo($('cmOut')); return; }
+        read(); T.lockSet = (T.lockSet || []).map(l => snapLock(l.k) || l); T.v = 2; const p = problems() || levelClash(); if (p) { $('cmOut').innerHTML = `<p class="bad">${p}</p>`; scrollTo($('cmOut')); return; }
         const code = packFull(setXQ(settingsFromT()), app), link = linkFor(code);
         const U = T.unk ? spec.unknowns[T.unk - 1] : null;
         const slip = `<h2>${esc(spec.title)}: class lab</h2><p>Open the ${esc(spec.title)} playground and click <b>Join class</b> (top right), or use the link. Type your name exactly as your teacher said.</p><p>Class code: <span class="code">${code}</span></p>${U ? `<p>Task: ${esc(U.n)}</p>` : ''}`;
@@ -6784,7 +6843,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     return `<div id="errSec"><h3>Lab errors (planted on purpose)</h3>
       <p class="hint">Tick a mistake to plant it. It changes what really happens in the lab, not the labels or the numbers students set, so it shows up in their data. For a different size of error for each student, use Class lab. ${S.ownLink ? 'The link at the foot of this tab carries this setup with these errors.' : 'These errors are saved in this page\'s share code and link (Settings and sharing).'}</p>
       ${+t.errTell < 2 && Object.keys(t.errs).length ? '<p class="hint"><b>Hidden errors:</b> the open playground has no password, so a student who opens this Teacher panel can see them. For errors students cannot look up, plant them with a class code (Class lab).</p>' : ''}
-      <div class="row"><span>Students see</span><select id="errTell"><option value="2"${+t.errTell === 2 ? ' selected' : ''}>which error is on (they work out its effect)</option><option value="1"${+t.errTell === 1 ? ' selected' : ''}>only that something may be wrong</option><option value="0"${+t.errTell === 0 ? ' selected' : ''}>nothing (they have to find it)</option></select></div>
+      <div class="row"><span>Students see</span><select id="errTell"><option value="2"${+t.errTell === 2 ? ' selected' : ''}>which error is on</option><option value="1"${+t.errTell === 1 ? ' selected' : ''}>only that something may be wrong</option><option value="0"${+t.errTell === 0 ? ' selected' : ''}>nothing (they have to find it)</option></select></div>
       ${groups}${S.ownLink ? `<div class="row"><span>Link with these errors</span><input id="errLink" readonly style="width:100%" value="${esc(E.link())}"></div><div class="row2"><button id="errCopy">Copy link</button></div><p class="hint">Students who open this link get this experiment and level with the same errors.</p>` : ''}</div>`;
   };
   E.link = function () {
@@ -6830,9 +6889,17 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   const esc = UI.esc;
 
   // ---------- formatting ----------
-  function sig(x, n) { if (x == null || !isFinite(x)) return '—'; if (x === 0) return '0'; const a = Math.abs(x); if (a >= 1e5 || a < 1e-3) { const e = Math.floor(Math.log10(a)); const m = x / Math.pow(10, e); return m.toFixed(Math.max(0, n - 1)) + ' × 10' + P.sup(e); } const v = +x.toPrecision(n); return a >= 1000 ? v.toLocaleString('en-US', { maximumFractionDigits: 0 }) : String(v); }
+  function sig(x, n) {
+    if (x == null || !isFinite(x)) return '—'; if (x === 0) return '0'; const a = Math.abs(x);
+    if (a >= 1e5 || a < 1e-3) { const [m, e] = x.toExponential(Math.max(0, n - 1)).split('e'); return m + ' × 10' + P.sup(+e); }
+    const v = +x.toPrecision(n), b = Math.abs(v); return b >= 1000 ? v.toLocaleString('en-US', { maximumFractionDigits: 0 }) : b >= Math.pow(10, n) ? String(v) : v.toPrecision(n); // keeps trailing zeros: 0.00750, not 0.0075
+  }
   function trackUnit(r, c0) { if (r.torr) return { u: 'torr', f: 1 }; if (r.bac) return { u: 'g/dL', f: 1 }; const v = c0[r.track] || 1; if (v < 1e-4) return { u: 'µM', f: 1e6 }; if (v < 0.05) return { u: 'mM', f: 1e3 }; return { u: 'M', f: 1 }; }
   const fmtT = (t) => B.fmtT(t);
+  const rateUnit = r => (r.torr ? 'torr' : r.bac ? 'g/dL' : 'M') + ' s⁻¹';
+  const kUnitN = n => ({ 0: 'M s⁻¹', 1: 's⁻¹', 2: 'M⁻¹ s⁻¹', 3: 'M⁻² s⁻¹' }[n] || (Number.isInteger(n) ? `M${P.sup(1 - n)} s⁻¹` : `M^(${String(+(1 - n).toFixed(1)).replace('-', '−')}) s⁻¹`)); // unit of a rate constant of overall order n
+  const ordOf = (r, sp, s) => { const o = r.orders[sp]; return typeof o === 'number' ? o : s && typeof s[o] === 'number' ? s[o] : null; }; // "Build your own" keeps its orders in the setup
+  const firstOrder = (r, s) => ordOf(r, r.track, s) === 1; // k_obs from the ln plot only means something here
   function timeUnit(tmax) { if (tmax < 300) return { u: 's', f: 1 }; if (tmax < 3 * 3600) return { u: 'min', f: 1 / 60 }; return { u: 'h', f: 1 / 3600 }; }
   function ctlValue(ctl, v) { if (ctl.type === 'check') return v ? 'on' : 'off'; const d = ctl.step < 0.01 ? 3 : ctl.step < 0.1 ? 2 : ctl.step < 1 ? 1 : 0; return (+v).toFixed(ctl.log ? Math.max(d, v < 1 ? 2 : 0) : d); }
 
@@ -6841,7 +6908,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     app: 'kinetics', hideNames: false,
     accuracyIntro: 'The kinetics model is checked three ways: against published rate constants it was not set from (rows marked ⚓ are the values it was set from), by running the app\'s own analysis tools on simulated data to see that they recover the right orders and constants, and against textbook mechanism behavior such as negative orders and negative activation energies.',
     howItWorks: howItWorks(),
-    onMode: () => { buildSelect(); buildControls(); refreshAll(); },
+    onMode: () => { const was = S.id; buildSelect(); buildControls(); if (S.id !== was) newSim(); refreshAll(); }, // a level without this reaction moves to another one: reset the bench too
     onTab: () => renderTabs(),
     getSetup: () => ({ id: S.id, s: setup(), coll: !!S.coll }),
     setSetup: (o) => { if (o && RX[o.id]) { S.coll = !!o.coll; S.id = o.id; S.setups[o.id] = Object.assign(K.defaults(o.id), o.s || {}); buildSelect(); buildControls(); newSim(); } },
@@ -6876,9 +6943,9 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       const d = document.createElement('div'); d.className = 'ctl' + (ctl.type === 'check' ? ' check' : '');
       if (ctl.type === 'check') { d.innerHTML = `<label><input type="checkbox" ${s[key] ? 'checked' : ''}> <span>${ctl.label}</span></label>`; d.querySelector('input').onchange = (e) => { s[key] = e.target.checked ? 1 : 0; onSetup(); }; box.appendChild(d); return; }
       const min = ctl.log ? Math.log10(ctl.min) : ctl.min, max = ctl.log ? Math.log10(ctl.max) : ctl.max, step = ctl.log ? 0.01 : ctl.step;
-      d.innerHTML = `<div class="ctl-h"><span>${ctl.label}</span><b><span class="v">${ctlValue(ctl, s[key])}</span><small>${ctl.unit}</small></b></div><input type="range" min="${min}" max="${max}" step="${step}" value="${sliderPos(ctl, s[key])}">${ctl.sub ? `<div class="sub">${ctl.sub}</div>` : ''}`;
+      d.innerHTML = `<div class="ctl-h"><span>${ctl.label}</span><b><span class="v">${ctlValue(ctl, s[key])}</span><small>${ctl.unit}</small></b></div><input type="range" min="${min}" max="${max}" step="${step}" value="${sliderPos(ctl, s[key])}" aria-label="${esc(ctl.label + (ctl.unit ? ', ' + ctl.unit : ''))}" aria-valuetext="${esc(ctlValue(ctl, s[key]) + ' ' + ctl.unit)}">${ctl.sub ? `<div class="sub">${ctl.sub}</div>` : ''}`;
       const inp = d.querySelector('input'), vEl = d.querySelector('.v');
-      inp.oninput = () => { s[key] = sliderVal(ctl, inp.value); vEl.textContent = ctlValue(ctl, s[key]); onSetup(true); };
+      inp.oninput = () => { s[key] = sliderVal(ctl, inp.value); vEl.textContent = ctlValue(ctl, s[key]); inp.setAttribute('aria-valuetext', vEl.textContent + ' ' + ctl.unit); onSetup(true); };
       inp.onchange = () => onSetup();
       box.appendChild(d);
     };
@@ -6886,6 +6953,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     if (secret()) { const d = document.createElement('div'); d.className = 'hint'; d.innerHTML = secret().def.ctlNote; box.appendChild(d); }
     if (!r.T.fixed) add({ label: 'Temperature', unit: '°C', min: r.T.min, max: r.T.max, step: r.T.max - r.T.min > 150 ? 2 : 1, def: r.T.def }, 'T');
     else { const d = document.createElement('div'); d.className = 'hint'; d.textContent = 'Body temperature, 37 °C.'; box.appendChild(d); }
+    if (S.id === 'cv' && s.holdI && lvl() < 2) { const d = document.createElement('div'); d.className = 'hint'; d.textContent = 'NaCl is added to keep the total ion level (ionic strength) at 0.20 M.'; box.appendChild(d); }
     // excess ratio hint for pseudo-first-order reactions
     const ex = document.createElement('div'); ex.className = 'hint'; ex.id = 'excessHint'; box.appendChild(ex);
     renderHeader();
@@ -6900,7 +6968,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     $('think').innerHTML = (secret() ? secret().def.think : collOnly() ? ['Change one thing at a time (temperature, one amount, a catalyst if there is one) and run again. Which runs got halfway sooner?', 'In the close-up, which change makes particles meet more often? Which makes their hits harder?', 'Why do most collisions not cause a reaction?'] : r.think).map(x => `<li>${x}</li>`).join('');
     const s = setup(), ex = $('excessHint');
     if (ex && r.excess && !hideLaw() && r.catalyst) ex.innerHTML = `${r.species[r.catalyst].label} is a catalyst: it is not used up, so its concentration stays constant and the reaction looks first order in ${r.species[r.track].label}.`;
-    else if (ex && r.excess && !hideLaw()) { const { c0 } = K.prepare(S.id, s); const ratios = r.excess.map(e => `${r.species[e].label}: ${sig(c0[e] / c0[r.track], 3)} per ${r.species[r.track].label}`); ex.innerHTML = 'Excess: ' + ratios.join(', ') + (c0[r.excess[0]] / c0[r.track] > 20 ? ' (stays nearly constant, so the reaction looks first order)' : ' (not a big excess: the pseudo-first-order shortcut gets worse)'); }
+    else if (ex && r.excess && !hideLaw()) { const { c0 } = K.prepare(S.id, s); const ratios = r.excess.map(e => `${r.species[e].label}: ${sig(c0[e] / c0[r.track], 3)} per ${r.species[r.track].label}`); ex.innerHTML = 'Excess: ' + ratios.join(', ') + (c0[r.excess[0]] / c0[r.track] > 19.99 ? `. It stays nearly constant, so the reaction looks first order${lvl() === 0 ? ` (half as much ${r.species[r.track].label} reacts half as fast)` : ''}.` : '. This is not a big excess, so the pseudo-first-order shortcut gets worse.'); }
     else if (ex) ex.innerHTML = '';
   }
   let debounce = null;
@@ -6932,7 +7000,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const c = K.at(S.sim, S.t);
     B.update({ sim: S.sim, c, t: S.t, running: S.running, finished: S.finished, rate: currentRate(S.t) });
     B.draw({ sim: S.sim, c, t: S.t, running: S.running });
-    if (now - (S.legT || 0) > 250) { updateLegendCounts(); const lab = B.stepLabel(); $('stepNow').innerHTML = S.finished && !S.running ? (collOnly() ? 'Run saved. Compare your runs under Math.' : 'Run saved. The straight-line graphs are under Math; all runs are under Data.') : lab && !hideLaw() ? '<b>Now:</b> ' + lab : (S.running ? '' : 'Press Run. The close-up shows the molecules in the reaction vessel (slowed down, not to scale).'); S.legT = now; }
+    if (now - (S.legT || 0) > 250) { updateLegendCounts(); const lab = B.stepLabel(); $('stepNow').innerHTML = S.finished && !S.running ? (collOnly() ? 'Run saved. Compare your runs under Look closer, in the Math tab.' : rx().clock ? 'Run saved. See your time under Look closer, in the Math tab. All runs are in the Data tab.' : 'Run saved. The straight-line graphs are under Look closer, in the Math tab. All runs are in the Data tab.') : lab && !hideLaw() ? '<b>Now:</b> ' + lab : (S.running ? '' : 'Press Run. The close-up shows the molecules in the reaction vessel (slowed down, not to scale).'); S.legT = now; }
     requestAnimationFrame(frame);
   }
 
@@ -6954,8 +7022,9 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const ct = B.counts(), notes = B.notes(); document.querySelectorAll('[data-ct]').forEach(el => { const sp = el.dataset.ct; el.textContent = ct[sp] != null ? '× ' + ct[sp] : ''; });
     const many = Object.keys(notes).filter(k => notes[k] !== 'own' && notes[k] > 1); const r = rx();
     const own = Object.keys(notes).filter(k => notes[k] === 'own');
-    let txt = ''; if (many.length) txt += many.map(k => `${r.species[k] ? r.species[k].label : k}: really ~${sig(notes[k], 2)} for every ${({ sol: 12, gas: 14, surface: 9, enzyme: 10 })[B.script(S.id).mode]} shown ${r.species[r.track].label}`).join('; ') + ' (only some are drawn). ';
-    if (own.length) txt += own.map(k => r.species[k].label).join(', ') + ' drawn on its own scale. ';
+    let txt = ''; if (many.length) txt += many.map(k => `${r.species[k] ? r.species[k].label : k}: really ~${(+notes[k].toPrecision(3)).toLocaleString('en-US')} for every ${r.species[r.track].label} at the start`).join('; ') + ' (only some are drawn). ';
+    if (own.length) txt += own.map(k => r.species[k].label).join(', ') + ' drawn on their own scale. ';
+    if (B.script(S.id).ions) txt += 'Not every ion is drawn: the real solution is neutral. ';
     const si = B.surfaceInfo(); const th = $('thetaInfo');
     if (th && si) { if (si.theta && si.theta.CO != null) th.textContent = `surface: ${Math.round(si.theta.CO * 100)}% CO, ${Math.round(si.theta.O * 100)}% O, ${Math.max(0, 100 - Math.round(si.theta.CO * 100) - Math.round(si.theta.O * 100))}% empty`; else if (si.theta && si.theta.NH3 != null) th.textContent = `surface: ${Math.round(si.theta.NH3 * 100)}% covered with NH₃`; else if (si.fES != null) th.textContent = `${Math.round(si.fES * 100)}% busy${si.fSES ? ', ' + Math.round(si.fSES * 100) + '% blocked by a 2nd S' : ''}`; }
     $('scaleNote').textContent = txt;
@@ -7013,7 +7082,9 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   function inputsKey(run, except) { const r = (RX[run.id] || run.rx); return r.controls.filter(c => c.key !== except).map(c => run.setup[c.key]).join('|') + '|' + (except === 'T' ? '' : run.setup.T); }
 
   // ---------- tabs ----------
-  function renderTabs() {
+  function renderTabs() { keepFocus(drawTab); }
+  function keepFocus(fn) { const id = document.activeElement && document.activeElement.id; fn(); const el = id && $(id); if (el && el !== document.activeElement && el.closest('.kright')) el.focus({ preventScroll: true }); }
+  function drawTab() {
     const tab = ctx.tab || 'analyze';
     if (tab === 'analyze') renderAnalyze(); else if (tab === 'why') renderWhy(); else if (tab === 'rate') renderRate(); else if (tab === 'temp') renderTemp(); else if (tab === 'energy') renderEnergy(); else if (tab === 'mech') renderMech(); else if (tab === 'runs') renderRuns();
   }
@@ -7053,17 +7124,19 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const fits = [F.linear(z), F.linear(l), F.linear(iv)]; const best = fits.map(f => f ? f.r2 : -1).reduce((bi, v, i, a) => v > a[bi] ? i : bi, 0);
     const names = ['zero order?', 'first order?', 'second order?'], ylab = [`[${lab}] (${un.u})`, `ln [${lab}]`, `1/[${lab}] (1/${un.u})`];
     const pr = S.predict[run.n];
-    if (lvl() === 0 && pr == null && !hideLaw()) h += `<div class="result">Which graph is a straight line? Decide first, then check.</div><div class="predict" id="predict"><button data-p="0">[${lab}] vs t</button><button data-p="1">ln [${lab}] vs t</button><button data-p="2">1/[${lab}] vs t</button></div>`;
-    else if (lvl() === 0 && pr != null) h += `<div class="result">${pr === best ? '✓ Right.' : '✗ Not quite.'} The straight one is <b>${['[A] vs t', 'ln [A] vs t', '1/[A] vs t'][best]}</b>, so the reaction is <b>${['zero', 'first', 'second'][best]} order</b> in ${lab}${r.excess ? ' (with the other reactant in excess)' : ''}.</div>`;
+    if (lvl() === 0 && pr == null && !hideLaw()) h += `<div class="result">Which graph is a straight line? Decide first, then check. <span class="hint">(ln = natural log)</span></div><div class="predict" id="predict"><button data-p="0">[${lab}] vs t</button><button data-p="1">ln [${lab}] vs t</button><button data-p="2">1/[${lab}] vs t</button></div>`;
+    else if (lvl() === 0 && pr != null) h += `<div class="result" id="predictMsg" tabindex="-1">${pr === best ? '✓ Right.' : '✗ Not quite.'} The straight one is <b>${[`[${lab}] vs t`, `ln [${lab}] vs t`, `1/[${lab}] vs t`][best]}</b>, so the reaction is <b>${['zero', 'first', 'second'][best]} order</b> in ${lab}${r.excess ? ' (with the other reactant in excess)' : ''}. <span class="hint">R² shows how well the line fits: 1 is a perfect fit.</span></div>`;
     const reveal = lvl() > 0 || pr != null || hideLaw(); const mark = reveal && !secret(); // with a class unknown, students judge the straightest plot themselves
     h += [0, 1, 2].map(i => `<div class="card ${mark && i === best ? 'best' : ''}"><h4>${names[i].replace('?', '')}: ${ylab[i]} vs time <span class="r2 ${mark && i === best ? 'best' : ''}">${reveal ? 'R² = ' + (fits[i] ? fits[i].r2.toFixed(4) : '—') : ''}</span></h4><canvas id="ip${i}"></canvas>${lvl() >= 2 ? `<canvas id="ir${i}"></canvas>` : ''}<div class="cap" id="ic${i}"></div></div>`).join('');
     if (secret()) h += `<div class="result">Your class unknown: the app draws the plots and fits the lines; you decide which one is straight and work out the answer from the slope.</div>`;
     if (lvl() >= 1 && !secret()) {
-      const fb = fits[1]; const ko = run.kobs;
-      if (best === 1 && ko) h += `<div class="result">From the ln plot: slope = −k${r.excess ? '<sub>obs</sub>' : ''}, so <b>k${r.excess ? '<sub>obs</sub>' : ''} = ${sig(ko.k, 3)} s⁻¹</b>${lvl() >= 2 ? ' ± ' + sig(ko.se, 2) : ''}; half-life = ln 2 / k = ${fmtT(Math.LN2 / ko.k)}.${r.excess && !hideLaw() ? ` Because k<sub>obs</sub> = k[${r.species[r.excess[0]].label}], k = k<sub>obs</sub> ÷ [${r.species[r.excess[0]].label}] = <b>${sig(ko.k / run.c0[r.excess[0]], 3)} M⁻¹ s⁻¹</b>.` : ''}</div>`;
+      const ko = run.kobs, ex = r.excess ? r.excess[0] : null, exOrd = ex ? ordOf(r, ex, run.setup) : 0; // order in the reactant in excess
+      const exLab = ex ? `[${r.species[ex].label}]` + (exOrd === 1 ? '' : `<sup>${exOrd}</sup>`) : '';
+      if (best === 1 && ko) h += `<div class="result">From the ln plot: slope = −k${r.excess ? '<sub>obs</sub>' : ''}, so <b>k${r.excess ? '<sub>obs</sub>' : ''} = ${sig(ko.k, 3)} s⁻¹</b>${lvl() >= 2 ? ' ± ' + sig(ko.se, 2) : ''}; half-life = ln 2 / k = ${fmtT(Math.LN2 / ko.k)}.${exOrd && run.c0[ex] > 0 && !hideLaw() ? ` Because k<sub>obs</sub> = k${exLab}, k = k<sub>obs</sub> ÷ ${exLab} = <b>${sig(ko.k / Math.pow(run.c0[ex], exOrd), 3)} ${kUnitN(1 + exOrd)}</b>.` : ''}</div>`;
       if (best === 2) { const f = fits[2]; const base = r.torr ? 'torr' : (r.bac ? '(g/dL)' : 'M'), uu = un.u.includes('/') ? `(${un.u})` : un.u; // slope is in the plotted units; k is reported per base unit per second
-        const same = un.f === 1 && tu.f === 1; h += `<div class="result">From the 1/[A] plot: slope = k = <b>${sig(f.m, 3)} ${uu}⁻¹ ${tu.u}⁻¹</b>${same ? '' : ` = <b>${sig(f.m * un.f * tu.f, 3)} ${base}⁻¹ s⁻¹</b>`}.</div>`; }
-      if (best === 0) { const f = fits[0]; h += `<div class="result">From the [A] plot: slope = −k = <b>${sig(-f.m, 3)} ${un.u}/${tu.u}</b> (zero order: the rate does not depend on [${lab}]).</div>`; }
+        const same = un.f === 1 && tu.f === 1; const co = r.trackCoef || 1; const kS = f.m * un.f * tu.f;
+        h += `<div class="result">From the 1/[${lab}] plot: slope = ${exOrd ? (hideLaw() ? 'k<sub>obs</sub>' : (co > 1 ? co : '') + 'k' + exLab) : 'k'} = <b>${sig(f.m, 3)} ${uu}⁻¹ ${tu.u}⁻¹</b>${same ? '' : ` = <b>${sig(f.m * un.f * tu.f, 3)} ${base}⁻¹ s⁻¹</b>`}.${exOrd && !hideLaw() ? ` So k = <b>${sig(kS / co / Math.pow(run.c0[ex], exOrd), 3)} ${kUnitN(2 + exOrd)}</b>.${co > 1 ? ` The ${co} is there because each reaction uses up ${co} ${lab}.` : ''}` : ''}</div>`; }
+      if (best === 0) { const f = fits[0]; h += `<div class="result">From the [${lab}] plot: slope = −k = <b>${sig(-f.m, 3)} ${un.u}/${tu.u}</b> (zero order: the rate does not depend on [${lab}]).</div>`; }
     }
     S._of = null;
     if (lvl() >= 2 && !secret()) {
@@ -7072,14 +7145,14 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       S._of = of;
     }
     el.innerHTML = h; wirePicker();
-    const pe = $('predict'); if (pe) pe.querySelectorAll('button').forEach(b => b.onclick = () => { S.predict[run.n] = +b.dataset.p; renderAnalyze(); });
+    const pe = $('predict'); if (pe) pe.querySelectorAll('button').forEach(b => b.onclick = () => { S.predict[run.n] = +b.dataset.p; renderAnalyze(); const m = $('predictMsg'); if (m) m.focus({ preventScroll: true }); });
     const data = [z, l, iv];
     [0, 1, 2].forEach(i => {
       const f = fits[i]; const xs = data[i].map(p => p[0]); const series = [{ points: data[i], color: run.color, kind: 'dots', r: 2.6 }];
       if (f && reveal) series.push({ points: [[Math.min(...xs), f.m * Math.min(...xs) + f.b], [Math.max(...xs), f.m * Math.max(...xs) + f.b]], color: '#333', width: 1.3, dash: [5, 4] });
       P.draw($('ip' + i), { height: 128, series, xTitle: 'time (' + tu.u + ')', yTitle: [`[${lab}]`, `ln[${lab}]`, `1/[${lab}]`][i] });
       if (lvl() >= 2 && f) P.draw($('ir' + i), { height: 70, series: [{ points: f.res.map((rr, j) => [f.pts[j][0], rr]), color: run.color, kind: 'dots', r: 2, bars: true }], yTitle: 'resid.', zeroLine: true });
-      $('ic' + i).textContent = reveal && f ? `slope ${sig(f.m, 3)}${lvl() >= 2 ? ' ± ' + sig(f.sm, 2) : ''} ${[un.u + '/' + tu.u, tu.u + '⁻¹', '1/(' + un.u + ' ' + tu.u + ')'][i]}, intercept ${sig(f.b, 3)}` : '';
+      $('ic' + i).textContent = reveal && f ? `slope ${sig(f.m, 3)}${lvl() >= 2 ? ' ± ' + sig(f.sm, 2) : ''} ${[un.u + '/' + tu.u, tu.u + '⁻¹', '1/(' + un.u + ' ' + tu.u + ')'][i]}, intercept ${sig(f.b, 3)}${[' ' + un.u, ` ([${lab}] in ${un.u})`, ' 1/' + (un.u.includes('/') ? `(${un.u})` : un.u)][i]}` : '';
     });
     if (lvl() >= 2 && S._of) { const of = S._of; P.draw($('ofr'), { height: 80, series: [{ points: of.res.map(p => [p[0] * tu.f, p[1] * un.f]), color: run.color, kind: 'dots', r: 2, bars: true }], yTitle: 'resid.', xTitle: 'time (' + tu.u + ')', zeroLine: true }); }
   }
@@ -7101,15 +7174,16 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const conc = (x) => { const s = Object.assign({}, x.setup); const pr = K.prepare(x.id, s); return ctl.param ? x.setup[key] : pr.c0[key] * (r.torr || ctl.gas ? 1 : 1); };
     const xval = (x) => (ctl.param ? x.setup[key] : (ctl.gas && !r.torr ? K.prepare(x.id, x.setup).c0[key] : K.prepare(x.id, x.setup).c0[key]));
     const xunit = ctl.param ? ctl.unit : (r.torr ? 'torr' : 'M');
-    h += `<table class="runtbl"><tr><th>Run</th><th>${esc(ctl.label)}</th><th>initial rate</th>${r.excess ? '<th>k<sub>obs</sub> (s⁻¹)</th>' : ''}${r.clock ? '<th>clock time</th>' : ''}</tr>` +
-      g.map(x => `<tr><td><i class="sw" style="background:${x.color}"></i>${x.n}</td><td class="mono">${ctlValue(ctl, x.setup[key])} ${ctl.unit}</td><td class="mono">${x.ir ? sig(x.ir.rate, 3) : '—'}</td>${r.excess ? `<td class="mono">${x.kobs ? sig(x.kobs.k, 3) : '—'}</td>` : ''}${r.clock ? `<td class="mono">${x.clockT ? fmtT(x.clockT) : '—'}</td>` : ''}</tr>`).join('') + '</table>';
+    const showK = r.excess && !secret() && firstOrder(r, latest.setup); // with a class unknown, k_obs is the student's to find
+    h += `<table class="runtbl"><tr><th>Run</th><th>${esc(ctl.label)}</th><th>initial rate (${rateUnit(r)})</th>${showK ? '<th>k<sub>obs</sub> (s⁻¹)</th>' : ''}${r.clock ? '<th>clock time</th>' : ''}</tr>` +
+      g.map(x => `<tr><td><i class="sw" style="background:${x.color}"></i>${x.n}</td><td class="mono">${ctlValue(ctl, x.setup[key])} ${ctl.unit}</td><td class="mono">${x.ir ? sig(x.ir.rate, 3) : '—'}</td>${showK ? `<td class="mono">${x.kobs ? sig(x.kobs.k, 3) : '—'}</td>` : ''}${r.clock ? `<td class="mono">${x.clockT ? fmtT(x.clockT) : '—'}</td>` : ''}</tr>`).join('') + '</table>';
     h += `<p class="hint">Initial rate in ${r.torr ? 'torr' : (r.bac ? 'g/dL' : 'M')} per second: 20 readings over the first 10% of each run, slope at t = 0 from a quadratic fit.</p>`;
     const pairs = g.filter(x => x.ir && x.ir.rate > 0 && xval(x) > 0).map(x => [xval(x), x.ir.rate]);
     const pw = F.power(pairs);
     h += `<div class="card"><h4>log(initial rate) vs log(${esc(ctl.label.replace(/ \(.*\)/, ''))})</h4><canvas id="rp1"></canvas><div class="cap">${pw && !secret() ? `Slope = ${ctl.param ? '' : 'order = '}<b>${pw.m.toFixed(2)}</b>${lvl() >= 2 ? ' ± ' + pw.sm.toFixed(2) + ` (R² ${pw.r2.toFixed(4)})` : ''}. ${ctl.param ? `${esc(ctl.label.replace(/ \(.*\)/, ''))} is not a reactant, so this slope is not a reaction order: it shows how strongly the rate depends on it.` : orderWords(pw.m, pw.sm)}` : ''}</div></div>`;
-    if (r.excess && r.excess.includes(key)) {
+    if (showK && r.excess.includes(key)) {
       const kp = g.filter(x => x.kobs).map(x => [xval(x), x.kobs.k]); const lf = F.linear(kp); const pk = F.power(kp);
-      h += `<div class="card"><h4>k<sub>obs</sub> vs [${r.species[key].label}]</h4><canvas id="rp2"></canvas><div class="cap">${lf && !secret() ? `Straight line through ~0, so k<sub>obs</sub> = k[${r.species[key].label}]. Slope = <b>k = ${sig(lf.m, 3)} M⁻¹ s⁻¹</b>${lvl() >= 2 ? ' ± ' + sig(lf.sm, 2) + `; intercept ${sig(lf.b, 2)} s⁻¹; log-log order ${pk.m.toFixed(3)}` : ''}.` : ''}</div></div>`;
+      h += `<div class="card"><h4><span>k<sub>obs</sub> vs [${r.species[key].label}]</span></h4><canvas id="rp2"></canvas><div class="cap">${lf && ordOf(r, key, latest.setup) !== 1 ? `Not a straight line through 0, so the order in ${r.species[key].label} is not 1.` : lf ? `Straight line through ~0, so k<sub>obs</sub> = k[${r.species[key].label}]. Slope = <b>k = ${sig(lf.m, 3)} M⁻¹ s⁻¹</b>${lvl() >= 2 ? ' ± ' + sig(lf.sm, 2) + `; intercept ${sig(lf.b, 2)} s⁻¹; log-log order ${pk.m.toFixed(3)}` : ''}.` : ''}</div></div>`;
       S._kp = { kp, lf };
     } else S._kp = null;
     if (r.id === 'cv' && key === 'salt' && lvl() >= 2 && !secret()) {
@@ -7125,23 +7199,23 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   }
   function orderWords(m, sm) { const r = Math.round(m * 2) / 2; if (Math.abs(m - r) > Math.max(0.12, 2 * (sm || 0))) return 'Not a whole or half number: the rate does not follow a simple power of this concentration here (it may change the ionic strength, or the mechanism may be shifting).'; const w = { '-1': 'Negative first order: more of it slows the reaction (an inhibitor).', '-0.5': 'Order −½: it blocks sites or traps an intermediate.', '0': 'Zero order: changing it does nothing to the rate.', '0.5': 'Half order: a sign of dissociation (or a radical chain).', '1': 'First order: double it and the rate doubles.', '1.5': 'Order 3/2: typical of a radical chain mechanism.', '2': 'Second order: double it and the rate goes up 4×.', '3': 'Third order.' }; return w[String(r)] || ''; }
   function wireSeries() {
-    const sv = $('svar'); if (sv) sv.onchange = (e) => { S.seriesVar = e.target.value; renderRate(); };
+    const sv = $('svar'); if (sv) sv.onchange = (e) => { S.seriesVar = e.target.value; keepFocus(renderRate); };
     const go = $('sgo'); if (go) go.onclick = classGate(() => runSeries(S.seriesVar, +$('sfrom').value, +$('sto').value, Math.max(2, Math.min(8, +$('sn').value || 4))));
   }
   function runSeries(key, a, b, n) {
     const r = rx(); const ctl = key === 'T' ? { min: r.T.min, max: r.T.max, step: 1 } : r.controls.find(c => c.key === key); a = Math.max(ctl.min, Math.min(ctl.max, a)); b = Math.max(ctl.min, Math.min(ctl.max, b)); const tag = 'S' + (S.runN + 1);
-    for (let i = 0; i < n; i++) { const s = Object.assign({}, setup()); let v = a + (b - a) * i / (n - 1); if (ctl.log || (a > 0 && b / a > 8)) v = a * Math.pow(b / a, i / (n - 1)); s[key] = +v.toPrecision(4); const run = makeRun(S.id, s, tag); S.runs.push(run); }
+    for (let i = 0; i < n; i++) { const s = Object.assign({}, setup()); let v = a + (b - a) * i / (n - 1); if (ctl.log || (key !== 'T' && a > 0 && b / a > 8)) v = a * Math.pow(b / a, i / (n - 1)); s[key] = +v.toPrecision(4); const run = makeRun(S.id, s, tag); S.runs.push(run); }
     while (S.runs.length > 80) S.runs.shift(); S.sel = S.runs[S.runs.length - 1].n; renderTabs();
     { const sr = { key, a, b, n, label: key === 'T' ? 'temperature' : (ctl.label || key) }; if (inClass()) classRunDone(S.runs[S.runs.length - 1], sr); else soloRunDone(S.runs[S.runs.length - 1], sr); }
   }
 
   // ----- Temperature tab: Arrhenius and Eyring -----
   function kFromRun(x) {
-    const r = (RX[x.id] || x.rx); if (r.clock) return x.ir ? { k: x.ir.rate / (x.c0.S2O8 * x.c0.I), lab: 'k from clock rate (M⁻¹ s⁻¹)' } : null;
+    const r = (RX[x.id] || x.rx); if (r.clock) return x.ir ? { k: x.ir.rate / (x.c0.S2O8 * x.c0.I), lab: 'k from clock rate (M⁻¹ s⁻¹)', u: 'M⁻¹ s⁻¹' } : null;
     const numeric = Object.values(r.orders).every(v => typeof v === 'number') && !r.surface && !r.enzyme;
     const hid = x.secret && Object.keys(r.orders).some(sp => hiddenCtl(sp, x.id)); // a hidden concentration (the unknown) must not be divided out with its default value
-    if (!numeric || !x.ir || hid) return x.ir ? { k: x.ir.rate, lab: 'initial rate', rate: true } : null;
-    let den = 1; for (const sp in r.orders) den *= Math.pow(x.c0[sp], r.orders[sp]); return { k: x.ir.rate / den, lab: 'k = rate₀ ÷ (concentration terms)' };
+    if (!numeric || !x.ir || hid) return x.ir ? { k: x.ir.rate, lab: `initial rate (${rateUnit(r)})`, u: rateUnit(r), rate: true } : null;
+    let den = 1; for (const sp in r.orders) den *= Math.pow(x.c0[sp], r.orders[sp]); const u = kUnitN(Object.values(r.orders).reduce((p, q) => p + q, 0)); return { k: x.ir.rate / (r.trackCoef || 1) / den, lab: `k = rate₀ ÷ (concentration terms), ${u}`, u };
   }
   function renderTemp() {
     const el = $('tab-temp'); const r = rx();
@@ -7153,7 +7227,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const ks = g.map(x => ({ x, ...kFromRun(x) })).filter(o => o.k > 0); const lab = ks[0].lab;
     const ar = F.arrhenius(ks.map(o => [o.x.setup.T, o.k]));
     h += `<table class="runtbl"><tr><th>Run</th><th>T (°C)</th><th>1000/T (K⁻¹)</th><th>${lab}</th><th>ln k</th></tr>${ks.map(o => `<tr><td><i class="sw" style="background:${o.x.color}"></i>${o.x.n}</td><td>${o.x.setup.T}</td><td class="mono">${(1000 / (o.x.setup.T + 273.15)).toFixed(4)}</td><td class="mono">${sig(o.k, 3)}</td><td class="mono">${Math.log(o.k).toFixed(3)}</td></tr>`).join('')}</table>`;
-    h += `<div class="card"><h4>Arrhenius plot: ln k vs 1/T</h4><canvas id="ap"></canvas><div class="cap">${secret() ? 'Slope = −Ea/R. Find the slope from your table and work out Ea yourself.' : `Slope = −Ea/R, so <b>Ea = ${ar.Ea.toFixed(1)} kJ/mol</b>${lvl() >= 2 ? ' ± ' + ar.seEa.toFixed(1) + `; A = ${sig(ar.A, 3)}; R² = ${ar.r2.toFixed(5)}` : ''}.${ar.Ea < 0 ? ' <b>Negative!</b> The rate goes down as it gets hotter: see the Mechanism tab for why.' : ''}${ks[0].rate ? ' (Apparent Ea from initial rates: this reaction has no single rate constant.)' : ''}`}</div></div>`;
+    h += `<div class="card"><h4>Arrhenius plot: ln k vs 1/T</h4><canvas id="ap"></canvas><div class="cap">${secret() ? 'Slope = −Ea/R. Find the slope from your table and work out Ea yourself.' : `Slope = −Ea/R, so <b>Ea = ${ar.Ea.toFixed(1)} kJ/mol</b>${lvl() >= 2 ? ' ± ' + ar.seEa.toFixed(1) + `; A = ${sig(ar.A, 3)} ${ks[0].u}; R² = ${ar.r2.toFixed(5)}` : ''}.${ar.Ea < 0 ? ' <b>Negative!</b> The rate goes down as it gets hotter: see the Mechanism tab for why.' : ''}${ks[0].rate ? ' (Apparent Ea from initial rates: this reaction has no single rate constant.)' : ''}`}</div></div>`;
     if (lvl() >= 2 && !ks[0].rate && !secret()) {
       const ey = F.eyring(ks.map(o => [o.x.setup.T, o.k]));
       h += `<div class="card"><h4>Eyring plot: ln(k/T) vs 1/T</h4><canvas id="ep"></canvas><div class="cap">Slope = −ΔH‡/R, intercept = ln(k<sub>B</sub>/h) + ΔS‡/R.<br><b>ΔH‡ = ${ey.dH.toFixed(1)} ± ${ey.sedH.toFixed(1)} kJ/mol, ΔS‡ = ${ey.dS.toFixed(0)} ± ${ey.sedS.toFixed(0)} J mol⁻¹ K⁻¹</b>. ${ey.dS < -30 ? 'A negative ΔS‡ means an ordered, crowded transition state: two particles come together.' : ey.dS > 30 ? 'A positive ΔS‡ means a loose transition state: a bond is breaking apart.' : ''} (ΔS‡ depends on the concentration units of k: here M and s.)</div></div>`;
@@ -7192,7 +7266,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const ctls = r.controls.filter(c => !c.param && c.type !== 'check' && (!c.minMode || K.LEVEL[c.minMode] <= L));
     if (ctls.length) {
       h += `<div class="card"><h4>Why does the amount of each reactant matter?</h4><div class="cap" style="font-size:.875rem">`;
-      if (hidden) h += 'Your teacher has hidden the rate law. Change one amount at a time, run it, and compare the starting rates in the Data tab.';
+      if (hidden) h += (sec ? 'The rate law is hidden: it is part of your class unknown.' : collOnly() ? 'More particles in the same space meet more often.' : 'Your teacher has hidden the rate law.') + (collOnly() ? ' Change one amount at a time, run it, and compare the times in the Math tab.' : ' Change one amount at a time, run it, and compare the graphs in the Math tab.');
       else {
         h += 'If you doubled one starting amount and kept everything else the same, the starting rate…<ul style="margin:4px 0 0 18px;padding:0">';
         for (const c of ctls) {
@@ -7232,11 +7306,12 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const Emax = Math.max(EaShow * 1.3, 25); const xs = []; for (let i = 0; i <= 160; i++) xs.push(Emax * i / 160);
     const c1 = xs.map(E => [E, K.mbE(E, T)]), c2 = xs.map(E => [E, K.mbE(E, T + 10)]);
     P.draw($('mb'), { height: 130, series: [{ points: c1, color: '#0f6e6e', width: 2 }, { points: c2, color: '#c2571a', width: 2 }], vline: [{ x: EaShow, color: '#888' }], xTitle: 'collision energy (kJ/mol)', yTitle: 'fraction', yZero: true, xmin: 0, xmax: Emax });
-    const zx = []; const za = EaShow * 0.85, zb = EaShow * 1.2 + 2; for (let i = 0; i <= 80; i++) zx.push(za + (zb - za) * i / 80);
+    const RTk = K.R * (T + 273.15) / 1000; const zx = []; const za = Math.max(0, EaShow - 1.2 * RTk), zb = EaShow + 4.5 * RTk; // close enough to Ea for the shaded tail to be seen
+    for (let i = 0; i <= 80; i++) zx.push(za + (zb - za) * i / 80);
     const z1 = zx.map(E => [E, K.mbE(E, T)]), z2 = zx.map(E => [E, K.mbE(E, T + 10)]);
-    P.draw($('mbz'), { height: 110, series: [{ points: z1, color: '#0f6e6e', width: 2 }, { points: z2, color: '#c2571a', width: 2 }], shade: [{ points: z2.filter(p => p[0] >= EaShow), color: 'rgba(194,87,26,0.18)' }, { points: z1.filter(p => p[0] >= EaShow), color: 'rgba(15,110,110,0.25)' }], vline: [{ x: EaShow, color: '#888' }], xTitle: 'zoom near Ea (kJ/mol)', yTitle: 'fraction', yZero: true, xmin: za, xmax: zb });
+    P.draw($('mbz'), { height: 135, series: [{ points: z1, color: '#0f6e6e', width: 2 }, { points: z2, color: '#c2571a', width: 2 }], shade: [{ points: z2.filter(p => p[0] >= EaShow), color: 'rgba(194,87,26,0.18)' }, { points: z1.filter(p => p[0] >= EaShow), color: 'rgba(15,110,110,0.25)' }], vline: [{ x: EaShow, color: '#888' }], xTitle: 'zoom near Ea (kJ/mol)', yTitle: 'fraction', yZero: true, xmin: za, xmax: zb });
     drawProfile($('prof'), r);
-    $('profCap').innerHTML = `${hideLaw() ? '' : r.profile.filter(p => !p.ts).map(p => p.l).join(' → ') + '. '}${r.Ea != null ? 'Ea = ' + r.Ea + ' kJ/mol' : ''}${r.dH != null && !r.surface ? (r.Ea != null ? ', ' : '') + 'ΔH ≈ ' + r.dH + ' kJ/mol' : ''}${r.uncat ? '. Dashed: uncatalyzed path (Ea ' + r.uncat.e + ' kJ/mol).' : ''}${r.est.some(e => /diagram/.test(e)) ? ' Intermediate energies are schematic.' : ''}`;
+    $('profCap').innerHTML = `${hideLaw() ? '' : r.profile.filter(p => !p.ts).map(p => p.l).join(' → ') + '. '}${r.Ea != null ? 'Ea = ' + r.Ea + ' kJ/mol' : ''}${r.dH != null && !r.surface ? (r.Ea != null ? ', ' : '') + 'ΔH ≈ ' + r.dH + ' kJ/mol' : ''}${r.uncat ? '. Dashed: uncatalyzed path (Ea ' + r.uncat.e + ' kJ/mol).' : ''}${r.est.some(e => /schematic|well depth/.test(e)) ? (r.uncat ? '' : '.') + ' Intermediate energies are schematic.' : ''}`;
   }
   function drawProfile(cv, r) {
     const dpr = window.devicePixelRatio || 1; const W = cv.clientWidth || 360, H = 190; cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
@@ -7275,7 +7350,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   function renderMech() {
     const el = $('tab-mech'); const r = rx(); const s = setup(); const { c0, P: Pp } = K.prepare(S.id, s);
     let h = '';
-    if (hideLaw()) h += '<div class="note">Your teacher has hidden the mechanism and rate law. Use the data to work them out.</div>';
+    if (hideLaw()) h += `<div class="note">${secret() ? 'The mechanism and rate law are hidden: they are part of your class unknown. Work them out from your data.' : 'Your teacher has hidden the mechanism and rate law. Use the data to work them out.'}</div>`;
     else {
       h += `<div class="card"><h4>Mechanism</h4><ul class="steps">${r.steps.map((st, i) => `<li class="${st.main ? 'main' : ''}"><span class="n">${i + 1}</span><span>${st.label}${st.main ? '<span class="slow">rate-determining</span>' : ''}</span></li>`).join('')}</ul></div>`;
       h += `<div class="card"><h4>Why this rate law?</h4><div class="cap" style="font-size:.875rem">${DERIVE[S.id] || r.why || 'One step: an H₂ analog and an X₂ analog collide and swap partners, so the rate is proportional to both: rate = k[H₂][X₂].'}</div></div>`;
@@ -7283,8 +7358,14 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     // live numbers
     const kv = [];
     if (r.T && !r.T.fixed) kv.push(['Temperature', `${s.T} °C = ${(s.T + 273.15).toFixed(2)} K`]);
-    if (!hideLaw()) kv.push(['k at this T', `${sig(Pp.k, 4)} ${r.kUnit}`]);
-    if (r.excess && !hideLaw()) { const ko = Pp.k * Math.pow(c0[r.excess[0]], r.orders[r.excess[0]] || 1); kv.push(['k_obs = k[' + r.species[r.excess[0]].label + ']', sig(ko, 4) + ' s⁻¹']); kv.push(['half-life (pseudo-first-order)', fmtT(Math.LN2 / ko)]); }
+    if (!hideLaw()) kv.push(['k at this T', `${sig(Pp.k, 4)} ${r.id === 'custom' ? kUnitN(s.a + s.b) : r.kUnit}`]);
+    if (r.excess && !hideLaw()) {
+      const ex = r.excess[0], nX = ordOf(r, ex, s), nT = ordOf(r, r.track, s), ko = Pp.k * Math.pow(c0[ex], nX), use = ko * (r.trackCoef || 1);
+      if (nX && isFinite(ko)) kv.push([`k_obs = k[${r.species[ex].label}]${nX === 1 ? '' : `<sup>${nX}</sup>`}`, sig(ko, 4) + ' ' + kUnitN(nT)]);
+      if (nT === 1 && use > 0) kv.push(['half-life (time for half to react)', fmtT(Math.LN2 / use)]);
+      if (nT === 2 && use > 0) kv.push(['first half-life (second order, so the next one is longer)', fmtT(1 / (use * c0[r.track]))]);
+    }
+    if (r.id === 'cv' && lvl() < 2 && s.holdI) kv.push(['ionic strength (held with NaCl)', '0.20 M']);
     if (r.zAzB && lvl() >= 2 && !secret()) { const I = r.ionic(c0, Pp); kv.push(['ionic strength I', sig(I, 3) + ' M']); kv.push(['salt factor k/k₀', sig(K.saltFactor(r.zAzB, I), 3)]); }
     if (r.id === 'o3' && lvl() >= 2) { const kp = r.kParts(s.T); kv.push(['K (O₃ ⇌ O₂ + O)', sig(kp.Kc, 3) + ' M']); kv.push(['k₂ (O + O₃)', sig(kp.k2, 3) + ' M⁻¹ s⁻¹']); }
     if (r.id === 'copt') { const th = r.theta(c0.CO, c0.O2, s.T); kv.push(['θ(CO) at start', (th.CO * 100).toFixed(1) + '%']); kv.push(['θ(O) at start', (th.O * 100).toFixed(2) + '%']); kv.push(['empty sites', (th.free * 100).toFixed(3) + '%']); }
@@ -7295,16 +7376,26 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   }
 
   // ----- Runs tab -----
+  function runResult(x) {
+    const r = RX[x.id] || x.rx;
+    if (x.secret || secret(x.id)) return 'from your graphs'; // a class unknown: k_obs is part of the answer
+    if (r.clock) return x.clockT ? 'blue at ' + fmtT(x.clockT) : 'no blue';
+    if (collOnly()) { const t = halfTime(x); return t != null ? 'halfway at ' + fmtT(t) : '—'; }
+    if (x.kobs && firstOrder(r, x.setup)) return `k${r.excess ? '<sub>obs</sub>' : ''} = ${sig(x.kobs.k, 3)} s⁻¹`;
+    return x.ir ? `rate₀ = ${sig(x.ir.rate, 3)} ${rateUnit(r)}` : '—';
+  }
   function renderRuns() {
     const el = $('tab-runs'); const list = S.runs;
     if (!list.length) { el.innerHTML = '<div class="empty">No runs yet.</div>'; return; }
     let h = `<div class="formrow"><button id="csvAll" class="small">Download all data (CSV)</button><button id="csvSum" class="small">Download summary (CSV)</button><button id="clearRuns" class="small">Clear runs</button></div>`;
-    h += `<table class="runtbl"><tr><th>#</th><th>Reaction / conditions</th><th>${lvl() >= 1 ? 'k<sub>obs</sub> or rate₀' : 'result'}</th><th></th></tr>` + list.slice().reverse().map(x => `<tr><td><i class="sw" style="background:${x.color}"></i>${x.n}</td><td class="wrap"><b>${esc((RX[x.id] || x.rx).name.replace(/ \(.*\)/, ''))}</b><br><span class="hint">${esc(runLabel(x))}</span></td><td class="mono">${(RX[x.id] || x.rx).clock ? (x.clockT ? fmtT(x.clockT) : '—') : (x.kobs && (RX[x.id] || x.rx).orders[(RX[x.id] || x.rx).track] === 1 ? sig(x.kobs.k, 3) + ' s⁻¹' : (x.ir ? sig(x.ir.rate, 3) : '—'))}</td><td><button data-del="${x.n}">×</button></td></tr>`).join('') + '</table>';
+    h += `<table class="runtbl"><tr><th>#</th><th>Reaction / conditions</th><th>Result</th><th></th></tr>` + list.slice().reverse().map(x => `<tr><td><i class="sw" style="background:${x.color}"></i>${x.n}</td><td class="wrap"><b>${esc((RX[x.id] || x.rx).name.replace(/ \(.*\)/, ''))}</b><br><span class="hint">${esc(runLabel(x))}</span></td><td class="mono">${runResult(x)}</td><td><button data-del="${x.n}" aria-label="Delete run ${x.n}">×</button></td></tr>`).join('') + '</table>';
+    if (lvl() === 0 && /<\/sub> = |k = /.test(h)) h += '<p class="hint">k<sub>obs</sub> (or k) is the rate constant: a bigger number means a faster reaction.</p>';
+    if (/rate₀ = /.test(h)) h += '<p class="hint">rate₀ is the rate at the start of the run.</p>';
     el.innerHTML = h;
-    el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { S.runs = S.runs.filter(x => x.n !== +b.dataset.del); renderRuns(); });
+    el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { S.runs = S.runs.filter(x => x.n !== +b.dataset.del); renderRuns(); const c = $('clearRuns'); if (c) c.focus({ preventScroll: true }); });
     $('clearRuns').onclick = () => { S.runs = []; renderRuns(); drawLive(); };
     $('csvAll').onclick = () => { const rows = [['run', 'reaction', 'conditions', 'time (s)', 'signal', 'signal type', 'tracked species', 'tracked amount']]; for (const x of S.runs) { const r = (RX[x.id] || x.rx), info = K.signalInfo(r); for (const q of x.rows) rows.push([x.n, r.name, runLabel(x), q.t.toPrecision(6), q.S.toPrecision(6), info.label + (info.unit ? ' (' + info.unit + ')' : ''), r.species[r.track].label, q.tracked.toPrecision(6)]); } UI.csv('kinetics-data.csv', rows); };
-    $('csvSum').onclick = () => { const rows = [['run', 'reaction', 'conditions', 'T (C)', 'k_obs (1/s)', 'initial rate', 'clock time (s)']]; for (const x of S.runs) rows.push([x.n, (RX[x.id] || x.rx).name, runLabel(x), x.setup.T, x.kobs ? x.kobs.k.toPrecision(5) : '', x.ir ? x.ir.rate.toPrecision(5) : '', x.clockT ? x.clockT.toPrecision(5) : '']); UI.csv('kinetics-summary.csv', rows); };
+    $('csvSum').onclick = () => { const rows = [['run', 'reaction', 'conditions', 'T (C)', 'k_obs (1/s)', 'initial rate', 'clock time (s)']]; for (const x of S.runs) rows.push([x.n, (RX[x.id] || x.rx).name, runLabel(x), x.setup.T, x.kobs && !x.secret && firstOrder(RX[x.id] || x.rx, x.setup) ? x.kobs.k.toPrecision(5) : '', x.ir ? x.ir.rate.toPrecision(5) : '', x.clockT ? x.clockT.toPrecision(5) : '']); UI.csv('kinetics-summary.csv', rows); };
   }
 
   function howItWorks() {
@@ -8426,10 +8517,16 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   // Any picture can open large (Esc or the same button closes it), and the side panel can move under the bench.
   const wide = () => matchMedia('(min-width: 821px)').matches;
   const nudge = () => { dispatchEvent(new Event('resize')); setTimeout(() => dispatchEvent(new Event('resize')), 60); setTimeout(() => dispatchEvent(new Event('resize')), 300); };
-  function maxWin(w, on) {
-    const cur = $('.sh-max');
-    if (cur && cur !== w) maxWin(cur, false);
-    on = on == null ? !w.classList.contains('sh-max') : on;
+  // closing a big window puts the keyboard back on the button that opened it (some apps redraw that button, so look again shortly after)
+  function focusBack(w, from) {
+    const go = () => { const t = from && from.isConnected && from.offsetParent !== null ? from : $(':scope>.sh-exp', w) || $('.sh-wb[data-act=max]', w); if (t) t.focus({ preventScroll: true }); };
+    go(); [120, 450].forEach(ms => setTimeout(() => { if (document.activeElement === document.body && !$('.sh-max')) go(); }, ms));
+  }
+  function maxWin(w, on, quiet) {
+    const act = document.activeElement, cur = $('.sh-max');
+    if (cur && cur !== w) maxWin(cur, false, true);
+    const was = w.classList.contains('sh-max'); on = on == null ? !was : on;
+    if (on && !was) w._from = act && act !== document.body ? act : null;
     w.classList.toggle('sh-max', on); document.documentElement.classList.toggle('sh-maxing', on);
     w.style.removeProperty('left'); w.style.removeProperty('right'); w.style.removeProperty('bottom'); w._extra = 0;
     $$('.sh-fith').forEach(x => { x.classList.remove('sh-fith'); x.style.removeProperty('height'); });
@@ -8450,7 +8547,9 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     if (on) { placeBar(w); [250, 600, 1000].forEach((t, i) => setTimeout(() => fitMax(w, i), t)); }
     else { w.style.removeProperty('padding-bottom'); w.style.removeProperty('bottom'); if (T) { T.el.style.left = T.el.style.right = T.el.style.bottom = ''; }
       if (w._fw) { const fw = w._fw; while (fw.firstChild) fw.before(fw.firstChild); fw.remove(); w._fw = null; } }
-    $$('.sh-exp,.sh-wb[data-act=max]', w).forEach(b => { b.innerHTML = on ? '✕<span> Close (Esc)</span>' : '⤢<span> Expand</span>'; b.title = on ? 'Back to normal size (Esc)' : 'Open this larger'; });
+    $$('.sh-exp,.sh-wb[data-act=max]', w).forEach(b => { b.innerHTML = on ? '✕<span> Close (Esc)</span>' : '⤢<span> Expand</span>'; b.title = on ? 'Back to normal size (Esc)' : 'Open this larger'; b.setAttribute('aria-label', on ? 'Close (Esc)' : b.dataset.nm || 'Expand'); });
+    if (on && document.activeElement === document.body) { const x = $(':scope>.sh-exp', w); if (x) x.focus({ preventScroll: true }); } // moving the run bar drops the focus
+    if (!on && was && !quiet) focusBack(w, w._from);
     nudge();
   }
   // a tall picture that runs past the bottom of the screen gets narrower (and so shorter) until it fits
@@ -8533,23 +8632,27 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const L = $('.panel.left'), R = $('.panel.right'); if (!L) return; const main = L.parentElement;
     const stage = [...main.children].find(e => e !== L && e !== R && !e.classList.contains('sh-zone')); S.stage = stage;
     const tbEl = stage && $(':scope>.toolbar', stage); if (tbEl) S.tb = { el: tbEl };
-    const addExp = w => {
+    let graphs = 0, pics = 0;
+    const addExp = (w, bench) => {
       if (!w || w.querySelector(':scope > .sh-exp')) return;
       if (getComputedStyle(w).position === 'static') w.style.position = 'relative';
       const b = el('button', 'sh-exp', '⤢<span> Expand</span>'); b.type = 'button'; b.title = 'Open this larger';
+      // each one says what it opens
+      const isGraph = [w, ...$$('canvas,svg,[id]', w)].some(x => /chart|graph|plot|spec/i.test(x.id + ' ' + (x.getAttribute('class') || ''))), n = bench ? 1 : isGraph ? ++graphs : ++pics;
+      b.dataset.nm = (bench ? 'Expand bench' : isGraph ? 'Expand graph' : 'Expand picture') + (n > 1 ? ' ' + n : ''); b.setAttribute('aria-label', b.dataset.nm);
       b.onclick = e => { e.stopPropagation(); maxWin(w); }; w.appendChild(b);
       setTimeout(() => dodge(w, b), 900);
     };
     // a legend strip with small molecule icons is not a picture: an Expand there opened a near-empty window (kinetics)
     const notIcon = g => { const r = g.getBoundingClientRect(); return !(r.width || r.height) || r.width >= 80 || r.height >= 80; };
     if (stage) {
-      const bench = $('.mbench', stage); addExp(bench);
+      const bench = $('.mbench', stage); addExp(bench, true);
       [...stage.children].forEach(c => { if (c === bench || c.contains(bench) || c.classList.contains('toolbar') || c.classList.contains('sh-zone')) return; if ($$('canvas,svg', c).some(notIcon)) addExp(c); });
     }
     if (R) {
       const z = $(':scope > .sh-zone', R) || R.firstElementChild; const box = el('span', 'sh-winbtns');
       box.innerHTML = '<button type="button" class="sh-wb" data-act="stack"></button><button type="button" class="sh-wb" data-act="max" title="Open this larger">⤢<span> Expand</span></button>';
-      z.appendChild(box); z.classList.add('sh-zonerow');
+      z.appendChild(box); z.classList.add('sh-zonerow'); const mx = $('[data-act=max]', box); mx.dataset.nm = 'Expand look closer'; mx.setAttribute('aria-label', mx.dataset.nm);
       $('[data-act=stack]', box).onclick = () => setStack(!S.stack);
       $('[data-act=max]', box).onclick = () => maxWin(R);
       let on = !!S.cfg.stackDefault; try { const v = localStorage.getItem(stackKey()); if (v != null) on = v === '1'; } catch (e) { }
@@ -8621,8 +8724,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       const tabsEl = el('div', 'sh-dtabs'), body = el('div', 'sh-dbody');
       tabsEl.setAttribute('role', 'tablist');
       have.forEach(([id, name]) => {
-        const b = el('button', id === active ? 'on' : '', (c.tabNames && c.tabNames[id]) || name); b.type = 'button'; b.setAttribute('role', 'tab');
-        b.onclick = () => { S.dtab = id; $$('button', tabsEl).forEach(x => x.classList.toggle('on', x === b)); $$('.sh-dpane', body).forEach(p => p.classList.toggle('hidden', p.dataset.id !== id)); };
+        const b = el('button', id === active ? 'on' : '', (c.tabNames && c.tabNames[id]) || name); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', id === active ? 'true' : 'false');
+        b.onclick = () => { S.dtab = id; $$('button', tabsEl).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b ? 'true' : 'false'); }); $$('.sh-dpane', body).forEach(p => p.classList.toggle('hidden', p.dataset.id !== id)); };
         tabsEl.appendChild(b); panes[id].dataset.id = id; panes[id].classList.toggle('hidden', id !== active); body.appendChild(panes[id]);
       });
       Rt.append(head, tabsEl, body); B.dataset.shDone = '1'; if (S.hintSync) setTimeout(S.hintSync, 0);
@@ -8648,6 +8751,80 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const m = $((S.cfg.teacher || {}).modal || '#modal'); if (m && !m.classList.contains('hidden')) { m.classList.add('hidden'); e.stopPropagation(); return; }
   }
 
+  // ------------------------------------------------------------------ keyboard and screen readers
+  // One light pass, on load and after a panel is redrawn. It only fills gaps: a name or state the app set itself is never touched.
+  const CTRL = 'input,select,textarea,button';
+  const mine = new WeakSet(); // buttons whose pressed state this pass keeps in step with their "on" class
+  function pressed() {
+    $$('.tabs,.modes,.seg,#speedSeg,#zoomSeg,#plotSeg').forEach(g => {
+      const bs = $$('button', g).filter(b => mine.has(b) || !(b.hasAttribute('aria-pressed') || b.hasAttribute('aria-selected') || b.hasAttribute('aria-current')));
+      if (!bs.some(b => mine.has(b) || b.classList.contains('on'))) return; // plain action buttons, not a choice
+      bs.forEach(b => { mine.add(b); const a = b.getAttribute('role') === 'tab' ? 'aria-selected' : 'aria-pressed', v = b.classList.contains('on') ? 'true' : 'false'; if (b.getAttribute(a) !== v) b.setAttribute(a, v); });
+    });
+  }
+  const tidy = t => String(t || '').replace(/\s+/g, ' ').replace(/[:：·]\s*$/, '').trim();
+  function words(n) { // the words of a label beside a control, without its live readout
+    if (n.nodeType === 3) return tidy(n.textContent); if (n.nodeType !== 1 || n.matches(CTRL + ',b,output,script,style') || n.querySelector(CTRL)) return '';
+    const c = n.cloneNode(true); $$('b,output,small', c).forEach(x => x.remove()); $$('*', c).forEach(x => x.before(' ')); return tidy(c.textContent);
+  }
+  function rowLabel(x) {
+    const row = x.closest('.row,.row2,.selrow,.numrow,label') || x.parentElement, ok = t => /\p{L}/u.test(t) && t.length < 70; let t = '';
+    for (let a = x; a && a !== row && !t; a = a.parentElement) for (let p = a.previousSibling; p && !t; p = p.previousSibling) {
+      if (p.nodeType === 1 && p.matches('select,button,textarea,input:not([type=range]):not([type=number])')) break; // that text belongs to another control
+      const w = words(p); if (ok(w)) t = w;
+    }
+    const sec = x.closest('section');
+    if (!t && sec && $$('select,input', sec).length === 1) { const h = $('.lbl,h3,h4', sec); const w = h ? words(h) : ''; if (ok(w)) t = w; }
+    if (!t || x.tagName === 'SELECT') return t;
+    // the unit, from the text after the box or from the readout in the same row ("25 °C")
+    const nx = x.nextSibling, rd = row && $$('input,select', row).length < 3 ? $('b,output', row) : null;
+    const m = /^[-−+]?[\d.,]+\s*([^\d\s][^\d]{0,11})$/.exec(rd ? tidy(rd.textContent) : ''), u = m ? m[1] : nx && !(nx.nodeType === 1 && nx.matches('b,output')) ? words(nx) : '';
+    return u && u.length <= 12 && !/[()\d]/.test(u) && !t.includes(u) ? `${t} (${u})` : t;
+  }
+  function names() {
+    $$('input[type=range],input[type=number],select').forEach(x => {
+      const own = x.dataset.clpNm; // the name this pass gave it, if any
+      if (own != null ? x.getAttribute('aria-label') !== own : x.hasAttribute('aria-label') || x.hasAttribute('aria-labelledby') || x.title || x.placeholder) return;
+      if (own == null && x.labels && [...x.labels].some(l => { const c = l.cloneNode(true); $$(CTRL, c).forEach(y => y.remove()); return tidy(c.textContent); })) return;
+      const t = rowLabel(x); if (t && t !== own) { x.dataset.clpNm = t; x.setAttribute('aria-label', t); }
+    });
+  }
+  const usable = b => b && b.isConnected && !b.disabled && b.offsetParent !== null && getComputedStyle(b).visibility !== 'hidden' && !b.closest('[inert]');
+  const runBtns = () => $$('.stage .toolbar :is(button,select,input)').filter(usable);
+  function skipTo() { const bs = runBtns(); return bs.find(b => b.matches('.go')) || bs.find(b => b.tagName === 'BUTTON' && !b.matches('.sh-reset')) || bs.find(b => b.tagName === 'BUTTON') || bs[0] || $('.stage .mbench') || null; }
+  function skipLink() {
+    if (!$('.stage') || $('.sh-skip')) return;
+    const a = el('a', 'sh-skip', 'Skip to the bench'); a.href = '#';
+    a.onclick = e => { e.preventDefault(); const t = skipTo(); if (!t) return; if (!t.matches(CTRL)) t.tabIndex = -1; t.focus(); };
+    document.body.prepend(a);
+  }
+  // A run button that disappears after a key press leaves the focus on the page body: move it to the next run button.
+  // Only for key presses, and only once the key is up, so holding Enter cannot run through the steps.
+  function keepRunFocus() {
+    let held = false, wait = null;
+    const fix = () => {
+      const w = wait; wait = null; if (!w || usable(w.b)) return; const act = document.activeElement;
+      if (act && act !== document.body && act !== w.b) return;
+      if ($$('.modal,[aria-modal=true]').some(m => m.getClientRects().length)) return;
+      const bs = runBtns().filter(b => b.tagName === 'BUTTON'), main = bs.filter(b => !b.matches('.sh-reset,.clp-pexp') && !b.closest('#speedSeg'));
+      const t = main.find(b => b.matches('.go')) || main[Math.min(w.i, main.length - 1)] || bs[0]; if (t) t.focus({ preventScroll: true });
+    };
+    const later = () => [60, 400].forEach(ms => { const w = wait; setTimeout(() => { if (wait === w && w && !held) { if (!usable(w.b)) fix(); else if (ms > 60) wait = null; } }, ms); });
+    addEventListener('keydown', () => { held = true; }, true);
+    addEventListener('keyup', () => { held = false; if (wait) later(); }, true);
+    document.addEventListener('click', e => {
+      wait = null; const b = e.isTrusted && e.detail === 0 && e.target.closest && e.target.closest('.stage .toolbar button'); if (!b) return;
+      wait = { b, i: runBtns().filter(x => x.tagName === 'BUTTON' && !x.matches('.sh-reset,.clp-pexp') && !x.closest('#speedSeg')).indexOf(b) }; if (!held) later();
+    }, true);
+  }
+  function access() {
+    skipLink(); keepRunFocus(); let t = 0;
+    const pass = () => { t = 0; pressed(); names(); const a = $('.sh-skip'); if (a) { const d = skipTo() ? '' : 'none'; if (a.style.display !== d) a.style.display = d; } };
+    pass(); const soon = () => { if (!t) t = setTimeout(pass, 200); };
+    new MutationObserver(rs => { if (rs.some(r => r.type === 'childList' || r.target.tagName === 'BUTTON' || r.target === document.body)) soon(); })
+      .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'data-mode'] });
+  }
+
   // ------------------------------------------------------------------ start
   // one plain byline on every playground (never a school, a course or a place)
   const BYLINE = 'Made by a high school chemistry teacher, with help from Claude.';
@@ -8663,7 +8840,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     S.cfg = cfg || {};
     document.documentElement.classList.add('clp-shell');
     const go = () => {
-      header(); zones(); tabs(); scene(); drawer(); levels(); readable(); windows(); credit();
+      header(); zones(); tabs(); scene(); drawer(); levels(); readable(); windows(); credit(); access();
       const tb = $('header.top .topbtns');
       if (tb) { const mo = new MutationObserver(() => { header(); mo.takeRecords(); }); mo.observe(tb, { childList: true }); }
       addEventListener('keydown', onKey, true); // capture: runs before the page's own Escape handlers
@@ -9002,7 +9179,7 @@ CLP.SHELL.init({
     return [...s.options].filter(o => !o.hidden && !o.disabled && o.style.display !== 'none' && !(o.parentElement && o.parentElement.tagName === 'OPTGROUP' && (o.parentElement.hidden || o.parentElement.disabled)))
       .map(o => ({ o, value: o.value, title: o.textContent.trim(), group: o.parentElement && o.parentElement.tagName === 'OPTGROUP' ? o.parentElement.label.trim() : '' }));
   }
-  const useful = g => g && !/^(explore|honors|investigate|research|all|experiments?)$/i.test(g);
+  const useful = g => g && !/^(explore|build|honors|investigate|research|all|experiments?)$/i.test(g);
   function current() { const L = items(); const i = L.findIndex(x => x.value === N.sel.value); return { L, i, it: L[i] }; }
   function go(value) {
     if (!N.sel || N.sel.disabled || value == null || value === N.sel.value) return; // a class code can lock the experiment
@@ -9232,11 +9409,15 @@ CLP.SHELL.init({
     n.innerHTML = '<i>Last change</i><span></span>'; b.after(n); return n;
   }
   const plain = t => String(t == null ? '' : t).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  // The line belongs to one experiment at one level. Each message remembers where it was written; after a switch an older one is cleared.
+  const expMenu = () => { const m = D.querySelector('meta[name="clp-nav-select"]'); let s = null; try { s = m && m.content ? D.querySelector(m.content) : null; } catch (e) { /* bad selector */ } return s || D.getElementById('experiment') || D.getElementById('rxn') || D.getElementById('scenario'); };
+  const place = () => { const s = expMenu(); return (s ? s.value : '') + '|' + (D.body.dataset.mode || ''); };
+  function stale() { const n = D.getElementById('lNews'); if (n && !n.hidden && n._at !== place()) { clearTimeout(n._t); n.hidden = true; n.lastChild.textContent = ''; } }
   function news(text, kind, fromApp) {
     const t = plain(text); if (!t) return; if (fromApp) lastApp = Date.now();
     const n = line(); if (!n) return;
     const warn = kind === 'warn' || kind === 'err' || kind === 'slip';
-    n.hidden = false; n.className = warn ? 'warn' : '';
+    n._at = place(); n.hidden = false; n.className = warn ? 'warn' : '';
     n.firstChild.textContent = warn ? '⚠ Check' : 'Last change'; n.lastChild.textContent = t.length > 160 ? t.slice(0, 157) + '…' : t;
     clearTimeout(n._t); n._t = setTimeout(() => { if (!n.classList.contains('warn')) n.classList.add('old'); }, 7000);
   }
@@ -9245,6 +9426,7 @@ CLP.SHELL.init({
     const sec = el.closest('section'), row = el.closest('.row, .selrow, .numrow, .chk, label');
     let name = '';
     if (row) { const c = row.cloneNode(true); c.querySelectorAll('input,select,button,b,small,option').forEach(x => x.remove()); name = plain(c.textContent); }
+    if (!name && el.labels && el.labels[0]) name = plain(el.labels[0].textContent);
     if (!name && el.getAttribute('aria-label')) name = el.getAttribute('aria-label');
     if (!name && sec) name = label(sec);
     return name.replace(/[:·]+$/, '').trim();
@@ -9253,7 +9435,9 @@ CLP.SHELL.init({
     if (el.tagName === 'SELECT') { const o = el.options[el.selectedIndex]; return o ? plain(o.textContent) : ''; }
     if (el.type === 'checkbox') return el.checked ? 'on' : 'off';
     const row = el.closest('.row, .numrow, .selrow'); const b = row && row.querySelector('b');
-    return b ? plain(b.textContent) : String(el.value);
+    if (b) return plain(b.textContent);
+    const nx = el.nextSibling, u = nx && !(nx.nodeType === 1 && (nx.matches('input,select,button') || nx.querySelector('input,select,button'))) ? plain(nx.textContent) : ''; // the unit written after the box
+    return String(el.value) + (u && u.length <= 12 && !/\d/.test(u) ? ' ' + u : '');
   }
   function generic(msg) { setTimeout(() => { if (Date.now() - lastApp > 400) news(msg); }, 60); }
   function onChange(e) {
@@ -9263,8 +9447,9 @@ CLP.SHELL.init({
     if (el.type === 'radio' && !el.checked) return;
     // filter and search boxes narrow a list; they don't set anything (Polarity: typing in the molecule filter said "Molecule set to SO2")
     if (el.tagName === 'INPUT' && (el.type === 'search' || (el.type === 'text' && (el.placeholder || el.getAttribute('list') || /filter|search|find/i.test(el.id + ' ' + el.className + ' ' + (el.getAttribute('aria-label') || '')))))) return;
-    const name = rowName(el), v = valueText(el); if (!name && !v) return;
-    generic(name ? (el.type === 'checkbox' ? `${name}: ${v}` : `${name} set to ${v}`) : v);
+    const v = valueText(el); let name = rowName(el); if (!name || !v) return; // a bare number says nothing
+    const u = /^\S+ (\D+)$/.exec(v); if (u && name.endsWith(' ' + u[1])) name = name.slice(0, -u[1].length - 1).trim(); // "Volume mL set to 4 mL"
+    generic(el.type === 'checkbox' ? `${name}: ${v}` : `${name} set to ${v}`);
   }
   function onClick(e) {
     const b = e.target && e.target.closest && e.target.closest('button'); if (!b) return;
@@ -9297,6 +9482,8 @@ CLP.SHELL.init({
       new MutationObserver(late).observe(D.body, { attributes: true }); new MutationObserver(late).observe(D.documentElement, { attributes: true });
     }
     D.addEventListener('change', onChange, true);
+    D.addEventListener('change', () => setTimeout(stale, 0)); new MutationObserver(() => setTimeout(stale, 0)).observe(D.body, { attributes: true, attributeFilter: ['data-mode'] });
+    setInterval(stale, 700); // apps that switch the experiment without a change event
     D.addEventListener('click', onClick, true);
     D.addEventListener('keydown', keyTap); tabbable(); let tq = 0; new MutationObserver(() => { if (!tq) tq = requestAnimationFrame(() => { tq = 0; tabbable(); }); }).observe(D.body, { childList: true, subtree: true });
     (meta.hooks || '').split(',').map(s => s.trim()).filter(Boolean).forEach(h => {

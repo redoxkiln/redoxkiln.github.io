@@ -144,6 +144,8 @@ body.clx-masked[data-clx-task="polar"] #tab-debye::before { content: "Hidden unt
 .quizopts button.right{background:#dcfce7;border-color:#16a34a}.quizopts button.wrong{background:#fee2e2;border-color:#dc2626}
 .quizin{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
 .quizin input{width:64px;font-size:1rem;padding:6px;border:1px solid var(--line);border-radius:8px}
+.quizin #qnum{width:104px}
+#eqStrip:empty{display:none!important}
 .feedback{margin-top:10px;padding:10px;border-radius:10px;line-height:1.45;font-size:.95rem}
 .feedback.good{background:#ecfdf5;border:1px solid #86efac}.feedback.badf{background:#fef2f2;border:1px solid #fca5a5}
 .score{font-size:.9rem;color:var(--muted)}
@@ -544,6 +546,11 @@ html.sh-maxing body .stage .mbench.sh-max>.sh-exp,html.sh-maxing body.pin-bench 
    Notebook tab, Teacher drawer, class strip and Help menu.
    Loaded after the app's own style sheet and core/mobile.css. Opt-in: the page links this file and core/shell.js. */
 
+/* ---------- skip link: first Tab stop, seen only while it has the focus ---------- */
+.sh-skip{position:fixed;left:8px;top:-80px;z-index:99970;background:#fff;color:#14323a;border:2px solid #0f6e6e;border-radius:10px;padding:12px 16px;font:600 16px/1.2 system-ui,sans-serif;text-decoration:none}
+.sh-skip:focus{top:8px}
+@media print{.sh-skip{display:none}}
+
 /* ---------- header ---------- */
 html.clp-shell .top .brand small{opacity:.8}
 html.clp-shell .top .brand .crumb{display:block;font-size:.74rem;opacity:.7;font-weight:400}
@@ -556,9 +563,9 @@ html.clp-shell .topbtns .sh-stash{display:none}
 .sh-help{position:relative}
 .sh-help>button::after{content:" ▾";font-size:.75em}
 .sh-menu{position:absolute;right:0;top:calc(100% + 6px);background:#fff;color:#1d2430;border:1px solid #e2ddd2;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);min-width:230px;padding:6px;z-index:60}
-.sh-menu button{display:block;width:100%;text-align:left;background:#fff!important;color:#1d2430!important;border:0!important;border-radius:7px;padding:8px 10px!important;font-size:.92rem}
+.sh-menu button{display:block;width:100%;white-space:normal;text-align:left;background:#fff!important;color:#1d2430!important;border:0!important;border-radius:7px;padding:8px 10px!important;font-size:.92rem}
 .sh-menu button:hover{background:#e9f3f2!important}
-.sh-menu small{display:block;color:#6b7280;font-size:.8rem}
+.sh-menu small{display:block;white-space:normal;color:#6b7280;font-size:.8rem}
 .sh-menu{max-width:calc(100vw - 16px)}
 .sh-menu hr{border:0;border-top:1px solid #eee8dc;margin:4px 0}
 
@@ -807,7 +814,7 @@ html.clp-phone p.sh-credit{margin-bottom:88px}
 .clp-nav-sheet{position:fixed;inset:0;z-index:1300;background:rgba(15,30,40,.5);display:flex;justify-content:center;align-items:flex-start;padding:40px 12px}
 .clp-nav-box{background:#fffdf8;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.35);width:min(680px,100%);max-height:calc(100dvh - 80px);display:flex;flex-direction:column;overflow:hidden}
 .clp-nav-head{position:relative;padding:16px 20px 12px;border-bottom:1px solid #e2ddd2}
-.clp-nav-head b{display:block;font-size:1.3rem;color:#14323a}
+.clp-nav-head b{display:block;font-size:1.3rem;color:#14323a;padding-right:108px}
 .clp-nav-head small{display:block;font-size:.95rem;color:#4b5563;margin-top:2px;padding-right:90px}
 .clp-nav-x{position:absolute;top:14px;right:14px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #d6d0c4;background:#fff;font:inherit;font-weight:700;cursor:pointer}
 .clp-nav-list{overflow:auto;padding:6px 14px 18px;overscroll-behavior:contain}
@@ -1218,10 +1225,11 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     document.querySelectorAll('.clp-pbar button').forEach(b => { const on = b.dataset.t === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     if (scroll) { // land at the top of the new panel, just under the pinned bench
       const first = t === 'setup' ? document.querySelector('.layout > .panel.left, .klayout > .panel.left') : t === 'closer' ? document.querySelector('.layout > .panel.right, .klayout > .panel.right') : null;
-      if (t === 'results' && document.body.classList.contains('pin-bench')) { // Results: the first graph under the pinned bench comes into view
-        const g = Array.from(document.querySelectorAll('.layout > .stage > *, .klayout > .stage > *')).find(x => !x.matches('.mbench, .toolbar, .sh-zone') && !x.querySelector('.mbench-first') && x.offsetParent && Array.from(x.querySelectorAll('canvas, svg')).some(c => c.getBoundingClientRect().height > 120));
-        const bench = document.querySelector('.stage .mbench, .stage .mbench-first'), bh = bench ? bench.getBoundingClientRect().height : 0;
-        if (g && (g.getBoundingClientRect().top < bh || g.getBoundingClientRect().top > innerHeight * 0.62)) setTimeout(() => g.scrollIntoView({ block: 'start' }), 60);
+      if (t === 'results' && document.body.classList.contains('pin-bench')) { // Results: the first card or graph lands just under the pinned bench and run bar
+        const g = Array.from(document.querySelectorAll('.layout > .stage > *, .klayout > .stage > *')).find(x => !x.matches('.mbench, .toolbar, .sh-zone') && !x.querySelector('.mbench-first') && x.offsetParent && x.getBoundingClientRect().height > 24);
+        const bench = document.querySelector('.stage > .mbench:not(.mbench-multi), .stage .mbench-first'), tb = document.querySelector('.stage > .toolbar'), h = x => x ? x.getBoundingClientRect().height : 0;
+        const pinned = x => x && getComputedStyle(x).position === 'sticky', cover = (pinned(bench) ? h(bench) : 0) + (pinned(tb) ? h(tb) : 0) + 8;
+        if (g) setTimeout(() => { const y = g.getBoundingClientRect().top; if (y < cover || y > innerHeight * 0.62) scrollTo({ top: Math.max(0, y + scrollY - cover) }); }, 60);
       }
       if (first) { const bench = document.querySelector('.stage .mbench, .stage .mbench-first'), bh = bench && document.body.classList.contains('pin-bench') ? bench.getBoundingClientRect().height : 0;
         const y = first.getBoundingClientRect().top + scrollY - bh - 8; if (y < scrollY || first.getBoundingClientRect().top > innerHeight * 0.62) scrollTo({ top: Math.max(0, y) }); } // also when the panel sits low on the screen (Dec 14 audit: a tap on the lit Set up tab did nothing)
@@ -1353,7 +1361,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 .clpT-row button.skip{border-color:transparent;color:#6b7280;padding:5px 6px}
 .clpT-row button.go{background:#0f6e6e;border-color:#0f6e6e;color:#fff}
 .clpT-hint{position:fixed;z-index:99989;right:14px;bottom:14px;background:#14323a;color:#fff;border-radius:10px;padding:10px 12px;font:13px/1.4 "Segoe UI",system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);display:flex;gap:10px;align-items:center;max-width:320px}
-.clpT-hint button{font:inherit;border:0;border-radius:7px;padding:5px 10px;cursor:pointer}
+.clpT-hint button{font:inherit;border:0;border-radius:7px;padding:5px 10px;cursor:pointer;white-space:nowrap}
 .clpT-hint .go{background:#f2b84b;color:#14323a;font-weight:600}
 .clpT-hint .x{background:transparent;color:#fff;opacity:.75;padding:4px 6px}
 @media (max-width:640px){.clpT-card{max-width:none}}
@@ -1514,7 +1522,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     hintEl = document.createElement('div'); hintEl.className = 'clpT-hint';
     hintEl.innerHTML = '<span>¿Eres nuevo? Un recorrido de un minuto muestra qué hace cada botón.</span><button class="go">Hacer el recorrido</button><button class="x" title="No, gracias">✕</button>';
     hintEl.querySelector('.go').onclick = () => T.start();
-    hintEl.querySelector('.x').onclick = () => hint(false);
+    hintEl.querySelector('.x').onclick = () => hint(false); hintEl.querySelector('.x').setAttribute('aria-label', 'Cerrar');
     document.body.appendChild(hintEl);
     setTimeout(() => { if (hintEl) hint(false); }, 15000);
     // phones: the hint sits over the controls, so it steps aside as soon as the visitor scrolls or taps anything else
@@ -1888,7 +1896,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     equilibrium: { wow: 1, ask: { i: 1, q: 'You add base drop by drop to acid with an indicator. How does the pink show up?', o: ['A little pinker with every drop', 'All at once, with one drop', 'It never turns pink'], a: 1 } },
     extraction: { wow: 0, ask: { i: 0, q: 'Ether and water are shaken together and left to settle. Which is on top?', o: ['Agua', 'Ether', 'Neither: they stay mixed'], a: 1 } },
     'gas-laws': { wow: 1, ask: { i: 0, q: 'You squeeze a syringe to half its volume (same temperature). The pressure…', o: ['halves', 'stays the same', 'doubles'], a: 2 } },
-    'intermolecular-forces': { wow: 0, ask: { i: 0, q: 'Several liquids evaporate side by side. Which ones are gone first?', o: ['The ones with the weakest forces between molecules', 'The ones with the heaviest molecules', 'They all go at the same rate'], a: 0 } },
+    'intermolecular-forces': { wow: 0, ask: { i: 0, q: 'Several liquids evaporate side by side. Which ones evaporate first?', o: ['The ones with the weakest forces between molecules', 'The ones with the heaviest molecules', 'They all go at the same rate'], a: 0 } },
     kinetics: { wow: 1, ask: { i: 1, q: 'Two clear solutions are mixed. What will the color do?', o: ['Turn blue slowly and steadily', 'Stay clear, then turn dark blue all at once', 'Never change'], a: 1 } },
     lewis: { wow: 0, ask: { i: 0, q: 'CH₂Cl₂ has two C–Cl bond dipoles. Do they cancel?', o: ['Yes: it is nonpolar', 'No: it is polar'], a: 1 } },
     'molecular-orbitals': { wow: 0, ask: { i: 0, q: 'O₂ has two electrons left for two orbitals of the same energy. How do they sit?', o: ['Paired up in one orbital', 'One in each, unpaired'], a: 1 } },
@@ -2129,7 +2137,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     const w = wrap.querySelector('.clpS-back'); if (w) w.onclick = () => S.ask();
     wrap.addEventListener('click', e => { if (e.target === wrap) { done(); closeCard(); } });
     const h = document.querySelector('.clpT-hint'); if (h) h.remove(); ls.set('clp-tour-hint', '1');
-    setTimeout(() => { const c = wrap && wrap.querySelector('.clpS-card'); if (c) { c.tabIndex = -1; c.style.outline = 'none'; c.focus({ preventScroll: true }); } });   // focus the dialog, not a choice: nothing looks picked already
+    const w0 = wrap; // keyboard: start on the first choice, not on the small print
+    setTimeout(() => { if (wrap !== w0) return; const c = w0.querySelector('.clpS-tile') || w0.querySelector('[data-a=x]'); if (c) c.focus({ preventScroll: true }); });
     return wrap;
   }
   function done() { if (wrap && wrap.querySelector('#clpSoff').checked) ls.set(OFF, '1'); }
@@ -4587,7 +4596,7 @@ CaCl2·2H2O|cloruro de calcio dihidratado|s|#fbfbf8|hydrate|strong|sol`;
 </script>
 <script>
 /* generated by validation/reactions.js */
-(function(G){(G.CLP=G.CLP||{}).RXW_REPORT={"date":"2026-12-21","pass":51,"total":51,"lines":["PASS All 95 library reactions balance","PASS Library atom tallies match on both sides  [0 mismatches]","PASS Balance CH4 + O2 -> CO2 + H2O  [1,2,1,2]","PASS Balance C3H8 + O2 -> CO2 + H2O  [1,5,3,4]","PASS Balance C8H18 + O2 -> CO2 + H2O  [2,25,16,18]","PASS Balance Fe + O2 -> Fe2O3  [4,3,2]","PASS Balance Al + CuCl2 -> AlCl3 + Cu  [2,3,2,3]","PASS Balance KClO3 -> KCl + O2  [2,2,3]","PASS Balance Na3PO4 + CaCl2 -> Ca32 + NaCl  [2,3,1,6]","PASS Balance NaHCO3 -> Na2CO3 + H2O + CO2  [2,1,1,1]","PASS Balance C6H12O6 + O2 -> CO2 + H2O  [1,6,6,6]","PASS Balance Al + Fe2O3 -> Al2O3 + Fe  [2,1,1,2]","PASS Solubility rules agree with Ksp (insoluble < 0.02 M, soluble > 0.01 M)","PASS Net ionic: Ag⁺(aq) + Cl⁻(aq) → AgCl(s)  [Ag⁺(aq) + Cl⁻(aq) → AgCl(s)]","PASS Net ionic: H⁺(aq) + OH⁻(aq) → H₂O(l)  [H⁺(aq) + OH⁻(aq) → H₂O(l)]","PASS Net ionic: HC₂H₃O₂(aq) + OH⁻(aq) → C₂H₃O₂⁻(aq) + H₂O(l)  [HC₂H₃O₂(aq) + OH⁻(aq) → C₂H₃O₂⁻(aq) + H₂O(l)]","PASS Net ionic: Pb²⁺(aq) + 2I⁻(aq) → PbI₂(s)  [Pb²⁺(aq) + 2I⁻(aq) → PbI₂(s)]","PASS Net ionic: CO₃²⁻(aq) + 2H⁺(aq) → H₂O(l) + CO₂(g)  [CO₃²⁻(aq) + 2H⁺(aq) → H₂O(l) + CO₂(g)]","PASS Net ionic: 2H⁺(aq) + SO₄²⁻(aq) + Ba²⁺(aq) + 2OH⁻(aq) → BaSO₄(s) + 2H₂O(l)  [2H⁺(aq) + SO₄²⁻(aq) + Ba²⁺(aq) + 2OH⁻(aq) → BaSO₄(s) + 2H₂O(l)]","PASS Net ionic: Zn(s) + Cu²⁺(aq) → Zn²⁺(aq) + Cu(s)  [Zn(s) + Cu²⁺(aq) → Zn²⁺(aq) + Cu(s)]","PASS Net ionic: 2PO₄³⁻(aq) + 3Ca²⁺(aq) → Ca₃(PO₄)₂(s)  [2PO₄³⁻(aq) + 3Ca²⁺(aq) → Ca₃(PO₄)₂(s)]","PASS Net ionic: NR  [NR]","PASS Predict DR Ag/NO3/Na/Cl  [AgCl(s) + NaNO3(aq)]","PASS Predict DR Ba/Cl/Na/SO4  [BaSO4(s) + NaCl(aq)]","PASS Predict DR K/NO3/Na/Cl  [NR]","PASS Predict DR H/Cl/Na/OH  [H2O(l) + NaCl(aq)]","PASS Predict DR Na/CO3/H/Cl  [NaCl(aq) + H2O(l) + CO2(g)]","PASS Predict DR Fe3/Cl/Na/OH  [Fe(OH)3(s) + NaCl(aq)]","PASS Predict DR NH4/Cl/Na/OH  [NH3(g) + H2O(l) + NaCl(aq)]","PASS Oxidation numbers: 31 textbook species","PASS Every explorer species gets a full set of oxidation numbers","PASS All 32 redox reactions balance (atoms and charge)","PASS Redox mno4fe: MnO₄⁻ + 5Fe²⁺ + 8H⁺ → 5Fe³⁺ + Mn²⁺ + 4H₂O  [5Fe²⁺ + MnO₄⁻ + 8H⁺ → 5Fe³⁺ + Mn²⁺ + 4H₂O]","PASS Redox cr2o7fe: 6Fe²⁺ + Cr₂O₇²⁻ + 14H⁺ → 6Fe³⁺ + 2Cr³⁺ + 7H₂O  [6Fe²⁺ + Cr₂O₇²⁻ + 14H⁺ → 6Fe³⁺ + 2Cr³⁺ + 7H₂O]","PASS Redox mno4c2o4: 5C₂O₄²⁻ + 2MnO₄⁻ + 16H⁺ → 10CO₂ + 2Mn²⁺ + 8H₂O  [5C₂O₄²⁻ + 2MnO₄⁻ + 16H⁺ → 10CO₂ + 2Mn²⁺ + 8H₂O]","PASS Redox cuno3: 3Cu + 2NO₃⁻ + 8H⁺ → 3Cu²⁺ + 2NO + 4H₂O  [3Cu + 2NO₃⁻ + 8H⁺ → 3Cu²⁺ + 2NO + 4H₂O]","PASS Redox mno4ib: I⁻ + 2MnO₄⁻ + H₂O → IO₃⁻ + 2MnO₂ + 2OH⁻  [I⁻ + 2MnO₄⁻ + H₂O → IO₃⁻ + 2MnO₂ + 2OH⁻]","PASS Redox cl2dis: 3Cl₂ + 6OH⁻ → ClO₃⁻ + 5Cl⁻ + 3H₂O  [3Cl₂ + 6OH⁻ → ClO₃⁻ + 5Cl⁻ + 3H₂O]","PASS Redox alcu: 2Al + 3Cu²⁺ → 2Al³⁺ + 3Cu  [2Al + 3Cu²⁺ → 2Al³⁺ + 3Cu]","PASS Conductivity KCl 0.01 M ≈ 1413 µS/cm  [1436 (2%)]","PASS Conductivity KCl 0.1 M ≈ 12900 µS/cm  [13227 (3%)]","PASS Conductivity HCl 0.1 M ≈ 39100 µS/cm  [37614 (4%)]","PASS Conductivity NaCl 0.1 M ≈ 10700 µS/cm  [11161 (4%)]","PASS Conductivity HAc 0.1 M ≈ 530 µS/cm  [505 (5%)]","PASS Conductivity NH3 0.1 M ≈ 360 µS/cm  [356 (1%)]","PASS Bulb: strong bright, weak dim, non off (0.1 M HCl / HAc / sucrose)  [0.98 / 0.29 / 0.00]","PASS Zn + Cu²⁺ goes, Cu + Zn²⁺ does not, Cu + Ag⁺ goes","PASS Cu + AgNO3 → Cu(NO3)2 + 2Ag  [1Cu(NO3)2 2Ag]","PASS Shape classifier agrees with library types","PASS Oxidation-number sketches: real bonds, H one bond, C ≤ 4, no overlaps or crossings (92 species)","PASS Ionic solids drawn as charge-neutral ions in the right ratio (65 compounds)"]};})(typeof globalThis!=="undefined"?globalThis:window);
+(function(G){(G.CLP=G.CLP||{}).RXW_REPORT={"date":"2026-12-22","pass":51,"total":51,"lines":["PASS All 95 library reactions balance","PASS Library atom tallies match on both sides  [0 mismatches]","PASS Balance CH4 + O2 -> CO2 + H2O  [1,2,1,2]","PASS Balance C3H8 + O2 -> CO2 + H2O  [1,5,3,4]","PASS Balance C8H18 + O2 -> CO2 + H2O  [2,25,16,18]","PASS Balance Fe + O2 -> Fe2O3  [4,3,2]","PASS Balance Al + CuCl2 -> AlCl3 + Cu  [2,3,2,3]","PASS Balance KClO3 -> KCl + O2  [2,2,3]","PASS Balance Na3PO4 + CaCl2 -> Ca32 + NaCl  [2,3,1,6]","PASS Balance NaHCO3 -> Na2CO3 + H2O + CO2  [2,1,1,1]","PASS Balance C6H12O6 + O2 -> CO2 + H2O  [1,6,6,6]","PASS Balance Al + Fe2O3 -> Al2O3 + Fe  [2,1,1,2]","PASS Solubility rules agree with Ksp (insoluble < 0.02 M, soluble > 0.01 M)","PASS Net ionic: Ag⁺(aq) + Cl⁻(aq) → AgCl(s)  [Ag⁺(aq) + Cl⁻(aq) → AgCl(s)]","PASS Net ionic: H⁺(aq) + OH⁻(aq) → H₂O(l)  [H⁺(aq) + OH⁻(aq) → H₂O(l)]","PASS Net ionic: HC₂H₃O₂(aq) + OH⁻(aq) → C₂H₃O₂⁻(aq) + H₂O(l)  [HC₂H₃O₂(aq) + OH⁻(aq) → C₂H₃O₂⁻(aq) + H₂O(l)]","PASS Net ionic: Pb²⁺(aq) + 2I⁻(aq) → PbI₂(s)  [Pb²⁺(aq) + 2I⁻(aq) → PbI₂(s)]","PASS Net ionic: CO₃²⁻(aq) + 2H⁺(aq) → H₂O(l) + CO₂(g)  [CO₃²⁻(aq) + 2H⁺(aq) → H₂O(l) + CO₂(g)]","PASS Net ionic: 2H⁺(aq) + SO₄²⁻(aq) + Ba²⁺(aq) + 2OH⁻(aq) → BaSO₄(s) + 2H₂O(l)  [2H⁺(aq) + SO₄²⁻(aq) + Ba²⁺(aq) + 2OH⁻(aq) → BaSO₄(s) + 2H₂O(l)]","PASS Net ionic: Zn(s) + Cu²⁺(aq) → Zn²⁺(aq) + Cu(s)  [Zn(s) + Cu²⁺(aq) → Zn²⁺(aq) + Cu(s)]","PASS Net ionic: 2PO₄³⁻(aq) + 3Ca²⁺(aq) → Ca₃(PO₄)₂(s)  [2PO₄³⁻(aq) + 3Ca²⁺(aq) → Ca₃(PO₄)₂(s)]","PASS Net ionic: NR  [NR]","PASS Predict DR Ag/NO3/Na/Cl  [AgCl(s) + NaNO3(aq)]","PASS Predict DR Ba/Cl/Na/SO4  [BaSO4(s) + NaCl(aq)]","PASS Predict DR K/NO3/Na/Cl  [NR]","PASS Predict DR H/Cl/Na/OH  [H2O(l) + NaCl(aq)]","PASS Predict DR Na/CO3/H/Cl  [NaCl(aq) + H2O(l) + CO2(g)]","PASS Predict DR Fe3/Cl/Na/OH  [Fe(OH)3(s) + NaCl(aq)]","PASS Predict DR NH4/Cl/Na/OH  [NH3(g) + H2O(l) + NaCl(aq)]","PASS Oxidation numbers: 31 textbook species","PASS Every explorer species gets a full set of oxidation numbers","PASS All 32 redox reactions balance (atoms and charge)","PASS Redox mno4fe: MnO₄⁻ + 5Fe²⁺ + 8H⁺ → 5Fe³⁺ + Mn²⁺ + 4H₂O  [5Fe²⁺ + MnO₄⁻ + 8H⁺ → 5Fe³⁺ + Mn²⁺ + 4H₂O]","PASS Redox cr2o7fe: 6Fe²⁺ + Cr₂O₇²⁻ + 14H⁺ → 6Fe³⁺ + 2Cr³⁺ + 7H₂O  [6Fe²⁺ + Cr₂O₇²⁻ + 14H⁺ → 6Fe³⁺ + 2Cr³⁺ + 7H₂O]","PASS Redox mno4c2o4: 5C₂O₄²⁻ + 2MnO₄⁻ + 16H⁺ → 10CO₂ + 2Mn²⁺ + 8H₂O  [5C₂O₄²⁻ + 2MnO₄⁻ + 16H⁺ → 10CO₂ + 2Mn²⁺ + 8H₂O]","PASS Redox cuno3: 3Cu + 2NO₃⁻ + 8H⁺ → 3Cu²⁺ + 2NO + 4H₂O  [3Cu + 2NO₃⁻ + 8H⁺ → 3Cu²⁺ + 2NO + 4H₂O]","PASS Redox mno4ib: I⁻ + 2MnO₄⁻ + H₂O → IO₃⁻ + 2MnO₂ + 2OH⁻  [I⁻ + 2MnO₄⁻ + H₂O → IO₃⁻ + 2MnO₂ + 2OH⁻]","PASS Redox cl2dis: 3Cl₂ + 6OH⁻ → ClO₃⁻ + 5Cl⁻ + 3H₂O  [3Cl₂ + 6OH⁻ → ClO₃⁻ + 5Cl⁻ + 3H₂O]","PASS Redox alcu: 2Al + 3Cu²⁺ → 2Al³⁺ + 3Cu  [2Al + 3Cu²⁺ → 2Al³⁺ + 3Cu]","PASS Conductivity KCl 0.01 M ≈ 1413 µS/cm  [1436 (2%)]","PASS Conductivity KCl 0.1 M ≈ 12900 µS/cm  [13227 (3%)]","PASS Conductivity HCl 0.1 M ≈ 39100 µS/cm  [37614 (4%)]","PASS Conductivity NaCl 0.1 M ≈ 10700 µS/cm  [11161 (4%)]","PASS Conductivity HAc 0.1 M ≈ 530 µS/cm  [505 (5%)]","PASS Conductivity NH3 0.1 M ≈ 360 µS/cm  [356 (1%)]","PASS Bulb: strong bright, weak dim, non off (0.1 M HCl / HAc / sucrose)  [0.98 / 0.29 / 0.00]","PASS Zn + Cu²⁺ goes, Cu + Zn²⁺ does not, Cu + Ag⁺ goes","PASS Cu + AgNO3 → Cu(NO3)2 + 2Ag  [1Cu(NO3)2 2Ag]","PASS Shape classifier agrees with library types","PASS Oxidation-number sketches: real bonds, H one bond, C ≤ 4, no overlaps or crossings (92 species)","PASS Ionic solids drawn as charge-neutral ions in the right ratio (65 compounds)"]};})(typeof globalThis!=="undefined"?globalThis:window);
 
 </script>
 <script>
@@ -5421,7 +5430,7 @@ CaCl2·2H2O|cloruro de calcio dihidratado|s|#fbfbf8|hydrate|strong|sol`;
     row.innerHTML = '<span>' + label + '</span><input type="range" min="' + min + '" max="' + max + '" step="' + step + '" value="' + value + '"><b></b>';
     host.appendChild(row);
     const inp = row.querySelector('input'), b = row.querySelector('b'); inp.setAttribute('aria-label', label);
-    const show = () => { b.textContent = fmt(+inp.value); };
+    const show = () => { b.textContent = fmt(+inp.value); inp.setAttribute('aria-valuetext', b.textContent); };
     inp.oninput = () => { show(); oninput(+inp.value); }; show();
     return { inp, set: v => { inp.value = v; show(); } };
   };
@@ -6027,7 +6036,8 @@ CaCl2·2H2O|cloruro de calcio dihidratado|s|#fbfbf8|hydrate|strong|sol`;
     if (!st.armed) { // a dashed ring and a hint: drag the molecule to turn it, drag the bar to set the energy
       ctx.save(); ctx.setLineDash([5, 5]); ctx.strokeStyle = 'rgba(94,234,212,.75)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(geo.ax, geo.ay, geo.ar + 14, 0, 7); ctx.stroke(); ctx.restore();
       const a0 = -Math.PI * 0.75; ctx.strokeStyle = '#5eead4'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(geo.ax, geo.ay, geo.ar + 14, a0, a0 + 0.9); ctx.stroke();
-      A.text(ctx, '↻ arrastra para girar ' + col.A.f.replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[d]) + ' · ' + st.angle + '°', geo.ax, geo.ay + geo.ar + 30, { align: 'center', size: A.isPhone() ? 12 : 13, color: '#99f6e4', weight: 700, bg: 'rgba(15,23,42,.7)' });
+      const tip = '↻ arrastra para girar ' + col.A.f.replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[d]) + ' · ' + st.angle + '°', ts = A.isPhone() ? 12 : 13; ctx.font = '700 ' + ts + 'px system-ui,-apple-system,Segoe UI,sans-serif';
+      A.text(ctx, tip, Math.max(geo.ax, box.x + 10 + ctx.measureText(tip).width / 2), geo.ay + geo.ar + 30, { align: 'center', size: ts, color: '#99f6e4', weight: 700, bg: 'rgba(15,23,42,.7)' });
     }
     A.molViewEnd(ctx, box, { legend: false, caption: 'UN CHOQUE, EN CÁMARA LENTA' });
     // energy bar vs activation energy
@@ -6339,7 +6349,7 @@ CaCl2·2H2O|cloruro de calcio dihidratado|s|#fbfbf8|hydrate|strong|sol`;
     el.innerHTML = '<button type="button" class="herobtn" style="left:50%">▶ Correr la reacción</button>';
     el.querySelector('.herobtn').onclick = () => { A.setPlaying(true); hero(); };
   }
-  function reveal() { if (st.shown) return; st.shown = true; A.refresh(); }
+  function reveal() { if (st.shown) return; st.shown = true; A.logIt('Reacción realizada: ' + (st.eq.none ? W.uni(st.eq.r[0].f) + ' + ' + st.eq.r.slice(1).map(x => W.uni(x.f)).join(' + ') + ': no hay reacción' : W.eqText(st.eq))); A.refresh(); }
   function draw(ctx, w, h) {
     hero(); if (A.st.playing && !st.shown && st.eq && (st.eq.none || (scene.sim && (scene.sim.totals.react > 0 || scene.sim.t > 4)))) reveal();
     const e = st.eq, gas = !!(e && e.r.every(x => x.st === 'g'));
@@ -6357,6 +6367,7 @@ CaCl2·2H2O|cloruro de calcio dihidratado|s|#fbfbf8|hydrate|strong|sol`;
     let h = '<div class="eqrow">' + A.badge(e.type) + ' <span class="pattern">' + (T.pat || '') + '</span></div>';
     if (!st.shown) { h = '<div class="eqrow"><span class="eq big">' + W.sideHTML(e.r) + ' <span class="arr">→</span> <b>?</b></span></div><div class="hint">Predice el tipo y los productos, luego presiona <b>▶ Correr la reacción</b> para verlos.</div>'; return h; }
     h += '<div class="eqrow">' + (e.none ? '<span class="eq">' + W.sideHTML(e.r) + ' <span class="arr">→</span> <i>no hay reacción</i></span>' : A.eqHTML(e, { big: true })) + '</div>';
+    if (!e.none && e.type === 'double replacement' && A.atLeast('honors')) { const io = W.ionic(e); if (io.spectators && io.spectators.length) h += '<div class="eqrow"><span class="eqlab">Iónica neta</span><span class="eq big">' + W.sideHTML(io.net.r) + ' <span class="arr">→</span> ' + W.sideHTML(io.net.p) + '</span></div>'; }
     if (e.name) h += '<div class="hint">' + A.esc(e.name) + '</div>';
     if (e.why) h += '<div class="hint">' + A.esc(e.why) + '</div>';
     if (e.notes && e.notes.length) h += '<div class="hint">' + e.notes.map(A.esc).join(' ') + '</div>';
@@ -6993,7 +7004,7 @@ CaCl2·2H2O|cloruro de calcio dihidratado|s|#fbfbf8|hydrate|strong|sol`;
     if (st.titr) { let h = '<h3>Conductividad a partir de los iones presentes</h3><p>κ = Σ c<sub>i</sub> λ<sub>i</sub>, usando la conductividad molar de cada ion λ (S·cm²/mol): Ba²⁺ ' + W.lam('Ba') + ', OH⁻ ' + W.lam('OH') + ', H⁺ ' + W.lam('H') + ', SO₄²⁻ ' + W.lam('SO4') + '.</p>'; const r = titr(st.vAdd); h += '<table><tr><th>Ion</th><th class="n">mol/L</th></tr>' + Object.keys(r.ions).map(k => '<tr><td>' + W.ionHTML(k) + '</td><td class="n">' + r.ions[k].toExponential(2) + '</td></tr>').join('') + '</table><p class="hint">En la equivalencia solo quedan la pequeñísima cantidad de BaSO₄ que se disuelve (K<sub>ps</sub> = 1.1×10⁻¹⁰) y los iones propios del agua, así que κ baja a unos 3 µS/cm, no a cero.</p>'; return h; }
     const s = solA; let h = '<h3>' + A.esc(s.s.name) + ' a ' + (s.c).toPrecision(2) + ' M</h3>';
     if (s.saturated) h += '<p class="note">Solo se disuelven ' + s.s.maxC.toPrecision(2) + ' M a 25 °C; el resto se queda sólido.</p>';
-    h += '<table><tr><th>Partícula en el agua</th><th class="n">mol/L</th></tr>' + Object.keys(s.ions).filter(k => s.ions[k] > 0).map(k => '<tr><td>' + (W.IONS[k] ? W.ionHTML(k) : W.ionLabel(k)) + '</td><td class="n">' + s.ions[k].toExponential(2) + '</td></tr>').join('') + '</table>';
+    h += '<table><tr><th>Partícula en el agua</th><th class="n">mol/L</th></tr>' + (/^(mol|wacid|wbase)$/.test(s.s.kind) ? '<tr><td>' + W.fmt(s.s.f) + ' <span class="hint">(moléculas enteras)</span></td><td class="n">' + (s.c * (1 - s.alpha)).toExponential(2) + '</td></tr>' : '') + Object.keys(s.ions).filter(k => s.ions[k] > 0).map(k => '<tr><td>' + (W.IONS[k] ? W.ionHTML(k) : W.ionLabel(k)) + '</td><td class="n">' + s.ions[k].toExponential(2) + '</td></tr>').join('') + '</table>';
     if (s.s.kind === 'wacid' || s.s.kind === 'wbase') h += '<p>Solo el <b>' + (s.alpha * 100).toPrecision(2) + ' %</b> de las moléculas está separado en iones en cada momento (K = ' + (s.s.Ka || s.s.Kb).toExponential(2) + ').' + (A.atLeast('investigate') ? ' A partir de x² / (c − x) = K.' : '') + '</p>';
     if (A.atLeast('honors')) h += '<p>Conductividad κ = Σ c·λ = <b>' + fmtK(s.kappa) + '</b>' + (A.atLeast('research') ? ' (incluye un factor de amontonamiento de ' + s.f.toFixed(3) + ' para fuerza iónica ' + s.I.toPrecision(2) + ' M)' : '') + '.</p>';
     if (A.atLeast('investigate')) { const b = W.bulb(s.kappa); h += '<p class="hint">Modelo del foco: batería de 6 V, foco de 25 Ω en serie con la solución (constante de celda 1 cm⁻¹, así que R = 1/κ = ' + (b.R > 1e6 ? (b.R / 1e6).toFixed(1) + ' MΩ' : b.R > 1000 ? (b.R / 1000).toFixed(1) + ' kΩ' : b.R.toFixed(0) + ' Ω') + '). Potencia del foco ' + (b.P * 1000).toPrecision(2) + ' mW; el brillo se dibuja en escala logarítmica, como lo ve tu ojo.</p>'; }
@@ -7088,7 +7099,7 @@ CaCl2·2H2O|cloruro de calcio dihidratado|s|#fbfbf8|hydrate|strong|sol`;
     ['Ca', 'Cl'], ['Ca', 'NO3'], ['Sr', 'NO3'], ['Al', 'NO3'], ['Mn', 'Cl'], ['K', 'CrO4'], ['Na', 'PO4'], ['Na', 'S'], ['NH4', 'Cl'], ['K', 'NO3'], ['Na', 'NO3'], ['Na', 'C2O4'],
     ['Na', 'HCO3'], ['Na', 'SO3'], ['Na', 'F'], ['Na', 'Ac'], ['H', 'Cl'], ['H', 'NO3'], ['H', 'SO4'], ['H', 'Ac']];
   const rid = r => r[0] + '|' + r[1];
-  const rf = r => W.compF(r[0], r[1]);
+  const rf = r => W.compF(r[0], r[1]), rfu = r => W.uni(rf(r)); // rfu: with subscripts, for the notebook
   const rname = r => W.saltName(r[0], r[1]);
   const isWeakAcid = r => r[0] === 'H' && ['Ac', 'F', 'NO2'].includes(r[1]);
   // ion colour of a solution (for the beaker)
@@ -7232,7 +7243,7 @@ CaCl2·2H2O|cloruro de calcio dihidratado|s|#fbfbf8|hydrate|strong|sol`;
     const el = document.getElementById('benchOverlay'); if (!el || A.st.ws !== A.WS.mix) return;
     if (st.mixed || st.grid) { el.innerHTML = ''; return; }
     const cw = document.getElementById('bench').clientWidth || 1, cx = lastBox ? (lastBox.x + lastBox.w / 2) / cw * 100 : 60;
-    el.innerHTML = '<button type="button" class="herobtn" style="left:' + cx.toFixed(1) + '%">⇄ Verter B en A</button>';
+    el.innerHTML = '<button type="button" class="herobtn" style="left:' + cx.toFixed(1) + '%">⇄ Mezclar: verter B en A</button>';
     el.querySelector('.herobtn').onclick = () => { mix(); hero(); A.buildPanel(); };
   }
   function drawMacro(ctx, m) {
@@ -7396,11 +7407,11 @@ CaCl2·2H2O|cloruro de calcio dihidratado|s|#fbfbf8|hydrate|strong|sol`;
     A.note(s, 'Cada pozo mezcla la solución de la fila con la de la columna. Un punto de color es un precipitado. Las placas reales usan 2–3 gotas de cada una.');
   }
   function soft() { reset(); compute(); A.refresh(); }
-  function setup() { st.mixed = false; compute(); reset(); A.refresh(); lastBox = null; if (A.mixBtn) A.mixBtn.textContent = '⇄ Mezclar: verter B en A'; A.logIt('Soluciones: A = ' + rf(st.a) + ', B = ' + rf(st.b)); }
+  function setup() { st.mixed = false; compute(); reset(); A.refresh(); lastBox = null; if (A.mixBtn) A.mixBtn.textContent = '⇄ Mezclar: verter B en A'; A.logIt('Soluciones: A = ' + rfu(st.a) + ', B = ' + rfu(st.b)); }
   function mix() { A.setPlaying(true);
     st.mixed = true; lastBox = null; if (scene && scene.sim) { scene.sim.barrier.on = false; scene.sim.barrier.ghost = false; scene.sim.t = 0; }
     close = closeBuild(); A.refresh();
-    A.logIt('Se mezclaron ' + st.va + ' mL de ' + st.ca.toFixed(2) + ' M ' + rf(st.a) + ' con ' + st.vb + ' mL de ' + st.cb.toFixed(2) + ' M ' + rf(st.b) + ': ' + (eq.none ? 'no hay reacción' : dissolves() ? 'se queda transparente (producto iónico menor que Kps)' : eq.p.filter(x => x.st === 's' || x.st === 'g').map(x => x.f + '(' + x.st + ')').join(', ') || 'reaction'));
+    A.logIt('Se mezclaron ' + st.va + ' mL de ' + st.ca.toFixed(2) + ' M ' + rfu(st.a) + ' con ' + st.vb + ' mL de ' + st.cb.toFixed(2) + ' M ' + rfu(st.b) + ': ' + (eq.none ? 'no hay reacción' : dissolves() ? 'se queda transparente (producto iónico menor que Kps)' : eq.p.filter(x => x.st === 's' || x.st === 'g').map(x => W.uni(x.f) + '(' + x.st + ')').join(', ') || 'reaction'));
   }
   // close-up before mixing: each beaker's ions, separate and jiggling in water
   const pv = { t: 0 };
@@ -7644,7 +7655,7 @@ CaCl2·2H2O|cloruro de calcio dihidratado|s|#fbfbf8|hydrate|strong|sol`;
   function gridPanel(host) {
     const s = A.section(host, 'Placa de pozos', 'toca un pozo'); const g = document.createElement('div'); g.className = 'wellgrid'; g.style.gridTemplateColumns = 'auto repeat(' + GRID_S.length + ',1fr)';
     let h = '<div></div>' + GRID_S.map(([c, a]) => '<div class="h">' + W.ionHTML(c) + '</div>').join('');
-    GRID_M.forEach((m, i) => { h += '<div class="h" style="text-align:right;align-self:center">' + m + '</div>'; GRID_S.forEach(([c, a], j) => { const r = W.metalInIon(m, c), go = r.go && m !== W.IONS[c].f; const base = W.IONS[c].col ? P.mix(W.IONS[c].col, '#ffffff', 0.4) : '#e8f1f8'; h += '<div class="w' + (st.gridSel === i + ',' + j ? ' sel' : '') + '" data-i="' + i + '" data-j="' + j + '" title="' + m + ' en ' + W.compF(c, a) + (go ? ': reacts' : ': no reaction') + '" style="background:radial-gradient(circle at 50% 50%,' + (go ? (DEPCOL[W.IONS[c].f] || '#555') : (MCOL[m] || '#aaa')) + ' 0 28%,' + base + ' 34%)"></div>'; }); });
+    GRID_M.forEach((m, i) => { h += '<div class="h" style="text-align:right;align-self:center">' + m + '</div>'; GRID_S.forEach(([c, a], j) => { const r = W.metalInIon(m, c), go = r.go && m !== W.IONS[c].f; const base = W.IONS[c].col ? P.mix(W.IONS[c].col, '#ffffff', 0.4) : '#e8f1f8'; h += '<div class="w' + (st.gridSel === i + ',' + j ? ' sel' : '') + '" data-i="' + i + '" data-j="' + j + '" title="' + m + ' en ' + W.compF(c, a) + (go ? ': reacts' : ': no hay reacción') + '" style="background:radial-gradient(circle at 50% 50%,' + (go ? (DEPCOL[W.IONS[c].f] || '#555') : (MCOL[m] || '#aaa')) + ' 0 28%,' + base + ' 34%)"></div>'; }); });
     g.innerHTML = h; s.appendChild(g);
     g.onclick = e => { const w = e.target.closest('.w'); if (!w) return; const i = +w.dataset.i, j = +w.dataset.j; st.gridSel = i + ',' + j; st.metal = GRID_M[i]; [st.ion, st.an] = GRID_S[j]; changed(); };
     A.note(s, 'Punto oscuro: el metal quedó recubierto (reaccionó). Punto brillante: sin cambio. Cuenta las reacciones de cada metal para ordenarlos.');
@@ -8889,7 +8900,7 @@ CaCl2·2H2O|cloruro de calcio dihidratado|s|#fbfbf8|hydrate|strong|sol`;
   }
   function procList() {
     const R = st.rec, use = R.slice(1), np = use.filter(r => r.ind === 'php').length, nb = use.filter(r => r.ind === 'btb').length;
-    const items = [[st.prep.cond, 'Enjuaga la bureta con NaOH'], [st.prep.bub, 'Llénala cerca de 0, saca la burbuja de la punta'], [R.length >= 1, 'Prueba rápida: fenolftaleína, agrega rápido hasta que el rosa dure 30 s'], [np >= 2, 'Pruebas 1–2: fenolftaleína, el rosa más tenue por 30 s (' + Math.min(np, 2) + '/2)'], [nb >= 2, 'Pruebas 3–4: azul de bromotimol, verde por 30 s (' + Math.min(nb, 2) + '/2)'], [np >= 2 && nb >= 2, 'Compara los indicadores (pestaña Matemáticas)']];
+    const items = [[st.prep.cond, 'Enjuaga la bureta con NaOH'], [st.prep.bub, 'Llénala cerca de 0, saca la burbuja de la punta'], [R.length >= 1, 'Prueba rápida: fenolftaleína, agrega rápido hasta que el rosa dure 30 s'], [np >= 2, 'Pruebas 1–2: fenolftaleína, el rosa más tenue por 30 s (' + Math.min(np, 2) + '/2)'], [nb >= 2, 'Pruebas 3–4: azul de bromotimol, verde por 30 s (' + Math.min(nb, 2) + '/2)'], [np >= 2 && nb >= 2, 'Compara los indicadores (pestaña Ecuaciones)']];
     return '<ol class="procl">' + items.map(([d, t]) => '<li' + (d ? ' class="done"' : '') + '>' + t + '</li>').join('') + '</ol>';
   }
   function strip() {
@@ -9082,7 +9093,7 @@ CaCl2·2H2O|cloruro de calcio dihidratado|s|#fbfbf8|hydrate|strong|sol`;
     const pts = st.curve.map(p => x(p[0]).toFixed(1) + ',' + y(p[1]).toFixed(1)).join(' ');
     return '<h3>Your titration curve</h3><svg viewBox="0 0 ' + W0 + ' ' + H0 + '" style="width:100%;max-width:420px"><line x1="30" y1="' + (H0 - 20) + '" x2="' + (W0 - 10) + '" y2="' + (H0 - 20) + '" stroke="#94a3b8"/><line x1="30" y1="10" x2="30" y2="' + (H0 - 20) + '" stroke="#94a3b8"/>' +
       [0, 7, 14].map(p => '<text x="24" y="' + (y(p) + 4) + '" font-size="9" text-anchor="end" fill="#64748b">' + p + '</text>').join('') +
-      '" font-size="9" text-anchor="middle" fill="#64748b">mL agregados</text><text x="36" y="10" font-size="9" fill="#64748b">pH</text>' + (W0 / 2) + '" y="' + (H0 - 4) + '" font-size="9" text-anchor="middle" fill="#64748b">mL added</text><text x="36" y="10" font-size="9" fill="#64748b">pH</text>' +
+      '<text x="' + (W0 / 2) + '" y="' + (H0 - 4) + '" font-size="9" text-anchor="middle" fill="#64748b">mL agregados</text><text x="36" y="10" font-size="9" fill="#64748b">pH</text>' +
       '<polyline points="' + pts + '" fill="none" stroke="#0f766e" stroke-width="2"/></svg>';
   }
   function data() {
@@ -9152,7 +9163,7 @@ CaCl2·2H2O|cloruro de calcio dihidratado|s|#fbfbf8|hydrate|strong|sol`;
   const TOPICS = [
     { id: 'type', label: 'Tipos de reacción', lv: 'explore' },
     { id: 'balance', label: 'Balanceo', lv: 'explore' },
-    { id: 'productos', label: 'Predecir productos (doble sustitución)', lv: 'explore' },
+    { id: 'products', label: 'Predecir productos (doble sustitución)', lv: 'explore' },
     { id: 'solub', label: '¿Soluble o no?', lv: 'explore' },
     { id: 'elec', label: 'Fuerte, débil, no electrolito', lv: 'explore' },
     { id: 'netionic', label: 'Ecuaciones iónicas netas', lv: 'explore' },
@@ -9240,7 +9251,7 @@ CaCl2·2H2O|cloruro de calcio dihidratado|s|#fbfbf8|hydrate|strong|sol`;
     redox() {
       const r = pick(W.REDOX.filter(x => A.lv(x.level || 'explore') <= A.lv(A.st.mode))), b = W.redoxBalance(r);
       const askE = rng() < 0.4 || !b.R.concat(b.P).some(([, f]) => f === 'H2O' || f === 'H^+' || f === 'OH^-');
-      if (askE) return { kind: 'num', prompt: 'Balancea ' + r.name.toLowerCase() + ' (in ' + r.medium + '). ¿Cuántos electrones se transfieren en la ecuación balanceada?<div class="qeq"><span class="eq">' + W.pairsHTML(b.ox.steps[0].r, b.ox.steps[0].p) + ' ; ' + W.pairsHTML(b.red.steps[0].r, b.red.steps[0].p) + '</span></div>', answer: b.L, explain: 'Oxidación: ' + W.pairsHTML(b.ox.R, b.ox.P) + '<br>Reducción: ' + W.pairsHTML(b.red.R, b.red.P) + '<br>MCM de ' + b.ox.ne + ' y ' + b.red.ne + ' = <b>' + b.L + '</b>. Total: ' + W.pairsHTML(b.R, b.P), fmtAns: String(b.L) };
+      if (askE) return { kind: 'num', prompt: 'Balancea ' + r.name[0].toLowerCase() + r.name.slice(1) + (/base|acid|ácid|básic/i.test(r.name) ? '. ¿Cuántos electrones se transfieren en la ecuación balanceada?' : (r.medium === 'base' ? ' (en medio básico' : ' (en medio ácido') + '). ¿Cuántos electrones se transfieren en la ecuación balanceada?') + '<div class="qeq"><span class="eq">' + W.pairsHTML(b.ox.steps[0].r, b.ox.steps[0].p) + ' ; ' + W.pairsHTML(b.red.steps[0].r, b.red.steps[0].p) + '</span></div>', answer: b.L, explain: 'Oxidación: ' + W.pairsHTML(b.ox.R, b.ox.P) + '<br>Reducción: ' + W.pairsHTML(b.red.R, b.red.P) + '<br>MCM de ' + b.ox.ne + ' y ' + b.red.ne + ' = <b>' + b.L + '</b>. Total: ' + W.pairsHTML(b.R, b.P), fmtAns: String(b.L) };
       const sp = pick(b.R.concat(b.P).filter(([, f]) => f === 'H2O' || f === 'H^+' || f === 'OH^-')), side = b.R.includes(sp) ? 'izquierda (reactivos)' : 'derecha (productos)';
       return { kind: 'num', prompt: (r.medium === 'base' ? 'Balancea en medio básico: ' : 'Balancea en medio ácido: ') + '<div class="qeq"><span class="eq">' + skeleton(r) + '</span></div>La ecuación balanceada tiene <b>' + W.uni(sp[1]) + '</b> en la ' + side + '. ¿Cuál es su coeficiente?', answer: sp[0], explain: 'Balanceada: ' + W.pairsHTML(b.R, b.P), fmtAns: String(sp[0]) };
     }
@@ -9266,11 +9277,12 @@ CaCl2·2H2O|cloruro de calcio dihidratado|s|#fbfbf8|hydrate|strong|sol`;
     const t = pick(ts); let q = null; try { q = GEN[t.id](); } catch (e) { q = GEN.type(); }
     q.topic = t.id; st.q = q; st.picked = null; st.done = false; st.inputs = []; st.n++;
   }
+  const resWord = ok => ok ? ' correcta' : ' incorrecta';
   function grade(ok, given) {
     st.done = true; st.total++; if (ok) { st.right++; st.streak++; } else st.streak = 0;
     const b = st.byTopic[st.q.topic] = st.byTopic[st.q.topic] || [0, 0]; b[1]++; if (ok) b[0]++;
-    st.hist.push([TOPICS.find(t => t.id === st.q.topic).label, given, ok ? 'right' : 'wrong']);
-    A.logIt('Práctica (' + st.q.topic + '): ' + (ok ? 'right' : 'wrong'));
+    const label = TOPICS.find(t => t.id === st.q.topic).label; st.hist.push([label, given, ok]);
+    A.logIt('Práctica (' + label.split(' (')[0] + '):' + resWord(ok));
     if (st.cls) { const c = st.cls; c.res.push({ i: c.i, topic: st.q.topic, ok, given, prompt: st.q.prompt, ans: keyText(st.q), explain: st.q.explain }); c.i++; if (c.i >= c.list.length && A.classDone) A.classDone(c); }
     A.buildPanel(); render(); A.refresh();
   }
@@ -9282,13 +9294,13 @@ CaCl2·2H2O|cloruro de calcio dihidratado|s|#fbfbf8|hydrate|strong|sol`;
     return el;
   }
   function render() {
-    const el = host(); if (!st.q) { el.innerHTML = st.cls ? '<h3>Serie de la clase terminada</h3><p>Obtuviste <b>' + st.cls.res.filter(x => x.ok).length + ' / ' + st.cls.list.length + '</b>. Tu profesor puede preguntarte sobre las que fallaste.</p><p class="hint">No desmarques nada: practica por tu cuenta en cualquier otro experimento.</p>' : '<p>Elige al menos un tema en Preparar.</p>'; return; }
+    const el = host(); if (!st.q) { el.innerHTML = st.cls ? '<h3>Serie de la clase terminada</h3><p>Obtuviste <b>' + st.cls.res.filter(x => x.ok).length + ' / ' + st.cls.list.length + '</b>. Tu profesor puede preguntarte sobre las que fallaste.</p><p class="hint">Ya terminaste. Para seguir practicando, elige cualquier otro experimento.</p>' : '<p>Elige al menos un tema en Preparar.</p>'; return; }
     const q = st.q;
     let h = '<div class="qhead"><span class="qtopic">' + (st.cls ? 'Serie de la clase · ' + (st.cls.i + 1) + ' de ' + st.cls.list.length + ' · ' : '') + TOPICS.find(t => t.id === q.topic).label + '</span><span class="qscore">' + st.right + ' / ' + st.total + (st.streak > 2 ? ' · 🔥 ' + st.streak : '') + '</span></div><div class="quizq">' + q.prompt + '</div>';
     if (q.kind === 'mc') h += '<div class="quizopts">' + q.options.map((o, i) => '<button type="button" data-o="' + i + '" class="' + (st.done ? (i === q.answer ? 'right' : i === st.picked ? 'wrong' : '') : '') + '"' + (st.done ? ' disabled' : '') + '>' + o + '</button>').join('') + '</div>';
     else if (q.kind === 'num') h += '<div class="quizin"><input type="text" inputmode="text" id="qnum" aria-label="Tu respuesta" value="' + A.esc(st.inputs[0] || '') + '"' + (st.done ? ' disabled' : '') + ' placeholder="p. ej. +3">' + (st.done ? '' : '<button type="button" class="primary" data-act="sub">Revisar</button>') + '</div>';
     else if (q.kind === 'coef') { const t = q.eq.r.concat(q.eq.p); h += '<div class="quizin qcoef">' + t.map((x, i) => (i === q.eq.r.length ? '<span class="arr">→</span>' : i ? '<span>+</span>' : '') + '<span class="qterm"><input type="text" inputmode="numeric" data-i="' + i + '" aria-label="coeficiente de ' + A.esc(x.f) + '" value="' + A.esc(st.inputs[i] || '') + '"' + (st.done ? ' disabled' : '') + '> ' + W.fmt(x.f) + '</span>').join('') + '</div>' + (st.done ? '' : '<div class="balbtns"><button type="button" class="primary" data-act="sub">Revisar</button></div>'); }
-    if (st.done) { const ok = st.hist[st.hist.length - 1][2] === 'right'; h += '<div class="balmsg ' + (ok ? 'good' : 'bad') + '">' + (ok ? '✓ ¡Correcto!' : '✗ Esta vez no.' + (q.fmtAns ? ' Respuesta: <b>' + q.fmtAns + '</b>.' : '')) + '</div><div class="qexp">' + q.explain + '</div><div class="balbtns"><button type="button" class="primary" data-act="next">Siguiente pregunta ›</button></div>'; }
+    if (st.done) { const ok = st.hist[st.hist.length - 1][2]; h += '<div class="balmsg ' + (ok ? 'good' : 'bad') + '">' + (ok ? '✓ ¡Correcto!' : '✗ Esta vez no.' + (q.fmtAns ? ' Respuesta: <b>' + q.fmtAns + '</b>.' : '')) + '</div><div class="qexp">' + q.explain + '</div><div class="balbtns"><button type="button" class="primary" data-act="next">Siguiente pregunta ›</button></div>'; }
     else if (!st.cls) h += '<div class="balbtns"><button type="button" data-act="skip">Saltar</button></div>';
     el.innerHTML = h;
   }
@@ -9311,7 +9323,7 @@ CaCl2·2H2O|cloruro de calcio dihidratado|s|#fbfbf8|hydrate|strong|sol`;
     const s = A.section(h, 'Temas');
     TOPICS.filter(t => A.lv(t.lv) <= A.lv(A.st.mode)).forEach(t => A.check(s, t.label, st.on.has(t.id), v => { if (v) st.on.add(t.id); else st.on.delete(t.id); retopic(); }));
     const row = document.createElement('div'); row.className = 'pick';
-    [['Todos', () => TOPICS.forEach(t => st.on.add(t.id))], ['None', () => st.on.clear()], ['Solo redox', () => { st.on = new Set(['oxnum', 'oxred', 'act', 'redox']); }], ['Solo iones', () => { st.on = new Set(['productos', 'solub', 'elec', 'netionic', 'spect']); }]].forEach(([l, f]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.onclick = () => { f(); A.buildPanel(); newQ(); render(); A.refresh(); }; row.appendChild(b); });
+    [['Todos', () => TOPICS.forEach(t => st.on.add(t.id))], ['None', () => st.on.clear()], ['Solo redox', () => { st.on = new Set(['oxnum', 'oxred', 'act', 'redox']); }], ['Solo iones', () => { st.on = new Set(['products', 'solub', 'elec', 'netionic', 'spect']); }]].forEach(([l, f]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.onclick = () => { f(); A.buildPanel(); newQ(); render(); A.refresh(); }; row.appendChild(b); });
     s.appendChild(row);
     const s2 = A.section(h, 'Puntaje');
     {
@@ -9319,7 +9331,7 @@ CaCl2·2H2O|cloruro de calcio dihidratado|s|#fbfbf8|hydrate|strong|sol`;
       const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Reiniciar puntaje'; b.onclick = () => { st.right = st.total = st.streak = 0; st.byTopic = {}; A.buildPanel(); render(); A.refresh(); }; s2.appendChild(b);
     }
   }
-  function data() { return '<table><tr><th>Tema</th><th>Tu respuesta</th><th>Resultado</th></tr>' + st.hist.slice(-40).map(x => '<tr><td>' + x[0] + '</td><td>' + A.esc(x[1]) + '</td><td>' + x[2] + '</td></tr>').join('') + '</table>'; }
+  function data() { return '<table><tr><th>Tema</th><th>Tu respuesta</th><th>Resultado</th></tr>' + st.hist.slice(-40).map(x => '<tr><td>' + x[0] + '</td><td>' + A.esc(x[1]) + '</td><td>' + resWord(x[2]) + '</td></tr>').join('') + '</table>'; }
   function math() { // results by topic
     const rows = Object.keys(st.byTopic); if (!rows.length) return '<p class="hint">Tus resultados por tema aparecen aquí.</p>';
     return '<h3>Por tema</h3><table><tr><th>Tema</th><th>Correctas</th></tr>' + rows.map(k => { const [r, t] = st.byTopic[k]; return '<tr><td>' + TOPICS.find(x => x.id === k).label + '</td><td class="n">' + r + ' / ' + t + (r / t < 0.6 ? ' <span class="hint">practica esto</span>' : '') + '</td></tr>'; }).join('') + '</table>';
@@ -9333,9 +9345,9 @@ CaCl2·2H2O|cloruro de calcio dihidratado|s|#fbfbf8|hydrate|strong|sol`;
       st.seed = (Date.now() % 100000); rng = A.seedRand(st.seed);
       newQ(); render();
     },
-    panel, strip() { return '<div class="hint">Pregunta nueva cada vez. Cambia los temas en Preparar.</div>'; },
+    panel, strip() { if (st.cls) return st.q ? '<div class="hint">Contesta las preguntas en orden. Cada una se revisa al momento.</div>' : ''; return '<div class="hint">Pregunta nueva cada vez. Cambia los temas en Preparar.</div>'; },
     why, math, data, draw, step() {}, noPlay: true, state: () => st, next() { newQ(); render(); },
-    close(ctx, w, h) { const ts = Object.keys(st.byTopic); A.text(ctx, ts.length ? 'Tu puntaje por tema' : 'Contesta preguntas para ver tu puntaje por tema', w / 2, 18, { align: 'center', size: 13, weight: 700 }); (ts.length ? ts : TOPICS.map(x => x.id)).forEach((k, i) => { const [r, t] = st.byTopic[k] || [0, 1], y = 40 + i * 26, bw = w - 150; A.text(ctx, TOPICS.find(x => x.id === k).label.split(' (')[0], 8, y + 8, { size: 11 }); ctx.fillStyle = '#e5e7eb'; ctx.fillRect(140, y, bw, 14); ctx.fillStyle = r / t >= 0.6 ? '#16a34a' : '#dc2626'; ctx.fillRect(140, y, bw * r / t, 14); }); },
+    close(ctx, w, h) { const ts = Object.keys(st.byTopic); A.text(ctx, ts.length ? 'Tu puntaje por tema' : 'Contesta preguntas para ver tu puntaje por tema', w / 2, 18, { align: 'center', size: 13, weight: 700 }); const ks = ts.length ? ts : TOPICS.map(x => x.id), lb = k => TOPICS.find(x => x.id === k).label.split(' (')[0]; ctx.font = '600 11px system-ui,-apple-system,Segoe UI,sans-serif'; const x0 = Math.max(140, 18 + Math.max(...ks.map(k => ctx.measureText(lb(k)).width))); /* bars start after the longest label */ ks.forEach((k, i) => { const [r, t] = st.byTopic[k] || [0, 1], y = 40 + i * 26, bw = w - x0 - 10; A.text(ctx, lb(k), 8, y + 8, { size: 11 }); ctx.fillStyle = '#e5e7eb'; ctx.fillRect(x0, y, bw, 14); ctx.fillStyle = r / t >= 0.6 ? '#16a34a' : '#dc2626'; ctx.fillRect(x0, y, bw * r / t, 14); }); },
     closeTxt() { return ''; }
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
@@ -9616,12 +9628,15 @@ CaCl2·2H2O|cloruro de calcio dihidratado|s|#fbfbf8|hydrate|strong|sol`;
     // reload, or leaving and joining again under the same name, cannot wipe a slip or take back a locked-in answer.
     const SW = SS + '-work';
     const who = () => C.joined ? clean32(C.joined.code) + '|' + norm(C.joined.name) : '';
+    // The record is stored with a short hash of itself, so a hand-edited one is noticed (and logged) when it is loaded.
+    // It only raises the effort: the code that makes the hash is on this page too.
+    const seal = t => '#' + h53(SW + '|' + (C.joined ? C.joined.seed : '') + '|' + t).toString(36) + '#';
     function saveWork() {
       if (!C.joined || C.restoring) return;
-      const pack = runs => JSON.stringify({ who: who(), log: C.log.slice(-400), trial: C.trial, preds: C.preds, runs, check: C.checkRun ? C.runs.indexOf(C.checkRun) : -1, fault: C.fault, t0: C.t0 });
-      try { let t; try { t = pack(C.runs); } catch (e) { t = pack(C.runs.map(r => ({ key: r.key, trial: r.trial, t: r.t, ts: r.ts, what: r.what, result: r.result, values: r.values }))); } sessionStorage.setItem(SW, t); } catch (e) { /* private mode or full */ }
+      const pack = runs => JSON.stringify({ who: who(), sealed: 1, log: C.log.slice(-400), trial: C.trial, preds: C.preds, runs, check: C.checkRun ? C.runs.indexOf(C.checkRun) : -1, fault: C.fault, t0: C.t0 });
+      try { let t; try { t = pack(C.runs); } catch (e) { t = pack(C.runs.map(r => ({ key: r.key, trial: r.trial, t: r.t, ts: r.ts, what: r.what, result: r.result, values: r.values }))); } sessionStorage.setItem(SW, seal(t) + t); } catch (e) { /* private mode or full */ }
     }
-    function loadWork() { try { const w = JSON.parse(sessionStorage.getItem(SW) || 'null'); return w && w.who === who() && Array.isArray(w.log) ? w : null; } catch (e) { return null; } }
+    function loadWork() { try { const s = sessionStorage.getItem(SW) || 'null', m = /^#[0-9a-z]*#/.exec(s), t = m ? s.slice(m[0].length) : s, w = JSON.parse(t); if (!(w && w.who === who() && Array.isArray(w.log))) return null; w.changed = m ? m[0] !== seal(t) : !!w.sealed; return w; /* a record saved before hashes existed has neither */ } catch (e) { return null; } }
 
     // a student's assignment, rebuilt from the code settings and the name: the same inputs always give the same lab
     function assignment(set, name) {
@@ -9686,6 +9701,7 @@ CaCl2·2H2O|cloruro de calcio dihidratado|s|#fbfbf8|hydrate|strong|sol`;
 html #clpModal .box.clp-cm{background:#fff!important;color:#1d2430!important;opacity:1!important;backdrop-filter:none!important;border:1px solid #d9d3c6;overflow-y:auto;overscroll-behavior:contain;max-height:100vh;box-sizing:border-box}
 html #clpModal .box.clp-cm h2,html #clpModal .box.clp-cm h3,html #clpModal .box.clp-cm b{color:#14323a}
 #clpModal .clp-cm [id]{scroll-margin-top:12px}
+.modes .clp-lvlock{opacity:.45!important;cursor:not-allowed!important}.modes .clp-lvlock:disabled{pointer-events:none}
 .clp-locked{opacity:.6;cursor:not-allowed!important;outline:1px dashed #c2a46a;outline-offset:1px}
 body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp-locked .clp-nav-all{visibility:hidden}`;
     document.head.appendChild(css);
@@ -9722,7 +9738,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     }
     const close = () => { const m = document.getElementById('clpModal'); if (!m || m.classList.contains('hidden')) return; m.classList.add('hidden'); const o = C.opener; C.opener = null; if (o && o.focus && document.contains(o) && o.offsetParent !== null) try { o.focus({ preventScroll: true }); } catch (_) { /* old browsers */ } };
     const $ = id => document.getElementById(id);
-    function toast(t) { const d = document.createElement('div'); d.className = 'clp-toast'; d.innerHTML = t; document.body.appendChild(d); setTimeout(() => d.remove(), 4200); }
+    function toast(t) { const d = document.createElement('div'); d.className = 'clp-toast'; d.setAttribute('role', 'status'); d.innerHTML = t; document.body.appendChild(d); setTimeout(() => d.remove(), 4200); }
     function copy(text, el) { try { navigator.clipboard.writeText(text); } catch (e) { /* older browsers */ const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); } if (el) { const o = el.textContent; el.textContent = 'Copiado'; setTimeout(() => el.textContent = o, 1200); } }
     function printHTML(html) {
       let p = $('clpPrint'); if (!p) { p = document.createElement('div'); p.id = 'clpPrint'; document.body.appendChild(p); }
@@ -9831,7 +9847,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       const clean = t => String(t || '').replace(/\s+/g, ' ').replace(/[:：]\s*$/, '').trim();
       const ok = t => t && t.length < 70;
       let t = el.labels && el.labels[0] ? clean(Array.from(el.labels[0].childNodes).filter(n => !(n.nodeType === 1 && CTL.test(n.tagName))).map(n => n.textContent).join(' ')) : '';
-      if (!t) t = clean(el.getAttribute('aria-label'));
+      if (!t && el.dataset.clpNm == null) t = clean(el.getAttribute('aria-label')); // a name core/shell.js filled in does not count: it would change the key in class codes already handed out
       for (let p = el.previousElementSibling; !t && p; p = p.previousElementSibling) { const x = clean(textOf(p)); if (ok(x)) t = x; }
       for (let a = el.parentElement, up = 0; !t && a && up < 4; a = a.parentElement, up++) for (let p = a.previousElementSibling; !t && p; p = p.previousElementSibling) { if (p.querySelector && p.querySelector('select,input[type=range]')) break; const x = clean(textOf(p)); if (ok(x)) t = x; }
       if (!t) t = clean(el.title || el.id || el.name || 'setting');
@@ -9886,6 +9902,24 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     function markLocked(el) {
       for (const x of [el, partner(el)]) { if (!x) continue; if (!x.dataset.clpLocked) { x.dataset.clpLocked = '1'; x.dataset.clpTitle = x.title || ''; } x.disabled = true; x.title = 'Lo fijó tu docente para esta práctica de grupo'; x.classList.add('clp-locked'); }
     }
+    // Level lock: the other level buttons look unavailable, and pressing one says why (the app itself ignores the press).
+    const LVB = '.modes [data-setmode], .modes [data-level]', LV = { on: null, timer: 0 };
+    const lvOf = b => b.dataset.setmode || b.dataset.level;
+    function levelMarks(level) {
+      LV.on = level; clearInterval(LV.timer);
+      const mark = () => document.querySelectorAll(LVB).forEach(b => {
+        const off = !!LV.on && lvOf(b) !== LV.on && !b.classList.contains('on'), had = b.classList.contains('clp-lvlock'); if (off === had) return;
+        b.classList.toggle('clp-lvlock', off); if (off) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+      });
+      mark(); if (level) LV.timer = setInterval(mark, 800); // apps redraw these buttons
+    }
+    document.addEventListener('click', e => {
+      if (!LV.on || !e.target.closest) return; const box = e.target.closest('.modes, header.top'); if (!box) return;
+      // a disabled button lets the press through to what is behind it: find the button under the finger
+      const b = e.target.closest(LVB) || (e.target.closest('button, a, select, input') ? null : Array.from(box.querySelectorAll('.clp-lvlock')).find(x => { const r = x.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; }));
+      if (!b || !b.classList.contains('clp-lvlock')) return; const n = LVRANK(LV.on) + 1;
+      setTimeout(() => { if (LV.on && !b.classList.contains('on')) toast(n < 9 ? `Tu docente fijó el Nivel ${n} para este grupo.` : 'Tu docente fijó el nivel para este grupo.'); }, 0);
+    }, true);
     const LK = { timer: 0, ids: [] };
     function lockFind(l) { const all = lockables(true); return all.find(x => x.k === l.k); }
     function lockEnforce(first) {
@@ -9976,18 +10010,20 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       try {
         let lv = set.level; if (spec.strictLevel && A.unknown && LVRANK(A.unknown.def.level) > LVRANK(levels[lv])) lv = levels.indexOf(A.unknown.def.level); // the unknown's lab does not exist below its own level
         if (spec.setLevel) spec.setLevel(levels[lv] || levels[0], set.lock);
+        levelMarks(set.lock ? levels[lv] || levels[0] : null);
         if (spec.apply) spec.apply(A);
         xqApply(A.xq);
       } finally { C.restoring = false; }
       lockApply(A);
       if (W) C.logEvent(`De regreso en la práctica de grupo como ${A.name} (sample ${A.tag}) después de recargar o volver a unirte. Se conservaron la bitácora, las respuestas fijadas y ${C.runs.length} prueba terminada${C.runs.length === 1 ? '' : 's'}; la mesa empieza de nuevo.`);
-      else C.logEvent(`Te uniste a la práctica de grupo como ${A.name} (sample ${A.tag})${A.unknown ? '. Incógnita: ' + A.unknown.def.n : ''}${A.xq ? '. Universo: ' + (A.xq.mystery ? 'un misterio' : A.xq.name + ' ' + A.xq.code) : ''}`);
+      if (W && W.changed) C.logEvent('El registro guardado se cambió fuera de la aplicación.', 'warn');
+      if (!W) C.logEvent(`Te uniste a la práctica de grupo como ${A.name} (sample ${A.tag})${A.unknown ? '. Incógnita: ' + A.unknown.def.n : ''}${A.xq ? '. Universo: ' + (A.xq.mystery ? 'un misterio' : A.xq.name + ' ' + A.xq.code) : ''}`);
       bar(); if (!silent) showTask();
       return null;
     }
     function leave() {
       C.joined = null; try { sessionStorage.removeItem(SS); } catch (e) { }
-      lockRelease(); if (spec.setLevel) spec.setLevel(null, false); if (spec.apply) spec.apply(null); xqApply(null); bar();
+      lockRelease(); levelMarks(null); if (spec.setLevel) spec.setLevel(null, false); if (spec.apply) spec.apply(null); xqApply(null); bar();
       if (/class=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
     }
     function joinDialog(prefill) {
@@ -10215,7 +10251,8 @@ ${XUq() ? `<h3>${sab.length ? '4' : '3'}. Universo Xenochem (opcional)</h3>
         <div id="cmOut"></div>
         <h3 id="cmKeyHead">Clave de respuestas</h3>
         <p class="muted">Usa el nombre de la clase y la contraseña escritos en el paso 1 (llénalos primero). Pega tu lista de estudiantes y presiona <b>Mostrar la clave</b>. Un nombre o número por línea; también funciona una lista separada por comas. Los estudiantes deben escribir su nombre como está en la lista (no importan mayúsculas, espacios ni acentos). No se guarda nada.</p>
-        <textarea id="cmRoster" aria-label="Lista: un nombre o número por línea" rows="5" placeholder="Nombre Apellido&#10;Otro Estudiante&#10;12345"></textarea><p class="muted" id="cmRosterN${esc(T.keyCode || '')}" placeholder="XXXXXX-XXXXXX-XXXXXX" style="width:290px" autocomplete="off" spellcheck="false"><button id="cmLoadGo">Cargar sus ajustes</button></div>
+        <textarea id="cmRoster" aria-label="Lista: un nombre o número por línea" rows="5" placeholder="Nombre Apellido&#10;Otro Estudiante&#10;12345"></textarea><p class="muted" id="cmRosterNote" style="margin:2px 0 0"></p>
+        <div class="btns"><button id="cmKey">Mostrar la clave</button><button id="cmSets" title="Sin nombres: los estudiantes escriben el número de conjunto de datos que les das">Usar conjuntos de datos 1–30</button><span class="muted" style="align-self:center">El código que usan tus estudiantes:</span><input type="text" id="cmLoad" aria-label="El código de clase que usan tus estudiantes" value="${esc(T.keyCode || '')}" placeholder="XXXXXX-XXXXXX-XXXXXX" style="width:290px" autocomplete="off" spellcheck="false"><button id="cmLoadGo">Cargar sus ajustes</button></div>
         <p class="muted">La clave se compara con ese código, así que una contraseña mal escrita no puede darte la clave de otra clase. Si acabas de crear un código, ya está escrito aquí.</p>
         <div id="cmKeyOut"></div>
 ${aboutHTML()}`;
@@ -10280,7 +10317,7 @@ ${aboutHTML()}`;
         if (un) un.textContent = !U || i < 0 ? '' : LVRANK(levels[i]) > LVRANK('explore') ? `Esta muestra desconocida funciona en ${LN[levels[i]] || levels[i]} o superior. Un nivel de clase más bajo se sube a ese nivel.` : 'Esta muestra desconocida funciona en cualquier nivel: los estudiantes mantienen el nivel de clase que elegiste.';
         const nt = $('cmLevelNote'); if (i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value])) { $('cmLevel').value = i; if (nt) nt.textContent = `Nivel subido a ${({ explore: 'Explorar', honors: 'Construir', investigate: 'Investigar', research: 'Investigación' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: esta incógnita necesita ese nivel.`; } else if (nt && !(i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value]))) nt.textContent = ''; };
       $('cmUnk').addEventListener('change', needLevel); $('cmLevel').addEventListener('change', needLevel); needLevel();
-      const problems = forKey => { if (norm(T.cls).length < 1) return 'Ponle nombre a la clase.'; if (String(T.pass).trim().length < 4) return 'Usa una contraseña de al menos 4 caracteres.'; if (T.sabMode >= 2 && !T.mask) return 'Marca al menos un error.'; if (T.xqMode === 1 && T.xqBad) return 'Código de universo: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'Ese código de universo es la Tierra. Elige un universo alienígena, o pon el universo en Tierra.'; if (T.xqMode === 2 && !T.xqPool) return 'Marca al menos un universo para las tarjetas.'; if (T.lockBad) return `Bloquea como máximo ${LOCKMAX} ajustes.`;
+      const problems = forKey => { if (norm(T.cls).length < 1) return 'Ponle nombre a la clase.'; const pl = String(T.pass).trim().length; if (forKey && pl < 4) return 'Usa una contraseña de al menos 4 caracteres.'; /* old codes may have short ones */ if (!forKey && pl < 8) return 'Usa una contraseña de al menos 8 caracteres (una frase corta es más fácil de recordar). Un programa podría adivinar una corta.'; if (T.sabMode >= 2 && !T.mask) return 'Marca al menos un error.'; if (T.xqMode === 1 && T.xqBad) return 'Código de universo: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'Ese código de universo es la Tierra. Elige un universo alienígena, o pon el universo en Tierra.'; if (T.xqMode === 2 && !T.xqPool) return 'Marca al menos un universo para las tarjetas.'; if (T.lockBad) return `Bloquea como máximo ${LOCKMAX} ajustes.`;
         if (!T.unk && !T.predict && !T.check && !T.sabMode && !T.xqMode && !(T.lockSet || []).length) return 'Todavía no hay nada activado. Elige al menos uno: ' + [spec.unknowns.length ? 'una incógnita para cada estudiante' : '', spec.predict ? 'Predecir primero' : '', spec.questions ? 'Tarjeta de revisión' : '', sab.length ? 'un error plantado' : '', XUq() ? 'un universo Xenochem' : ''].filter(Boolean).join(', ') + '.';
         const U = T.unk && !forKey ? spec.unknowns[T.unk - 1] : null; // a fault that cannot show up with the unknown would silently do nothing (a key for a code already given out still shows: those students have a working lab)
         if (U && T.sabMode === 1 && sab[T.sab] && (U.noFaults || []).includes(sab[T.sab].id)) return `La falla “${esc(sab[T.sab].n)}” no puede pasar con esta incógnita (cambiaría justo lo que los estudiantes deben encontrar). Elige otra falla o pon la incógnita en Ninguna.`;
@@ -10291,7 +10328,7 @@ ${aboutHTML()}`;
         if (U && U.exp && nl && lockValue(nav, nl) !== U.exp) return `Esta incógnita se corre en “${esc(expName(U.exp))}”, pero el experimento bloqueado es “${esc(lockText(nav, nl))}”. Desmarca el bloqueo del experimento (la incógnita ya lo fija), o elige primero ese experimento.`;
         return null; };
       $('cmMake').onclick = () => {
-        read(); T.lockSet = (T.lockSet || []).map(l => snapLock(l.k) || l); T.v = 2; const p = problems() || levelClash() || (String(T.pass).trim().length < 8 ? 'Usa una contraseña de al menos 8 caracteres (una frase corta es más fácil de recordar). Un programa podría adivinar una corta.' : null); if (p) { $('cmOut').innerHTML = `<p class="bad">${p}</p>`; scrollTo($('cmOut')); return; }
+        read(); T.lockSet = (T.lockSet || []).map(l => snapLock(l.k) || l); T.v = 2; const p = problems() || levelClash(); if (p) { $('cmOut').innerHTML = `<p class="bad">${p}</p>`; scrollTo($('cmOut')); return; }
         const code = packFull(setXQ(settingsFromT()), app), link = linkFor(code);
         const U = T.unk ? spec.unknowns[T.unk - 1] : null;
         const slip = `<h2>${esc(spec.title)}: práctica en clase</h2><p>Abre el playground ${esc(spec.title)} y haz clic en <b>Unirse a la clase</b> (arriba a la derecha), o usa el enlace. Escribe tu nombre exactamente como te dijo tu profesor.</p><p>Código de clase: <span class="code">${code}</span></p>${U ? `<p>Tarea: ${esc(U.n)}</p>` : ''}`;
@@ -10435,7 +10472,7 @@ ${aboutHTML()}`;
   A.classDone = function (c) {
     if (!CLX() || !CLX().active || !CLX().active()) return;
     const right = c.res.filter(x => x.ok).length;
-    CLX().runDone({ key: 'set', what: 'Serie de práctica personal (' + c.list.length + ' preguntas)', result: right + ' / ' + c.list.length + ' correctas', values: { score: right }, facts: { res: c.res } });
+    CLX().runDone({ key: 'set', what: 'Serie de práctica personal (' + c.list.length + ' preguntas)', result: right + ' / ' + c.list.length + ' correcta', values: { score: right }, facts: { res: c.res } });
   };
   function questions(run) {
     const res = (run.facts && run.facts.res) || [], miss = res.filter(x => !x.ok), hit = res.filter(x => x.ok), strip = s => String(s).replace(/<div class="qeq">/g, ' ').replace(/<[^>]+>/g, '');
@@ -11281,10 +11318,16 @@ ${aboutHTML()}`;
   // Any picture can open large (Esc or the same button closes it), and the side panel can move under the bench.
   const wide = () => matchMedia('(min-width: 821px)').matches;
   const nudge = () => { dispatchEvent(new Event('resize')); setTimeout(() => dispatchEvent(new Event('resize')), 60); setTimeout(() => dispatchEvent(new Event('resize')), 300); };
-  function maxWin(w, on) {
-    const cur = $('.sh-max');
-    if (cur && cur !== w) maxWin(cur, false);
-    on = on == null ? !w.classList.contains('sh-max') : on;
+  // closing a big window puts the keyboard back on the button that opened it (some apps redraw that button, so look again shortly after)
+  function focusBack(w, from) {
+    const go = () => { const t = from && from.isConnected && from.offsetParent !== null ? from : $(':scope>.sh-exp', w) || $('.sh-wb[data-act=max]', w); if (t) t.focus({ preventScroll: true }); };
+    go(); [120, 450].forEach(ms => setTimeout(() => { if (document.activeElement === document.body && !$('.sh-max')) go(); }, ms));
+  }
+  function maxWin(w, on, quiet) {
+    const act = document.activeElement, cur = $('.sh-max');
+    if (cur && cur !== w) maxWin(cur, false, true);
+    const was = w.classList.contains('sh-max'); on = on == null ? !was : on;
+    if (on && !was) w._from = act && act !== document.body ? act : null;
     w.classList.toggle('sh-max', on); document.documentElement.classList.toggle('sh-maxing', on);
     w.style.removeProperty('left'); w.style.removeProperty('right'); w.style.removeProperty('bottom'); w._extra = 0;
     $$('.sh-fith').forEach(x => { x.classList.remove('sh-fith'); x.style.removeProperty('height'); });
@@ -11305,7 +11348,9 @@ ${aboutHTML()}`;
     if (on) { placeBar(w); [250, 600, 1000].forEach((t, i) => setTimeout(() => fitMax(w, i), t)); }
     else { w.style.removeProperty('padding-bottom'); w.style.removeProperty('bottom'); if (T) { T.el.style.left = T.el.style.right = T.el.style.bottom = ''; }
       if (w._fw) { const fw = w._fw; while (fw.firstChild) fw.before(fw.firstChild); fw.remove(); w._fw = null; } }
-    $$('.sh-exp,.sh-wb[data-act=max]', w).forEach(b => { b.innerHTML = on ? '✕<span> Cerrar (Esc)</span>' : '⤢<span> Ampliar</span>'; b.title = on ? 'Volver al tamaño normal (Esc)' : 'Abrir esto más grande'; });
+    $$('.sh-exp,.sh-wb[data-act=max]', w).forEach(b => { b.innerHTML = on ? '✕<span> Cerrar (Esc)</span>' : '⤢<span> Ampliar</span>'; b.title = on ? 'Volver al tamaño normal (Esc)' : 'Abrir esto más grande'; b.setAttribute('aria-label', on ? 'Cerrar (Esc)' : b.dataset.nm || 'Expand'); });
+    if (on && document.activeElement === document.body) { const x = $(':scope>.sh-exp', w); if (x) x.focus({ preventScroll: true }); } // moving the run bar drops the focus
+    if (!on && was && !quiet) focusBack(w, w._from);
     nudge();
   }
   // a tall picture that runs past the bottom of the screen gets narrower (and so shorter) until it fits
@@ -11388,23 +11433,27 @@ ${aboutHTML()}`;
     const L = $('.panel.left'), R = $('.panel.right'); if (!L) return; const main = L.parentElement;
     const stage = [...main.children].find(e => e !== L && e !== R && !e.classList.contains('sh-zone')); S.stage = stage;
     const tbEl = stage && $(':scope>.toolbar', stage); if (tbEl) S.tb = { el: tbEl };
-    const addExp = w => {
+    let graphs = 0, pics = 0;
+    const addExp = (w, bench) => {
       if (!w || w.querySelector(':scope > .sh-exp')) return;
       if (getComputedStyle(w).position === 'static') w.style.position = 'relative';
       const b = el('button', 'sh-exp', '⤢<span> Ampliar</span>'); b.type = 'button'; b.title = 'Abrir esto más grande';
+      // each one says what it opens
+      const isGraph = [w, ...$$('canvas,svg,[id]', w)].some(x => /chart|graph|plot|spec/i.test(x.id + ' ' + (x.getAttribute('class') || ''))), n = bench ? 1 : isGraph ? ++graphs : ++pics;
+      b.dataset.nm = (bench ? 'Ampliar la mesa de trabajo' : isGraph ? 'Ampliar la gráfica' : 'Ampliar la imagen') + (n > 1 ? ' ' + n : ''); b.setAttribute('aria-label', b.dataset.nm);
       b.onclick = e => { e.stopPropagation(); maxWin(w); }; w.appendChild(b);
       setTimeout(() => dodge(w, b), 900);
     };
     // a legend strip with small molecule icons is not a picture: an Expand there opened a near-empty window (kinetics)
     const notIcon = g => { const r = g.getBoundingClientRect(); return !(r.width || r.height) || r.width >= 80 || r.height >= 80; };
     if (stage) {
-      const bench = $('.mbench', stage); addExp(bench);
+      const bench = $('.mbench', stage); addExp(bench, true);
       [...stage.children].forEach(c => { if (c === bench || c.contains(bench) || c.classList.contains('toolbar') || c.classList.contains('sh-zone')) return; if ($$('canvas,svg', c).some(notIcon)) addExp(c); });
     }
     if (R) {
       const z = $(':scope > .sh-zone', R) || R.firstElementChild; const box = el('span', 'sh-winbtns');
       box.innerHTML = '<button type="button" class="sh-wb" data-act="stack"></button><button type="button" class="sh-wb" data-act="max" title="Abrir esto más grande">⤢<span> Ampliar</span></button>';
-      z.appendChild(box); z.classList.add('sh-zonerow');
+      z.appendChild(box); z.classList.add('sh-zonerow'); const mx = $('[data-act=max]', box); mx.dataset.nm = 'Ampliar Ver de cerca'; mx.setAttribute('aria-label', mx.dataset.nm);
       $('[data-act=stack]', box).onclick = () => setStack(!S.stack);
       $('[data-act=max]', box).onclick = () => maxWin(R);
       let on = !!S.cfg.stackDefault; try { const v = localStorage.getItem(stackKey()); if (v != null) on = v === '1'; } catch (e) { }
@@ -11476,8 +11525,8 @@ ${aboutHTML()}`;
       const tabsEl = el('div', 'sh-dtabs'), body = el('div', 'sh-dbody');
       tabsEl.setAttribute('role', 'tablist');
       have.forEach(([id, name]) => {
-        const b = el('button', id === active ? 'on' : '', (c.tabNames && c.tabNames[id]) || name); b.type = 'button'; b.setAttribute('role', 'tab');
-        b.onclick = () => { S.dtab = id; $$('button', tabsEl).forEach(x => x.classList.toggle('on', x === b)); $$('.sh-dpane', body).forEach(p => p.classList.toggle('hidden', p.dataset.id !== id)); };
+        const b = el('button', id === active ? 'on' : '', (c.tabNames && c.tabNames[id]) || name); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', id === active ? 'true' : 'false');
+        b.onclick = () => { S.dtab = id; $$('button', tabsEl).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b ? 'true' : 'false'); }); $$('.sh-dpane', body).forEach(p => p.classList.toggle('hidden', p.dataset.id !== id)); };
         tabsEl.appendChild(b); panes[id].dataset.id = id; panes[id].classList.toggle('hidden', id !== active); body.appendChild(panes[id]);
       });
       Rt.append(head, tabsEl, body); B.dataset.shDone = '1'; if (S.hintSync) setTimeout(S.hintSync, 0);
@@ -11503,6 +11552,80 @@ ${aboutHTML()}`;
     const m = $((S.cfg.teacher || {}).modal || '#modal'); if (m && !m.classList.contains('hidden')) { m.classList.add('hidden'); e.stopPropagation(); return; }
   }
 
+  // ------------------------------------------------------------------ keyboard and screen readers
+  // One light pass, on load and after a panel is redrawn. It only fills gaps: a name or state the app set itself is never touched.
+  const CTRL = 'input,select,textarea,button';
+  const mine = new WeakSet(); // buttons whose pressed state this pass keeps in step with their "on" class
+  function pressed() {
+    $$('.tabs,.modes,.seg,#speedSeg,#zoomSeg,#plotSeg').forEach(g => {
+      const bs = $$('button', g).filter(b => mine.has(b) || !(b.hasAttribute('aria-pressed') || b.hasAttribute('aria-selected') || b.hasAttribute('aria-current')));
+      if (!bs.some(b => mine.has(b) || b.classList.contains('on'))) return; // plain action buttons, not a choice
+      bs.forEach(b => { mine.add(b); const a = b.getAttribute('role') === 'tab' ? 'aria-selected' : 'aria-pressed', v = b.classList.contains('on') ? 'true' : 'false'; if (b.getAttribute(a) !== v) b.setAttribute(a, v); });
+    });
+  }
+  const tidy = t => String(t || '').replace(/\s+/g, ' ').replace(/[:：·]\s*$/, '').trim();
+  function words(n) { // the words of a label beside a control, without its live readout
+    if (n.nodeType === 3) return tidy(n.textContent); if (n.nodeType !== 1 || n.matches(CTRL + ',b,output,script,style') || n.querySelector(CTRL)) return '';
+    const c = n.cloneNode(true); $$('b,output,small', c).forEach(x => x.remove()); $$('*', c).forEach(x => x.before(' ')); return tidy(c.textContent);
+  }
+  function rowLabel(x) {
+    const row = x.closest('.row,.row2,.selrow,.numrow,label') || x.parentElement, ok = t => /\p{L}/u.test(t) && t.length < 70; let t = '';
+    for (let a = x; a && a !== row && !t; a = a.parentElement) for (let p = a.previousSibling; p && !t; p = p.previousSibling) {
+      if (p.nodeType === 1 && p.matches('select,button,textarea,input:not([type=range]):not([type=number])')) break; // that text belongs to another control
+      const w = words(p); if (ok(w)) t = w;
+    }
+    const sec = x.closest('section');
+    if (!t && sec && $$('select,input', sec).length === 1) { const h = $('.lbl,h3,h4', sec); const w = h ? words(h) : ''; if (ok(w)) t = w; }
+    if (!t || x.tagName === 'SELECT') return t;
+    // the unit, from the text after the box or from the readout in the same row ("25 °C")
+    const nx = x.nextSibling, rd = row && $$('input,select', row).length < 3 ? $('b,output', row) : null;
+    const m = /^[-−+]?[\d.,]+\s*([^\d\s][^\d]{0,11})$/.exec(rd ? tidy(rd.textContent) : ''), u = m ? m[1] : nx && !(nx.nodeType === 1 && nx.matches('b,output')) ? words(nx) : '';
+    return u && u.length <= 12 && !/[()\d]/.test(u) && !t.includes(u) ? `${t} (${u})` : t;
+  }
+  function names() {
+    $$('input[type=range],input[type=number],select').forEach(x => {
+      const own = x.dataset.clpNm; // the name this pass gave it, if any
+      if (own != null ? x.getAttribute('aria-label') !== own : x.hasAttribute('aria-label') || x.hasAttribute('aria-labelledby') || x.title || x.placeholder) return;
+      if (own == null && x.labels && [...x.labels].some(l => { const c = l.cloneNode(true); $$(CTRL, c).forEach(y => y.remove()); return tidy(c.textContent); })) return;
+      const t = rowLabel(x); if (t && t !== own) { x.dataset.clpNm = t; x.setAttribute('aria-label', t); }
+    });
+  }
+  const usable = b => b && b.isConnected && !b.disabled && b.offsetParent !== null && getComputedStyle(b).visibility !== 'hidden' && !b.closest('[inert]');
+  const runBtns = () => $$('.stage .toolbar :is(button,select,input)').filter(usable);
+  function skipTo() { const bs = runBtns(); return bs.find(b => b.matches('.go')) || bs.find(b => b.tagName === 'BUTTON' && !b.matches('.sh-reset')) || bs.find(b => b.tagName === 'BUTTON') || bs[0] || $('.stage .mbench') || null; }
+  function skipLink() {
+    if (!$('.stage') || $('.sh-skip')) return;
+    const a = el('a', 'sh-skip', 'Ir a la mesa de trabajo'); a.href = '#';
+    a.onclick = e => { e.preventDefault(); const t = skipTo(); if (!t) return; if (!t.matches(CTRL)) t.tabIndex = -1; t.focus(); };
+    document.body.prepend(a);
+  }
+  // A run button that disappears after a key press leaves the focus on the page body: move it to the next run button.
+  // Only for key presses, and only once the key is up, so holding Enter cannot run through the steps.
+  function keepRunFocus() {
+    let held = false, wait = null;
+    const fix = () => {
+      const w = wait; wait = null; if (!w || usable(w.b)) return; const act = document.activeElement;
+      if (act && act !== document.body && act !== w.b) return;
+      if ($$('.modal,[aria-modal=true]').some(m => m.getClientRects().length)) return;
+      const bs = runBtns().filter(b => b.tagName === 'BUTTON'), main = bs.filter(b => !b.matches('.sh-reset,.clp-pexp') && !b.closest('#speedSeg'));
+      const t = main.find(b => b.matches('.go')) || main[Math.min(w.i, main.length - 1)] || bs[0]; if (t) t.focus({ preventScroll: true });
+    };
+    const later = () => [60, 400].forEach(ms => { const w = wait; setTimeout(() => { if (wait === w && w && !held) { if (!usable(w.b)) fix(); else if (ms > 60) wait = null; } }, ms); });
+    addEventListener('keydown', () => { held = true; }, true);
+    addEventListener('keyup', () => { held = false; if (wait) later(); }, true);
+    document.addEventListener('click', e => {
+      wait = null; const b = e.isTrusted && e.detail === 0 && e.target.closest && e.target.closest('.stage .toolbar button'); if (!b) return;
+      wait = { b, i: runBtns().filter(x => x.tagName === 'BUTTON' && !x.matches('.sh-reset,.clp-pexp') && !x.closest('#speedSeg')).indexOf(b) }; if (!held) later();
+    }, true);
+  }
+  function access() {
+    skipLink(); keepRunFocus(); let t = 0;
+    const pass = () => { t = 0; pressed(); names(); const a = $('.sh-skip'); if (a) { const d = skipTo() ? '' : 'none'; if (a.style.display !== d) a.style.display = d; } };
+    pass(); const soon = () => { if (!t) t = setTimeout(pass, 200); };
+    new MutationObserver(rs => { if (rs.some(r => r.type === 'childList' || r.target.tagName === 'BUTTON' || r.target === document.body)) soon(); })
+      .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'data-mode'] });
+  }
+
   // ------------------------------------------------------------------ start
   // one plain byline on every playground (never a school, a course or a place)
   const BYLINE = 'Hecho por un profesor de química de preparatoria, con ayuda de Claude.';
@@ -11518,7 +11641,7 @@ ${aboutHTML()}`;
     S.cfg = cfg || {};
     document.documentElement.classList.add('clp-shell');
     const go = () => {
-      header(); zones(); tabs(); scene(); drawer(); levels(); readable(); windows(); credit();
+      header(); zones(); tabs(); scene(); drawer(); levels(); readable(); windows(); credit(); access();
       const tb = $('header.top .topbtns');
       if (tb) { const mo = new MutationObserver(() => { header(); mo.takeRecords(); }); mo.observe(tb, { childList: true }); }
       addEventListener('keydown', onKey, true); // capture: runs before the page's own Escape handlers
@@ -11838,7 +11961,7 @@ CLP.SHELL.init({ app: 'reactions', tabs: { order: ['zoom', 'math', 'why', 'data'
     return [...s.options].filter(o => !o.hidden && !o.disabled && o.style.display !== 'none' && !(o.parentElement && o.parentElement.tagName === 'OPTGROUP' && (o.parentElement.hidden || o.parentElement.disabled)))
       .map(o => ({ o, value: o.value, title: o.textContent.trim(), group: o.parentElement && o.parentElement.tagName === 'OPTGROUP' ? o.parentElement.label.trim() : '' }));
   }
-  const useful = g => g && !/^(explore|honors|investigate|research|all|experiments?)$/i.test(g);
+  const useful = g => g && !/^(explore|build|honors|investigate|research|all|experiments?)$/i.test(g);
   function current() { const L = items(); const i = L.findIndex(x => x.value === N.sel.value); return { L, i, it: L[i] }; }
   function go(value) {
     if (!N.sel || N.sel.disabled || value == null || value === N.sel.value) return; // a class code can lock the experiment
@@ -12068,11 +12191,15 @@ CLP.SHELL.init({ app: 'reactions', tabs: { order: ['zoom', 'math', 'why', 'data'
     n.innerHTML = '<i>Último cambio</i><span></span>'; b.after(n); return n;
   }
   const plain = t => String(t == null ? '' : t).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  // The line belongs to one experiment at one level. Each message remembers where it was written; after a switch an older one is cleared.
+  const expMenu = () => { const m = D.querySelector('meta[name="clp-nav-select"]'); let s = null; try { s = m && m.content ? D.querySelector(m.content) : null; } catch (e) { /* bad selector */ } return s || D.getElementById('experiment') || D.getElementById('rxn') || D.getElementById('scenario'); };
+  const place = () => { const s = expMenu(); return (s ? s.value : '') + '|' + (D.body.dataset.mode || ''); };
+  function stale() { const n = D.getElementById('lNews'); if (n && !n.hidden && n._at !== place()) { clearTimeout(n._t); n.hidden = true; n.lastChild.textContent = ''; } }
   function news(text, kind, fromApp) {
     const t = plain(text); if (!t) return; if (fromApp) lastApp = Date.now();
     const n = line(); if (!n) return;
     const warn = kind === 'warn' || kind === 'err' || kind === 'slip';
-    n.hidden = false; n.className = warn ? 'warn' : '';
+    n._at = place(); n.hidden = false; n.className = warn ? 'warn' : '';
     n.firstChild.textContent = warn ? '⚠ Revisa' : 'Último cambio'; n.lastChild.textContent = t.length > 160 ? t.slice(0, 157) + '…' : t;
     clearTimeout(n._t); n._t = setTimeout(() => { if (!n.classList.contains('warn')) n.classList.add('old'); }, 7000);
   }
@@ -12081,6 +12208,7 @@ CLP.SHELL.init({ app: 'reactions', tabs: { order: ['zoom', 'math', 'why', 'data'
     const sec = el.closest('section'), row = el.closest('.row, .selrow, .numrow, .chk, label');
     let name = '';
     if (row) { const c = row.cloneNode(true); c.querySelectorAll('input,select,button,b,small,option').forEach(x => x.remove()); name = plain(c.textContent); }
+    if (!name && el.labels && el.labels[0]) name = plain(el.labels[0].textContent);
     if (!name && el.getAttribute('aria-label')) name = el.getAttribute('aria-label');
     if (!name && sec) name = label(sec);
     return name.replace(/[:·]+$/, '').trim();
@@ -12089,7 +12217,9 @@ CLP.SHELL.init({ app: 'reactions', tabs: { order: ['zoom', 'math', 'why', 'data'
     if (el.tagName === 'SELECT') { const o = el.options[el.selectedIndex]; return o ? plain(o.textContent) : ''; }
     if (el.type === 'checkbox') return el.checked ? 'on' : 'off';
     const row = el.closest('.row, .numrow, .selrow'); const b = row && row.querySelector('b');
-    return b ? plain(b.textContent) : String(el.value);
+    if (b) return plain(b.textContent);
+    const nx = el.nextSibling, u = nx && !(nx.nodeType === 1 && (nx.matches('input,select,button') || nx.querySelector('input,select,button'))) ? plain(nx.textContent) : ''; // the unit written after the box
+    return String(el.value) + (u && u.length <= 12 && !/\d/.test(u) ? ' ' + u : '');
   }
   function generic(msg) { setTimeout(() => { if (Date.now() - lastApp > 400) news(msg); }, 60); }
   function onChange(e) {
@@ -12099,8 +12229,9 @@ CLP.SHELL.init({ app: 'reactions', tabs: { order: ['zoom', 'math', 'why', 'data'
     if (el.type === 'radio' && !el.checked) return;
     // filter and search boxes narrow a list; they don't set anything (Polarity: typing in the molecule filter said "Molecule set to SO2")
     if (el.tagName === 'INPUT' && (el.type === 'search' || (el.type === 'text' && (el.placeholder || el.getAttribute('list') || /filter|search|find/i.test(el.id + ' ' + el.className + ' ' + (el.getAttribute('aria-label') || '')))))) return;
-    const name = rowName(el), v = valueText(el); if (!name && !v) return;
-    generic(name ? (el.type === 'checkbox' ? `${name}: ${v}` : `${name} cambiado a ${v}`) : v);
+    const v = valueText(el); let name = rowName(el); if (!name || !v) return; // a bare number says nothing
+    const u = /^\S+ (\D+)$/.exec(v); if (u && name.endsWith(' ' + u[1])) name = name.slice(0, -u[1].length - 1).trim(); // "Volume mL set to 4 mL"
+    generic(el.type === 'checkbox' ? `${name}: ${v}` : `${name} cambiado a ${v}`);
   }
   function onClick(e) {
     const b = e.target && e.target.closest && e.target.closest('button'); if (!b) return;
@@ -12133,6 +12264,8 @@ CLP.SHELL.init({ app: 'reactions', tabs: { order: ['zoom', 'math', 'why', 'data'
       new MutationObserver(late).observe(D.body, { attributes: true }); new MutationObserver(late).observe(D.documentElement, { attributes: true });
     }
     D.addEventListener('change', onChange, true);
+    D.addEventListener('change', () => setTimeout(stale, 0)); new MutationObserver(() => setTimeout(stale, 0)).observe(D.body, { attributes: true, attributeFilter: ['data-mode'] });
+    setInterval(stale, 700); // apps that switch the experiment without a change event
     D.addEventListener('click', onClick, true);
     D.addEventListener('keydown', keyTap); tabbable(); let tq = 0; new MutationObserver(() => { if (!tq) tq = requestAnimationFrame(() => { tq = 0; tabbable(); }); }).observe(D.body, { childList: true, subtree: true });
     (meta.hooks || '').split(',').map(s => s.trim()).filter(Boolean).forEach(h => {
