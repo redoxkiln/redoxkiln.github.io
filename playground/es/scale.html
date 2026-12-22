@@ -1904,10 +1904,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         <button id="clpTask">Mi tarea</button>
         ${J.set.predict || Object.keys(C.preds).length ? `<button id="clpPred" class="sec">${J.set.predict ? 'Mi predicción' : 'Mi respuesta'}</button>` : ''}
         ${J.set.check ? `<button id="clpCheck" class="${C.checkRun ? 'hot' : 'sec'}" ${C.checkRun ? '' : `disabled title="${recLabel() ? 'Presiona ' + esc(recLabel()) + ' para guardar primero una prueba' : 'Lista después de tu primera prueba'}"`}>Preguntas sobre mi experimento</button>` : ''}${recHint() ? `<span class="clp-rechint" role="status">👉 Presiona <b>${esc(recLabel())}</b> para guardar esta prueba y abrir tu tarjeta de revisión.</span>` : ''}
-        ${J.set.sabMode && J.set.announce && !J.set.tell ? '<button id="clpFault" class="sec">Reportar una falla</button>' : ''}${J.set.tell && J.sabs.length ? `<span class="sec">· <b>${J.sabs.length} falla${J.sabs.length > 1 ? 'es plantados' : ' plantado'}</b> (ve Mi tarea)</span>` : ''}
-        <button id="clpProof" class="sec" title="Un código para pegar en tu entrega: la clave de tu docente lo revisa">Código de comprobación</button>
+        ${J.set.sabMode && J.set.announce && !J.set.tell ? '<button id="clpFault" class="sec">Reportar una falla</button>' : ''}${J.set.tell && J.sabs.length ? `<span class="sec">· <b>${J.sabs.length} falla${J.sabs.length > 1 ? 's plantadas' : ' plantada'}</b> (ve Mi tarea)</span>` : ''}
+        <button id="clpProof" class="sec" title="Un código para pegar en tu entrega: la clave de tu profesor lo revisa">Código de comprobación</button>
         <button id="clpLog" class="sec">Bitácora${slips ? ` (${slips} descuido${slips > 1 ? 's' : ''})` : ''}</button>
-        <button id="clpTeach" class="sec" title="Para el docente: mostrar la respuesta de este estudiante">Docente</button>
+        <button id="clpTeach" class="sec" title="Para el profesor: mostrar la respuesta de este estudiante">Profesor</button>
         <button id="clpMore">Más ▾</button>`;
       const mb = $('clpMore'), opened = () => { barEl.classList.toggle('open', !!C.barOpen); mb.setAttribute('aria-expanded', C.barOpen ? 'true' : 'false'); }; // phones: the other buttons wait behind More
       mb.onclick = () => { C.barOpen = !C.barOpen; opened(); }; opened();
@@ -2185,7 +2185,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       return null;
     }
     function leave(auto) { // auto: the saved class could not be joined again on load, so nobody chose to leave
-      if (C.joined && !auto) C.logEvent('Saliste del modo de clase');
+      if (C.joined && !auto) C.logEvent('Saliste del modo clase');
       C.joined = null; document.documentElement.classList.remove('clp-joined'); try { sessionStorage.removeItem(SS); } catch (e) { }
       lockRelease(); levelMarks(null); if (spec.setLevel) spec.setLevel(null, false); if (spec.apply) spec.apply(null); xqApply(null); bar();
       if (/class=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
@@ -2269,7 +2269,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     }
     // Numbers that cannot happen are sent back with a hint. A field may carry min and max; without them the unit decides, and an unknown unit accepts anything.
     const UNIT_RANGE = { '%': [0, 100], '% de las moléculas': [0, 100], nm: [200, 1100], '°C': [-273.15], '°F': [-459.67], K: [0], c: [0, 1], '× velocidad de la luz': [0, 1], '°': [0, 360] };
-    const NOT_NEG = ['mL', 'L', 's', 'min', 'mg', 'g', 'g/mol', 'L/mol', 'atm', 'kPa', 'torr', 'mmHg', 'bar', 'psi', 'u', 'e⁻', 'lines', 'peaks', 'wells', 'signals', 'atoms', 'neutrons', 'D', 'Å³', 'MeV', 'masas solares', 'millones de años', 'radios del horizonte', '/h', 'y', 'µas'];
+    const NOT_NEG = ['mL', 'L', 's', 'min', 'mg', 'g', 'g/mol', 'L/mol', 'atm', 'kPa', 'torr', 'mmHg', 'bar', 'psi', 'u', 'e⁻', 'líneas', 'picos', 'pozos', 'señales', 'átomos', 'neutrones', 'D', 'Å³', 'MeV', 'masas solares', 'millones de años', 'radios del horizonte', '/h', 'y', 'µas'];
     function badNumber(f, x) {
       const d = UNIT_RANGE[f.unit] || (NOT_NEG.includes(f.unit) ? [0] : []), lo = f.min != null ? f.min : d[0], hi = f.max != null ? f.max : d[1], n = t => String(t).replace('-', '−'), u = f.unit ? ' ' + f.unit : '';
       if (Number.isFinite(x) && (lo == null || x >= lo) && (hi == null || x <= hi)) return '';
@@ -2405,16 +2405,16 @@ ${C.fault ? `<p class="muted">Tu reporte actual: ${esc(C.fault.label)} (${C.faul
     function aboutHTML() {
       const a = spec.about || {};
       return `<details><summary>Sobre el modo clase (para profesores)</summary>
-        <p><b>Cómo funcionan las muestras desconocidas.</b> El nombre de tu clase y tu contraseña se mezclan en un solo número (la clave de la clase), que va dentro del código. El nombre de cada estudiante, sin importar mayúsculas, espacios ni acentos, se mezcla con esa clave para formar una semilla, y la semilla elige la muestra desconocida. La vista de la clave repite los mismos pasos, así que obtiene las mismas respuestas sin guardar nada. Dos clases con nombres distintos reciben muestras desconocidas distintas, aunque usen la misma contraseña.</p>
+        <p><b>Cómo funcionan las muestras desconocidas.</b> El nombre de tu grupo y tu contraseña se mezclan en un solo número (la clave del grupo), que va dentro del código. El nombre de cada estudiante, sin importar mayúsculas, espacios ni acentos, se mezcla con esa clave para formar una semilla, y la semilla elige la muestra desconocida. La vista de la clave repite los mismos pasos, así que obtiene las mismas respuestas sin guardar nada. Dos grupos con nombres distintos reciben muestras desconocidas distintas, aunque usen la misma contraseña.</p>
         <p><b>Contra qué protege.</b> Copiar los números de un compañero de práctica, una tabla de datos encontrada en internet o una respuesta de IA: la muestra de cada estudiante es distinta y la respuesta correcta depende de sus propias mediciones. La etiqueta de muestra de 4 letras en la pantalla del estudiante coincide con la etiqueta de tu clave, así que puedes saber si alguien escribió otro nombre.</p>
         <p><b>Límites.</b> Es un solo archivo sin conexión, así que un estudiante decidido, con las herramientas de desarrollador del navegador y algo de JavaScript, puede sacar el valor. Tu contraseña nunca está en el código, así que la vista de la clave y las notas del profesor siguen bloqueadas, pero un programa podría adivinar una contraseña corta. Los nombres deben escribirse igual cada vez. Un estudiante que abre la página en una pestaña nueva o borra los datos del navegador puede volver a unirse y volver a predecir.</p>
         <p><b>Privacidad.</b> Nada sale de la computadora. Sin cuentas, sin servidor, sin analíticas. El nombre del estudiante, el código, la bitácora, las respuestas fijadas y los resultados de las pruebas se guardan solo en esa pestaña del navegador (sessionStorage) hasta que se cierra, así que al recargar se conserva la misma muestra y el mismo registro. Una pestaña nueva empieza con la bitácora vacía: pide a tus estudiantes que se queden en la misma pestaña y que copien su código de comprobación antes de cerrarla. Tu lista de estudiantes solo se usa para dibujar la clave en tu pantalla y no se guarda.</p>
         ${spec.predict ? '<p><b>Predecir primero.</b> Los estudiantes se comprometen con números, una razón y (donde la app lo ofrece) un dibujo de la gráfica antes de la corrida. El dibujo se pone encima de su gráfica real y los números se comparan cuando termina la corrida. Ambos van a la bitácora.</p>' : ''}
-        <p><b>Tarjetas de revisión.</b> Tres preguntas hechas a partir de la corrida del propio estudiante (sus números, sus decisiones). La primera siempre es sobre su resultado principal; las otras dos las elige la semilla, así que los compañeros de al lado reciben tarjetas distintas. Para ver qué incluye una buena respuesta, abre la tarjeta de revisión de un estudiante y presiona Notas del profesor (te pide el nombre de tu clase y tu contraseña).</p>
+        <p><b>Tarjetas de revisión.</b> Tres preguntas hechas a partir de la corrida del propio estudiante (sus números, sus decisiones). La primera siempre es sobre su resultado principal; las otras dos las elige la semilla, así que los compañeros de al lado reciben tarjetas distintas. Para ver qué incluye una buena respuesta, abre la tarjeta de revisión de un estudiante y presiona Notas del profesor (te pide el nombre de tu grupo y tu contraseña).</p>
         ${(spec.sabotage || []).length ? `<p><b>Sabotaje.</b> La falla se aplica dentro del modelo, así que solo aparece en los datos, nunca en la pantalla: la etiqueta, el control deslizante y el dibujo se ven normales. ${a.sabotage || ''} Elige "todos reciben la misma falla" y haz un código por falla si quieres decidir quién recibe cuál (por ejemplo, un código distinto por equipo de laboratorio).</p>` : ''}
         <p><b>Bitácora.</b> Cada corrida, predicción y descuido de procedimiento se registra con la hora y el número de prueba en el momento en que pasa, no se reconstruye al final.</p>
         <p><b>Ajustes bloqueados.</b> Hasta ${LOCKMAX} menús, deslizadores o casillas, guardados en el código con los valores que mostraba tu página. En la pantalla del estudiante quedan fijados, en gris, y vuelven a su valor si algo los mueve, hasta que el estudiante sale del modo clase. El código se alarga con cada bloqueo, así que reparte el enlace.</p>
-        <p><b>Códigos de comprobación.</b> El botón Código de comprobación le da a cada estudiante un código corto (también al final de una bitácora copiada) con su número de corridas terminadas, los minutos desde que se unió hasta su última corrida, la fecha, los descuidos y su último resultado (un número). Va firmado con la clave de la clase y su nombre, así que “Revisar códigos de comprobación” bajo la clave lo acepta solo para ese nombre de tu lista. Muestra que la práctica se hizo; no muestra quién pensó. Los mismos límites de arriba aplican a un estudiante que sabe JavaScript.</p>
+        <p><b>Códigos de comprobación.</b> El botón Código de comprobación le da a cada estudiante un código corto (también al final de una bitácora copiada) con su número de corridas terminadas, los minutos desde que se unió hasta su última corrida, la fecha, los descuidos y su último resultado (un número). Va firmado con la clave del grupo y su nombre, así que “Revisar códigos de comprobación” bajo la clave lo acepta solo para ese nombre de tu lista. Muestra que la práctica se hizo; no muestra quién pensó. Los mismos límites de arriba aplican a un estudiante que sabe JavaScript.</p>
         ${a.unknowns ? `<p><b>Las muestras desconocidas de esta app.</b> ${a.unknowns}</p>` : ''}</details>`;
     }
     // locks are read from the page, so the page must be at the class level when the code is made (the key only reads the code)
@@ -4947,7 +4947,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   $('zInfoX').onclick = () => { closeInfo(); $('zc').focus({ preventScroll: true }); };
   document.addEventListener('keydown', e => { // Esc closes the object card, then the dive card (dialogs close themselves first)
     if (e.key !== 'Escape' || e.defaultPrevented || !$('modal').classList.contains('hidden')) return;
-    if (!$('zInfo').hidden) closeInfo(); else if (!hook.hidden) { hook.hidden = true; hook.classList.remove('por encima'); } else return;
+    if (!$('zInfo').hidden) closeInfo(); else if (!hook.hidden) { hook.hidden = true; hook.classList.remove('high'); } else return;
     $('zc').focus({ preventScroll: true });
   });
   function pick(o) { if (Z.cur === 'mystery' && MY.t) return myTap(o); if (Z.cur === 'powers' && PW.q && o.id === PW.q.id) return; show(o); }
@@ -4965,7 +4965,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   $('jumps').onclick = e => { const b = e.target.closest('button'); if (!b) return; closeInfo(); V.goTo(b.dataset.id, 1800, o => show(o)); toStage(); };
   const hook = $('zHook'), hc = $('zHookCard');
   function diveStart() { Z.dived = 1; $("zDiveChip").hidden = true;
-    closeInfo(); V.set(0.6); hook.hidden = false; hook.classList.remove('por encima'); let guess = 0;
+    closeInfo(); V.set(0.6); hook.hidden = false; hook.classList.remove('high'); let guess = 0;
     hc.innerHTML = `<h3>Mides cerca de 1.7 m. Cada vez que te encoges quedas 10 veces más pequeño. ¿Cuántas veces tienes que encogerte para tener el tamaño de un protón?</h3><p>Adivina primero. Luego viaja.</p><div class="opts">${[5, 10, 15, 30].map(n => `<button type="button" data-g="${n}">${n}</button>`).join('')}</div><button type="button" class="primary wide" id="dvGo" disabled>Elige una respuesta y luego viaja</button><button type="button" class="link" id="dvX">Ahora no</button>`;
     hc.querySelector('.opts').onclick = e => { const b = e.target.closest('button'); if (!b) return; guess = +b.dataset.g; $$('.opts button', hc).forEach(x => x.setAttribute('aria-pressed', x === b)); const g = $('dvGo'); g.disabled = false; g.textContent = '¡Viaja!'; };
     if (Z.guess) { const b = hc.querySelector(`[data-g="${Z.guess}"]`); Z.guess = 0; if (b) b.click(); }
@@ -4974,12 +4974,12 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     toStage(); log('Viaje al protón iniciado');
   }
   function diveEnd(guess) {
-    hook.hidden = false; hook.classList.add('por encima');
+    hook.hidden = false; hook.classList.add('high');
     hc.innerHTML = `<h3>${guess === 15 ? 'Correcto: 15 encogimientos.' : `Hicieron falta 15 encogimientos${guess ? ` (tú dijiste ${guess})` : ''}.`}</h3><p>Cada encogimiento te hace 10 veces más pequeño. Después de 15 encogimientos eres 10¹⁵ (mil billones de) veces más pequeño: el tamaño de un protón.</p><button type="button" class="primary wide" id="dvOut">Ahora ve hacia el otro lado</button><button type="button" class="link" id="dvFree">Explorar por mi cuenta</button>`;
-    $('dvFree').onclick = () => { hook.hidden = true; hook.classList.remove('por encima'); show(V.byId('proton')); $('zc').focus({ preventScroll: true }); };
+    $('dvFree').onclick = () => { hook.hidden = true; hook.classList.remove('high'); show(V.byId('proton')); $('zc').focus({ preventScroll: true }); };
     $('dvOut').onclick = () => { hook.hidden = true; closeInfo(); $('zc').focus({ preventScroll: true }); const t = counter(V.E, 'alejamientos de × 10'); V.fly(V.fitE(V.byId('univ')), 7000, () => { countOff(); show(V.byId('univ')); if (phone()) $('zInfo').hidden = true; hook.hidden = false;
       hc.innerHTML = '<h3>42 potencias de diez.</h3><p>Del protón al borde de lo que podemos ver hay un factor de cerca de 10⁴². La química vive en una franja angosta cerca del extremo pequeño: de los átomos a las células.</p><button type="button" class="primary wide" id="dvDone">Explorar por mi cuenta</button>';
-      $('dvDone').onclick = () => { hook.hidden = true; hook.classList.remove('por encima'); $('zc').focus({ preventScroll: true }); }; log('Viaje al protón terminado: 15 encogimientos hacia dentro, 42 potencias de diez hacia fuera'); }, t); };
+      $('dvDone').onclick = () => { hook.hidden = true; hook.classList.remove('high'); $('zc').focus({ preventScroll: true }); }; log('Viaje al protón terminado: 15 encogimientos hacia dentro, 42 potencias de diez hacia fuera'); }, t); };
   }
   $('btnDive').onclick = diveStart; const chip = $('zDiveChip'); chip.onclick = () => { chip.hidden = true; diveStart(); };
 
@@ -5042,7 +5042,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       (fitM === 3 ? [va.note, vb.note, va.own ? '' : `En el caso de ${esc(plA)}, cada objeto cuenta como una esfera de ese ancho.`].filter(Boolean).map(t => `<p class="small">${t}</p>`).join('') : '') +
       (L >= 2 ? (fitM === 3 && !balls ? '' : `<p class="small">${esc(SC.sci(b.s))} m ÷ ${esc(SC.sci(a.s))} m = ${esc(SC.sci(b.s / a.s))}${fitM === 3 && balls ? `; al cubo: (${esc(SC.sci(b.s / a.s))})³ = ${esc(SC.sci(r))}` : ''}</p>`) + (fitM === 3 && !balls ? `<p class="small">Volúmenes: ${esc(SC.sci(vb.v))} m³ ÷ ${esc(SC.sci(va.v))} m³ = ${esc(SC.sci(r))}</p>` : '') : '') +
       (L >= 4 && fitM === 3 ? '<p class="small muted">Las esferas reales llenan solo cerca de 52–74% de una caja, así que el número real es un poco menor.</p>' : '') +
-      `<p><b>${Math.abs(off) <= 1 ? '¡Muy buena estimación! Quedó dentro de una potencia de diez.' : `Tu estimación quedó ${Math.abs(off)} potencias de diez ${off > 0 ? 'por debajo' : 'por encima'}.`}</b></p></div>`;
+      `<p><b>${Math.abs(off) <= 1 ? '¡Muy buena estimación! Quedó dentro de una potencia de diez.' : `Tu estimación quedó ${Math.abs(off)} potencias de diez ${off > 0 ? 'por debajo' : 'high'}.`}</b></p></div>`;
     closeInfo(); V.flash = b; V.fly(V.fitE(b), 1200, () => { const t = counter(V.E, 'encogimientos de × 10'); setTimeout(() => V.fly(V.fitE(a), 2600, () => { countOff(); show(a); }, t), 600); }); toStage();
     log(`Cuántos caben: ${a.n} en ${b.n} (${fitM === 3 ? 'volumen' : 'a lo ancho'}): estimación 10^${g}, respuesta ${SC.sci(r)}`);
   };
@@ -5058,7 +5058,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     let near = null, bd = 1e9; for (const q of SC.OBJ) { if (q.th || q.off || ['pt', 'planck'].includes(q.k)) continue; const dd = Math.abs(Math.log10(q.s / L)); if (dd < bd) { bd = dd; near = q; } }
     const rr = L / near.s;
     let h = `<div class="card"><p class="big">${esc(SC.sizeTxt(L, lvl))}</p><p>${moleM === 'cube' ? 'por lado del cubo.' : 'de largo, de punta a punta.'}</p><p>Lo más parecido en el zoom: <b>${esc(near.n)}</b> (${esc(SC.szOf(near, lvl))}). ${SC.count(rr >= 1 ? rr : 1 / rr) === '1' ? 'Más o menos del mismo tamaño.' : rr >= 1 ? 'Esto es cerca de ' + esc(cntN(rr)) + ' veces más grande.' : 'Esto es cerca de ' + esc(cntN(1 / rr)) + ' veces más pequeño.'}</p>`;
-    if (moleM === 'cube' && !m[2]) h += `<p class="small">A cada uno le toca una caja de ${esc(SC.sizeTxt(d, 1))} por lado, apiladas en filas y columnas.${id === 'hatom' ? ' Es solo una imagen: los átomos de H reales no se apilan así. Se juntan en pares como H₂.' : ''}</p>`;
+    if (moleM === 'cube' && !m[2]) h += `<p class="small">Cada uno ocupa una caja de ${esc(SC.sizeTxt(d, 1))} por lado, y las cajas se apilan en filas y columnas.${id === 'hatom' ? ' Es solo una imagen: los átomos de H reales no se apilan así. Se juntan en pares como H₂.' : ''}</p>`;
     if (lvl >= 2) h += `<p class="small">${moleM === 'cube' ? 'Lado = ∛(6.022 × 10²³) × tamaño = 8.44 × 10⁷ × ' : 'Longitud = 6.022 × 10²³ × '}${esc(SC.sci(d, 2))} m = ${esc(SC.sci(L, 2))} m</p>`;
     if (id === 'water' && moleM === 'cube') h += `<p>Ese cubo contiene cerca de ${(L * L * L * 1e6).toFixed(0)} mL. Un mol de agua es 18.0 g, que son 18.0 mL: los tamaños coinciden.</p>` + (lvl >= 3 ? `<p class="small">${esc(m[3])}</p>` : '');
     if (id === 'gold' && moleM === 'cube') h += `<p>Ese cubo contiene ${(L * L * L * 1e6).toFixed(1)} cm³. Un mol de oro son 197.0 g y su densidad es 19.3 g/cm³, así que 10.2 cm³: los tamaños cuadran.</p>` + (lvl >= 3 ? '<p class="small">Los 0.257 nm son el lado del espacio que ocupa cada átomo. Los átomos miden 0.288 nm de ancho, pero se acomodan en los huecos de la capa de abajo, así que se empacan más apretados que en filas y columnas.</p>' : '');
@@ -5109,7 +5109,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   $('esGo').onclick = () => {
     if (ES.checked) return; ES.checked = true; $('esGo').disabled = true; const q = ES.q, g = +$('esG').value, lg = Math.log10(q.ans), off = lg - g, ok = Math.abs(off) <= 1; ES.n++; ES.good += ok;
     const L = lv();
-    $('esRes').innerHTML = `<div class="card ${ok ? 'ok' : ''}"><p class="big">${esc(SC.sci(q.ans))} ${esc(q.unit)}</p><p>${q.ans >= 1 && q.ans < 1e36 ? 'Cerca de ' + esc(cntN(q.ans)) + ' ' + esc(q.unit) + '. ' : ''}<b>${ok ? 'Dentro de ×10: una buena estimación.' : `Desviación de cerca de 10${SC.sup(Math.round(Math.abs(off)))}: quedó ${off > 0 ? 'por debajo' : 'por encima'}.`}</b></p>` +
+    $('esRes').innerHTML = `<div class="card ${ok ? 'ok' : ''}"><p class="big">${esc(SC.sci(q.ans))} ${esc(q.unit)}</p><p>${q.ans >= 1 && q.ans < 1e36 ? 'Cerca de ' + esc(cntN(q.ans)) + ' ' + esc(q.unit) + '. ' : ''}<b>${ok ? 'Dentro de ×10: una buena estimación.' : `Desviación de cerca de 10${SC.sup(Math.round(Math.abs(off)))}: quedó ${off > 0 ? 'por debajo' : 'high'}.`}</b></p>` +
       `<ol class="chain">${q.steps.map(s => `<li><span>${esc(s[0])}</span><b>${esc(s[1])}</b></li>`).join('')}</ol>` + (L >= 4 ? '<p class="small muted">¿Qué paso es el menos seguro? Ese define qué tanto puede desviarse una estimación cuidadosa.</p>' : '') +
       `<button type="button" id="esFly">Volar entre ellos</button></div>`;
     $('esFly').onclick = () => { closeInfo(); V.goTo(q.fly[1], 1300, () => V.goTo(q.fly[0], 2200, show)); toStage(); };
@@ -5488,7 +5488,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     const cp = $('#shLogCopy'); if (cp) cp.onclick = () => {
       const t = log.map(e => `${e.t}${cls ? '\tprueba ' + e.trial : ''}\t${e.kind === 'info' ? '' : e.kind.toUpperCase() + ': '}${e.text}`).join('\n');
       const title = (document.title || '').split('·')[0].trim();
-      try { navigator.clipboard.writeText(`${title} · libreta${who || ''}\n${t}${end || ''}`); } catch (e) { /* no clipboard */ }
+      try { navigator.clipboard.writeText(`${title} · cuaderno${who || ''}\n${t}${end || ''}`); } catch (e) { /* no clipboard */ }
       cp.textContent = 'Copiado'; setTimeout(() => cp.textContent = 'Copiar cuaderno', 1200);
     };
   }

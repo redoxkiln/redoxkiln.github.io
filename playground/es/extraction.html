@@ -4746,10 +4746,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         <button id="clpTask">Mi tarea</button>
         ${J.set.predict || Object.keys(C.preds).length ? `<button id="clpPred" class="sec">${J.set.predict ? 'Mi predicción' : 'Mi respuesta'}</button>` : ''}
         ${J.set.check ? `<button id="clpCheck" class="${C.checkRun ? 'hot' : 'sec'}" ${C.checkRun ? '' : `disabled title="${recLabel() ? 'Presiona ' + esc(recLabel()) + ' para guardar primero una prueba' : 'Lista después de tu primera prueba'}"`}>Preguntas sobre mi experimento</button>` : ''}${recHint() ? `<span class="clp-rechint" role="status">👉 Presiona <b>${esc(recLabel())}</b> para guardar esta prueba y abrir tu tarjeta de revisión.</span>` : ''}
-        ${J.set.sabMode && J.set.announce && !J.set.tell ? '<button id="clpFault" class="sec">Reportar una falla</button>' : ''}${J.set.tell && J.sabs.length ? `<span class="sec">· <b>${J.sabs.length} falla${J.sabs.length > 1 ? 'es plantados' : ' plantado'}</b> (ve Mi tarea)</span>` : ''}
-        <button id="clpProof" class="sec" title="Un código para pegar en tu entrega: la clave de tu docente lo revisa">Código de comprobación</button>
+        ${J.set.sabMode && J.set.announce && !J.set.tell ? '<button id="clpFault" class="sec">Reportar una falla</button>' : ''}${J.set.tell && J.sabs.length ? `<span class="sec">· <b>${J.sabs.length} falla${J.sabs.length > 1 ? 's plantadas' : ' plantada'}</b> (ve Mi tarea)</span>` : ''}
+        <button id="clpProof" class="sec" title="Un código para pegar en tu entrega: la clave de tu profesor lo revisa">Código de comprobación</button>
         <button id="clpLog" class="sec">Bitácora${slips ? ` (${slips} descuido${slips > 1 ? 's' : ''})` : ''}</button>
-        <button id="clpTeach" class="sec" title="Para el docente: mostrar la respuesta de este estudiante">Docente</button>
+        <button id="clpTeach" class="sec" title="Para el profesor: mostrar la respuesta de este estudiante">Profesor</button>
         <button id="clpMore">Más ▾</button>`;
       const mb = $('clpMore'), opened = () => { barEl.classList.toggle('open', !!C.barOpen); mb.setAttribute('aria-expanded', C.barOpen ? 'true' : 'false'); }; // phones: the other buttons wait behind More
       mb.onclick = () => { C.barOpen = !C.barOpen; opened(); }; opened();
@@ -5027,7 +5027,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       return null;
     }
     function leave(auto) { // auto: the saved class could not be joined again on load, so nobody chose to leave
-      if (C.joined && !auto) C.logEvent('Saliste del modo de clase');
+      if (C.joined && !auto) C.logEvent('Saliste del modo clase');
       C.joined = null; document.documentElement.classList.remove('clp-joined'); try { sessionStorage.removeItem(SS); } catch (e) { }
       lockRelease(); levelMarks(null); if (spec.setLevel) spec.setLevel(null, false); if (spec.apply) spec.apply(null); xqApply(null); bar();
       if (/class=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
@@ -5111,7 +5111,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     }
     // Numbers that cannot happen are sent back with a hint. A field may carry min and max; without them the unit decides, and an unknown unit accepts anything.
     const UNIT_RANGE = { '%': [0, 100], '% de las moléculas': [0, 100], nm: [200, 1100], '°C': [-273.15], '°F': [-459.67], K: [0], c: [0, 1], '× velocidad de la luz': [0, 1], '°': [0, 360] };
-    const NOT_NEG = ['mL', 'L', 's', 'min', 'mg', 'g', 'g/mol', 'L/mol', 'atm', 'kPa', 'torr', 'mmHg', 'bar', 'psi', 'u', 'e⁻', 'lines', 'peaks', 'wells', 'signals', 'atoms', 'neutrons', 'D', 'Å³', 'MeV', 'masas solares', 'millones de años', 'radios del horizonte', '/h', 'y', 'µas'];
+    const NOT_NEG = ['mL', 'L', 's', 'min', 'mg', 'g', 'g/mol', 'L/mol', 'atm', 'kPa', 'torr', 'mmHg', 'bar', 'psi', 'u', 'e⁻', 'líneas', 'picos', 'pozos', 'señales', 'átomos', 'neutrones', 'D', 'Å³', 'MeV', 'masas solares', 'millones de años', 'radios del horizonte', '/h', 'y', 'µas'];
     function badNumber(f, x) {
       const d = UNIT_RANGE[f.unit] || (NOT_NEG.includes(f.unit) ? [0] : []), lo = f.min != null ? f.min : d[0], hi = f.max != null ? f.max : d[1], n = t => String(t).replace('-', '−'), u = f.unit ? ' ' + f.unit : '';
       if (Number.isFinite(x) && (lo == null || x >= lo) && (hi == null || x <= hi)) return '';
@@ -5247,16 +5247,16 @@ ${C.fault ? `<p class="muted">Tu reporte actual: ${esc(C.fault.label)} (${C.faul
     function aboutHTML() {
       const a = spec.about || {};
       return `<details><summary>Sobre el modo clase (para profesores)</summary>
-        <p><b>Cómo funcionan las muestras desconocidas.</b> El nombre de tu clase y tu contraseña se mezclan en un solo número (la clave de la clase), que va dentro del código. El nombre de cada estudiante, sin importar mayúsculas, espacios ni acentos, se mezcla con esa clave para formar una semilla, y la semilla elige la muestra desconocida. La vista de la clave repite los mismos pasos, así que obtiene las mismas respuestas sin guardar nada. Dos clases con nombres distintos reciben muestras desconocidas distintas, aunque usen la misma contraseña.</p>
+        <p><b>Cómo funcionan las muestras desconocidas.</b> El nombre de tu grupo y tu contraseña se mezclan en un solo número (la clave del grupo), que va dentro del código. El nombre de cada estudiante, sin importar mayúsculas, espacios ni acentos, se mezcla con esa clave para formar una semilla, y la semilla elige la muestra desconocida. La vista de la clave repite los mismos pasos, así que obtiene las mismas respuestas sin guardar nada. Dos grupos con nombres distintos reciben muestras desconocidas distintas, aunque usen la misma contraseña.</p>
         <p><b>Contra qué protege.</b> Copiar los números de un compañero de práctica, una tabla de datos encontrada en internet o una respuesta de IA: la muestra de cada estudiante es distinta y la respuesta correcta depende de sus propias mediciones. La etiqueta de muestra de 4 letras en la pantalla del estudiante coincide con la etiqueta de tu clave, así que puedes saber si alguien escribió otro nombre.</p>
         <p><b>Límites.</b> Es un solo archivo sin conexión, así que un estudiante decidido, con las herramientas de desarrollador del navegador y algo de JavaScript, puede sacar el valor. Tu contraseña nunca está en el código, así que la vista de la clave y las notas del profesor siguen bloqueadas, pero un programa podría adivinar una contraseña corta. Los nombres deben escribirse igual cada vez. Un estudiante que abre la página en una pestaña nueva o borra los datos del navegador puede volver a unirse y volver a predecir.</p>
         <p><b>Privacidad.</b> Nada sale de la computadora. Sin cuentas, sin servidor, sin analíticas. El nombre del estudiante, el código, la bitácora, las respuestas fijadas y los resultados de las pruebas se guardan solo en esa pestaña del navegador (sessionStorage) hasta que se cierra, así que al recargar se conserva la misma muestra y el mismo registro. Una pestaña nueva empieza con la bitácora vacía: pide a tus estudiantes que se queden en la misma pestaña y que copien su código de comprobación antes de cerrarla. Tu lista de estudiantes solo se usa para dibujar la clave en tu pantalla y no se guarda.</p>
         ${spec.predict ? '<p><b>Predecir primero.</b> Los estudiantes se comprometen con números, una razón y (donde la app lo ofrece) un dibujo de la gráfica antes de la corrida. El dibujo se pone encima de su gráfica real y los números se comparan cuando termina la corrida. Ambos van a la bitácora.</p>' : ''}
-        <p><b>Tarjetas de revisión.</b> Tres preguntas hechas a partir de la corrida del propio estudiante (sus números, sus decisiones). La primera siempre es sobre su resultado principal; las otras dos las elige la semilla, así que los compañeros de al lado reciben tarjetas distintas. Para ver qué incluye una buena respuesta, abre la tarjeta de revisión de un estudiante y presiona Notas del profesor (te pide el nombre de tu clase y tu contraseña).</p>
+        <p><b>Tarjetas de revisión.</b> Tres preguntas hechas a partir de la corrida del propio estudiante (sus números, sus decisiones). La primera siempre es sobre su resultado principal; las otras dos las elige la semilla, así que los compañeros de al lado reciben tarjetas distintas. Para ver qué incluye una buena respuesta, abre la tarjeta de revisión de un estudiante y presiona Notas del profesor (te pide el nombre de tu grupo y tu contraseña).</p>
         ${(spec.sabotage || []).length ? `<p><b>Sabotaje.</b> La falla se aplica dentro del modelo, así que solo aparece en los datos, nunca en la pantalla: la etiqueta, el control deslizante y el dibujo se ven normales. ${a.sabotage || ''} Elige "todos reciben la misma falla" y haz un código por falla si quieres decidir quién recibe cuál (por ejemplo, un código distinto por equipo de laboratorio).</p>` : ''}
         <p><b>Bitácora.</b> Cada corrida, predicción y descuido de procedimiento se registra con la hora y el número de prueba en el momento en que pasa, no se reconstruye al final.</p>
         <p><b>Ajustes bloqueados.</b> Hasta ${LOCKMAX} menús, deslizadores o casillas, guardados en el código con los valores que mostraba tu página. En la pantalla del estudiante quedan fijados, en gris, y vuelven a su valor si algo los mueve, hasta que el estudiante sale del modo clase. El código se alarga con cada bloqueo, así que reparte el enlace.</p>
-        <p><b>Códigos de comprobación.</b> El botón Código de comprobación le da a cada estudiante un código corto (también al final de una bitácora copiada) con su número de corridas terminadas, los minutos desde que se unió hasta su última corrida, la fecha, los descuidos y su último resultado (un número). Va firmado con la clave de la clase y su nombre, así que “Revisar códigos de comprobación” bajo la clave lo acepta solo para ese nombre de tu lista. Muestra que la práctica se hizo; no muestra quién pensó. Los mismos límites de arriba aplican a un estudiante que sabe JavaScript.</p>
+        <p><b>Códigos de comprobación.</b> El botón Código de comprobación le da a cada estudiante un código corto (también al final de una bitácora copiada) con su número de corridas terminadas, los minutos desde que se unió hasta su última corrida, la fecha, los descuidos y su último resultado (un número). Va firmado con la clave del grupo y su nombre, así que “Revisar códigos de comprobación” bajo la clave lo acepta solo para ese nombre de tu lista. Muestra que la práctica se hizo; no muestra quién pensó. Los mismos límites de arriba aplican a un estudiante que sabe JavaScript.</p>
         ${a.unknowns ? `<p><b>Las muestras desconocidas de esta app.</b> ${a.unknowns}</p>` : ''}</details>`;
     }
     // locks are read from the page, so the page must be at the class level when the code is made (the key only reads the code)
@@ -5814,7 +5814,7 @@ ${aboutHTML()}`;
   function addLiquid(L) {
     unshake();
     const o = orgOf(st.funnel), mixed = st.funnel.find(x => x.cosolvent);
-    if (L.kind === 'org' && mixed && mixed.cosolvent !== L.solvent) { status(`<span class="warn">El embudo ya tiene ${esc(solName(mixed.cosolvent))} mezclado con agua.</span> Presiona Reiniciar, o drénalo primero, para probar otro disolvente.`); return false; }
+    if (L.kind === 'org' && mixed && mixed.cosolvent !== L.solvent) { status(`<span class="warn">El embudo ya tiene ${esc(solName(mixed.cosolvent))} en mezcla con agua.</span> Presiona Reiniciar, o primero drena el embudo, para probar otro disolvente.`); return false; }
     if (L.kind === 'org' && o && o.solvent !== L.solvent) { status(`<span class="warn">El embudo ya tiene ${esc(solName(o.solvent))}.</span> Mezclar dos disolventes orgánicos no está modelado; drénalo primero.`); return false; }
     // Overfilling is allowed: whatever does not fit runs over the top and is lost, and the slip is logged with the time.
     const room = CAP - funnelVolume();
@@ -5836,7 +5836,7 @@ ${aboutHTML()}`;
   }
   function doAddAq() { if (addLiquid(newAq())) { const lbl = `${st.aqmL} mL de ${C.REAGENTS[st.reagent].name}${st.saltM ? ` + ${st.saltM} M NaCl` : ''}`; logStep('Se agregó ' + lbl); schemeAdd('add', 'Agrega ' + lbl); afterChange(); } }
   function doAddOrg() { if (addLiquid(newOrg())) { logStep('Se agregó ' + st.orgmL + ' mL de ' + solName(st.solvent)); schemeAdd('add', `Agrega ${st.orgmL} mL de ${shortSol(st.solvent)}`); afterChange(); } }
-  const rgShort = (id) => id === 'water' ? 'water' : id === 'buffer' ? 'buffer' : id === 'brine' ? 'salmuera' : C.REAGENTS[id].name.replace(/\s*\(.*\)/, '');
+  const rgShort = (id) => id === 'water' ? 'agua' : id === 'buffer' ? 'amortiguador' : id === 'brine' ? 'salmuera' : C.REAGENTS[id].name.replace(/\s*\(.*\)/, '');
   // what the water layer holds just before shaking: how much of each compound is already an ion, and how much base is left
   function preState() {
     const aqs = st.funnel.filter(L => L.kind === 'aq'), e = aqs.length ? C.equilibrate(aqs) : null, tot = {}, ion = {}; let alk = 0, ct = 0;
@@ -5970,7 +5970,7 @@ ${aboutHTML()}`;
     const startTxt = startAq ? `${st.aqmL} mL de ${C.REAGENTS[st.reagent].name}` : `${st.orgmL} mL de ${shortSol(st.solvent)}`;
     logStep(`Mezcla (${st.mix.map(m => compName(m.id)).join(', ')}) en ${startTxt}`);
     st.scheme = [{ id: 0, parent: null, kind: 'start', title: 'Mezcla en ' + startTxt, lines: hid('amounts') ? [] : st.mix.concat(st.extraAq).map(m => `${shortName(m.id)} ${m.mg} mg`) }]; st.schemeFunnel = 0;
-    status(!st.mix.length && !st.extraAq.length ? 'El embudo no tiene muestra. Elige un experimento o agrega un compuesto.' : startAq ? 'Tu mezcla está disuelta en agua. Agrega un disolvente orgánico y luego agita.' : (st.extraAq.length ? 'Las dos capas están en el embudo. Agítalo.' : `Tu mezcla está disuelta en el ${esc(low(shortSol(st.solvent)))}. Primero presiona ＋ Agua para agregar ${esc(rgShort(st.reagent))}, y luego presiona Agitar.`));
+    status(!st.mix.length && !st.extraAq.length ? 'El embudo no tiene muestra. Elige un experimento o agrega un compuesto.' : startAq ? 'Tu mezcla está disuelta en agua. Agrega un disolvente orgánico y luego agita.' : (st.extraAq.length ? 'Las dos capas están en el embudo. Agítalo.' : `Tu mezcla está disuelta en ${esc(low(shortSol(st.solvent)))}. Primero presiona ＋ Agua para agregar ${esc(rgShort(st.reagent))}, y luego presiona Agitar.`));
     buildParticles(); cuReset();
   }
 
@@ -6150,7 +6150,7 @@ ${aboutHTML()}`;
       const o = rcOpts(), s = rcState(st.rcT);
       $('rcClock').textContent = Math.round(s.T) + ' °C';
       const how = (id) => { const r = id && id !== 'sand' ? C.solubilityGL(id, o.solvent, 25) : null; return r ? r.how : 'insoluble'; };
-      if (st.rcView === 'flask') D.recryst(cx, cw, ch, { o, s, t: st.rcT, now, solName: o.solvent === 'agua' ? 'water' : C.SOLVENTS[o.solvent].name, compName, curve: (id, T) => rcSolT(id, T) / 10, pts: o.solvent === 'water' && C.SOLUBILITY_WATER[o.id] ? C.SOLUBILITY_WATER[o.id].pts : null, bp: rcBp(), how: how(o.id), howImp: how(o.imp), liquidTint: o.imp === 'fluorenone' ? [['#e3bf00', s.impD * 30]] : [] });
+      if (st.rcView === 'flask') D.recryst(cx, cw, ch, { o, s, t: st.rcT, now, solName: o.solvent === 'water' ? 'agua' : C.SOLVENTS[o.solvent].name, compName, curve: (id, T) => rcSolT(id, T) / 10, pts: o.solvent === 'water' && C.SOLUBILITY_WATER[o.id] ? C.SOLUBILITY_WATER[o.id].pts : null, bp: rcBp(), how: how(o.id), howImp: how(o.imp), liquidTint: o.imp === 'fluorenone' ? [['#e3bf00', s.impD * 30]] : [] });
       else D.crystalCloseup(cx, cw, ch, { o, s, now, compName, impInCrystal: s.impC + (s.filtered ? 0 : s.impU), impDissolved: s.impD > 0 });
       const key = st.rcT >= 0.999 ? 999 : Math.floor(st.rcT * 50); if (key !== rcLastStatus) { rcLastStatus = key; rcResults(); }
     } else if (st.view === 'bench') {
@@ -6212,11 +6212,11 @@ ${aboutHTML()}`;
   const low = (s) => /^[A-Z][a-z]/.test(s) && !/^Sample|^Unknown/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s;
   // recrystallization has its own reasons: solubility hot and cold, and how much of each compound there is
   function renderWhyRc(id, el) {
-    const o = rcOpts(), hot = rcSolT(id, o.Thot), cold = rcSolT(id, o.Tcold), solv = o.solvent === 'water' ? 'water' : C.SOLVENTS[o.solvent].name.toLowerCase(), nm = esc(low(compName(id)));
+    const o = rcOpts(), hot = rcSolT(id, o.Thot), cold = rcSolT(id, o.Tcold), solv = o.solvent === 'water' ? 'agua' : C.SOLVENTS[o.solvent].name.toLowerCase(), nm = esc(low(compName(id)));
     const g = (x) => x >= 100 ? fmt(x, 0) : x >= 0.1 ? fmt(x, 1) : x.toPrecision(1), main = id === o.id, k = hot / cold;
-    let h = `<p><b>Los cristales se forman porque ${esc(solv)} en caliente disuelve más que ${esc(solv)}en frío.</b></p>\n      <div class="stat"><span>${esc(compName(id))} que se disuelve a ${o.Thot} °C</span><b>${g(hot)} g/L</b></div><div class="stat"><span>A ${o.Tcold} °C</span><b>${g(cold)} g/L</b></div>`;
+    let h = `<p><b>Los cristales se forman porque en ${esc(solv)} caliente se disuelve más que en ${esc(solv)} a baja temperatura.</b></p>\n      <div class="stat"><span>${esc(compName(id))} que se disuelve a ${o.Thot} °C</span><b>${g(hot)} g/L</b></div><div class="stat"><span>A ${o.Tcold} °C</span><b>${g(cold)} g/L</b></div>`;
     if (!(k > 1.05)) h += `<p>Es igual en caliente y en frío${o.Thot === o.Tcold ? ', porque ambas temperaturas son ' + o.Thot + ' °C' : ' (no hay una curva publicada, así que la app usa un solo valor)'}. Enfriar no saca nada de ${nm} de la disolución.</p>`;
-    else h += `<p> ${esc(solv)} en caliente retiene unas ${fmt(k, k < 10 ? 1 : 0)} veces más. Al enfriar, la parte que ya no cabe sale ${main ? 'como cristales' : 'también, pero solo si hay más de lo que ' + esc(solv) + ' en frío puede retener'}.</p>`;
+    else h += `<p>En ${esc(solv)} caliente se disuelve unas ${fmt(k, k < 10 ? 1 : 0)} veces más. Al enfriar, la parte que ya no cabe sale ${main ? 'como cristales' : 'también, pero solo si hay más de lo que cabe en ' + esc(solv) + ' en frío'}.</p>`;
     h += main ? `<div class="eq">masa que sigue disuelta en frío = solubilidad en frío × volumen</div><p>Así que el disolvente de más te cuesta producto. Muy poco disolvente caliente deja sólido crudo que nunca se disuelve, y ese sólido no se limpia.</p>`
       : `<p>Hay solo un poco de esta impureza, así que la mayor parte o toda puede quedarse disuelta en ${esc(solv)} en frío (las aguas madres) mientras el compuesto principal cristaliza. Luego las aguas madres se drenan.</p>`;
     el.innerHTML = h;
@@ -9627,7 +9627,7 @@ body.clx-props #addComp,body.clx-props .prod [data-rc],body.clx-props #technique
     const cp = $('#shLogCopy'); if (cp) cp.onclick = () => {
       const t = log.map(e => `${e.t}${cls ? '\tprueba ' + e.trial : ''}\t${e.kind === 'info' ? '' : e.kind.toUpperCase() + ': '}${e.text}`).join('\n');
       const title = (document.title || '').split('·')[0].trim();
-      try { navigator.clipboard.writeText(`${title} · libreta${who || ''}\n${t}${end || ''}`); } catch (e) { /* no clipboard */ }
+      try { navigator.clipboard.writeText(`${title} · cuaderno${who || ''}\n${t}${end || ''}`); } catch (e) { /* no clipboard */ }
       cp.textContent = 'Copiado'; setTimeout(() => cp.textContent = 'Copiar cuaderno', 1200);
     };
   }

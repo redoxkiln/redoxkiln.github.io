@@ -3641,10 +3641,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         <button id="clpTask">Mi tarea</button>
         ${J.set.predict || Object.keys(C.preds).length ? `<button id="clpPred" class="sec">${J.set.predict ? 'Mi predicción' : 'Mi respuesta'}</button>` : ''}
         ${J.set.check ? `<button id="clpCheck" class="${C.checkRun ? 'hot' : 'sec'}" ${C.checkRun ? '' : `disabled title="${recLabel() ? 'Presiona ' + esc(recLabel()) + ' para guardar primero una prueba' : 'Lista después de tu primera prueba'}"`}>Preguntas sobre mi experimento</button>` : ''}${recHint() ? `<span class="clp-rechint" role="status">👉 Presiona <b>${esc(recLabel())}</b> para guardar esta prueba y abrir tu tarjeta de revisión.</span>` : ''}
-        ${J.set.sabMode && J.set.announce && !J.set.tell ? '<button id="clpFault" class="sec">Reportar una falla</button>' : ''}${J.set.tell && J.sabs.length ? `<span class="sec">· <b>${J.sabs.length} falla${J.sabs.length > 1 ? 'es plantados' : ' plantado'}</b> (ve Mi tarea)</span>` : ''}
-        <button id="clpProof" class="sec" title="Un código para pegar en tu entrega: la clave de tu docente lo revisa">Código de comprobación</button>
+        ${J.set.sabMode && J.set.announce && !J.set.tell ? '<button id="clpFault" class="sec">Reportar una falla</button>' : ''}${J.set.tell && J.sabs.length ? `<span class="sec">· <b>${J.sabs.length} falla${J.sabs.length > 1 ? 's plantadas' : ' plantada'}</b> (ve Mi tarea)</span>` : ''}
+        <button id="clpProof" class="sec" title="Un código para pegar en tu entrega: la clave de tu profesor lo revisa">Código de comprobación</button>
         <button id="clpLog" class="sec">Bitácora${slips ? ` (${slips} descuido${slips > 1 ? 's' : ''})` : ''}</button>
-        <button id="clpTeach" class="sec" title="Para el docente: mostrar la respuesta de este estudiante">Docente</button>
+        <button id="clpTeach" class="sec" title="Para el profesor: mostrar la respuesta de este estudiante">Profesor</button>
         <button id="clpMore">Más ▾</button>`;
       const mb = $('clpMore'), opened = () => { barEl.classList.toggle('open', !!C.barOpen); mb.setAttribute('aria-expanded', C.barOpen ? 'true' : 'false'); }; // phones: the other buttons wait behind More
       mb.onclick = () => { C.barOpen = !C.barOpen; opened(); }; opened();
@@ -3922,7 +3922,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       return null;
     }
     function leave(auto) { // auto: the saved class could not be joined again on load, so nobody chose to leave
-      if (C.joined && !auto) C.logEvent('Saliste del modo de clase');
+      if (C.joined && !auto) C.logEvent('Saliste del modo clase');
       C.joined = null; document.documentElement.classList.remove('clp-joined'); try { sessionStorage.removeItem(SS); } catch (e) { }
       lockRelease(); levelMarks(null); if (spec.setLevel) spec.setLevel(null, false); if (spec.apply) spec.apply(null); xqApply(null); bar();
       if (/class=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
@@ -4006,7 +4006,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     }
     // Numbers that cannot happen are sent back with a hint. A field may carry min and max; without them the unit decides, and an unknown unit accepts anything.
     const UNIT_RANGE = { '%': [0, 100], '% de las moléculas': [0, 100], nm: [200, 1100], '°C': [-273.15], '°F': [-459.67], K: [0], c: [0, 1], '× velocidad de la luz': [0, 1], '°': [0, 360] };
-    const NOT_NEG = ['mL', 'L', 's', 'min', 'mg', 'g', 'g/mol', 'L/mol', 'atm', 'kPa', 'torr', 'mmHg', 'bar', 'psi', 'u', 'e⁻', 'lines', 'peaks', 'wells', 'signals', 'atoms', 'neutrons', 'D', 'Å³', 'MeV', 'masas solares', 'millones de años', 'radios del horizonte', '/h', 'y', 'µas'];
+    const NOT_NEG = ['mL', 'L', 's', 'min', 'mg', 'g', 'g/mol', 'L/mol', 'atm', 'kPa', 'torr', 'mmHg', 'bar', 'psi', 'u', 'e⁻', 'líneas', 'picos', 'pozos', 'señales', 'átomos', 'neutrones', 'D', 'Å³', 'MeV', 'masas solares', 'millones de años', 'radios del horizonte', '/h', 'y', 'µas'];
     function badNumber(f, x) {
       const d = UNIT_RANGE[f.unit] || (NOT_NEG.includes(f.unit) ? [0] : []), lo = f.min != null ? f.min : d[0], hi = f.max != null ? f.max : d[1], n = t => String(t).replace('-', '−'), u = f.unit ? ' ' + f.unit : '';
       if (Number.isFinite(x) && (lo == null || x >= lo) && (hi == null || x <= hi)) return '';
@@ -4142,16 +4142,16 @@ ${C.fault ? `<p class="muted">Tu reporte actual: ${esc(C.fault.label)} (${C.faul
     function aboutHTML() {
       const a = spec.about || {};
       return `<details><summary>Sobre el modo clase (para profesores)</summary>
-        <p><b>Cómo funcionan las muestras desconocidas.</b> El nombre de tu clase y tu contraseña se mezclan en un solo número (la clave de la clase), que va dentro del código. El nombre de cada estudiante, sin importar mayúsculas, espacios ni acentos, se mezcla con esa clave para formar una semilla, y la semilla elige la muestra desconocida. La vista de la clave repite los mismos pasos, así que obtiene las mismas respuestas sin guardar nada. Dos clases con nombres distintos reciben muestras desconocidas distintas, aunque usen la misma contraseña.</p>
+        <p><b>Cómo funcionan las muestras desconocidas.</b> El nombre de tu grupo y tu contraseña se mezclan en un solo número (la clave del grupo), que va dentro del código. El nombre de cada estudiante, sin importar mayúsculas, espacios ni acentos, se mezcla con esa clave para formar una semilla, y la semilla elige la muestra desconocida. La vista de la clave repite los mismos pasos, así que obtiene las mismas respuestas sin guardar nada. Dos grupos con nombres distintos reciben muestras desconocidas distintas, aunque usen la misma contraseña.</p>
         <p><b>Contra qué protege.</b> Copiar los números de un compañero de práctica, una tabla de datos encontrada en internet o una respuesta de IA: la muestra de cada estudiante es distinta y la respuesta correcta depende de sus propias mediciones. La etiqueta de muestra de 4 letras en la pantalla del estudiante coincide con la etiqueta de tu clave, así que puedes saber si alguien escribió otro nombre.</p>
         <p><b>Límites.</b> Es un solo archivo sin conexión, así que un estudiante decidido, con las herramientas de desarrollador del navegador y algo de JavaScript, puede sacar el valor. Tu contraseña nunca está en el código, así que la vista de la clave y las notas del profesor siguen bloqueadas, pero un programa podría adivinar una contraseña corta. Los nombres deben escribirse igual cada vez. Un estudiante que abre la página en una pestaña nueva o borra los datos del navegador puede volver a unirse y volver a predecir.</p>
         <p><b>Privacidad.</b> Nada sale de la computadora. Sin cuentas, sin servidor, sin analíticas. El nombre del estudiante, el código, la bitácora, las respuestas fijadas y los resultados de las pruebas se guardan solo en esa pestaña del navegador (sessionStorage) hasta que se cierra, así que al recargar se conserva la misma muestra y el mismo registro. Una pestaña nueva empieza con la bitácora vacía: pide a tus estudiantes que se queden en la misma pestaña y que copien su código de comprobación antes de cerrarla. Tu lista de estudiantes solo se usa para dibujar la clave en tu pantalla y no se guarda.</p>
         ${spec.predict ? '<p><b>Predecir primero.</b> Los estudiantes se comprometen con números, una razón y (donde la app lo ofrece) un dibujo de la gráfica antes de la corrida. El dibujo se pone encima de su gráfica real y los números se comparan cuando termina la corrida. Ambos van a la bitácora.</p>' : ''}
-        <p><b>Tarjetas de revisión.</b> Tres preguntas hechas a partir de la corrida del propio estudiante (sus números, sus decisiones). La primera siempre es sobre su resultado principal; las otras dos las elige la semilla, así que los compañeros de al lado reciben tarjetas distintas. Para ver qué incluye una buena respuesta, abre la tarjeta de revisión de un estudiante y presiona Notas del profesor (te pide el nombre de tu clase y tu contraseña).</p>
+        <p><b>Tarjetas de revisión.</b> Tres preguntas hechas a partir de la corrida del propio estudiante (sus números, sus decisiones). La primera siempre es sobre su resultado principal; las otras dos las elige la semilla, así que los compañeros de al lado reciben tarjetas distintas. Para ver qué incluye una buena respuesta, abre la tarjeta de revisión de un estudiante y presiona Notas del profesor (te pide el nombre de tu grupo y tu contraseña).</p>
         ${(spec.sabotage || []).length ? `<p><b>Sabotaje.</b> La falla se aplica dentro del modelo, así que solo aparece en los datos, nunca en la pantalla: la etiqueta, el control deslizante y el dibujo se ven normales. ${a.sabotage || ''} Elige "todos reciben la misma falla" y haz un código por falla si quieres decidir quién recibe cuál (por ejemplo, un código distinto por equipo de laboratorio).</p>` : ''}
         <p><b>Bitácora.</b> Cada corrida, predicción y descuido de procedimiento se registra con la hora y el número de prueba en el momento en que pasa, no se reconstruye al final.</p>
         <p><b>Ajustes bloqueados.</b> Hasta ${LOCKMAX} menús, deslizadores o casillas, guardados en el código con los valores que mostraba tu página. En la pantalla del estudiante quedan fijados, en gris, y vuelven a su valor si algo los mueve, hasta que el estudiante sale del modo clase. El código se alarga con cada bloqueo, así que reparte el enlace.</p>
-        <p><b>Códigos de comprobación.</b> El botón Código de comprobación le da a cada estudiante un código corto (también al final de una bitácora copiada) con su número de corridas terminadas, los minutos desde que se unió hasta su última corrida, la fecha, los descuidos y su último resultado (un número). Va firmado con la clave de la clase y su nombre, así que “Revisar códigos de comprobación” bajo la clave lo acepta solo para ese nombre de tu lista. Muestra que la práctica se hizo; no muestra quién pensó. Los mismos límites de arriba aplican a un estudiante que sabe JavaScript.</p>
+        <p><b>Códigos de comprobación.</b> El botón Código de comprobación le da a cada estudiante un código corto (también al final de una bitácora copiada) con su número de corridas terminadas, los minutos desde que se unió hasta su última corrida, la fecha, los descuidos y su último resultado (un número). Va firmado con la clave del grupo y su nombre, así que “Revisar códigos de comprobación” bajo la clave lo acepta solo para ese nombre de tu lista. Muestra que la práctica se hizo; no muestra quién pensó. Los mismos límites de arriba aplican a un estudiante que sabe JavaScript.</p>
         ${a.unknowns ? `<p><b>Las muestras desconocidas de esta app.</b> ${a.unknowns}</p>` : ''}</details>`;
     }
     // locks are read from the page, so the page must be at the class level when the code is made (the key only reads the code)
@@ -4714,7 +4714,7 @@ ${aboutHTML()}`;
   function renderHeader() {
     ['orderChip', 'chiralChip', 'polarChip'].forEach((id) => $(id).classList.toggle('hidden', pgHidden())); // the order (h = 48) names the group
     if (masked()) { $('title').textContent = '★ Tu molécula desconocida'; $('pgChip').textContent = 'Grupo puntual: ?'; $('pgChip').title = 'Encuéntralo tú mismo y luego presiona Fijar mi respuesta.'; return; }
-    $('title').textContent = `${mol.f} · ${mol.name}${bent() ? ', deformada' : ''}`;
+    $('title').textContent = `${mol.f} · ${mol.name}${bent() ? ', distorsionada' : ''}`;
     $('pgChip').textContent = pgHidden() ? 'Grupo puntual: ?' : A.label;
     $('pgChip').title = pgHidden() ? (st.teacher.hidePG ? 'Tu profesor ocultó el grupo puntual: primero recorre el diagrama de flujo.' : 'Oculto mientras corre el cuestionario del diagrama de flujo: contéstalo para ver el grupo puntual.') : 'Grupo puntual encontrado a partir de las coordenadas 3D';
     $('orderChip').textContent = A.linear ? 'orden ∞' : `orden h = ${A.order}`;
@@ -4785,9 +4785,9 @@ ${aboutHTML()}`;
     return -1;
   }
   // a flowchart question as shown on the page, with real subscripts
-  const qText = (q) => esc(q.replace(/C(\d)/g, (m, n) => 'C' + subN(+n)).replace(/S(\d+) axis|eje S\d/, (m, n) => 'S' + subN(n) + ' axis').replace(/Cn\b/g, 'Cₙ').replace('σh', 'σₕ').replace('σv', 'σᵥ')).replace('σd', 'σ<sub>d</sub>');
+  const qText = (q) => esc(q.replace(/C(\d)/g, (m, n) => 'C' + subN(+n)).replace(/S(\d+)(?: axis)?/, (m, n) => 'S' + subN(n) + ' ').replace(/Cn\b/g, 'Cₙ').replace('σh', 'σₕ').replace('σv', 'σᵥ')).replace('σd', 'σ<sub>d</sub>');
   function quizTip(s) { // one plain line under each question; it says what to look for, never the answer
-    const q = s.q; const sn = q.match(/S(\d+) axis|eje S\d/);
+    const q = s.q; const sn = q.match(/S(\d+)(?: axis)?/);
     if (s.n) return 'Busca el eje con el giro más pequeño que deja la molécula igual. Cₙ quiere decir un giro de 360°/n.';
     if (/linear|lineal/.test(q)) return 'Lineal quiere decir que todos los átomos están en una sola línea recta.';
     if (/n ≥ 3/.test(q)) return 'Cₙ es un eje: gira 360°/n y la molécula se ve igual. Aquí se piden dos ejes distintos, cada uno C₃ o mayor.';
@@ -4823,7 +4823,7 @@ ${aboutHTML()}`;
       else if (Q.on && Q.done) h += `<div class="okbox">Terminado${Q.wrong ? ` con ${Q.wrong} fallo${Q.wrong > 1 ? 's' : ''}` : ' sin errores'}. Escoge otra molécula para intentarlo de nuevo.</div>`;
       if (!Q.on || Q.shown) h += `<button class="small" id="btnQuizOn">Ponme a prueba con esta molécula</button>`;
     }
-    if (mol.note) h += `<div class="note">${bent() ? '<b>Antes de que la deformaras:</b> ' : ''}${esc(mol.note)}</div>`;
+    if (mol.note) h += `<div class="note">${bent() ? '<b>Antes de que la distorsionaras:</b> ' : ''}${esc(mol.note)}</div>`;
     h += '</div>'; return h;
   }
   function flowSVG() {
@@ -4843,7 +4843,7 @@ ${aboutHTML()}`;
     let s = `<svg class="flow" viewBox="0 0 345 322" role="img" aria-label="Diagrama de flujo de grupos puntuales">`;
     E.forEach(([a, b, l]) => { const p = pos[a], q = pos[b]; const on = vis.has(a) && vis.has(b); s += `<line x1="${p[2]}" y1="${p[3] + 14}" x2="${q[2]}" y2="${q[3] - 14}" stroke="${on ? '#c2571a' : '#cbd5e1'}" stroke-width="${on ? 2.4 : 1.2}"/>`; if (l) s += `<text x="${(p[2] + q[2]) / 2 + (q[2] < p[2] ? -6 : 6)}" y="${(p[3] + q[3]) / 2 + 5}" text-anchor="${q[2] < p[2] ? 'end' : 'start'}" font-size="14" fill="${on ? '#9a3f12' : '#5b6472'}">${{ yes: 'sí', no: 'no' }[l]}</text>`; });
     N.forEach(([id, t, x, y]) => { const on = vis.has(id); const isRes = /R$|res$|^Dinfh|^Cinfv/.test(id); const lab = id === fin && !/^D?C?inf/.test(id) ? '→ ' + res : t; const wdt = Math.max(46, [...lab].reduce((w, c) => w + (/[₀-₉ₐ-ₜᵢᵥ]/.test(c) ? 5.2 : /[ iI]/.test(c) ? 4.4 : /[?σ]/.test(c) ? 8 : 9.8), 0) + 12); const sub = (t) => esc(t).replace(/([TDσₙ])d/g, '$1<tspan dy="3" font-size="10">d</tspan><tspan dy="-3">\u200b</tspan>'); s += `<rect x="${x - wdt / 2}" y="${y - 14}" width="${wdt}" height="28" rx="${isRes ? 10 : 4}" fill="${on ? (isRes ? '#14323a' : '#fde7d6') : '#fff'}" stroke="${on ? '#c2571a' : '#cbd5e1'}"/><text x="${x}" y="${y + 5}" font-size="${id === fin ? 15 : 14}" text-anchor="middle" fill="${on && isRes ? '#fff' : '#1d2430'}" font-weight="${on ? 600 : 400}">${sub(lab)}</text>`; });
-    s += '</svg>' + (hideWay ? '<p class="hint fcap">Contesta cada pregunta tú mismo a partir de los movimientos que probaste.</p>' : `<p class="hint fcap">Camino naranja: la ruta para ${esc(mol.f)}.</p>`);
+    s += '</svg>' + (hideWay ? '<p class="hint fcap">Contesta tú cada pregunta a partir de los movimientos que probaste.</p>' : `<p class="hint fcap">Camino naranja: la ruta para ${esc(mol.f)}.</p>`);
     return s;
   }
   // ---------------- Why? tab: why this molecule has this point group and not a higher one ----------------
@@ -4863,7 +4863,7 @@ ${aboutHTML()}`;
     if (/Two or more Cn|Dos o más ejes Cn/.test(q)) return 'Hay como máximo un eje de orden 3 o mayor, así que no es uno de los grupos cúbicos de muy alta simetría (Td, Oh, Ih).';
     if (/horizontal mirror|espejo horizontal/.test(q) && z) return missLine(blocker(refl(z)), 'Un plano espejo perpendicular al eje principal');
     if (/center of inversion|centro de inversión/.test(q)) return missLine(blocker(INV), 'Invertir a través del centro, (x, y, z) → (−x, −y, −z),');
-    if (/S(\d+) axis|eje S\d/.test(q) && z) { const m = +q.match(/S(\d+)/)[1]; return missLine(blocker(improper(z, 2 * Math.PI / m)), `Una rotación impropia S${subN(m)} (girar ${fmt(360 / m, 0)}° y luego reflejar)`); }
+    if (/S(\d+)(?: axis)?/.test(q) && z) { const m = +q.match(/S(\d+)/)[1]; return missLine(blocker(improper(z, 2 * Math.PI / m)), `Una rotación impropia S${subN(m)} (girar ${fmt(360 / m, 0)}° y luego reflejar)`); }
     if (/perpendicular/.test(q) && z) { const u = offAxisPerp(z); return u ? missLine(blocker(rot(u, Math.PI)), 'Un giro C₂ sobre un eje perpendicular al eje principal') + ' Lo mismo pasa con cada dirección perpendicular.' : 'Ningún eje C₂ perpendicular al eje principal lleva la molécula sobre sí misma.'; }
     if (/vertical mirror|espejo vertical/.test(q)) return 'No hay suficientes planos espejo que contengan al eje principal. Mira a lo largo del eje: los átomos exteriores no están acomodados en pares de imagen especular.';
     if (/dihedral|diedro/.test(q)) return 'No hay planos espejo entre los ejes C₂.';
@@ -4998,7 +4998,7 @@ ${aboutHTML()}`;
     h += `<div class="kv"><span>Activas en IR (cambian el dipolo)</span><b>${V.nIR}</b><span>Activas en Raman (cambian la polarizabilidad)</span><b>${V.nRaman}</b><span>Ambas</span><b>${V.nBoth}</b><span>Silenciosas (ninguna)</span><b>${V.nSilent}</b></div>`;
     if (V.centro) h += `<div class="note">Centro de inversión: <b>exclusión mutua</b>. Todo modo g es solo Raman y todo modo u es solo IR, así que ninguna banda aparece en ambos espectros.</div>`;
     h += '<h3>Simetría de cada vibración</h3>' + V.modes.map((m) => modeLine(m, A.linear)).join('');
-    if (mol.meas && (bent() || st.tol !== 0.03)) h += `<div class="note">Especies de simetría publicadas (${mol.src === 'S72' ? 'Shimanouchi 1972, NIST WebBook' : 'Nakamoto 2009'}): ${measPretty(mol.meas)}. Son para la molécula sin deformar (${A0.label}), así que no se comparan mientras se cambia la forma o la tolerancia.</div>`;
+    if (mol.meas && (bent() || st.tol !== 0.03)) h += `<div class="note">Especies de simetría publicadas (${mol.src === 'S72' ? 'Shimanouchi 1972, NIST WebBook' : 'Nakamoto 2009'}): ${measPretty(mol.meas)}. Son para la molécula sin distorsionar (${A0.label}), así que no se comparan mientras se cambia la forma o la tolerancia.</div>`;
     else if (mol.meas) { const cmp = compareMeas(mol, V); h += `<div class="${cmp.ok ? 'okbox' : 'err'}">Especies de simetría publicadas (${mol.src === 'S72' ? 'Shimanouchi 1972, NIST WebBook' : 'Nakamoto 2009'}): ${measPretty(mol.meas)}. ${cmp.ok ? (cmp.relabel ? `Coincide después de reetiquetar los ejes (${cmp.relabel}).` : 'Coincidencia exacta.') : 'No coincide.'}</div>`; }
     if (mol.vib && vibOK) h += `<p><a href="${VIB_URL}#s=${encodeURIComponent(btoa(JSON.stringify({ m: st.mode, v: 'molecule', id: mol.vib, e: 'free' })))}" target="_blank" rel="noopener">Mira estas vibraciones en la app de Vibraciones moleculares →</a><br><span class="hint">Abre el archivo que está junto a este (guarda las dos apps en la misma carpeta).</span></p>`;
     if (st.mode !== 'explore' && !A.linear) {
@@ -8049,7 +8049,7 @@ ${aboutHTML()}`;
     const cp = $('#shLogCopy'); if (cp) cp.onclick = () => {
       const t = log.map(e => `${e.t}${cls ? '\tprueba ' + e.trial : ''}\t${e.kind === 'info' ? '' : e.kind.toUpperCase() + ': '}${e.text}`).join('\n');
       const title = (document.title || '').split('·')[0].trim();
-      try { navigator.clipboard.writeText(`${title} · libreta${who || ''}\n${t}${end || ''}`); } catch (e) { /* no clipboard */ }
+      try { navigator.clipboard.writeText(`${title} · cuaderno${who || ''}\n${t}${end || ''}`); } catch (e) { /* no clipboard */ }
       cp.textContent = 'Copiado'; setTimeout(() => cp.textContent = 'Copiar cuaderno', 1200);
     };
   }
