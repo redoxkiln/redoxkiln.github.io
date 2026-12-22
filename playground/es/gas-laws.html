@@ -161,6 +161,19 @@ details.lablog summary { cursor: pointer; font-weight: 600; font-size: .85rem; }
 .labloglist .warn { color: #b45309; }
 table.calc { user-select: text; }
 .nt{text-transform:none;letter-spacing:0}
+/* held / result sits under the slider's name, not over the track */
+.row .lock{display:block;margin-left:0}
+/* worked calculations: label left, value right, and the value drops below the label when the panel is narrow */
+table.calc,table.calc tbody{display:block}
+table.calc tr{display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:10px;border-bottom:1px solid var(--line)}
+table.calc td{border-bottom:0}
+table.calc td.n{white-space:normal;margin-left:auto}
+.calc tr.res{border-top:2px solid var(--ink)}.calc tr.res td{border-top:0}
+.cards .note{flex:1 1 100%;margin:0}
+/* lab and mixture values never run past the panel edge */
+.labctl .row{grid-template-columns:88px minmax(40px,1fr) minmax(84px,max-content)}
+#mixRows .row{grid-template-columns:56px minmax(40px,1fr) max-content}
+#secState .row{grid-template-columns:98px minmax(0,1fr) 112px}
 
 </style>
 <style>
@@ -513,6 +526,11 @@ html.xq:not(.clp-look) :is(.chartwrap, .specwrap, .diagwrap, .stripbox, .plotwra
    Notebook tab, Teacher drawer, class strip and Help menu.
    Loaded after the app's own style sheet and core/mobile.css. Opt-in: the page links this file and core/shell.js. */
 
+/* ---------- skip link: first Tab stop, seen only while it has the focus ---------- */
+.sh-skip{position:fixed;left:8px;top:-80px;z-index:99970;background:#fff;color:#14323a;border:2px solid #0f6e6e;border-radius:10px;padding:12px 16px;font:600 16px/1.2 system-ui,sans-serif;text-decoration:none}
+.sh-skip:focus{top:8px}
+@media print{.sh-skip{display:none}}
+
 /* ---------- header ---------- */
 html.clp-shell .top .brand small{opacity:.8}
 html.clp-shell .top .brand .crumb{display:block;font-size:.74rem;opacity:.7;font-weight:400}
@@ -525,9 +543,9 @@ html.clp-shell .topbtns .sh-stash{display:none}
 .sh-help{position:relative}
 .sh-help>button::after{content:" ▾";font-size:.75em}
 .sh-menu{position:absolute;right:0;top:calc(100% + 6px);background:#fff;color:#1d2430;border:1px solid #e2ddd2;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);min-width:230px;padding:6px;z-index:60}
-.sh-menu button{display:block;width:100%;text-align:left;background:#fff!important;color:#1d2430!important;border:0!important;border-radius:7px;padding:8px 10px!important;font-size:.92rem}
+.sh-menu button{display:block;width:100%;white-space:normal;text-align:left;background:#fff!important;color:#1d2430!important;border:0!important;border-radius:7px;padding:8px 10px!important;font-size:.92rem}
 .sh-menu button:hover{background:#e9f3f2!important}
-.sh-menu small{display:block;color:#6b7280;font-size:.8rem}
+.sh-menu small{display:block;white-space:normal;color:#6b7280;font-size:.8rem}
 .sh-menu{max-width:calc(100vw - 16px)}
 .sh-menu hr{border:0;border-top:1px solid #eee8dc;margin:4px 0}
 
@@ -776,7 +794,7 @@ html.clp-phone p.sh-credit{margin-bottom:88px}
 .clp-nav-sheet{position:fixed;inset:0;z-index:1300;background:rgba(15,30,40,.5);display:flex;justify-content:center;align-items:flex-start;padding:40px 12px}
 .clp-nav-box{background:#fffdf8;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.35);width:min(680px,100%);max-height:calc(100dvh - 80px);display:flex;flex-direction:column;overflow:hidden}
 .clp-nav-head{position:relative;padding:16px 20px 12px;border-bottom:1px solid #e2ddd2}
-.clp-nav-head b{display:block;font-size:1.3rem;color:#14323a}
+.clp-nav-head b{display:block;font-size:1.3rem;color:#14323a;padding-right:108px}
 .clp-nav-head small{display:block;font-size:.95rem;color:#4b5563;margin-top:2px;padding-right:90px}
 .clp-nav-x{position:absolute;top:14px;right:14px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #d6d0c4;background:#fff;font:inherit;font-weight:700;cursor:pointer}
 .clp-nav-list{overflow:auto;padding:6px 14px 18px;overscroll-behavior:contain}
@@ -1187,10 +1205,11 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     document.querySelectorAll('.clp-pbar button').forEach(b => { const on = b.dataset.t === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     if (scroll) { // land at the top of the new panel, just under the pinned bench
       const first = t === 'setup' ? document.querySelector('.layout > .panel.left, .klayout > .panel.left') : t === 'closer' ? document.querySelector('.layout > .panel.right, .klayout > .panel.right') : null;
-      if (t === 'results' && document.body.classList.contains('pin-bench')) { // Results: the first graph under the pinned bench comes into view
-        const g = Array.from(document.querySelectorAll('.layout > .stage > *, .klayout > .stage > *')).find(x => !x.matches('.mbench, .toolbar, .sh-zone') && !x.querySelector('.mbench-first') && x.offsetParent && Array.from(x.querySelectorAll('canvas, svg')).some(c => c.getBoundingClientRect().height > 120));
-        const bench = document.querySelector('.stage .mbench, .stage .mbench-first'), bh = bench ? bench.getBoundingClientRect().height : 0;
-        if (g && (g.getBoundingClientRect().top < bh || g.getBoundingClientRect().top > innerHeight * 0.62)) setTimeout(() => g.scrollIntoView({ block: 'start' }), 60);
+      if (t === 'results' && document.body.classList.contains('pin-bench')) { // Results: the first card or graph lands just under the pinned bench and run bar
+        const g = Array.from(document.querySelectorAll('.layout > .stage > *, .klayout > .stage > *')).find(x => !x.matches('.mbench, .toolbar, .sh-zone') && !x.querySelector('.mbench-first') && x.offsetParent && x.getBoundingClientRect().height > 24);
+        const bench = document.querySelector('.stage > .mbench:not(.mbench-multi), .stage .mbench-first'), tb = document.querySelector('.stage > .toolbar'), h = x => x ? x.getBoundingClientRect().height : 0;
+        const pinned = x => x && getComputedStyle(x).position === 'sticky', cover = (pinned(bench) ? h(bench) : 0) + (pinned(tb) ? h(tb) : 0) + 8;
+        if (g) setTimeout(() => { const y = g.getBoundingClientRect().top; if (y < cover || y > innerHeight * 0.62) scrollTo({ top: Math.max(0, y + scrollY - cover) }); }, 60);
       }
       if (first) { const bench = document.querySelector('.stage .mbench, .stage .mbench-first'), bh = bench && document.body.classList.contains('pin-bench') ? bench.getBoundingClientRect().height : 0;
         const y = first.getBoundingClientRect().top + scrollY - bh - 8; if (y < scrollY || first.getBoundingClientRect().top > innerHeight * 0.62) scrollTo({ top: Math.max(0, y) }); } // also when the panel sits low on the screen (Dec 14 audit: a tap on the lit Set up tab did nothing)
@@ -1322,7 +1341,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 .clpT-row button.skip{border-color:transparent;color:#6b7280;padding:5px 6px}
 .clpT-row button.go{background:#0f6e6e;border-color:#0f6e6e;color:#fff}
 .clpT-hint{position:fixed;z-index:99989;right:14px;bottom:14px;background:#14323a;color:#fff;border-radius:10px;padding:10px 12px;font:13px/1.4 "Segoe UI",system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);display:flex;gap:10px;align-items:center;max-width:320px}
-.clpT-hint button{font:inherit;border:0;border-radius:7px;padding:5px 10px;cursor:pointer}
+.clpT-hint button{font:inherit;border:0;border-radius:7px;padding:5px 10px;cursor:pointer;white-space:nowrap}
 .clpT-hint .go{background:#f2b84b;color:#14323a;font-weight:600}
 .clpT-hint .x{background:transparent;color:#fff;opacity:.75;padding:4px 6px}
 @media (max-width:640px){.clpT-card{max-width:none}}
@@ -1483,7 +1502,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     hintEl = document.createElement('div'); hintEl.className = 'clpT-hint';
     hintEl.innerHTML = '<span>¿Eres nuevo? Un recorrido de un minuto muestra qué hace cada botón.</span><button class="go">Hacer el recorrido</button><button class="x" title="No, gracias">✕</button>';
     hintEl.querySelector('.go').onclick = () => T.start();
-    hintEl.querySelector('.x').onclick = () => hint(false);
+    hintEl.querySelector('.x').onclick = () => hint(false); hintEl.querySelector('.x').setAttribute('aria-label', 'Cerrar');
     document.body.appendChild(hintEl);
     setTimeout(() => { if (hintEl) hint(false); }, 15000);
     // phones: the hint sits over the controls, so it steps aside as soon as the visitor scrolls or taps anything else
@@ -1857,7 +1876,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     equilibrium: { wow: 1, ask: { i: 1, q: 'Agregas base gota a gota a un ácido con indicador. ¿Cómo aparece el rosa?', o: ['Un poco más rosa con cada gota', 'Todo de golpe, con una gota', 'Nunca se pone rosa'], a: 1 } },
     extraction: { wow: 0, ask: { i: 0, q: 'Se agitan éter y agua juntos y se dejan reposar. ¿Cuál queda arriba?', o: ['Agua', 'Éter', 'Ninguno: se quedan mezclados'], a: 1 } },
     'gas-laws': { wow: 1, ask: { i: 0, q: 'Aprietas una jeringa hasta la mitad de su volumen (misma temperatura). La presión…', o: ['halves', 'se queda igual', 'doubles'], a: 2 } },
-    'intermolecular-forces': { wow: 0, ask: { i: 0, q: 'Varios líquidos se evaporan lado a lado. ¿Cuáles desaparecen primero?', o: ['Los que tienen las fuerzas más débiles entre moléculas', 'Los que tienen las moléculas más pesadas', 'Todos se van al mismo ritmo'], a: 0 } },
+    'intermolecular-forces': { wow: 0, ask: { i: 0, q: 'Varios líquidos se evaporan lado a lado. ¿Cuáles se evaporan primero?', o: ['Los que tienen las fuerzas más débiles entre moléculas', 'Los que tienen las moléculas más pesadas', 'Todos se van al mismo ritmo'], a: 0 } },
     kinetics: { wow: 1, ask: { i: 1, q: 'Se mezclan dos disoluciones incoloras. ¿Qué hará el color?', o: ['Se pondrá azul lenta y constantemente', 'Seguirá incoloro y luego se pondrá azul oscuro de golpe', 'Nunca cambiará'], a: 1 } },
     lewis: { wow: 0, ask: { i: 0, q: 'El CH₂Cl₂ tiene dos dipolos de enlace C–Cl. ¿Se cancelan?', o: ['Sí: es no polar', 'No: es polar'], a: 1 } },
     'molecular-orbitals': { wow: 0, ask: { i: 0, q: 'Al O₂ le quedan dos electrones para dos orbitales de la misma energía. ¿Cómo se acomodan?', o: ['Apareados en un orbital', 'Uno en cada uno, desapareados'], a: 1 } },
@@ -2098,7 +2117,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     const w = wrap.querySelector('.clpS-back'); if (w) w.onclick = () => S.ask();
     wrap.addEventListener('click', e => { if (e.target === wrap) { done(); closeCard(); } });
     const h = document.querySelector('.clpT-hint'); if (h) h.remove(); ls.set('clp-tour-hint', '1');
-    setTimeout(() => { const c = wrap && wrap.querySelector('.clpS-card'); if (c) { c.tabIndex = -1; c.style.outline = 'none'; c.focus({ preventScroll: true }); } });   // focus the dialog, not a choice: nothing looks picked already
+    const w0 = wrap; // keyboard: start on the first choice, not on the small print
+    setTimeout(() => { if (wrap !== w0) return; const c = w0.querySelector('.clpS-tile') || w0.querySelector('[data-a=x]'); if (c) c.focus({ preventScroll: true }); });
     return wrap;
   }
   function done() { if (wrap && wrap.querySelector('#clpSoff').checked) ls.set(OFF, '1'); }
@@ -2231,13 +2251,14 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         <button data-hold="Vn" title="Ley de Gay-Lussac">V y n</button>
         <button data-hold="PT" title="Ley de Avogadro">P y T</button>
       </div>
+      <p class="hint" data-max="explore" id="holdKey">P = presión, V = volumen, T = temperatura, n = cantidad de gas</p>
       <p class="hint" id="holdHint"></p>
       <div class="row" id="rowP"><span>Presión</span><input type="range" id="sP" min="0" max="1000" step="1"><b id="vP"></b></div>
       <div class="row" id="rowV"><span>Volumen</span><input type="range" id="sV" min="0" max="1000" step="1"><b id="vV"></b></div>
       <div class="row" id="rowT"><span>Temperatura</span><input type="range" id="sT" min="0" max="1000" step="1"><b id="vT"></b></div>
       <div class="row" id="rowN"><span>Cantidad</span><input type="range" id="sN" min="0" max="1000" step="1"><b id="vN"></b></div>
       <div class="quick" id="quickT"><button class="small" data-t="273.15">0 °C</button><button class="small" data-t="298.15">25 °C</button><button class="small" data-t="373.15">100 °C</button><button class="small" data-t="77.4" data-min="investigate">N₂ líquido</button><button class="small" data-t="194.7" data-min="investigate">Hielo seco</button></div>
-      <div class="quick"><button class="small" id="btnSTP" title="0 °C y 1 bar (IUPAC) o 1 atm (textos más antiguos)">TPE</button><button class="small" id="btnRecord">● Registrar punto</button><button class="small" id="btnClearRec">Borrar puntos</button></div>
+      <div class="quick"><button class="small" id="btnSTP" title="Pone 0 °C y 1 atm. La cantidad de gas se mantiene igual.">TPE (0 °C, 1 atm)</button><button class="small" id="btnRecord">● Registrar punto</button><button class="small" id="btnClearRec">Borrar puntos</button></div>
     </section>
 
     <section id="secLab" class="hidden">
@@ -2857,7 +2878,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
 </script>
 <script>
 /* Generated by validation/gaslaws.js */
-(function(){var G=globalThis.CLP=globalThis.CLP||{};G.GAS=G.GAS||{};G.GAS.REPORT={"date":"2026-12-22","nGases":53,"nPts":6920,"Z":[{"model":"Gas ideal","n":6920,"all":"19.14%","low":"2.55%","mid":"23.91%","high":"31.92%","worst":"Hydrogen chloride 325 K 100 bar: 1.000 vs 0.201"},{"model":"van der Waals","n":6920,"all":"4.54%","low":"0.64%","mid":"3.67%","high":"11.57%","worst":"Fluoromethane (R-41) 325 K 400 bar: 1.155 vs 0.728"},{"model":"Redlich–Kwong","n":6920,"all":"1.64%","low":"0.31%","mid":"1.54%","high":"3.66%","worst":"Xenon 200 K 5 bar: 0.015 vs 0.908"},{"model":"Soave–Redlich–Kwong","n":6920,"all":"1.97%","low":"0.22%","mid":"1.80%","high":"4.69%","worst":"Water (steam) 375 K 1 bar: 0.001 vs 0.985"},{"model":"Peng–Robinson","n":6920,"all":"1.67%","low":"0.24%","mid":"1.64%","high":"3.66%","worst":"Methanol 600 K 300 bar: 0.641 vs 0.491"},{"model":"Virial (2.º coeficiente, Tsonopoulos)","n":3661,"all":"0.44%","low":"0.20%","mid":"0.77%","high":"1.09%","worst":"Chloromethane 375 K 30 bar: 0.790 vs 0.711"}],"props":[{"label":"Vapor pressure, Peng–Robinson (T/Tc = 0.7, 0.9)","n":104,"mae":"0.8 %","worst":"Dry air -8.5 %"},{"label":"Vapor pressure, Soave–Redlich–Kwong","n":104,"mae":"1.0 %","worst":"Dry air -8.9 %"},{"label":"Vapor pressure, van der Waals","n":104,"mae":"120.7 %","worst":"Ethanol +788.9 %"},{"label":"Saturated liquid density, Peng–Robinson (T/Tc = 0.7)","n":51,"mae":"8.0 %","worst":"Helium +25.2 %"},{"label":"Saturated liquid density, SRK","n":51,"mae":"8.6 %","worst":"Water (steam) -27.1 %"},{"label":"Second virial B, Tsonopoulos (T ≥ Tc)","n":223,"mae":"3.1 cm³/mol","worst":"Toluene 700 K +23.7 cm³/mol"},{"label":"Second virial B, Peng–Robinson","n":223,"mae":"10.9 cm³/mol","worst":"Diethyl ether 500 K -44.7 cm³/mol"},{"label":"Second virial B, van der Waals","n":223,"mae":"9.1 cm³/mol","worst":"Fluoromethane (R-41) 323.15 K +39.6 cm³/mol"},{"label":"Boyle temperature, van der Waals (27/8 Tc; quantum gases He, H₂, D₂, Ne left out)","n":10,"mae":"33.5 %","worst":"Tetrafluoromethane +57.1 %"},{"label":"Boyle temperature, Peng–Robinson","n":7,"mae":"11.3 %","worst":"Argon +12.9 %"},{"label":"Boyle temperature, Tsonopoulos","n":10,"mae":"2.5 %","worst":"Tetrafluoromethane +12.8 %"},{"label":"Molar volume at 0 °C and 1 atm, ideal gas","n":37,"mae":"1.22 %","worst":"Butane +4.26 %"},{"label":"Molar volume at 0 °C and 1 atm, Peng–Robinson","n":37,"mae":"0.14 %","worst":"Chloromethane +0.63 %"},{"label":"Gas viscosity at 300 K, Chapman–Enskog","n":26,"mae":"2.0 %","worst":"Chlorodifluoromethane (R-22) -12.3 %"},{"label":"Water vapor pressure, Wagner–Pruss vs IAPWS-95","n":11,"mae":"0.003 %","worst":"283.15 K -0.007 %"},{"label":"Particle box: pressure from wall hits vs measured (Ar, N₂, CH₄)","n":7,"mae":"3.1 %","worst":"CH4 300 K 100 bar +5.5 %"}],"checks":[{"name":"Ideal molar volume: 22.414 L at 0 °C and 1 atm, 22.711 L at 1 bar","pass":true,"detail":"22.414 L, 22.711 L"},{"name":"Critical compressibility: van der Waals 0.375, Peng–Robinson 0.307 (real gases 0.23–0.30)","pass":true,"detail":"each model's isotherm at Tc passes through Pc at Vc = Zc·RTc/Pc; measured N₂ Zc = 0.289"},{"name":"van der Waals Boyle temperature = 27/8 Tc","pass":true,"detail":"N₂: 426 K = 3.375 Tc (measured 326 K)"},{"name":"Helium at 25 °C and 1 atm is ideal within 0.1% (measured)","pass":true,"detail":"Z = 1.00051"},{"name":"Hydrogen has Z > 1 at 25 °C and 50 bar, both measured and Peng–Robinson","pass":true,"detail":"measured 1.0297, PR 1.0157"},{"name":"CO₂ has Z < 1 at 50 °C and 50 bar (attraction wins), measured and van der Waals","pass":true,"detail":"measured 0.780, vdW 0.792"},{"name":"Peng–Robinson condenses CO₂ at 25 °C within 3% of the measured vapor pressure","pass":true,"detail":"PR 64.5 bar, measured 64.4 bar"},{"name":"Peng–Robinson vapor pressures average within 5% (van der Waals much worse)","pass":true,"detail":"PR 0.8%, vdW 120.7%"},{"name":"Corresponding states: Ar, N₂ and CH₄ agree within 0.02 in Z at T/Tc = 1.2, P/Pc = 1 (measured)","pass":true,"detail":"Ar 0.7864, N2 0.7909, CH4 0.7872"},{"name":"Maxwell–Boltzmann speeds of N₂ at 25 °C: most probable 421 m/s, rms 515 m/s","pass":true,"detail":"421 and 515 m/s"},{"name":"Graham's law: He escapes 3.16× faster than Ar through a small hole","pass":true,"detail":"rate ratio 3.1592"},{"name":"UF₆ isotope effusion rate ratio (Graham) = 1.0043","pass":true,"detail":"α = 1.00430"},{"name":"Big hole (Kn ≪ 1): flow is hydrodynamic and the He/SF₆ ratio departs from Graham's law","pass":true,"detail":"ratio 6.996 vs Graham 6.041 (γ = 1.666 vs 1.094)"},{"name":"Water vapor pressure at 25 °C = 23.76 mmHg","pass":true,"detail":"23.776 mmHg"},{"name":"Diffusion of CO₂ in air at 25 °C (Chapman–Enskog) within 10% of the measured 0.16 cm²/s","pass":true,"detail":"CO₂ 0.154 cm²/s (water, a polar molecule, comes out 0.214 vs measured 0.25, -15%: listed under limits)"},{"name":"Molar volume lab, all corrections: 22.41 L/mol within 0.5%","pass":true,"detail":"22.406 L/mol (-0.04%)"},{"name":"Skipping the water-vapor correction at 22 °C makes the molar volume about 2.6% high","pass":true,"detail":"+2.63%"},{"name":"Butane lab: ideal-gas assumption reads 2.5–4% high (Z of butane ≈ 0.97)","pass":true,"detail":"+3.24%; Z used 0.9705"},{"name":"Butane lab slips push the result the right way: air in the cylinder low (≈ −17%), wet lighter low (≈ −13%), missed bubbles high (≈ +25%)","pass":true,"detail":"air -17.17%, wet -13.16%, missed +25.50%"},{"name":"Dumas (acetone): uncorrected result is 10–20% low; both corrections recover 58.08 within 0.5%","pass":true,"detail":"uncorrected -13.7%, corrected 58.08 g/mol"},{"name":"NH₃/HCl tube (100 cm): ring on the HCl side, but closer to the middle than Graham's √M ratio (diffusion through air, not effusion), within 3–20 minutes","pass":true,"detail":"ring at 55.4 cm from NH₃ (Graham 59.4 cm; diffusion-in-air estimate 55.1 cm), after 10.9 min"},{"name":"NH₃/HCl tube, \"Graham's law only\" option: ring lands on Graham's line within 2 cm","pass":true,"detail":"ring at 61.3 cm vs Graham 59.4 cm"},{"name":"Particle box at 1 bar: wall-hit pressure matches the gauge within 3%","pass":true,"detail":"0.999 bar"},{"name":"Particle box: wall-hit and virial pressures agree within 3% (two independent routes)","pass":true,"detail":"0.1%, -0.2%, 0.1%, -0.3%, -0.6%, -0.0%, -0.6%"},{"name":"Particle box: kinetic temperature within 3% of the wall temperature","pass":true,"detail":"0.998, 0.995, 1.005, 1.004, 1.003, 1.000, 1.003"},{"name":"Particle box: speed distribution matches Maxwell–Boltzmann (largest CDF gap < 0.03)","pass":true,"detail":"KS distance 0.0115 over 24000 speeds"},{"name":"Kinetic-energy distribution: integrates to 1, average 3/2 RT, and matches the speed distribution of He and Kr after changing variables","pass":true,"detail":"area 1.00001, average 3.7184 kJ/mol vs 3.7184, largest mismatch 2.5e-10"},{"name":"Particle box He + Kr mixture (Kr started 4× too hot): both gases settle at 3/2 kT within 5%, and He is √(M_Kr/M_He) = 4.58× faster (rms) within 5%","pass":true,"detail":"average KE / (3/2 kT): He 0.987, Kr 1.017; rms speed ratio 4.51"},{"name":"Particle box effusion: He/Ar escape ratio within 15% of Graham's 3.16","pass":true,"detail":"1873 He vs 600 Ar escaped: ratio 3.12"}]};})();
+(function(){var G=globalThis.CLP=globalThis.CLP||{};G.GAS=G.GAS||{};G.GAS.REPORT={"date":"2026-12-22","nGases":53,"nPts":6920,"Z":[{"model":"Gas ideal","n":6920,"all":"19.14%","low":"2.55%","mid":"23.91%","high":"31.92%","worst":"Hydrogen chloride 325 K 100 bar: 1.000 vs 0.201"},{"model":"van der Waals","n":6920,"all":"4.54%","low":"0.64%","mid":"3.67%","high":"11.57%","worst":"Fluoromethane (R-41) 325 K 400 bar: 1.155 vs 0.728"},{"model":"Redlich–Kwong","n":6920,"all":"1.64%","low":"0.31%","mid":"1.54%","high":"3.66%","worst":"Xenon 200 K 5 bar: 0.015 vs 0.908"},{"model":"Soave–Redlich–Kwong","n":6920,"all":"1.97%","low":"0.22%","mid":"1.80%","high":"4.69%","worst":"Water (steam) 375 K 1 bar: 0.001 vs 0.985"},{"model":"Peng–Robinson","n":6920,"all":"1.67%","low":"0.24%","mid":"1.64%","high":"3.66%","worst":"Methanol 600 K 300 bar: 0.641 vs 0.491"},{"model":"Virial (2.º coeficiente, Tsonopoulos)","n":3661,"all":"0.44%","low":"0.20%","mid":"0.77%","high":"1.09%","worst":"Chloromethane 375 K 30 bar: 0.790 vs 0.711"}],"props":[{"label":"Vapor pressure, Peng–Robinson (T/Tc = 0.7, 0.9)","n":104,"mae":"0.8 %","worst":"Dry air -8.5 %"},{"label":"Vapor pressure, Soave–Redlich–Kwong","n":104,"mae":"1.0 %","worst":"Dry air -8.9 %"},{"label":"Vapor pressure, van der Waals","n":104,"mae":"120.7 %","worst":"Ethanol +788.9 %"},{"label":"Saturated liquid density, Peng–Robinson (T/Tc = 0.7)","n":51,"mae":"8.0 %","worst":"Helium +25.2 %"},{"label":"Saturated liquid density, SRK","n":51,"mae":"8.6 %","worst":"Water (steam) -27.1 %"},{"label":"Second virial B, Tsonopoulos (T ≥ Tc)","n":223,"mae":"3.1 cm³/mol","worst":"Toluene 700 K +23.7 cm³/mol"},{"label":"Second virial B, Peng–Robinson","n":223,"mae":"10.9 cm³/mol","worst":"Diethyl ether 500 K -44.7 cm³/mol"},{"label":"Second virial B, van der Waals","n":223,"mae":"9.1 cm³/mol","worst":"Fluoromethane (R-41) 323.15 K +39.6 cm³/mol"},{"label":"Boyle temperature, van der Waals (27/8 Tc; quantum gases He, H₂, D₂, Ne left out)","n":10,"mae":"33.5 %","worst":"Tetrafluoromethane +57.1 %"},{"label":"Boyle temperature, Peng–Robinson","n":7,"mae":"11.3 %","worst":"Argon +12.9 %"},{"label":"Boyle temperature, Tsonopoulos","n":10,"mae":"2.5 %","worst":"Tetrafluoromethane +12.8 %"},{"label":"Molar volume at 0 °C and 1 atm, ideal gas","n":37,"mae":"1.22 %","worst":"Butane +4.26 %"},{"label":"Molar volume at 0 °C and 1 atm, Peng–Robinson","n":37,"mae":"0.14 %","worst":"Chloromethane +0.63 %"},{"label":"Gas viscosity at 300 K, Chapman–Enskog","n":26,"mae":"2.0 %","worst":"Chlorodifluoromethane (R-22) -12.3 %"},{"label":"Water vapor pressure, Wagner–Pruss vs IAPWS-95","n":11,"mae":"0.003 %","worst":"283.15 K -0.007 %"},{"label":"Particle box: pressure from wall hits vs measured (Ar, N₂, CH₄)","n":7,"mae":"3.5 %","worst":"N2 150 K 30 bar +5.2 %"}],"checks":[{"name":"Ideal molar volume: 22.414 L at 0 °C and 1 atm, 22.711 L at 1 bar","pass":true,"detail":"22.414 L, 22.711 L"},{"name":"Critical compressibility: van der Waals 0.375, Peng–Robinson 0.307 (real gases 0.23–0.30)","pass":true,"detail":"each model's isotherm at Tc passes through Pc at Vc = Zc·RTc/Pc; measured N₂ Zc = 0.289"},{"name":"van der Waals Boyle temperature = 27/8 Tc","pass":true,"detail":"N₂: 426 K = 3.375 Tc (measured 326 K)"},{"name":"Helium at 25 °C and 1 atm is ideal within 0.1% (measured)","pass":true,"detail":"Z = 1.00051"},{"name":"Hydrogen has Z > 1 at 25 °C and 50 bar, both measured and Peng–Robinson","pass":true,"detail":"measured 1.0297, PR 1.0157"},{"name":"CO₂ has Z < 1 at 50 °C and 50 bar (attraction wins), measured and van der Waals","pass":true,"detail":"measured 0.780, vdW 0.792"},{"name":"Peng–Robinson condenses CO₂ at 25 °C within 3% of the measured vapor pressure","pass":true,"detail":"PR 64.5 bar, measured 64.4 bar"},{"name":"Peng–Robinson vapor pressures average within 5% (van der Waals much worse)","pass":true,"detail":"PR 0.8%, vdW 120.7%"},{"name":"Corresponding states: Ar, N₂ and CH₄ agree within 0.02 in Z at T/Tc = 1.2, P/Pc = 1 (measured)","pass":true,"detail":"Ar 0.7864, N2 0.7909, CH4 0.7872"},{"name":"Maxwell–Boltzmann speeds of N₂ at 25 °C: most probable 421 m/s, rms 515 m/s","pass":true,"detail":"421 and 515 m/s"},{"name":"Graham's law: He escapes 3.16× faster than Ar through a small hole","pass":true,"detail":"rate ratio 3.1592"},{"name":"UF₆ isotope effusion rate ratio (Graham) = 1.0043","pass":true,"detail":"α = 1.00430"},{"name":"Big hole (Kn ≪ 1): flow is hydrodynamic and the He/SF₆ ratio departs from Graham's law","pass":true,"detail":"ratio 6.996 vs Graham 6.041 (γ = 1.666 vs 1.094)"},{"name":"Water vapor pressure at 25 °C = 23.76 mmHg","pass":true,"detail":"23.776 mmHg"},{"name":"Diffusion of CO₂ in air at 25 °C (Chapman–Enskog) within 10% of the measured 0.16 cm²/s","pass":true,"detail":"CO₂ 0.154 cm²/s (water, a polar molecule, comes out 0.214 vs measured 0.25, -15%: listed under limits)"},{"name":"Molar volume lab, all corrections: 22.41 L/mol within 0.5%","pass":true,"detail":"22.406 L/mol (-0.04%)"},{"name":"Skipping the water-vapor correction at 22 °C makes the molar volume about 2.6% high","pass":true,"detail":"+2.63%"},{"name":"Butane lab: ideal-gas assumption reads 2.5–4% high (Z of butane ≈ 0.97)","pass":true,"detail":"+3.24%; Z used 0.9705"},{"name":"Butane lab slips push the result the right way: air in the cylinder low (≈ −17%), wet lighter low (≈ −13%), missed bubbles high (≈ +25%)","pass":true,"detail":"air -17.17%, wet -13.16%, missed +25.50%"},{"name":"Dumas (acetone): uncorrected result is 10–20% low; both corrections recover 58.08 within 0.5%","pass":true,"detail":"uncorrected -13.7%, corrected 58.08 g/mol"},{"name":"NH₃/HCl tube (100 cm): ring on the HCl side, but closer to the middle than Graham's √M ratio (diffusion through air, not effusion), within 3–20 minutes","pass":true,"detail":"ring at 55.4 cm from NH₃ (Graham 59.4 cm; diffusion-in-air estimate 55.1 cm), after 10.9 min"},{"name":"NH₃/HCl tube, \"Graham's law only\" option: ring lands on Graham's line within 2 cm","pass":true,"detail":"ring at 61.3 cm vs Graham 59.4 cm"},{"name":"Particle box at 1 bar: wall-hit pressure matches the gauge within 3%","pass":true,"detail":"1.002 bar"},{"name":"Particle box: wall-hit and virial pressures agree within 3% (two independent routes)","pass":true,"detail":"0.1%, 0.2%, 0.4%, -0.1%, 0.4%, 0.0%, 0.3%"},{"name":"Particle box: kinetic temperature within 3% of the wall temperature","pass":true,"detail":"1.001, 1.008, 1.002, 1.003, 1.007, 0.999, 0.996"},{"name":"Particle box: speed distribution matches Maxwell–Boltzmann (largest CDF gap < 0.03)","pass":true,"detail":"KS distance 0.0091 over 24000 speeds"},{"name":"Kinetic-energy distribution: integrates to 1, average 3/2 RT, and matches the speed distribution of He and Kr after changing variables","pass":true,"detail":"area 1.00001, average 3.7184 kJ/mol vs 3.7184, largest mismatch 2.5e-10"},{"name":"Particle box He + Kr mixture (Kr started 4× too hot): both gases settle at 3/2 kT within 5%, and He is √(M_Kr/M_He) = 4.58× faster (rms) within 5%","pass":true,"detail":"average KE / (3/2 kT): He 0.995, Kr 1.011; rms speed ratio 4.54"},{"name":"Particle box effusion: He/Ar escape ratio within 15% of Graham's 3.16","pass":true,"detail":"1809 He vs 565 Ar escaped: ratio 3.20"}]};})();
 
 </script>
 <script>
@@ -3036,7 +3057,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
   G.GAS.EXPERIMENTS = [
     // ---------------- Explore ----------------
     { id: 'boyle', level: 'explore', title: "Ley de Boyle: aprieta una jeringa", kind: 'cylinder', gas: 'air', hold: 'Tn', n: 0.004, T: 298.15, P: 1, model: 'ideal', plot: 'PV', zoom: 'wall',
-      intro: 'Empuja el émbolo y observa el manómetro. A temperatura constante, reducir el volumen a la mitad duplica la presión: P × V se mantiene igual. Registra algunos puntos y mira las gráficas P–V y P–1/V.' },
+      intro: 'Empuja el émbolo y observa el manómetro. A temperatura constante, reducir el volumen a la mitad duplica la presión: P × V se mantiene igual. Registra algunos puntos y mira la gráfica P–V.' },
     { id: 'charles', level: 'explore', title: "Ley de Charles: calienta y enfría un gas", kind: 'cylinder', gas: 'air', hold: 'Pn', n: 0.004, T: 298.15, P: 1, model: 'ideal', plot: 'VT', zoom: 'wall',
       intro: 'El pistón flota libremente, así que la presión se mantiene en 1 atm. Calienta el baño de agua y el gas se expande; enfríalo y se contrae. Extiende la línea V–T hasta volumen cero para encontrar el cero absoluto.' },
     { id: 'gaylussac', level: 'explore', title: "Ley de Gay-Lussac: una lata rígida sellada", kind: 'cylinder', gas: 'air', hold: 'Vn', n: 0.004, T: 298.15, P: 1, model: 'ideal', plot: 'PT', zoom: 'wall',
@@ -3054,7 +3075,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     { id: 'graham', level: 'explore', title: "Ley de Graham: la carrera de efusión", kind: 'effusion', gas: 'He', compare: ['He', 'Ar'], T: 298.15, model: 'ideal', plot: 'effusion', zoom: 'hole', view: 'particles',
       intro: 'Dos cámaras idénticas se fugan por el mismo agujerito. Las moléculas ligeras se mueven más rápido, encuentran el agujero más seguido y escapan antes. La rapidez va como 1/√(masa molar).' },
     { id: 'nh3hcl', level: 'explore', title: 'El anillo de amoniaco y cloruro de hidrógeno', kind: 'tube', T: 295.15, model: 'ideal', plot: 'tube', zoom: 'path',
-      intro: 'Algodón empapado en amoniaco en un extremo de un tubo de vidrio y ácido clorhídrico en el otro. Donde los gases se encuentran se forma un anillo blanco de cloruro de amonio. ¿Está donde la ley de Graham dice que debería estar?' },
+      intro: 'Algodón empapado en amoniaco en un extremo de un tubo de vidrio y ácido clorhídrico en el otro. Donde los gases se encuentran se forma un anillo blanco de cloruro de amonio: NH₃(g) + HCl(g) → NH₄Cl(s). ¿Está donde la ley de Graham dice que debería estar?' },
     // ---------------- Investigate ----------------
     { id: 'speeds', level: 'investigate', title: 'Rapideces moleculares: Maxwell–Boltzmann', kind: 'cylinder', gas: 'N2', compare: ['He', 'N2', 'CO2', 'Xe'], hold: 'Vn', n: 0.0409, T: 298.15, P: 1, model: 'ideal', plot: 'speeds', zoom: 'wall', view: 'particles',
       intro: 'A la misma temperatura todo gas tiene la misma energía cinética promedio, así que las moléculas pesadas se mueven despacio y las ligeras rápido. Calienta el gas y toda la distribución de rapideces se ensancha. Cambia la gráfica a Energía cinética para ver que todos los gases comparten una sola curva.' },
@@ -3110,13 +3131,15 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     return [Math.round(110 + 140 * f), Math.round(170 - 40 * f), Math.round(235 - 150 * f)];
   }
   function panel(c, x, y, w, rows, title) {
-    const lh = 24, h = 34 + rows.length * lh;
+    const F = '14px Segoe UI, system-ui, sans-serif', FB = '600 15px Segoe UI, system-ui, sans-serif', wd = (f, t) => { c.font = f; return c.measureText(t).width; };
+    const two = rows.map(r => wd(F, r[0]) + wd(FB, r[1]) + 32 > w);   // label and value do not fit on one line (phones draw larger text): value goes below
+    const lh = 24, h = 34 + (rows.length + two.filter(Boolean).length) * lh; let line = 0;
     rr(c, x, y, w, h, 10); c.fillStyle = '#ffffffee'; c.fill(); c.strokeStyle = '#d9d3c7'; c.lineWidth = 1; c.stroke();
     c.fillStyle = '#6b7280'; c.font = '600 12px Segoe UI, system-ui, sans-serif'; c.textAlign = 'left'; c.fillText((title || 'READINGS').toUpperCase(), x + 12, y + 20);
     rows.forEach((r, i) => {
-      const yy = y + 42 + i * lh;
-      c.font = '14px Segoe UI, system-ui, sans-serif'; c.fillStyle = r.c || '#4b5563'; c.textAlign = 'left'; c.fillText(r[0], x + 12, yy);
-      c.font = '600 15px Segoe UI, system-ui, sans-serif'; c.fillStyle = r.hl ? '#c2571a' : '#1d2430'; c.textAlign = 'right'; c.fillText(r[1], x + w - 12, yy);
+      const yy = y + 42 + line * lh; line += two[i] ? 2 : 1;
+      c.font = '14px Segoe UI, system-ui, sans-serif'; c.fillStyle = r.c || '#4b5563'; c.textAlign = 'left'; c.fillText(r[0], x + 12, yy, w - 24);
+      c.font = '600 15px Segoe UI, system-ui, sans-serif'; c.fillStyle = r.hl ? '#c2571a' : '#1d2430'; c.textAlign = 'right'; c.fillText(r[1], x + w - 12, yy + (two[i] ? lh - 3 : 0), w - 24);
     });
     return h;
   }
@@ -3180,6 +3203,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     if (st.T > 310) { c.strokeStyle = '#dc2626'; c.lineWidth = 3; c.beginPath(); for (let i = 0; i <= 12; i++) { const xx = bx + 30 + i * 25; c.lineTo(xx, by + bh - 22 + (i % 2 ? -7 : 7)); } c.stroke(); }
     if (st.T < 280) for (let i = 0; i < 5; i++) { rr(c, bx + 24 + i * 18, by + 40 + (i % 2) * 14, 15, 15, 3); c.fillStyle = 'rgba(255,255,255,0.85)'; c.fill(); c.strokeStyle = '#bcd'; c.stroke(); }
     thermometer(c, bx + 30, by - 60, 200, st.T, 50, 650);
+    if (st.hold === 'Pn' || st.hold === 'Vn') { label(c, 'arrastra para', bx + 30, by - 91, 'center', '#374151', 14); label(c, 'calentar o enfriar', bx + 30, by - 69, 'center', '#374151', 14); }
     // cylinder
     const cx = 230, cw = 160, ctop = 40, cbot = 470, maxH = 380;
     const hgas = Math.max(14, Math.min(maxH, st.Vfrac * maxH)), py = cbot - hgas;
@@ -3265,8 +3289,8 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     glass(c, bx, by, bw, bh, 8);
     // clamp and stand
     c.fillStyle = '#57534e'; c.fillRect(tx + tw, ttop + 60, 190, 9); c.fillRect(tx + tw + 182, 40, 12, 452);
-    if (!st.out) levelBracket(c, tx, gasBottom, g.outLevel, st.h);
     thermometer(c, bx + 22, by - 150, 210, st.T, 250, 330);
+    if (!st.out) levelBracket(c, tx, gasBottom, g.outLevel, st.h);
     panel(c, 600, 30, 290, st.rows, st.title || 'Lecturas');
   }
   function levelBracket(c, tx, inLevel, outLevel, h) {
@@ -3311,8 +3335,8 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     if (st.wet && !st.releasing) label(c, 'el encendedor está mojado', 725, 396, 'center', '#2563eb', 12);
     glass(c, bx, by, bw, bh, 8);
     c.fillStyle = '#57534e'; c.fillRect(tx + tw, ttop + 50, 160, 9); c.fillRect(tx + tw + 152, 30, 12, 462);
-    if (!st.out) levelBracket(c, tx, gasBottom, g.outLevel, st.h);
     thermometer(c, bx + 22, by - 150, 210, st.T, 250, 330);
+    if (!st.out) levelBracket(c, tx, gasBottom, g.outLevel, st.h);
     rr(c, 640, 410, 170, 60, 8); c.fillStyle = '#e5e7eb'; c.fill(); c.strokeStyle = '#9ca3af'; c.stroke();
     rr(c, 660, 422, 130, 30, 4); c.fillStyle = '#0f2a1e'; c.fill(); c.font = '600 18px Consolas, monospace'; c.fillStyle = '#7CFC9A'; c.textAlign = 'center'; c.fillText(st.balance, 725, 443);
     c.fillStyle = '#cbd5e1'; c.fillRect(665, 400, 120, 10); label(c, 'balance', 725, 486, 'center', '#6b7280', 12);
@@ -3392,16 +3416,18 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     // markers
     const mk = (pos, col, text, dy, dash) => { const xx = x0 + pos / L * W; c.strokeStyle = col; c.lineWidth = 2; c.setLineDash(dash ? [6, 4] : []); c.beginPath(); c.moveTo(xx, y - 8); c.lineTo(xx, y + h + 28); c.stroke(); c.setLineDash([]); label(c, text, xx, y + h + 80 + dy, 'center', col, 13); };
     mk(st.grahamX, '#7c3aed', `Graham: ${st.grahamX.toFixed(1)} cm`, 0, true);
-    if (st.classX != null) { const xx = x0 + st.classX / L * W; c.fillStyle = '#0f766e'; c.beginPath(); c.moveTo(xx, y - 10); c.lineTo(xx - 7, y - 22); c.lineTo(xx + 7, y - 22); c.closePath(); c.fill(); label(c, `resultado en el salón ≈ ${st.classX.toFixed(0)} cm`, xx, y - 28, 'center', '#0f766e', 12); }
+    if (st.classX != null) { const xx = x0 + st.classX / L * W; c.fillStyle = '#0f766e'; c.beginPath(); c.moveTo(xx, y - 10); c.lineTo(xx - 7, y - 22); c.lineTo(xx + 7, y - 22); c.closePath(); c.fill(); label(c, `resultado en el salón ≈ ${st.classX.toFixed(0)} cm`, xx, y - 54, 'center', '#0f766e', 12); }
     if (st.ringX != null) mk(st.ringX, '#b45309', `Anillo: ${st.ringX.toFixed(1)} cm`, 20, false);
     // legend
-    c.fillStyle = 'rgba(59,130,246,0.6)'; c.fillRect(x0, 380, 18, 10); label(c, 'NH₃ (mitad superior del tubo)', x0 + 24, 389, 'left', '#374151', 12);
+    c.fillStyle = 'rgba(59,130,246,0.6)'; c.fillRect(x0, 380, 18, 10); label(c, 'NH₃ (mitad superior)', x0 + 24, 389, 'left', '#374151', 12);
     c.fillStyle = 'rgba(34,197,94,0.6)'; c.fillRect(x0 + 230, 380, 18, 10); label(c, st.bName + ' (mitad inferior)', x0 + 254, 389, 'left', '#374151', 12);
     c.fillStyle = '#fff'; c.strokeStyle = '#999'; c.fillRect(x0 + 460, 380, 18, 10); c.strokeRect(x0 + 460, 380, 18, 10); label(c, st.ringName + ' (depósito)', x0 + 484, 389, 'left', '#374151', 12);
     // readout row (below the tube, wide panel)
     const rows = st.rows; const pw = 760;
-    rr(c, x0, 404, pw, 86, 10); c.fillStyle = '#ffffffee'; c.fill(); c.strokeStyle = '#d9d3c7'; c.stroke();
-    rows.forEach((r, i) => { const col = i % 3, row = Math.floor(i / 3); const xx = x0 + 14 + col * 252, yy = 428 + row * 24; label(c, r[0], xx, yy, 'left', '#4b5563', 13); c.font = '600 14px Segoe UI, system-ui, sans-serif'; c.fillStyle = r.hl ? '#c2571a' : '#1d2430'; c.textAlign = 'right'; c.fillText(r[1], xx + 236, yy); });
+    const F = '13px Segoe UI, system-ui, sans-serif', FB = '600 14px Segoe UI, system-ui, sans-serif', wd = (f, t) => { c.font = f; return c.measureText(t).width; };
+    const two = rows.some(r => wd(F, r[0]) + wd(FB, r[1]) + 10 > 236), rh = two ? 50 : 24;   // phones draw larger text: value below its label
+    rr(c, x0, 404, pw, two ? 108 : 86, 10); c.fillStyle = '#ffffffee'; c.fill(); c.strokeStyle = '#d9d3c7'; c.stroke();
+    rows.forEach((r, i) => { const col = i % 3, row = Math.floor(i / 3); const xx = x0 + 14 + col * 252, yy = 428 + row * rh; label(c, r[0], xx, yy, 'left', '#4b5563', 13); c.font = '600 14px Segoe UI, system-ui, sans-serif'; c.fillStyle = r.hl ? '#c2571a' : '#1d2430'; c.textAlign = 'right'; if (two) { c.textAlign = 'left'; c.fillText(r[1], xx, yy + 22); } else c.fillText(r[1], xx + 236, yy); });
   }
 
   function draw(cv, kind, st) {
@@ -3445,18 +3471,18 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
 
   function init(m, p) {
     mode = m; parts = []; trail = []; flashes = [];
-    const n = { wall: 16, attract: 26, size: 0, path: 60, hole: 40, water: 30 }[m] || 20;
-    for (let i = 0; i < n; i++) parts.push({ x: 20 + rnd() * (W - 40), y: TOP + 20 + rnd() * (H - TOP - 40), vx: gauss(), vy: gauss(), sp: i % 2 });
+    const n = { wall: 48, attract: 26, size: 0, path: 60, hole: 40, water: 30 }[m] || 20;
+    for (let i = 0; i < n; i++) parts.push({ x: 20 + rnd() * (W - 40), y: TOP + 20 + rnd() * (H - TOP - 40), vx: gauss(), vy: gauss(), sp: i % 2, k: (i >> 1) / (n / 2) });
     seedState = JSON.stringify([m, Math.round(p.r)]);
   }
 
   function step(c, p, dt) {
     const v0 = vscale(p.T, p.M), r = p.r;
     if (mode === 'wall') {
-      header(c, 'La presión es moléculas golpeando la pared', `Cada golpe empuja la pared con un impulso 2mv. Las moléculas más rápidas o más amontonadas empujan más fuerte.`);
+      header(c, 'La presión es moléculas golpeando la pared', `Cada golpe empuja la pared con un impulso 2mv (2 × masa × rapidez hacia la pared). Las moléculas más rápidas o más amontonadas empujan más fuerte.`);
       const wx = W - 60;
       c.fillStyle = '#cbd5e1'; c.fillRect(wx, TOP, 60, H - TOP); c.fillStyle = '#94a3b8'; for (let y = TOP; y < H; y += 14) c.fillRect(wx + 4, y, 52, 2);
-      const nShow = Math.round(Math.max(4, Math.min(parts.length, 4 + 12 * p.crowd)));
+      const nShow = Math.round(Math.max(1, Math.min(parts.length, 6 * p.crowd)));
       for (let i = 0; i < nShow; i++) {
         const q = parts[i];
         q.x += q.vx * v0 * dt; q.y += q.vy * v0 * dt;
@@ -3522,6 +3548,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
       c.fillRect(wx, TOP, 22, (H - TOP) / 2 - hh / 2); c.fillRect(wx, (H + TOP) / 2 + hh / 2, 22, (H - TOP) / 2 - hh / 2);
       c.fillStyle = '#6b7280'; c.font = '22px Segoe UI, system-ui, sans-serif'; c.textAlign = 'center'; c.fillText('gas', wx / 2, H - 14); c.fillText('vacuum', wx + 22 + (W - wx - 22) / 2, H - 14);
       for (const q of parts) {
+        if (q.k >= p.left[q.sp]) continue;   // the chamber is emptying: draw only the share still inside
         const sp = q.sp ? p.ratio : 1, col = q.sp ? p.col2 : p.col;
         if (p.Kn < 1 && q.x > wx - 120) { q.vx += 2.5 * dt; q.vy -= (q.y - (H + TOP) / 2) * 0.01 * dt; }
         q.x += q.vx * v0 * sp * dt; q.y += q.vy * v0 * sp * dt;
@@ -3643,8 +3670,10 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     return inv;
   }
   function renderBars(c, w, h, spec) {
-    const L = 230, Rm = spec.signed ? 110 : 70, T = 26, rowH = Math.min(30, (h - T - 30) / spec.bars.length);
-    c.font = '600 12px Segoe UI, system-ui, sans-serif'; c.fillStyle = '#374151'; c.textAlign = 'left'; c.fillText(spec.title || '', 12, 17);
+    c.font = '600 12px Segoe UI, system-ui, sans-serif'; const lines = [''];   // a long title wraps instead of running off the edge
+    for (const t of (spec.title || '').split(' ')) { const k = lines.length - 1, s = lines[k] ? lines[k] + ' ' + t : t; if (lines[k] && c.measureText(s).width > w - 24) lines.push(t); else lines[k] = s; }
+    const L = 230, Rm = spec.signed ? 110 : 70, T = 11 + 15 * lines.length, rowH = Math.min(30, (h - T - 30) / spec.bars.length);
+    c.font = '600 12px Segoe UI, system-ui, sans-serif'; c.fillStyle = '#374151'; c.textAlign = 'left'; lines.forEach((s, i) => c.fillText(s, 12, 17 + 15 * i));
     const vmax = Math.max(...spec.bars.map(b => Math.abs(b.v)), spec.minScale || 1);
     const zero = spec.signed ? L + (w - L - Rm) / 2 : L, span = spec.signed ? (w - L - Rm) / 2 : (w - L - Rm);
     if (spec.signed) { c.strokeStyle = '#9ca3af'; c.beginPath(); c.moveTo(zero, T); c.lineTo(zero, T + rowH * spec.bars.length); c.stroke(); }
@@ -3968,7 +3997,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     const vref = M.kin.vrms(X.simSpecies()[0].d.M, T);
     for (let i = 0; i < N; i++) { const p = proj(sim.x[3 * i] / L - 0.5, sim.x[3 * i + 1] / L - 0.5, sim.x[3 * i + 2] / L - 0.5); pr[i] = p; order[i] = i; }
     order.sort((a, b) => pr[b][2] - pr[a][2]);
-    for (const i of order) {
+    if (!X.flaskEmpty()) for (const i of order) {
       const p = pr[i], s = sim.S[sim.typ[i]], rad = Math.max(1.6, s.s / 2 / L * p[3] * mag);
       let col = s.col; if (X.S.optSpeedCol) { const v = Math.hypot(sim.v[3 * i], sim.v[3 * i + 1], sim.v[3 * i + 2]) * sc; col = speedCol(v / (2 * vref)); }
       if (rad > 3) { const g = c.createRadialGradient(p[0] - rad * 0.35, p[1] - rad * 0.35, rad * 0.1, p[0], p[1], rad); g.addColorStop(0, '#fff'); g.addColorStop(0.4, col.startsWith('#') ? col : col); g.addColorStop(1, col.startsWith('#') ? shade(col, -0.4) : col); c.fillStyle = g; }
@@ -3989,8 +4018,9 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     const rows = X.particleRows(sim, PV.pAvg);
     c.fillStyle = '#ffffffee'; c.strokeStyle = '#d9d3c7'; roundRect(c, x0, y, colW, 30 + rows.length * 21, 10); c.fill(); c.stroke();
     c.fillStyle = '#6b7280'; c.font = '600 11px Segoe UI, system-ui, sans-serif'; c.textAlign = 'left'; c.fillText('SIMULATION', x0 + 12, y + 18);
-    rows.forEach((r, i) => { const yy = y + 38 + i * 21; c.font = '12.5px Segoe UI, system-ui, sans-serif'; c.fillStyle = r.c || '#4b5563'; c.textAlign = 'left'; c.fillText(r[0], x0 + 12, yy); c.font = '600 13px Segoe UI, system-ui, sans-serif'; c.fillStyle = r.hl ? '#c2571a' : '#1d2430'; c.textAlign = 'right'; c.fillText(r[1], x0 + colW - 12, yy); });
+    rows.forEach((r, i) => { const yy = y + 38 + i * 21; c.font = '12.5px Segoe UI, system-ui, sans-serif'; c.fillStyle = r.c || '#4b5563'; c.textAlign = 'left'; const lf = c.font; c.font = '600 13px Segoe UI, system-ui, sans-serif'; const vw = c.measureText(r[1]).width; c.font = lf; c.fillText(r[0], x0 + 12, yy, Math.max(40, colW - 32 - vw)); c.font = '600 13px Segoe UI, system-ui, sans-serif'; c.fillStyle = r.hl ? '#c2571a' : '#1d2430'; c.textAlign = 'right'; c.fillText(r[1], x0 + colW - 12, yy); });
     y += 40 + rows.length * 21;
+    if (X.flaskEmpty()) return;   // no gas: no legend and no speed bars
     // legend of species
     const S = sim.S; const spL = X.simSpecies();
     S.forEach((s, i) => { const yy = y + i * 18; c.beginPath(); c.arc(x0 + 18, yy, 6, 0, 7); c.fillStyle = s.col; c.fill(); c.strokeStyle = '#0003'; c.stroke(); c.fillStyle = '#374151'; c.font = '12.5px Segoe UI, system-ui, sans-serif'; c.textAlign = 'left'; c.fillText(`${spL[i].d.name} (${spL[i].d.f})`, x0 + 30, yy + 4); });
@@ -4225,12 +4255,15 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
     // reload, or leaving and joining again under the same name, cannot wipe a slip or take back a locked-in answer.
     const SW = SS + '-work';
     const who = () => C.joined ? clean32(C.joined.code) + '|' + norm(C.joined.name) : '';
+    // The record is stored with a short hash of itself, so a hand-edited one is noticed (and logged) when it is loaded.
+    // It only raises the effort: the code that makes the hash is on this page too.
+    const seal = t => '#' + h53(SW + '|' + (C.joined ? C.joined.seed : '') + '|' + t).toString(36) + '#';
     function saveWork() {
       if (!C.joined || C.restoring) return;
-      const pack = runs => JSON.stringify({ who: who(), log: C.log.slice(-400), trial: C.trial, preds: C.preds, runs, check: C.checkRun ? C.runs.indexOf(C.checkRun) : -1, fault: C.fault, t0: C.t0 });
-      try { let t; try { t = pack(C.runs); } catch (e) { t = pack(C.runs.map(r => ({ key: r.key, trial: r.trial, t: r.t, ts: r.ts, what: r.what, result: r.result, values: r.values }))); } sessionStorage.setItem(SW, t); } catch (e) { /* private mode or full */ }
+      const pack = runs => JSON.stringify({ who: who(), sealed: 1, log: C.log.slice(-400), trial: C.trial, preds: C.preds, runs, check: C.checkRun ? C.runs.indexOf(C.checkRun) : -1, fault: C.fault, t0: C.t0 });
+      try { let t; try { t = pack(C.runs); } catch (e) { t = pack(C.runs.map(r => ({ key: r.key, trial: r.trial, t: r.t, ts: r.ts, what: r.what, result: r.result, values: r.values }))); } sessionStorage.setItem(SW, seal(t) + t); } catch (e) { /* private mode or full */ }
     }
-    function loadWork() { try { const w = JSON.parse(sessionStorage.getItem(SW) || 'null'); return w && w.who === who() && Array.isArray(w.log) ? w : null; } catch (e) { return null; } }
+    function loadWork() { try { const s = sessionStorage.getItem(SW) || 'null', m = /^#[0-9a-z]*#/.exec(s), t = m ? s.slice(m[0].length) : s, w = JSON.parse(t); if (!(w && w.who === who() && Array.isArray(w.log))) return null; w.changed = m ? m[0] !== seal(t) : !!w.sealed; return w; /* a record saved before hashes existed has neither */ } catch (e) { return null; } }
 
     // a student's assignment, rebuilt from the code settings and the name: the same inputs always give the same lab
     function assignment(set, name) {
@@ -4295,6 +4328,7 @@ G.GAS.WATER_IAPWS=[[273.16, 611.6548], [278.15, 872.5751], [283.15, 1228.199], [
 html #clpModal .box.clp-cm{background:#fff!important;color:#1d2430!important;opacity:1!important;backdrop-filter:none!important;border:1px solid #d9d3c6;overflow-y:auto;overscroll-behavior:contain;max-height:100vh;box-sizing:border-box}
 html #clpModal .box.clp-cm h2,html #clpModal .box.clp-cm h3,html #clpModal .box.clp-cm b{color:#14323a}
 #clpModal .clp-cm [id]{scroll-margin-top:12px}
+.modes .clp-lvlock{opacity:.45!important;cursor:not-allowed!important}.modes .clp-lvlock:disabled{pointer-events:none}
 .clp-locked{opacity:.6;cursor:not-allowed!important;outline:1px dashed #c2a46a;outline-offset:1px}
 body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp-locked .clp-nav-all{visibility:hidden}`;
     document.head.appendChild(css);
@@ -4331,7 +4365,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     }
     const close = () => { const m = document.getElementById('clpModal'); if (!m || m.classList.contains('hidden')) return; m.classList.add('hidden'); const o = C.opener; C.opener = null; if (o && o.focus && document.contains(o) && o.offsetParent !== null) try { o.focus({ preventScroll: true }); } catch (_) { /* old browsers */ } };
     const $ = id => document.getElementById(id);
-    function toast(t) { const d = document.createElement('div'); d.className = 'clp-toast'; d.innerHTML = t; document.body.appendChild(d); setTimeout(() => d.remove(), 4200); }
+    function toast(t) { const d = document.createElement('div'); d.className = 'clp-toast'; d.setAttribute('role', 'status'); d.innerHTML = t; document.body.appendChild(d); setTimeout(() => d.remove(), 4200); }
     function copy(text, el) { try { navigator.clipboard.writeText(text); } catch (e) { /* older browsers */ const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); } if (el) { const o = el.textContent; el.textContent = 'Copiado'; setTimeout(() => el.textContent = o, 1200); } }
     function printHTML(html) {
       let p = $('clpPrint'); if (!p) { p = document.createElement('div'); p.id = 'clpPrint'; document.body.appendChild(p); }
@@ -4440,7 +4474,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       const clean = t => String(t || '').replace(/\s+/g, ' ').replace(/[:：]\s*$/, '').trim();
       const ok = t => t && t.length < 70;
       let t = el.labels && el.labels[0] ? clean(Array.from(el.labels[0].childNodes).filter(n => !(n.nodeType === 1 && CTL.test(n.tagName))).map(n => n.textContent).join(' ')) : '';
-      if (!t) t = clean(el.getAttribute('aria-label'));
+      if (!t && el.dataset.clpNm == null) t = clean(el.getAttribute('aria-label')); // a name core/shell.js filled in does not count: it would change the key in class codes already handed out
       for (let p = el.previousElementSibling; !t && p; p = p.previousElementSibling) { const x = clean(textOf(p)); if (ok(x)) t = x; }
       for (let a = el.parentElement, up = 0; !t && a && up < 4; a = a.parentElement, up++) for (let p = a.previousElementSibling; !t && p; p = p.previousElementSibling) { if (p.querySelector && p.querySelector('select,input[type=range]')) break; const x = clean(textOf(p)); if (ok(x)) t = x; }
       if (!t) t = clean(el.title || el.id || el.name || 'setting');
@@ -4495,6 +4529,24 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     function markLocked(el) {
       for (const x of [el, partner(el)]) { if (!x) continue; if (!x.dataset.clpLocked) { x.dataset.clpLocked = '1'; x.dataset.clpTitle = x.title || ''; } x.disabled = true; x.title = 'Lo fijó tu profesor para esta práctica de grupo'; x.classList.add('clp-locked'); }
     }
+    // Level lock: the other level buttons look unavailable, and pressing one says why (the app itself ignores the press).
+    const LVB = '.modes [data-setmode], .modes [data-level]', LV = { on: null, timer: 0 };
+    const lvOf = b => b.dataset.setmode || b.dataset.level;
+    function levelMarks(level) {
+      LV.on = level; clearInterval(LV.timer);
+      const mark = () => document.querySelectorAll(LVB).forEach(b => {
+        const off = !!LV.on && lvOf(b) !== LV.on && !b.classList.contains('on'), had = b.classList.contains('clp-lvlock'); if (off === had) return;
+        b.classList.toggle('clp-lvlock', off); if (off) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+      });
+      mark(); if (level) LV.timer = setInterval(mark, 800); // apps redraw these buttons
+    }
+    document.addEventListener('click', e => {
+      if (!LV.on || !e.target.closest) return; const box = e.target.closest('.modes, header.top'); if (!box) return;
+      // a disabled button lets the press through to what is behind it: find the button under the finger
+      const b = e.target.closest(LVB) || (e.target.closest('button, a, select, input') ? null : Array.from(box.querySelectorAll('.clp-lvlock')).find(x => { const r = x.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; }));
+      if (!b || !b.classList.contains('clp-lvlock')) return; const n = LVRANK(LV.on) + 1;
+      setTimeout(() => { if (LV.on && !b.classList.contains('on')) toast(n < 9 ? `Tu docente fijó el Nivel ${n} para este grupo.` : 'Tu docente fijó el nivel para este grupo.'); }, 0);
+    }, true);
     const LK = { timer: 0, ids: [] };
     function lockFind(l) { const all = lockables(true); return all.find(x => x.k === l.k); }
     function lockEnforce(first) {
@@ -4585,18 +4637,20 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       try {
         let lv = set.level; if (spec.strictLevel && A.unknown && LVRANK(A.unknown.def.level) > LVRANK(levels[lv])) lv = levels.indexOf(A.unknown.def.level); // the unknown's lab does not exist below its own level
         if (spec.setLevel) spec.setLevel(levels[lv] || levels[0], set.lock);
+        levelMarks(set.lock ? levels[lv] || levels[0] : null);
         if (spec.apply) spec.apply(A);
         xqApply(A.xq);
       } finally { C.restoring = false; }
       lockApply(A);
       if (W) C.logEvent(`De regreso en la práctica de grupo como ${A.name} (muestra ${A.tag}) después de recargar o volver a unirte. Se conservaron la bitácora, las respuestas fijadas y ${C.runs.length} prueba${C.runs.length === 1 ? ' terminada' : 's terminadas'}; la mesa empieza de nuevo.`);
-      else C.logEvent(`Te uniste a la práctica de grupo como ${A.name} (muestra ${A.tag})${A.unknown ? '. Muestra desconocida: ' + A.unknown.def.n : ''}${A.xq ? '. Universo: ' + (A.xq.mystery ? 'un misterio' : A.xq.name + ' ' + A.xq.code) : ''}`);
+      if (W && W.changed) C.logEvent('El registro guardado se cambió fuera de la aplicación.', 'warn');
+      if (!W) C.logEvent(`Te uniste a la práctica de grupo como ${A.name} (muestra ${A.tag})${A.unknown ? '. Muestra desconocida: ' + A.unknown.def.n : ''}${A.xq ? '. Universo: ' + (A.xq.mystery ? 'un misterio' : A.xq.name + ' ' + A.xq.code) : ''}`);
       bar(); if (!silent) showTask();
       return null;
     }
     function leave() {
       C.joined = null; try { sessionStorage.removeItem(SS); } catch (e) { }
-      lockRelease(); if (spec.setLevel) spec.setLevel(null, false); if (spec.apply) spec.apply(null); xqApply(null); bar();
+      lockRelease(); levelMarks(null); if (spec.setLevel) spec.setLevel(null, false); if (spec.apply) spec.apply(null); xqApply(null); bar();
       if (/class=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
     }
     function joinDialog(prefill) {
@@ -4820,12 +4874,12 @@ ${sab.length ? '<h3>3. Errores plantados a propósito (opcional)</h3><p class="m
 ${XUq() ? `<h3>${sab.length ? '4' : '3'}. Universo Xenochem (opcional)</h3>
         <div class="grid"><span>Universo</span><select id="cmXQ"><option value="0"${!T.xqMode ? ' selected' : ''}>Tierra (sin universo extraterrestre)</option><option value="1"${T.xqMode === 1 ? ' selected' : ''}>Fijar a toda la clase en un universo</option><option value="2"${T.xqMode === 2 ? ' selected' : ''}>Tarjetas de universo: cada estudiante recibe la suya</option></select></div>
         <div id="cmXQBox"></div>` : ''}
-        <div class="btns"><button class="primary" id="cmMake">Crear el código de grupo</button></div>
+        <div class="btns"><button class="primary" id="cmMake">Crear el código de clase</button></div>
         <div id="cmOut"></div>
         <h3 id="cmKeyHead">Clave de respuestas</h3>
-        <p class="muted">Usa el nombre del grupo y la contraseña escritos en el paso 1 (llénalos primero). Pega tu lista de estudiantes y presiona <b>Mostrar la clave</b>. Un nombre o número por línea; también funciona una lista separada por comas. Los estudiantes deben escribir su nombre como está en la lista (no importan mayúsculas, espacios ni acentos). No se guarda nada.</p>
+        <p class="muted">Usa el nombre de la clase y la contraseña escritos en el paso 1 (llénalos primero). Pega tu lista de estudiantes y presiona <b>Mostrar la clave</b>. Un nombre o número por línea; también funciona una lista separada por comas. Los estudiantes deben escribir su nombre como está en la lista (no importan mayúsculas, espacios ni acentos). No se guarda nada.</p>
         <textarea id="cmRoster" aria-label="Lista: un nombre o número por línea" rows="5" placeholder="Nombre Apellido&#10;Otro Estudiante&#10;12345"></textarea><p class="muted" id="cmRosterNote" style="margin:2px 0 0"></p>
-        <div class="btns"><button id="cmKey">Mostrar la clave</button><button id="cmSets" title="Sin nombres: los estudiantes escriben un número de conjunto de datos que tú les das">Usar conjuntos de datos 1–30</button><span class="muted" style="align-self:center">El código que usan tus estudiantes:</span><input type="text" id="cmLoad" aria-label="El código de grupo que usan tus estudiantes" value="${esc(T.keyCode || '')}" placeholder="XXXXXX-XXXXXX-XXXXXX" style="width:290px" autocomplete="off" spellcheck="false"><button id="cmLoadGo">Cargar sus ajustes</button></div>
+        <div class="btns"><button id="cmKey">Mostrar la clave</button><button id="cmSets" title="Sin nombres: los estudiantes escriben el número de conjunto de datos que les das">Usar conjuntos de datos 1–30</button><span class="muted" style="align-self:center">El código que usan tus estudiantes:</span><input type="text" id="cmLoad" aria-label="El código de clase que usan tus estudiantes" value="${esc(T.keyCode || '')}" placeholder="XXXXXX-XXXXXX-XXXXXX" style="width:290px" autocomplete="off" spellcheck="false"><button id="cmLoadGo">Cargar sus ajustes</button></div>
         <p class="muted">La clave se compara con ese código, así que una contraseña mal escrita no puede darte la clave de otra clase. Si acabas de crear un código, ya está escrito aquí.</p>
         <div id="cmKeyOut"></div>
 ${aboutHTML()}`;
@@ -4890,7 +4944,7 @@ ${aboutHTML()}`;
         if (un) un.textContent = !U || i < 0 ? '' : LVRANK(levels[i]) > LVRANK('explore') ? `Esta muestra desconocida funciona en ${LN[levels[i]] || levels[i]} o superior. Un nivel de clase más bajo se sube a ese nivel.` : 'Esta muestra desconocida funciona en cualquier nivel: los estudiantes mantienen el nivel de clase que elegiste.';
         const nt = $('cmLevelNote'); if (i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value])) { $('cmLevel').value = i; if (nt) nt.textContent = `Nivel subido a ${({ explore: 'Explorar', honors: 'Construir', investigate: 'Investigar', research: 'Investigación' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: esta muestra desconocida necesita ese nivel.`; } else if (nt && !(i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value]))) nt.textContent = ''; };
       $('cmUnk').addEventListener('change', needLevel); $('cmLevel').addEventListener('change', needLevel); needLevel();
-      const problems = forKey => { if (norm(T.cls).length < 1) return 'Ponle nombre al grupo.'; if (String(T.pass).trim().length < 4) return 'Usa una contraseña de al menos 4 caracteres.'; if (T.sabMode >= 2 && !T.mask) return 'Marca al menos un error.'; if (T.xqMode === 1 && T.xqBad) return 'Código de universo: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'Ese código de universo es la Tierra. Elige un universo extraterrestre, o pon el universo en Tierra.'; if (T.xqMode === 2 && !T.xqPool) return 'Marca al menos un universo para las tarjetas.'; if (T.lockBad) return `Bloquea como máximo ${LOCKMAX} ajustes.`;
+      const problems = forKey => { if (norm(T.cls).length < 1) return 'Ponle nombre al grupo.'; const pl = String(T.pass).trim().length; if (forKey && pl < 4) return 'Usa una contraseña de al menos 4 caracteres.'; /* old codes may have short ones */ if (!forKey && pl < 8) return 'Usa una contraseña de al menos 8 caracteres (una frase corta es más fácil de recordar). Un programa podría adivinar una corta.'; if (T.sabMode >= 2 && !T.mask) return 'Marca al menos un error.'; if (T.xqMode === 1 && T.xqBad) return 'Código de universo: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'Ese código de universo es la Tierra. Elige un universo extraterrestre, o pon el universo en Tierra.'; if (T.xqMode === 2 && !T.xqPool) return 'Marca al menos un universo para las tarjetas.'; if (T.lockBad) return `Bloquea como máximo ${LOCKMAX} ajustes.`;
         if (!T.unk && !T.predict && !T.check && !T.sabMode && !T.xqMode && !(T.lockSet || []).length) return 'Todavía no hay nada activado. Elige al menos uno: ' + [spec.unknowns.length ? 'una muestra desconocida para cada estudiante' : '', spec.predict ? 'Predecir primero' : '', spec.questions ? 'Tarjeta de revisión' : '', sab.length ? 'un error plantado' : '', XUq() ? 'un universo Xenochem' : ''].filter(Boolean).join(', ') + '.';
         const U = T.unk && !forKey ? spec.unknowns[T.unk - 1] : null; // a fault that cannot show up with the unknown would silently do nothing (a key for a code already given out still shows: those students have a working lab)
         if (U && T.sabMode === 1 && sab[T.sab] && (U.noFaults || []).includes(sab[T.sab].id)) return `La falla “${esc(sab[T.sab].n)}” no puede pasar con esta muestra desconocida (cambiaría justo lo que los estudiantes deben encontrar). Elige otra falla o pon la muestra desconocida en Ninguna.`;
@@ -4901,7 +4955,7 @@ ${aboutHTML()}`;
         if (U && U.exp && nl && lockValue(nav, nl) !== U.exp) return `Esta muestra desconocida se corre en “${esc(expName(U.exp))}”, pero el experimento bloqueado es “${esc(lockText(nav, nl))}”. Desmarca el bloqueo del experimento (la muestra desconocida ya lo fija), o elige primero ese experimento.`;
         return null; };
       $('cmMake').onclick = () => {
-        read(); T.lockSet = (T.lockSet || []).map(l => snapLock(l.k) || l); T.v = 2; const p = problems() || levelClash() || (String(T.pass).trim().length < 8 ? 'Usa una contraseña de al menos 8 caracteres (una frase corta es más fácil de recordar). Un programa podría adivinar una corta.' : null); if (p) { $('cmOut').innerHTML = `<p class="bad">${p}</p>`; scrollTo($('cmOut')); return; }
+        read(); T.lockSet = (T.lockSet || []).map(l => snapLock(l.k) || l); T.v = 2; const p = problems() || levelClash(); if (p) { $('cmOut').innerHTML = `<p class="bad">${p}</p>`; scrollTo($('cmOut')); return; }
         const code = packFull(setXQ(settingsFromT()), app), link = linkFor(code);
         const U = T.unk ? spec.unknowns[T.unk - 1] : null;
         const slip = `<h2>${esc(spec.title)}: práctica de grupo</h2><p>Abre el playground ${esc(spec.title)} y haz clic en <b>Unirme al grupo</b> (arriba a la derecha), o usa el enlace. Escribe tu nombre exactamente como te dijo tu profesor.</p><p>Código de grupo: <span class="code">${code}</span></p>${U ? `<p>Tarea: ${esc(U.n)}</p>` : ''}`;
@@ -5166,7 +5220,7 @@ ${aboutHTML()}`;
     return `<div id="errSec"><h3>Errores de laboratorio (plantados a propósito)</h3>
       <p class="hint">Marca un error para plantarlo. Cambia lo que de verdad pasa en el laboratorio, no las etiquetas ni los números que ponen los estudiantes, así que aparece en sus datos. Para que cada estudiante tenga un tamaño de error distinto, usa Práctica de grupo. ${S.ownLink ? 'El enlace al pie de esta pestaña lleva esta configuración con estos errores.' : 'Estos errores se guardan en el código y el enlace para compartir de esta página (Ajustes y compartir).'}</p>
       ${+t.errTell < 2 && Object.keys(t.errs).length ? '<p class="hint"><b>Errores ocultos:</b> el playground abierto no tiene contraseña, así que un estudiante que abra este panel del profesor puede verlos. Para errores que los estudiantes no puedan consultar, plántalos con un código de grupo (Práctica de grupo).</p>' : ''}
-      <div class="row"><span>Los estudiantes ven</span><select id="errTell"><option value="2"${+t.errTell === 2 ? ' selected' : ''}>qué error está activo (descubren su efecto)</option><option value="1"${+t.errTell === 1 ? ' selected' : ''}>solo que algo podría estar mal</option><option value="0"${+t.errTell === 0 ? ' selected' : ''}>nada (tienen que encontrarlo)</option></select></div>
+      <div class="row"><span>Los estudiantes ven</span><select id="errTell"><option value="2"${+t.errTell === 2 ? ' selected' : ''}>qué error está activo</option><option value="1"${+t.errTell === 1 ? ' selected' : ''}>solo que algo podría estar mal</option><option value="0"${+t.errTell === 0 ? ' selected' : ''}>nada (tienen que encontrarlo)</option></select></div>
       ${groups}${S.ownLink ? `<div class="row"><span>Enlace con estos errores</span><input id="errLink" readonly style="width:100%" value="${esc(E.link())}"></div><div class="row2"><button id="errCopy">Copiar enlace</button></div><p class="hint">Los estudiantes que abran este enlace reciben este experimento y nivel con los mismos errores.</p>` : ''}</div>`;
   };
   E.link = function () {
@@ -5240,6 +5294,8 @@ ${aboutHTML()}`;
   const fmtT = T => S.units.T === 'C' ? `${(T - 273.15).toFixed(1)} °C` : `${T.toFixed(1)} K`;
   const fmtT2 = T => `${(T - 273.15).toFixed(1)} °C (${T.toFixed(1)} K)`;
   const fmtN = n => n < 0.01 ? `${sig(n * 1000, 3)} mmol` : `${sig(n, 3)} mol`;
+  const lenTxt = m => m > 1e-3 ? `${sig(m * 1000, 3)} mm` : m > 1e-6 ? `${sig(m * 1e6, 3)} µm` : `${sig(m * 1e9, 3)} nm`;
+  const pct2 = v => { const r = +v.toPrecision(2); return Math.abs(r) >= 0.001 ? String(r) : sig(r, 2); };   // two figures, never "2.0e+3"
   const units = { get P() { return M.PU[S.units.P].l; }, get V() { return M.VU[S.units.V].l; }, get T() { return S.units.T === 'C' ? '°C' : 'K'; } };
 
   /* ---------- model options ---------- */
@@ -5294,8 +5350,9 @@ ${aboutHTML()}`;
   }
   function solveMix() {
     const comp = S.mix.filter(x => x.n > 0).map(x => ({ d: D[x.k], n: x.n }));
-    const nt = comp.reduce((s, c) => s + c.n, 0) || 1e-9;
+    const nt = comp.reduce((s, c) => s + c.n, 0);   // 0 when every gas has been taken out
     S.n = nt;
+    if (comp.length && !comp.some(c => c.d.k === S.gas)) S.gas = comp.reduce((a, c) => c.n > a.n ? c : a).d.k;   // single-gas rows must describe a gas that is in the flask
     const c2 = comp.map(c => ({ d: c.d, x: c.n / nt }));
     const s = c2.length ? M.state({ comp: c2, model: S.model, T: S.T, n: nt, V: S.V, opts: opts(S.model) }) : { P: 0, V: S.V, Vm: Infinity, Z: 1, phase: 'gas' };
     s.parts = c2.map(c => ({ name: c.d.name, f: c.d.f, col: c.d.col, x: c.x, p: c.x * s.P, n: c.x * nt }));
@@ -5344,27 +5401,33 @@ ${aboutHTML()}`;
     return [{ d: d(), frac: 1 }];
   }
   function simDensity() { return S.n / S.V; }   // mol/L
+  const flaskEmpty = () => exp().kind === 'mixture' && !S.mix.some(x => x.n > 0);
+  const pIdeal = () => S.n * R * S.T / (exp().kind === 'mixture' ? S.V : st.V);   // the pressure that gives the real number density n/V in the kinetic-theory formulas
   function particleRows(sim, pAvg) {
     const e = exp(), rows = [];
+    if (flaskEmpty()) return [['Moléculas', '0'], ['Presión', '0']];
     rows.push(['Lado de la caja', `${sim.boxNm().toPrecision(3)} nm`]);
-    rows.push(['Moléculas mostradas', `${sim.N} (una muestra pequeña)`]);
+    rows.push(['Moléculas (muestra pequeña)', `${sim.N}`]);
     if (e.kind === 'effusion') {
       const esc = sim.escaped, gs = effGases(), t = sim.tEsc;
       gs.forEach((g, i) => rows.push([`${g.f} escaparon`, `${esc[i]}`]));
-      if (esc[0] > 5 && esc[1] > 5) rows.push(['Razón de rapideces (sim)', (esc[0] / esc[1]).toFixed(3), { hl: 1 }]);
-      rows.push(["Ley de Graham", Math.sqrt(gs[1].M / gs[0].M).toFixed(3)]);
-      rows.push(['', 'las moléculas que escapan se reponen']);
+      if (esc[0] > 5 && esc[1] > 5) { // counting scatter: ± ratio·√(1/a + 1/b)
+        const q = esc[0] / esc[1], few = Math.min(...esc) < 100, dg = few ? 1 : 2;
+        rows.push(['Razón de rapideces, contada', `${q.toFixed(dg)} ± ${(q * Math.sqrt(1 / esc[0] + 1 / esc[1])).toFixed(dg)}`, { hl: 1 }]);
+        if (few) rows.push(['Aún escapan pocas', 'todavía se estabiliza']);
+      }
+      rows.push(["Predicción de la ley de Graham", Math.sqrt(gs[1].M / gs[0].M).toFixed(3)]);
+      rows.push(['La caja sigue llena', 'las que escapan se reponen']);
       return rows.map(r => Object.assign(r.slice(0, 2), r[2] || {}));
     }
     const occ = sim.N * Math.PI / 6 * Math.pow(1, 3) / Math.pow(sim.L, 3);
     rows.push(['Espacio ocupado por moléculas', `${(occ * 100).toPrecision(2)}%`]);
-    const lam = sim.L > 0 ? 1 / (Math.SQRT2 * Math.PI * sim.N / Math.pow(sim.L, 3)) : 0;
-    rows.push(['Recorrido libre medio', `${(lam * sim.s0.sig / 10).toPrecision(3)} nm`]);
+    rows.push([`Recorrido libre medio${e.kind === 'mixture' ? ` (${d().f})` : ''}`, lenTxt(M.kin.mfp(d(), S.T, pIdeal()))]);
     if (pAvg) {
       const pw = sim.toBar(pAvg.wall); rows.push(['Presión por golpes en la pared', fmtP(pw)]);
       rows.push([`Modelo (${M.MODELS[S.model].short})`, fmtP(st.P)]);
       if (st.Pref) rows.push(['Medido', fmtP(st.Pref)]);
-      rows.push(['Temperatura (a partir de las rapideces)', fmtT(pAvg.Tk * sim.s0.eps)]);
+      rows.push(['Temperatura, a partir de las rapideces', fmtT(pAvg.Tk * sim.s0.eps)]);
     } else rows.push(['Presión por golpes en la pared', 'promediando…']);
     return rows;
   }
@@ -5495,7 +5558,7 @@ ${aboutHTML()}`;
     if (e.kind === 'eudiometer') {
       $('labTitle').textContent = 'Práctica: gas recolectado sobre agua';
       h += `<label class="lbl">Reacción</label><select id="lbMetal">${Object.entries(LABS.REACTIONS).map(([k, r]) => `<option value="${k}"${k === L.metal ? ' selected' : ''}>${r.label}</option>`).join('')}</select><p class="hint">${LABS.REACTIONS[L.metal].eq}</p>`;
-      h += labRow('Masa del sólido', 'lbMass', 0.005, L.metal === 'CaCO3' ? 0.3 : 0.08, 0.001, L.mass, v => `${(+v).toFixed(3)} g`, L.metal === 'Mg' ? `≈ ${(L.mass * 100).toFixed(1)} cm de cinta (1.0 g por metro)` : '');
+      h += labRow('Masa del sólido', 'lbMass', 0.005, L.metal === 'CaCO3' ? 0.3 : 0.08, 0.001, L.mass, v => `${(+v).toFixed(4)} g`, L.metal === 'Mg' ? `≈ ${(L.mass * 100).toFixed(1)} cm de cinta (1.0 g por metro)` : '');
       h += `<div data-min="investigate">${labRow('Capa de óxido', 'lbOx', 0, 15, 0.5, L.oxide, v => `${(+v).toFixed(1)} % de la masa`)}</div>`;
       h += labRow('HCl', 'lbAcid', 0.5, 6, 0.5, L.acidM, v => `${(+v).toFixed(1)} M, ${L.acidmL} mL`);
       h += labRow('Tubo de gas', 'lbCap', 25, 100, 25, L.capmL, v => `${v} mL`);
@@ -5561,7 +5624,7 @@ ${aboutHTML()}`;
     const cb = (id, key) => on(id, 'change', ev => { L.corr[key] = ev.target.checked; refresh(); });
     cb('lcW', 'water'); cb('lcL', 'level'); cb('lcZ', 'Z'); cb('lcA', 'air');
     on('lbGo', 'click', () => {
-      if (e.kind === 'eudiometer' || e.kind === 'lighter') { if (L.progress < 1 && !L.running) { L.running = true; logEv(e.kind === 'lighter' ? `Válvula presionada (${L.kind === 'mix' ? 'propane/butane' : LABS.LIGHTERS[L.kind].label}, ${L.capmL} mL de probeta, boquilla ${aimTxt(L.aim)}).` : `${LABS.REACTIONS[L.metal].label}: ${L.mass.toFixed(3)} g agregados.`); } }
+      if (e.kind === 'eudiometer' || e.kind === 'lighter') { if (L.progress < 1 && !L.running) { L.running = true; logEv(e.kind === 'lighter' ? `Válvula presionada (${L.kind === 'mix' ? 'propane/butane' : LABS.LIGHTERS[L.kind].label}, ${L.capmL} mL de probeta, boquilla ${aimTxt(L.aim)}).` : `${LABS.REACTIONS[L.metal].label}: ${L.mass.toFixed(4)} g agregados.`); } }
       else if (e.kind === 'dumas') { if (L.stage === 0) { L.stage = 1; L.t = 0; } }
       else { L.running = !L.running; }
       buildLab(); refresh();
@@ -5582,7 +5645,7 @@ ${aboutHTML()}`;
   function buildLabLabels() {
     const L = S.lab, set = (id, txt) => { const el = $(id + 'V'); if (el) el.textContent = txt; };
     const mmHg = b => `${(b * 750.0617).toFixed(1)} mmHg`, degC = T => `${(T - 273.15).toFixed(1)} °C`;
-    set('lbMass', `${(+L.mass).toFixed(3)} g`); set('lbOx', `${(+L.oxide).toFixed(1)}% de la masa`); set('lbAcid', `${(+L.acidM).toFixed(1)} M, ${L.acidmL} mL`); set('lbCap', `${L.capmL} mL`);
+    set('lbMass', `${(+L.mass).toFixed(exp().kind === 'eudiometer' ? 4 : 3)} g`); set('lbOx', `${(+L.oxide).toFixed(1)}% de la masa`); set('lbAcid', `${(+L.acidM).toFixed(1)} M, ${L.acidmL} mL`); set('lbCap', `${L.capmL} mL`);
     set('lbT', degC(L.T || L.Troom)); set('lbP', mmHg(L.Pbar)); set('lbEq', `${Math.round((L.eq || 0) * 100)}% del camino`); set('lbShift', heightTxt(L.shift)); set('lbAim', aimTxt(L.aim || 0));
     set('lbVol', `${(+L.VmL).toFixed(1)} mL`); set('lbTb', degC(L.Tbath || M.TbWater(L.Pbar || ATM))); set('lbRes', `${((L.residual || 0) * 1000).toFixed(0)} mg`);
     set('lbP0', `${sig(L.P0, 3)} Pa`); set('lbHole', L.hole >= 1000 ? `${(L.hole / 1000).toPrecision(3)} mm` : `${(+L.hole).toPrecision(3)} µm`); set('lbTT', degC(S.T)); set('lbLen', `${L.L} cm`);
@@ -5604,28 +5667,34 @@ ${aboutHTML()}`;
   /* ---------- cards ---------- */
   function errTag(model, meas) { if (model == null || meas == null || !isFinite(model) || !isFinite(meas)) return ''; const e = (model / meas - 1) * 100; const cl = Math.abs(e) < 2 ? 'g' : Math.abs(e) < 10 ? 'y' : 'r'; return `<span class="err ${cl}">${e >= 0 ? '+' : ''}${e.toFixed(Math.abs(e) < 1 ? 2 : 1)}%</span>`; }
   function card(lab, val, meas, tag) { return `<div class="card"><div class="lab">${lab}</div><div class="mv">${val}${tag || ''}</div>${meas ? `<div class="ms">${meas}</div>` : ''}</div>`; }
+  const solidT = g => g.k === 'HCl' ? 158.97 : g.Tm;   // the library's HCl melting point is above its boiling point; literature value 158.97 K
+  const isSolid = g => exp().kind === 'cylinder' && !!g.Tm && S.T < solidT(g) && ['liquid', 'two-phase'].includes(st.phase);
   const showMeas = () => S.showMeas && !S.teacher.hideMeas;
   function renderCards() {
     const e = exp(), g = d(); let h = '';
     if (e.kind === 'cylinder') {
       const phase = { gas: 'gas', supercritical: 'fluido supercrítico', liquid: 'líquido', 'two-phase': `líquido + vapor (${(st.q * 100).toFixed(0)}% vapor)`, saturated: 'saturado', impossible: 'imposible' }[st.phase] || st.phase;
+      // the cubic equations know no solids, and the ideal model knows no liquids: say so where the real substance would be one
+      const solid = isSolid(g), gone = S.model === 'ideal' && st.P > M.psatBest(g, S.T);
       h += card('Presión', fmtP(st.P), showMeas() && st.Pref ? `medido ${fmtP(st.Pref)}` : '', showMeas() && st.Pref ? errTag(st.P, st.Pref) : '');
       h += card('Volumen', fmtV(st.V), `${sig(st.Vm, 4)} L/mol`);
       h += card('Temperatura', fmtT2(S.T));
       h += card('Cantidad', fmtN(S.n), `${sig(S.n * g.M, 3)} g of ${g.f}`);
-      h += card('<span class="nt">Z = PV/nRT</span>', isFinite(st.Z) ? st.Z.toFixed(4) : '—', showMeas() && st.Zref != null ? `medido ${st.Zref.toFixed(4)}` : S.model === 'ideal' && st.P > 5 * ATM ? `modelo ideal: siempre 1. Elige <b>van der Waals</b> en Modelo para ver el ${g.f}` : 'gas ideal: 1', '');
-      h += card('Estado', phase, `${M.MODELS[S.model].short} · densidad ${sig(g.M / st.Vm, 3)} g/L`);
+      h += card('<span class="nt">Z = PV/nRT</span>', isFinite(st.Z) ? st.Z.toFixed(4) : '—', (showMeas() && st.Zref != null ? `medido ${st.Zref.toFixed(4)}<br>` : '') + (S.model !== 'ideal' ? 'gas ideal: 1' : st.P > 5 * ATM && !S.idealOnly ? `modelo ideal: siempre 1. Elige <b>van der Waals</b> en Modelo para ver el ${g.f}` : 'modelo ideal: siempre 1'), '');
+      h += card('Estado', solid ? 'solid' : gone ? 'gas (solo en el modelo)' : phase, solid ? 'fuera de este modelo' : `${M.MODELS[S.model].short} · densidad ${sig(g.M / st.Vm, 3)} g/L`);
+      if (solid) h += `<div class="note">El ${g.f} real es sólido por debajo de ${(solidT(g) - 273.15).toFixed(1)} °C. Este modelo solo conoce gases y líquidos, así que su presión y su volumen aquí no son valores reales.</div>`;
+      if (gone) h += `<div class="note">El ${g.f} real no sería un gas aquí: se habría condensado. El modelo ideal lo mantiene como gas a cualquier temperatura.</div>`;
       if (!isFinite(st.V) && S.ab.noB) h += `<div class="note">Con b = 0 nada mantiene separadas a las moléculas. La atracción hace que la presión llegue a un máximo${S.model === 'vdw' ? ` (en (RT)²/4a ≈ ${fmtP((R * S.T) ** 2 / (4 * (S.ab.a != null ? S.ab.a : M.vdwAB(g).a)))} aquí)` : ''}, así que por encima de eso ningún volumen resuelve la ecuación: el gas del modelo se colapsaría a un punto.</div>`;
     } else if (e.kind === 'mixture') {
       h += card('Presión total', fmtP(st.P)); h += card('Volumen', fmtV(S.V)); h += card('Temperatura', fmtT2(S.T)); h += card('Cantidad total', fmtN(S.n));
       const Mav = st.parts.reduce((s, p) => s + p.x * D[st.parts.indexOf(p) >= 0 ? S.mix.filter(x => x.n > 0)[st.parts.indexOf(p)].k : 'N2'].M, 0);
-      h += card('Masa molar promedio', `${Mav.toFixed(2)} g/mol`, `densidad ${sig(Mav * st.P / (st.Z * R * S.T), 3)} g/L`);
+      if (st.parts.length) h += card('Masa molar promedio', `${Mav.toFixed(2)} g/mol`, `densidad ${sig(Mav * st.P / (st.Z * R * S.T), 3)} g/L`);
     } else if (e.kind === 'eudiometer' || e.kind === 'lighter' || e.kind === 'dumas') {
       const r = labResult(); S._lab = r;
       if (e.kind === 'eudiometer') {
         h += card('Volumen de gas leído', S.lab.out ? 'tubo fuera del agua' : isFinite(r.Vread) && !r.overflow ? `${r.Vread.toFixed(1)} mL` : 'debajo de la última marca', S.lab.out ? 'vuelve a meterlo en el agua' : r.overflow ? '¡se desbordó!' : `${r.gas.f}${S.lab.nAir > 1e-7 ? ' + aire' : ''} + vapor de agua`);
         h += card('Vapor de agua', `${(r.pw * 750.06).toFixed(1)} mmHg`, `at ${fmtT(S.lab.T)}`);
-        h += card('Diferencia de nivel h', `${nz(S.lab.h, 0)} mm`, `${nz(r.lev * 750.06, 1)} mmHg de agua`);
+        h += card('Diferencia de nivel h', `${nz(S.lab.h, 0)} mm`, `= ${nz(r.lev * 750.06, 1)} mmHg`);
         if (S.lab.progress >= 1 && !S.lab.out && !r.overflow && !S.teacher.hideCalc) h += card('Tu volumen molar a TPE', `${r.VmExp.toFixed(2)} L/mol`, `aceptado ${r.VmIdeal.toFixed(2)} (ideal), ${r.VmReal.toFixed(2)} (real ${r.gas.f})`, errTag(r.VmExp, r.VmIdeal));
       } else if (e.kind === 'lighter') {
         h += card('Masa perdida por el encendedor', S.lab.weighed != null ? `${(S.lab.m0 - S.lab.weighed).toFixed(4)} g` : '—', S.lab.weighed != null ? 'antes − después' : 'pesa el encendedor después de la corrida');
@@ -5639,7 +5708,7 @@ ${aboutHTML()}`;
       }
     } else if (e.kind === 'effusion') {
       const gs = effGases(), L = S.lab, es = gs.map(g2 => M.effusion(g2, S.T, L.P0 / 1e5, L.Vch, L.hole * 1e-6));
-      gs.forEach((g2, i) => h += card(`${g2.f} half-time`, `${sig(es[i].tHalf, 3)} s`, `${g2.M.toFixed(2)} g/mol · Kn ${sig(es[i].Kn, 2)}`));
+      gs.forEach((g2, i) => h += card(`${g2.f} half-time`, `${sig(es[i].tHalf, 3)} s`, `${g2.M.toFixed(2)} g/mol · número de Knudsen ${sig(es[i].Kn, 2)}`));
       h += card('Razón de rapideces', (es[0].k / es[1].k).toFixed(4), `Graham: √(${gs[1].M.toFixed(1)}/${gs[0].M.toFixed(1)}) = ${Math.sqrt(gs[1].M / gs[0].M).toFixed(4)}`, errTag(es[0].k / es[1].k, Math.sqrt(gs[1].M / gs[0].M)));
       h += card('Régimen de flujo', es[0].regime, es[0].regime === 'effusive' ? 'La ley de Graham se cumple' : 'La ley de Graham se dobla');
     } else if (e.kind === 'tube') {
@@ -5668,7 +5737,7 @@ ${aboutHTML()}`;
     }
     if (e.kind === 'eudiometer') {
       const r = S._lab || labResult(), L = S.lab, rx = r.rx;
-      const rows = [['Barómetro', `${(L.Pbar * 750.06).toFixed(1)} mmHg`], ['Temperatura ambiente', fmtT(L.T)], ['Volumen de gas (leído)', L.out ? '— (fuera del agua)' : isFinite(r.Vread) && !r.overflow ? `${r.Vread.toFixed(1)} mL` : '— (más allá de la última marca)'], ['Diferencia de nivel del agua h', `${L.h.toFixed(0)} mm`], ['Presión de vapor del agua', `${(r.pw * 750.06).toFixed(1)} mmHg`], ['Sólido usado', `${L.mass.toFixed(3)} g`]];
+      const rows = [['Barómetro', `${(L.Pbar * 750.06).toFixed(1)} mmHg`], ['Temperatura ambiente', fmtT(L.T)], ['Volumen de gas (leído)', L.out ? '— (fuera del agua)' : isFinite(r.Vread) && !r.overflow ? `${r.Vread.toFixed(1)} mL` : '— (más allá de la última marca)'], ['Diferencia de nivel del agua h', `${nz(L.h, 0)} mm`], ['Presión de vapor del agua', `${(r.pw * 750.06).toFixed(1)} mmHg`], ['Sólido usado', `${L.mass.toFixed(4)} g`]];
       return { t: S.t, T: L.T, capmL: L.capmL, VmL: r.Vtrue * 1000, h: L.h, shift: L.shiftNow || 0, geom: G.BENCH.GEOM.eudiometer, col: D[rx.gas].col, reacting: L.running, out: L.out, airFrac: L.nIn + L.nAir > 0 ? L.nAir / (L.nIn + L.nAir) : 0, solidLeft: 1 - L.progress, solidCol: { Mg: '#9ca3af', Zn: '#a8a29e', Al: '#d1d5db', CaCO3: '#f5f5f4' }[L.metal], rows, title: 'Cuaderno de laboratorio' };
     }
     if (e.kind === 'lighter') {
@@ -5677,7 +5746,7 @@ ${aboutHTML()}`;
       const vtxt = L.out ? '— (fuera del agua)' : isFinite(r.Vread) && !r.overflow ? `${r.Vread.toFixed(1)} mL` : '— (más allá de la última marca)';
       return { t: S.t, T: L.T, capmL: L.capmL, VmL: r.Vtrue * 1000, h: L.h, shift: L.shiftNow || 0, geom: G.BENCH.GEOM.lighter, col: D[LABS.LIGHTERS[L.kind].comp[0][0]].col, releasing: L.running, balance: `${bal.toFixed(4)} g`,
         aim: L.aim || 0, capture: capture(L), out: L.out, airFrac: L.nIn + L.nAir > 0 ? L.nAir / (L.nIn + L.nAir) : 0, onBalance: L.progress === 0 || L.weighed != null, wet: L.progress >= 1 && !L.dried,
-        rows: [['Encendedor antes', `${L.m0.toFixed(4)} g`], ['Encendedor después', L.weighed != null ? `${L.weighed.toFixed(4)} g` : '—'], ['Volumen de gas (leído)', vtxt], ['Diferencia de nivel del agua h', `${L.h.toFixed(0)} mm`], ['Barómetro', `${(L.Pbar * 750.06).toFixed(1)} mmHg`], ['Temperatura ambiente', fmtT(L.T)]] };
+        rows: [['Encendedor antes', `${L.m0.toFixed(4)} g`], ['Encendedor después', L.weighed != null ? `${L.weighed.toFixed(4)} g` : '—'], ['Volumen de gas (leído)', vtxt], ['Diferencia de nivel del agua h', `${nz(L.h, 0)} mm`], ['Barómetro', `${(L.Pbar * 750.06).toFixed(1)} mmHg`], ['Temperatura ambiente', fmtT(L.T)]] };
     }
     if (e.kind === 'dumas') {
       const r = S._lab || labResult(), L = S.lab, g2 = D[L.liquid];
@@ -5726,8 +5795,8 @@ ${aboutHTML()}`;
     const L = S.lab, o = L.obj; if (!o) return null;
     const a = [], b = [], s = []; let smax = 0; for (let i = 0; i <= o.N; i++) smax = Math.max(smax, o.s[i]);
     for (let i = 0; i <= o.N; i++) { const x = i * o.dx; a.push([x, o.a[i]]); b.push([x, o.b[i]]); s.push([x, smax > 0 ? o.s[i] / smax * Math.max(L.pA, L.pB) * 0.9 : 0]); }
-    const vlines = [{ x: grahamX(), col: '#7c3aed', dash: true, label: 'Graham' }]; if (o.ringX != null) vlines.push({ x: o.ringX, col: '#b45309', label: 'anillo' });
-    return { xlab: 'Distancia desde el extremo del NH₃ (cm)', ylab: 'Presión parcial (atm)', xr: [0, L.L], yr: [1e-6, 1], ylog: true, series: [{ pts: a, col: '#2563eb', w: 2.2, label: 'NH₃' }, { pts: b, col: '#16a34a', w: 2.2, label: 'HCl' }, { pts: s, col: '#b45309', w: 1.5, dash: [3, 2], label: 'NH₄Cl depositado (relativo)' }], vlines, note: `t = ${Math.floor(o.t / 60)} min ${Math.round(o.t % 60)} s` };
+    const vlines = [{ x: grahamX(), col: '#7c3aed', dash: true, label: 'Graham' }]; if (o.ringX != null) vlines.push({ x: o.ringX, col: '#b45309', label: 'primer anillo visible' });
+    return { xlab: 'Distancia desde el extremo del NH₃ (cm)', ylab: 'Presión parcial (atm)', xr: [0, L.L], yr: [1e-6, 1], ylog: true, series: [{ pts: a, col: '#2563eb', w: 2.2, label: 'NH₃' }, { pts: b, col: '#16a34a', w: 2.2, label: 'HCl' }, { pts: s, col: '#b45309', w: 1.5, dash: [3, 2], label: 'depósito de NH₄Cl (relativo, no en atm)' }], vlines, note: `t = ${Math.floor(o.t / 60)} min ${Math.round(o.t % 60)} s` };
   }
   function labPlot() {
     const e = exp(), L = S.lab; const r = S._lab || labResult(); if (!r) return null;
@@ -5755,7 +5824,7 @@ ${aboutHTML()}`;
   /* ---------- context for plots/particles ---------- */
   const X = { S, get st() { return st; }, d, exp, mode, levelModels, opts, uP, uV, uTx, units, fmtP, fmtV, fmtT, fmtN, rangeV, rangeT, rangeN, plotGases, speedGases,
     distWeights, simDist: () => (S.view === 'particles' && ['cylinder', 'mixture', 'effusion'].includes(exp().kind)) ? PART.distData() : null,
-    effusionPlot, tubePlot, labPlot, simSpecies, simDensity, particleRows };
+    effusionPlot, tubePlot, labPlot, simSpecies, simDensity, particleRows, flaskEmpty };
 
   /* ---------- equation tab ---------- */
   // "What affected your result": the slips logged in this trial come first, then the model's own notes
@@ -5778,21 +5847,23 @@ ${aboutHTML()}`;
   function eqTab() {
     const e = exp(), g = d(), m = S.model; let h = '';
     const Rv = R; const Pb = st.P;
-    if (e.kind === 'cylinder' || e.kind === 'mixture') {
+    if (e.kind === 'mixture' && !st.parts.length) h += '<p class="note">El matraz está vacío. Agrega un gas para ver las cuentas.</p>';
+    else if (e.kind === 'cylinder' || e.kind === 'mixture') {
       const n = S.n, V = e.kind === 'mixture' ? S.V : st.V, T = S.T;
       const ideal = n * Rv * T / V;
       h += `<h3>${M.MODELS[m].name}</h3>`;
       if (m === 'ideal') h += `<div class="eq">P = <i>nRT</i> / <i>V</i><br>= (${sig(n, 4)} mol)(0.083145 L·bar/mol·K)(${T.toFixed(2)} K) / ${sig(V, 4)} L<br>= <b>${sig(Pb, 5)} bar</b> = ${fmtP(Pb)}</div>`;
       else if (m === 'virial') h += `<div class="eq">Z = 1 + <i>B</i>/<i>V</i><sub>m</sub>, &nbsp; B = ${(st.B * 1000).toFixed(2)} cm³/mol (Tsonopoulos)<br>Z = ${isFinite(st.Z) ? st.Z.toFixed(5) : '—'} &nbsp;→&nbsp; P = Z·nRT/V = <b>${fmtP(Pb)}</b></div>`;
+      else if (isSolid(g)) h += `<p class="note">El ${g.f} real es sólido aquí, así que esta ecuación no aplica. Caliéntalo por encima de ${(solidT(g) - 273.15).toFixed(1)} °C para ver las cuentas.</p>`;
       else if (st.a != null) {
         const nb = n * st.b, rep = n * Rv * T / (V - nb);
         const u = M.MODELS[m].u, w = M.MODELS[m].w, Vm = V / n, att = rep - (st.phase === 'two-phase' ? M.Pcubic({ a: st.a, b: st.b, u, w }, T, Vm) : Pb);
         const den = m === 'vdw' ? 'V<sub>m</sub>²' : m === 'pr' ? 'V<sub>m</sub>² + 2bV<sub>m</sub> − b²' : 'V<sub>m</sub>(V<sub>m</sub> + b)';
         h += `<div class="eq">P = <span class="t">RT / (V<sub>m</sub> − b)</span> − <span class="t">a${m === 'rk' ? '/√T' : '(T)'} / (${den})</span><br>`;
         if (S.mode !== 'explore') h += `a = ${sig(st.a, 4)} L²·bar/mol², &nbsp; b = ${sig(st.b, 4)} L/mol<br>`;
-        h += `término de repulsión = ${sig(rep, 5)} bar<br>término de atracción = −${sig(att, 5)} bar<br><b>P = ${sig(st.phase === 'two-phase' ? rep - att : Pb, 5)} bar</b>${st.phase === 'two-phase' ? ` → dentro del domo la presión se queda en la presión de vapor, <b>${sig(Pb, 5)} bar</b>` : ''}</div>`;
-        h += `<table><tr><th>Qué hace la corrección</th><th class="n">bar</th></tr><tr><td>El gas ideal daría</td><td class="n">${sig(ideal, 5)}</td></tr><tr><td>Tamaño: las moléculas solo dejan libre V − nb (+)</td><td class="n">+${sig(rep - ideal, 3)}</td></tr><tr><td>Atracción: golpes más suaves (−)</td><td class="n">−${sig(att, 3)}</td></tr><tr class="res"><td>${M.MODELS[m].short}: presión</td><td class="n">${sig(rep - att, 5)}</td></tr></table>`;
-        h += `<p class="hint">Las moléculas llenan el ${(nb / V * 100).toPrecision(2)}% del recipiente (nb/V). La atracción baja la presión en ${(att / ideal * 100).toPrecision(2)}% del valor ideal.</p>`;
+        h += `término de repulsión = ${sig(rep, 5)} bar<br>término de atracción = −${sig(att, 5)} bar<br>${st.phase === 'two-phase' ? `los dos términos solos dan ${sig(rep - att, 5)} bar, pero aquí hay líquido y vapor, así que la presión se queda en la presión de vapor:<br><b>P = ${sig(Pb, 5)} bar</b>` : `<b>P = ${sig(Pb, 5)} bar</b>`}</div>`;
+        h += `<table><tr><th>Qué hace la corrección</th><th class="n">bar</th></tr><tr><td>El gas ideal daría</td><td class="n">${sig(ideal, 5)}</td></tr><tr><td>Tamaño: las moléculas solo dejan libre V − nb (+)</td><td class="n">+${sig(rep - ideal, 3)}</td></tr><tr><td>Atracción: golpes más suaves (−)</td><td class="n">−${sig(att, 3)}</td></tr>${st.phase === 'two-phase' ? `<tr><td>Los dos términos solos</td><td class="n">${sig(rep - att, 5)}</td></tr>` : ''}<tr class="res"><td>${M.MODELS[m].short}: presión${st.phase === 'two-phase' ? ' (presión de vapor)' : ''}</td><td class="n">${sig(Pb, 5)}</td></tr></table>`;
+        h += `<p class="hint">El volumen excluido nb es el ${pct2(nb / V * 100)}% del recipiente.${st.phase === 'two-phase' || att > ideal ? '' : ` La atracción baja la presión en ${pct2(att / ideal * 100)}% del valor ideal.`}</p>`;
         if (m !== 'vdw') h += `<p class="hint">${m === 'pr' || m === 'srk' ? `a(T) = a<sub>c</sub>·α(T), con α a partir del factor acéntrico ω = ${g.w}. ` : ''}Constantes a partir de Tc = ${g.Tc} K y Pc = ${g.Pc} bar.</p>`;
         else h += `<p class="hint">a = 27R²Tc²/64Pc y b = RTc/8Pc a partir del punto crítico (igual que los lista el CRC Handbook)${S.ab.a != null || S.ab.b != null ? '. Editaste a o b.' : ''}.</p>`;
       }
@@ -5800,31 +5871,34 @@ ${aboutHTML()}`;
       const gs = e.kind === 'mixture' ? st.parts.map((p, i) => D[S.mix.filter(x => x.n > 0)[i].k]) : [g];
       for (const q of gs) h += `<span>${q.f}: rapidez rms</span><b>${M.kin.vrms(q.M, S.T).toFixed(0)} m/s</b><span>${q.f}: rapidez promedio</span><b>${M.kin.vavg(q.M, S.T).toFixed(0)} m/s</b>`;
       h += `<span>Energía cinética promedio por mol (3/2 RT)</span><b>${(M.kin.KE(S.T) / 1000).toFixed(3)} kJ/mol</b><span>Energía cinética promedio por molécula (3/2 kT)</span><b>${sig(M.kin.KE(S.T) / 6.02214076e23, 3)} J</b><span>Energía cinética más probable (½RT)</span><b>${(M.kin.KE(S.T) / 3000).toFixed(3)} kJ/mol</b>`;
-      if (isFinite(Pb) && Pb > 0) { const lam = M.kin.mfp(g, S.T, Pb); h += `<span>Recorrido libre medio (${g.f})</span><b>${lam > 1e-6 ? sig(lam * 1e6, 3) + ' µm' : sig(lam * 1e9, 3) + ' nm'}</b><span>Choques por molécula</span><b>${sig(M.kin.vavg(g.M, S.T) / lam, 3)} por s</b><span>Moléculas por cm³</span><b>${sig(M.kin.ndens(S.T, Pb) / 1e6, 3)}</b>`; }
+      if (isFinite(Pb) && Pb > 0) { const lam = M.kin.mfp(g, S.T, pIdeal()); h += `<span>Recorrido libre medio (${g.f})</span><b>${lenTxt(lam)}</b><span>Choques por molécula</span><b>${sig(M.kin.vavg(g.M, S.T) / lam, 3)} por s</b><span>Moléculas por cm³</span><b>${sig(M.kin.ndens(S.T, pIdeal()) / 1e6, 3)}</b>`; }
       h += `</div>`;
-      if (lvl(S.mode) >= 1) { h += `<h3>Punto crítico y temperatura de Boyle</h3><div class="kv"><span>Tc, Pc (medidos)</span><b>${g.Tc} K, ${g.Pc} bar</b><span>Zc: vdW / PR / medido</span><b>0.375 / 0.307 / ${g.Vc ? (g.Pc * g.Vc / (R * g.Tc)).toFixed(3) : '—'}</b>`;
+      if (lvl(S.mode) >= 1) { h += `<h3>Punto crítico y temperatura de Boyle${e.kind === 'mixture' ? ` (${g.f})` : ''}</h3><div class="kv"><span>Tc, Pc (medidos)</span><b>${g.Tc} K, ${g.Pc} bar</b><span>Zc: vdW / PR / medido</span><b>0.375 / 0.307 / ${g.Vc ? (g.Pc * g.Vc / (R * g.Tc)).toFixed(3) : '—'}</b>`;
         const tb = mm => { let lo = 1, hi = 20000; { /* first crossing from negative to positive B going up in T (PR's alpha turns back up at very high T, so the far end can be negative again) */ let a = 10, ok = false; for (let k = 0; k < 120; k++) { const t2 = a * 1.06; if (M.B2(g, mm, a, opts(mm, g)) < 0 && M.B2(g, mm, t2, opts(mm, g)) >= 0) { lo = a; hi = t2; ok = true; break; } a = t2; if (a > 20000) break; } if (!ok) return NaN; } for (let i = 0; i < 80; i++) { const mid = Math.sqrt(lo * hi); if (M.B2(g, mm, mid, opts(mm, g)) < 0) lo = mid; else hi = mid; } return lo; };
         h += `<span>T de Boyle: vdW / PR / medida</span><b>${tb('vdw').toFixed(0)} / ${tb('pr').toFixed(0)} / ${g.ref && g.ref.TBoyle ? g.ref.TBoyle.toFixed(0) : '—'} K</b></div>`; }
     } else if (e.kind === 'eudiometer') {
       const r = S._lab || labResult(), L = S.lab;
       if (S.teacher.hideCalc) h += '<p class="note">Tu profesor ocultó el cálculo resuelto. Usa los valores del cuaderno de laboratorio para hacerlo tú mismo.</p>';
+      else if (L.progress <= 0) h += '<p class="note">Primero haz la reacción.</p>';
       else if (L.out) h += '<p class="note">La boca del tubo está fuera del agua, así que no hay volumen que leer. Vuelve a bajarlo a la tina.</p>';
       else if (r.overflow) h += '<p class="note">El gas llega más allá de la última marca del tubo, así que no hay volumen que leer. Empieza un nuevo intento con menos sólido o un tubo más grande.</p>';
       else {
+        const s = { CaCO3: 'CaCO₃' }[L.metal] || L.metal, [ng, ns] = L.metal === 'Al' ? [3, 2] : [1, 1];
+        const sf = Math.min(3, L.mass < 0.00995 ? 2 : 3, r.Vread < 9.95 ? 2 : 3), P2 = (L.stp === 'bar' ? 1 : ATM) * 750.0617;   // answers carry the figures of the mass (0.1 mg balance) and the volume (0.1 mL)
         h += `<h3>Cálculo resuelto</h3><table class="calc" id="calcTbl">`;
-        h += `<tr><td>Moles de ${r.gas.f} esperados</td><td class="n">${L.mass.toFixed(3)} g ÷ ${r.rx.M} g/mol × ${r.rx.ratio} = ${sig(r.nAssumed * 1000, 4)} mmol</td></tr>`;
+        h += `<tr><td>Moles de ${r.gas.f} esperados</td><td class="n">${L.mass.toFixed(4)} g ${s} × (1 mol ${s} / ${r.rx.M} g ${s}) × (${ng} mol ${r.gas.f} / ${ns} mol ${s}) × (1000 mmol / 1 mol) = ${sig(r.nAssumed * 1000, 4)} mmol ${r.gas.f}</td></tr>`;
         h += `<tr><td>Barómetro</td><td class="n">${(L.Pbar * 750.06).toFixed(1)} mmHg</td></tr>`;
         h += `<tr><td>− vapor de agua ${L.corr.water ? '' : '(omitido)'}</td><td class="n">${L.corr.water ? (r.pw * 750.06).toFixed(1) : '0'} mmHg</td></tr>`;
         h += `<tr><td>− columna de agua h ${L.corr.level ? '' : '(omitido)'}</td><td class="n">${L.corr.level ? nz(r.lev * 750.06, 1) : '0'} mmHg</td></tr>`;
         h += `<tr class="res"><td>Presión del ${r.gas.f}</td><td class="n">${(r.Pused * 750.06).toFixed(1)} mmHg</td></tr>`;
-        h += `<tr><td>Volumen a TPE: V₂ = P₁V₁T₂ / (P₂T₁)</td><td class="n">${sig(r.Vstp * 1000, 4)} mL</td></tr>`;
+        h += `<tr><td>Volumen a TPE: V₂ = P₁V₁T₂ / (P₂T₁)</td><td class="n">(${(r.Pused * 750.06).toFixed(1)} mmHg)(${r.Vread.toFixed(1)} mL)(273.15 K) ÷ [(${P2.toFixed(1)} mmHg)(${L.T.toFixed(2)} K)] = ${sig(r.Vstp * 1000, 4)} mL</td></tr>`;
         if (L.corr.Z) h += `<tr><td>Corrección de gas real Z(TPE)/Z(cuarto)</td><td class="n">× ${(M.natureZ(r.gas, 273.15, L.stp === 'bar' ? 1 : ATM) / r.Zroom).toFixed(5)}</td></tr>`;
-        h += `<tr class="res"><td>Volumen molar = V(TPE) / n</td><td class="n">${r.VmExp.toFixed(3)} L/mol</td></tr>`;
-        h += `<tr><td>Aceptado (gas ideal)</td><td class="n">${r.VmIdeal.toFixed(3)} L/mol</td></tr><tr><td>Error porcentual</td><td class="n">${r.err >= 0 ? '+' : ''}${r.err.toFixed(2)}%</td></tr>`;
-        h += `<tr><td>Constante de los gases con tus datos, R = PV/nT</td><td class="n">${(r.Rexp * 100).toFixed(4)} J/(mol·K)</td></tr><tr><td>R aceptada</td><td class="n">8.3145 J/(mol·K) = 0.082057 L·atm/(mol·K) = 62.364 L·mmHg/(mol·K)</td></tr></table>`;
+        h += `<tr class="res"><td>Volumen molar = V(TPE) / n</td><td class="n">${sig(r.VmExp, sf)} L/mol</td></tr>`;
+        h += `<tr><td>Aceptado (gas ideal)</td><td class="n">${r.VmIdeal.toFixed(2)} L/mol</td></tr><tr><td>Error porcentual</td><td class="n">${r.err >= 0 ? '+' : ''}${r.err.toFixed(2)}%</td></tr>`;
+        h += `<tr><td>Constante de los gases con tus datos, R = PV/nT</td><td class="n">${sig(r.Rexp * 100, sf)} J/(mol·K)</td></tr><tr><td>R aceptada</td><td class="n">8.3145 J/(mol·K) = 0.082057 L·atm/(mol·K) = 62.364 L·mmHg/(mol·K)</td></tr></table><p class="hint">Los pasos conservan un dígito extra. Las respuestas se redondean al final.</p>`;
         h += `<div class="steps"><button id="btnCopyCalc">Copiar cálculos</button></div>`;
       }
-      h += slipNotes(r.notes);
+      h += slipNotes(L.progress > 0 ? r.notes : []);
     } else if (e.kind === 'lighter') {
       const r = S._lab || labResult(), L = S.lab;
       const Ru = { atm: [0.082057, 'L·atm/(mol·K)', 1 / 1.01325, 'atm', 4], kPa: [8.3145, 'L·kPa/(mol·K)', 100, 'kPa', 2], mmHg: [62.364, 'L·mmHg/(mol·K)', 750.0617, 'mmHg', 1] }[S.lab.Ru || 'mmHg'];
@@ -5856,16 +5930,16 @@ ${aboutHTML()}`;
       if (r.notes.length) h += `<h3>Qué afecta el resultado</h3>` + r.notes.map(x => `<p class="note">${x}</p>`).join('');
     } else if (e.kind === 'effusion') {
       const gs = effGases(), L = S.lab, es = gs.map(g2 => M.effusion(g2, S.T, L.P0 / 1e5, L.Vch, L.hole * 1e-6));
-      h += `<h3>Ley de Graham</h3><div class="eq">rapidez₁ / rapidez₂ = √(M₂ / M₁) = √(${gs[1].M.toFixed(3)} / ${gs[0].M.toFixed(3)}) = <b>${Math.sqrt(gs[1].M / gs[0].M).toFixed(5)}</b></div>`;
+      h += `<h3>Ley de Graham</h3><div class="eq">rapidez(${gs[0].f}) / rapidez(${gs[1].f}) = √(M(${gs[1].f}) / M(${gs[0].f}))<br>= √(${gs[1].M.toFixed(3)} g/mol ÷ ${gs[0].M.toFixed(3)} g/mol) = <b>${Math.sqrt(gs[1].M / gs[0].M).toFixed(Math.abs(gs[1].M / gs[0].M - 1) < 0.1 ? 5 : 3)}</b></div>`;
       h += `<h3>Efusión de Knudsen</h3><div class="eq">flujo = P / √(2πmkT), &nbsp; dP/dt = −(A·v̄ / 4V)·P<br>tiempo medio t½ = ln2 · 4V / (A·v̄)</div><table><tr><th>Gas</th><th class="n">v̄ (m/s)</th><th class="n">recorrido libre medio</th><th class="n">Kn</th><th class="n">t½ (s)</th></tr>`;
       gs.forEach((g2, i) => { const lam = M.kin.mfp(g2, S.T, L.P0 / 1e5); h += `<tr><td>${g2.f}</td><td class="n">${M.kin.vavg(g2.M, S.T).toFixed(0)}</td><td class="n">${lam > 1e-3 ? sig(lam * 1000, 3) + ' mm' : sig(lam * 1e6, 3) + ' µm'}</td><td class="n">${sig(es[i].Kn, 3)}</td><td class="n">${sig(es[i].tHalf, 4)}</td></tr>`; });
       h += `</table>`;
       if (es[0].regime !== 'effusive') h += `<p class="note">El agujero no es pequeño comparado con el recorrido libre medio (Kn = ${sig(es[0].Kn, 2)}), así que las moléculas chocan en el agujero y el gas sale como un chorro. En el límite hidrodinámico la rapidez es la de flujo estrangulado (sónico), que depende de la razón de capacidades caloríficas γ además de M. Entre Kn = 0.1 y 10 la app mezcla las dos rapideces en escala logarítmica; esa mezcla es una aproximación.</p>`;
     } else if (e.kind === 'tube') {
       const L = S.lab, o = L.obj;
-      h += `<h3>Predicción de la ley de Graham</h3><div class="eq">d(NH₃) / d(HCl) = √(M(HCl) / M(NH₃)) = √(36.46 / 17.03) = ${Math.sqrt(36.46 / 17.03).toFixed(3)}<br>anillo a ${grahamX().toFixed(1)} cm del extremo del NH₃ (${(grahamX() / L.L * 100).toFixed(1)}%)</div>`;
+      h += `<h3>Predicción de la ley de Graham</h3><div class="eq">d(NH₃) / d(HCl) = √(M(HCl) / M(NH₃)) = √(36.46 g/mol ÷ 17.03 g/mol) = ${Math.sqrt(36.46 / 17.03).toFixed(3)}<br>anillo a ${grahamX().toFixed(1)} cm del extremo del NH₃ (${(grahamX() / L.L * 100).toFixed(1)}%)</div>`;
       h += `<h3>Lo que pasa en realidad: difusión a través del aire</h3><div class="eq">∂c/∂t = D ∂²c/∂x², &nbsp; D por la teoría de Chapman–Enskog<br>D(NH₃–aire) = ${o ? o.DA.toFixed(3) : '—'} cm²/s, &nbsp; D(HCl–aire) = ${o ? o.DB.toFixed(3) : '—'} cm²/s<br>razón ${o ? (o.DA / o.DB).toFixed(3) : '—'} (Graham diría ${Math.sqrt(36.46 / 17.03).toFixed(3)})</div>`;
-      h += `<p class="hint">Los gases no vuelan libremente: cada molécula choca con el aire miles de millones de veces por segundo, así que la rapidez del frente la fijan los coeficientes de difusión, que dependen del tamaño de choque además de la masa. Las concentraciones de las fuentes también importan: el amoniaco sale de su algodón a una presión parcial más alta que el HCl, lo que empuja el punto de encuentro hacia el extremo del HCl. El NH₄Cl se forma donde p(NH₃)·p(HCl) supera por primera vez ${L.Kthr.toExponential(0)} atm².</p>`;
+      h += `<p class="hint">Los gases no vuelan libremente: cada molécula choca con el aire miles de millones de veces por segundo, así que la rapidez del frente la fijan los coeficientes de difusión, que dependen del tamaño de choque además de la masa. Las concentraciones de las fuentes también importan: el amoniaco sale de su algodón a una presión parcial más alta que el HCl, lo que empuja el punto de encuentro hacia el extremo del HCl. El NH₄Cl se forma donde p(NH₃)·p(HCl) supera por primera vez ${sig(L.Kthr, 1)} atm².</p>`;
     }
     $('eqBox').innerHTML = hook('eq', h);
   }
@@ -5873,7 +5947,7 @@ ${aboutHTML()}`;
   /* ---------- why tab ---------- */
   const WHY = {
     boyle: `<h3>¿Por qué al apretar sube la presión?</h3><p>La presión es el empuje de las moléculas que golpean las paredes. Reduce el volumen a la mitad y habrá el doble de moléculas en cada centímetro cúbico, así que el doble de golpes cada segundo. Su rapidez no cambió, porque la temperatura no cambió. Así que la presión se duplica: P₁V₁ = P₂V₂.</p><p>En la vista Partículas la app mide la presión sumando literalmente la cantidad de movimiento que las moléculas entregan a las paredes.</p>`,
-    charles: `<h3>¿Por qué un gas caliente se expande?</h3><p>Al calentar, las moléculas se mueven más rápido, así que cada golpe es más fuerte y los golpes ocurren más seguido. El pistón flota, así que sube hasta que los golpes por segundo por área vuelven a equilibrar el peso. V/T se mantiene constante solo cuando T está en kelvin: la línea apunta a volumen cero en −273.15 °C, que es como se estimó por primera vez el cero absoluto.</p><p>Un gas real se condensa mucho antes de llegar a volumen cero; la extrapolación punteada es un experimento mental.</p>`,
+    charles: `<h3>¿Por qué un gas caliente se expande?</h3><p>Al calentar, las moléculas se mueven más rápido, así que cada golpe es más fuerte. El pistón flota, así que sube. Las moléculas se separan y golpean cada cm² del pistón con menos frecuencia, hasta que menos golpes, pero más fuertes, empujan con la misma fuerza total que antes: la presión vuelve a donde empezó. V/T se mantiene constante solo cuando T está en kelvin: la línea apunta a volumen cero en −273.15 °C, que es como se estimó por primera vez el cero absoluto.</p><p>Un gas real se condensa mucho antes de llegar a volumen cero; la extrapolación punteada es un experimento mental.</p>`,
     gaylussac: `<h3>¿Por qué sube la presión con la temperatura?</h3><p>Con el volumen fijo, el número de moléculas por cm³ no puede cambiar. Solo su rapidez puede. La energía cinética promedio es proporcional a la temperatura en kelvin, y la presión también lo es: P/T es constante. Por eso las latas de aerosol advierten que no las calientes.</p>`,
     avogadro: `<h3>¿Por qué todo gas da la misma línea?</h3><p>A la misma temperatura y presión, volúmenes iguales de gases contienen el mismo número de moléculas, sea cual sea el gas. Una molécula pesada se mueve más despacio pero golpea más fuerte, y los dos efectos se cancelan exactamente. Por eso un mol de cualquier gas ideal ocupa 22.41 L a 0 °C y 1 atm (22.71 L a 1 bar).</p>`,
     idealgas: `<h3>La ley del gas ideal</h3><p>PV = nRT combina las leyes de Boyle, Charles, Gay-Lussac y Avogadro. Supone que las moléculas son puntos sin atracción. Eso funciona excelente en condiciones del cuarto: para el helio a 1 atm el error es de alrededor de 0.05%. Sube la presión o baja la temperatura y activa un modelo de gas real para ver dónde falla.</p>`,
@@ -5881,10 +5955,10 @@ ${aboutHTML()}`;
     dalton: `<h3>¿Por qué se suman las presiones parciales?</h3><p>En un gas ideal las moléculas no se notan entre sí, así que cada gas golpea las paredes exactamente como lo haría si estuviera solo en el matraz. La presión total es la suma, y la parte de cada gas es igual a su fracción molar. A los buzos les importa: a 30 m de profundidad (4 atm) la presión parcial del oxígeno en el aire es de 0.84 atm, y por eso los buceos profundos usan mezclas de gases especiales.</p>`,
     molarvol: `<h3>¿Por qué tantas correcciones?</h3><p>El gas en el tubo no es hidrógeno puro: el agua se evapora hacia él hasta que el vapor de agua alcanza su presión de vapor (unos 20 mmHg a temperatura ambiente). La ley de Dalton dice que la presión propia del hidrógeno es la total menos la del agua.</p><p>Si el agua dentro del tubo está más alta que afuera, el gas está a menos de la presión del cuarto: una columna de agua de 13.6 mm equivale a 1 mmHg. Subir o bajar el tubo hasta que los niveles coincidan hace que la presión del gas sea igual a la lectura del barómetro.</p><p>El hidrógeno es casi ideal (Z = 1.0006 en condiciones del cuarto), así que la corrección de gas real aquí es diminuta. Prueba con trozos de mármol: el CO₂ se disuelve en agua, y por eso normalmente no se recolecta sobre agua.</p>`,
     graham: `<h3>¿Por qué las moléculas ligeras escapan más rápido?</h3><p>A la misma temperatura todas las moléculas tienen la misma energía cinética promedio, ½mv². Una molécula con ¼ de la masa se mueve el doble de rápido, llega al agujero el doble de veces y escapa el doble de rápido. Rapidez ∝ 1/√M es la ley de Graham (1846).</p><p>Solo se cumple cuando el agujero es mucho más pequeño que la distancia que recorren las moléculas entre choques (el recorrido libre medio). Por eso las cámaras empiezan a solo 10 Pa.</p>`,
-    nh3hcl: `<h3>¿Por qué el anillo no queda exactamente donde predice Graham?</h3><p>La ley de Graham describe moléculas que vuelan libremente por un agujero hacia el vacío. En el tubo, las moléculas de NH₃ y HCl se abren paso a través del aire, chocando todo el tiempo, así que se <i>difunden</i>. Qué tan rápido se difunden depende de su masa y de qué tan grandes son en un choque. La app calcula los coeficientes de difusión con la teoría cinética (Chapman–Enskog), y el anillo suele quedar algo más cerca del extremo del HCl de lo que dice la ley de Graham, lo que coincide con lo que los profesores suelen ver. Las cantidades de gas que salen de cada tapón de algodón también importan.</p><p>El anillo también aparece más rápido de lo que podrías esperar, porque los primeros rastros débiles de cada gas se encuentran mucho antes de que llegue el grueso del gas.</p>`,
+    nh3hcl: `<h3>¿Por qué el anillo no queda exactamente donde predice Graham?</h3><p>La ley de Graham describe moléculas que vuelan libremente por un agujero hacia el vacío. En el tubo, las moléculas de NH₃ y HCl se abren paso a través del aire, chocando todo el tiempo, así que se <i>difunden</i>. Qué tan rápido se difunden depende de su masa y de qué tan grandes son en un choque. La app calcula los coeficientes de difusión con la teoría cinética (Chapman–Enskog), y el anillo suele quedar más cerca del centro (más lejos del extremo del HCl) de lo que dice la ley de Graham, lo que coincide con lo que los profesores suelen ver. Las cantidades de gas que salen de cada tapón de algodón también importan.</p><p>El anillo también aparece más rápido de lo que podrías esperar, porque los primeros rastros débiles de cada gas se encuentran mucho antes de que llegue el grueso del gas.</p>`,
     speeds: `<h3>La distribución de Maxwell–Boltzmann</h3><p>Las moléculas de un gas no se mueven todas a la misma rapidez. Los choques intercambian energía todo el tiempo, y el resultado es una dispersión con un pico (rapidez más probable √(2RT/M)), un promedio √(8RT/πM) y una rapidez cuadrática media √(3RT/M). Las moléculas más pesadas y los gases más fríos se amontonan en rapideces bajas; los gases ligeros y calientes se extienden hacia rapideces altas.</p><p>Cambia la gráfica a <b>Energía cinética</b> y las curvas de gases distintos caen una sobre otra. La energía cinética es ½mv², así que una molécula pesada necesita menos rapidez para la misma energía, y la masa se cancela: la distribución de energía depende solo de la temperatura. Su promedio es 3/2 RT por mol (3/2 kT por molécula) y su pico está en ½RT.</p><p>En la vista Partículas las barras son las moléculas reales de la caja, promediadas durante más o menos el último segundo: la curva no está dibujada, surge sola.</p>`,
     zfactor: `<h3>Cómo leer Z</h3><p>Z = PV/nRT compara un gas real con uno ideal. A presión moderada domina la atracción: las moléculas cerca de la pared son jaladas hacia atrás por sus vecinas, el gas es más fácil de comprimir y Z baja de 1. A presión alta domina el volumen propio de las moléculas y Z sube de 1. El hidrógeno y el helio tienen una atracción tan débil que Z está arriba de 1 a casi cualquier presión a temperatura ambiente.</p><p>Los puntos son datos medidos (ecuaciones de estado de referencia ajustadas a experimentos).</p>`,
-    vdwterms: `<h3>Las dos correcciones de van der Waals</h3><p><b>b</b> es el volumen que ocupa un mol de moléculas. Las moléculas solo pueden moverse en V − nb, lo que sube la presión. <b>a</b> mide la atracción: una molécula a punto de golpear la pared es jalada hacia atrás por sus vecinas, así que golpea con más suavidad, y el número de esos jalones crece con el cuadrado de la concentración, n²/V². Juntas: (P + an²/V²)(V − nb) = nRT.</p><p>Usa los controles de ¿Y si…? (nivel Investigación) para apagar cualquiera de los dos términos.</p>`,
+    vdwterms: `<h3>Las dos correcciones de van der Waals</h3><p><b>b</b> es el volumen por mol que queda excluido para las demás moléculas (unas 4 veces el tamaño de las propias moléculas). Las moléculas solo pueden moverse en V − nb, lo que sube la presión. <b>a</b> mide la atracción: una molécula a punto de golpear la pared es jalada hacia atrás por sus vecinas, así que golpea con más suavidad, y el número de esos jalones crece con el cuadrado de la concentración, n²/V². Juntas: (P + an²/V²)(V − nb) = nRT.</p><p>Usa los controles de ¿Y si…? (nivel Investigación) para apagar cualquiera de los dos términos.</p>`,
     condense: `<h3>¿Por qué la presión deja de subir?</h3><p>Por debajo de la temperatura crítica, al apretar un gas tarde o temprano las moléculas quedan tan cerca que la atracción las mantiene juntas como líquido. Mientras coexisten líquido y vapor, empujar el pistón solo convierte más vapor en líquido, y la presión se queda en la presión de vapor. Cuando todo el gas es líquido, la presión se dispara porque los líquidos casi no se comprimen.</p>`,
     butane: `<h3>Por qué el butano es una buena prueba</h3><p>El butano hierve a −0.5 °C, así que a temperatura ambiente es un vapor solo unos 22 grados arriba de su punto de ebullición, y su atracción se nota: Z ≈ 0.97. Ignorarlo hace que la masa molar salga alrededor de 3% alta. Los errores comunes de los estudiantes son mayores: el agua que queda en el encendedor lo hace pesar de más después, las burbujas que no entran en la probeta se llevan masa, y sacar la boca de la probeta del agua deja entrar aire. La bitácora registra cada uno de estos en el momento en que ocurre.</p><p>Muchas latas de recarga son sobre todo isobutano, que tiene la misma masa molar (58.12 g/mol).</p>`,
     dumas: `<h3>Por qué el resultado de Dumas suele salir alto o bajo</h3><p>A la temperatura del baño el matraz está lleno del vapor del líquido a la presión del cuarto. Al enfriar, la mayor parte se condensa, pero algo se queda como vapor a la presión de vapor del líquido a temperatura ambiente, y ese vapor impide que regrese algo de aire. Pesas contra el matraz vacío lleno de aire, así que el condensado parece más ligero de lo que en realidad era el vapor. Para líquidos volátiles como la acetona o el éter este es un error de 10–20%.</p><p>El propio vapor no es ideal tan cerca de su punto de ebullición (Z ≈ 0.96–0.98), lo que empuja el resultado en la otra dirección.</p>`,
@@ -5903,6 +5977,7 @@ ${aboutHTML()}`;
   }
 
   /* ---------- data tab ---------- */
+  const SUBL = { CO2: '194.7', SF6: '209.3' };   // no liquid at 1 atm: sublimation temperatures
   function dataTab() {
     const e = exp(), g = d(); let h = '';
     if (e.kind === 'cylinder' && S.rec.length) {
@@ -5911,7 +5986,7 @@ ${aboutHTML()}`;
       h += `</table>`;
     } else if (e.kind === 'cylinder') h += `<p class="hint">Presiona <b>● Registrar punto</b> para anotar el estado actual en esta tabla y en la gráfica.</p>`;
     if (e.id === 'shootout' || (S.mode === 'research' && e.kind === 'cylinder')) h += scoreTable();
-    h += `<h3>${g.name} (${g.f})</h3><table><tr><td>Masa molar</td><td class="n">${g.M} g/mol</td></tr><tr><td>Temperatura crítica</td><td class="n">${g.Tc} K</td></tr><tr><td>Presión crítica</td><td class="n">${g.Pc} bar</td></tr><tr><td>Factor acéntrico ω</td><td class="n">${g.w}</td></tr><tr><td>Punto de ebullición normal</td><td class="n">${g.Tb ? g.Tb.toFixed(2) + ' K' : '—'}</td></tr>`;
+    h += `<h3>${g.name} (${g.f})</h3><table><tr><td>Masa molar</td><td class="n">${g.M} g/mol</td></tr><tr><td>Temperatura crítica</td><td class="n">${g.Tc} K</td></tr><tr><td>Presión crítica</td><td class="n">${g.Pc} bar</td></tr><tr><td>Factor acéntrico ω</td><td class="n">${g.w}</td></tr><tr><td>${SUBL[g.k] ? 'El sólido pasa a gas a 1 atm' : 'Punto de ebullición normal'}</td><td class="n">${SUBL[g.k] ? SUBL[g.k] + ' K' : g.Tb ? g.Tb.toFixed(2) + ' K' : '—'}</td></tr>`;
     const ab = M.vdwAB(g); if (S.mode !== 'explore') h += `<tr><td>a de van der Waals</td><td class="n">${ab.a.toFixed(4)} L²·bar/mol²</td></tr><tr><td>b de van der Waals</td><td class="n">${ab.b.toFixed(5)} L/mol</td></tr>`;
     h += `<tr><td>Lennard-Jones σ, ε/k (a partir de la viscosidad)</td><td class="n">${g.lj[0]} Å, ${g.lj[1]} K</td></tr>`;
     if (g.ref && g.ref.visc300) h += `<tr><td>Viscosidad del gas a 300 K: teoría cinética / medida</td><td class="n">${M.viscCE(g, 300).toFixed(2)} / ${g.ref.visc300} µPa·s</td></tr>`;
@@ -5951,7 +6026,9 @@ ${aboutHTML()}`;
     }
     if (e.kind === 'mixture') { $('rowP').classList.add('dep'); $('rowN').classList.add('dep'); }
     document.querySelectorAll('#holdSeg button').forEach(b => b.classList.toggle('on', b.dataset.hold === S.hold));
-    $('holdHint').textContent = { Tn: "Ley de Boyle: cambia P o V y la otra la sigue.", Pn: "Ley de Charles: cambia T o V y la otra la sigue.", Vn: "Ley de Gay-Lussac: cambia T o P y la otra la sigue.", PT: "Ley de Avogadro: cambia n o V y la otra la sigue." }[S.hold];
+    const lawHint = { Tn: "Ley de Boyle: cambia P o V y la otra la sigue.", Pn: "Ley de Charles: cambia T o V y la otra la sigue.", Vn: "Ley de Gay-Lussac: cambia T o P y la otra la sigue.", PT: "Ley de Avogadro: cambia n o V y la otra la sigue." }[S.hold];
+    const lawExp = ['boyle', 'charles', 'gaylussac', 'avogadro'].includes(e.id) && S.hold !== e.hold; // the title names one law, the chips now test another
+    $('holdHint').innerHTML = lawHint + (lawExp ? ' <b>Esta no es la ley del título del experimento.</b> Presiona Reiniciar para volver a ella.' : '');
     if (S.idealOnly && S.model !== 'ideal') S.model = 'ideal'; // a class lab (or the teacher) can hold everyone on PV = nRT
     document.querySelectorAll('#modelSeg button').forEach(b => { b.classList.toggle('on', b.dataset.model === S.model); b.disabled = S.idealOnly && b.dataset.model !== 'ideal'; });
     $('optIdeal').checked = S.idealOnly; $('optNoA').disabled = $('optNoB').disabled = S.idealOnly;
@@ -5997,12 +6074,12 @@ ${aboutHTML()}`;
     $('optAllModels').checked = S.allModels;
     const kind = e.kind;
     $('secState').classList.toggle('hidden', !['cylinder', 'mixture'].includes(kind));
-    $('holdSeg').parentElement.querySelector('.lbl').classList.toggle('hidden', kind !== 'cylinder'); $('holdSeg').classList.toggle('hidden', kind !== 'cylinder'); $('holdHint').classList.toggle('hidden', kind !== 'cylinder');
+    $('holdSeg').parentElement.querySelector('.lbl').classList.toggle('hidden', kind !== 'cylinder'); $('holdSeg').classList.toggle('hidden', kind !== 'cylinder'); $('holdHint').classList.toggle('hidden', kind !== 'cylinder'); $('holdKey').classList.toggle('hidden', kind !== 'cylinder');
     $('secMix').classList.toggle('hidden', kind !== 'mixture');
     $('secModel').classList.toggle('hidden', ['effusion', 'tube', 'eudiometer', 'lighter'].includes(kind));
     $('secGas').classList.toggle('hidden', ['tube', 'eudiometer', 'lighter'].includes(kind));
     $('gasLbl').textContent = kind === 'dumas' ? 'Líquido' : kind === 'mixture' ? 'Biblioteca de gases' : 'Gas';
-    $('addCompare').classList.toggle('hidden', kind === 'mixture' || kind === 'dumas'); $('clearCompare').classList.toggle('hidden', kind === 'mixture' || kind === 'dumas');
+    $('addCompare').classList.toggle('hidden', kind === 'mixture' || kind === 'dumas'); $('clearCompare').classList.toggle('hidden', kind === 'mixture' || kind === 'dumas'); $('gasHint').classList.toggle('hidden', kind === 'mixture' || kind === 'dumas');
     $('viewSeg').querySelector('[data-view=particles]').classList.toggle('hidden', ['tube', 'eudiometer', 'lighter', 'dumas'].includes(kind));
     $('viewSeg').querySelector('[data-view=bench]').classList.toggle('hidden', false);
     applyLevel(); fillList(); buildLab(); buildPlotSeg(); buildMix();
@@ -6048,21 +6125,22 @@ ${aboutHTML()}`;
     const r = 8 + (g.lj[0] - 2.5) * 4;
     const ab = M.vdwAB(g), Vm = e.kind === 'cylinder' ? st.Vm : R * T / Pb;
     const pull = ab.a / Vm / (R * T) * 4;
-    const lam = M.kin.mfp(g, T, Math.max(Pb, 1e-9));
-    const lamText = lam > 1e-3 ? `${sig(lam * 1000, 3)} mm` : lam > 1e-6 ? `${sig(lam * 1e6, 3)} µm` : `${sig(lam * 1e9, 3)} nm`;
+    const inBox = e.kind === 'cylinder' || e.kind === 'mixture', lam = M.kin.mfp(g, T, Math.max(inBox ? pIdeal() : Pb, 1e-9));
+    const lamText = lenTxt(lam);
     const gs = e.kind === 'effusion' ? effGases() : [g, g];
     const hole = e.kind === 'effusion' ? S.lab.hole * 1e-6 : 1e-4;
     const pw = e.kind === 'eudiometer' || e.kind === 'lighter' ? M.pH2O(T) / S.lab.Pbar : M.pH2O(T) / ATM;
-    return { T, M: g.M, r, col: g.col, crowd: Math.min(1, Math.log10(1 + Pb) / 2), pull, bfrac: Math.min(0.55, (ab.b / Vm) * 4), lamText, lamRel: Math.log10(lam / 3e-10 + 1) / 3, Kn: lam / hole, holeText: hole >= 1e-4 ? `${sig(hole * 1000, 3)} mm` : `${sig(hole * 1e6, 3)} µm`, ratio: Math.sqrt(gs[0].M / gs[1].M), col2: gs[1].col, r2: 1 + (gs[1].lj[0] - gs[0].lj[0]) / 6, wfrac: pw, wfracText: `${(pw * 100).toFixed(1)}%`, paused: S.paused };
+    return { T, M: g.M, r, col: g.col, crowd: (inBox ? S.n / st.V : Pb / (R * T)) / 0.0409, left: e.kind === 'effusion' ? gs.map(q => Math.exp(-M.effusion(q, S.T, S.lab.P0 / 1e5, S.lab.Vch, S.lab.hole * 1e-6).k * S.lab.t)) : [1, 1],   // crowd: density compared with 1 atm at 25 °C; left: share of each gas still in its chamber
+      pull, bfrac: Math.min(0.55, (ab.b / Vm) * 4), lamText, lamRel: Math.log10(lam / 3e-10 + 1) / 3, Kn: lam / hole, holeText: hole >= 1e-4 ? `${sig(hole * 1000, 3)} mm` : `${sig(hole * 1e6, 3)} µm`, ratio: Math.sqrt(gs[0].M / gs[1].M), col2: gs[1].col, r2: 1 + (gs[1].lj[0] - gs[0].lj[0]) / 6, wfrac: pw, wfracText: `${(pw * 100).toFixed(1)}%`, paused: S.paused };
   }
   function zoomStats() {
     const p = zoomParams(), e = exp(), g = d(); let h = '';
     const kv = (a, b) => `<div class="stat"><span>${a}</span><b>${b}</b></div>`;
     if (S.zoom === 'wall') { h += kv('Rapidez promedio', `${M.kin.vavg(p.M, p.T).toFixed(0)} m/s`) + kv('Golpes en 1 cm² de pared cada segundo', sig(M.kin.flux(p.M, p.T, e.kind === 'cylinder' ? st.P : ATM) / 1e4, 3)); }
     if (S.zoom === 'attract') { const ab = M.vdwAB(g); h += (S.mode === 'explore' ? '' : kv('a de van der Waals', `${ab.a.toFixed(3)} L²·bar/mol²`)) + kv('Presión perdida por la atracción (a/Vm²)', e.kind === 'cylinder' ? fmtP(ab.a / (st.Vm * st.Vm)) : '—'); }
-    if (S.zoom === 'size') { const ab = M.vdwAB(g); h += (S.mode === 'explore' ? '' : kv('b de van der Waals', `${ab.b.toFixed(4)} L/mol`)) + kv('Parte del volumen ocupada por las moléculas (b/Vm)', e.kind === 'cylinder' ? `${(ab.b / st.Vm * 100).toPrecision(2)}%` : '—') + kv('Diámetro de choque σ', `${g.lj[0]} Å`); }
-    if (S.zoom === 'path') h += kv('Recorrido libre medio', p.lamText) + kv('Diámetro de choque', `${(e.kind === 'tube' ? D.NH3 : g).lj[0]} Å`);
-    if (S.zoom === 'hole') h += kv('Número de Knudsen', sig(p.Kn, 3)) + kv('Régimen', p.Kn >= 10 ? 'efusión' : p.Kn > 0.1 ? 'transición' : 'flujo en chorro');
+    if (S.zoom === 'size') { const ab = M.vdwAB(g); h += (S.mode === 'explore' ? '' : kv('b de van der Waals', `${ab.b.toFixed(4)} L/mol`)) + kv('Parte del volumen que queda excluida (b/Vm)', e.kind === 'cylinder' ? `${pct2(ab.b / st.Vm * 100)}%` : '—') + kv('Diámetro de choque σ', `${g.lj[0]} Å`); }
+    if (S.zoom === 'path') h += kv('Recorrido libre medio (distancia entre choques)', p.lamText) + kv('Diámetro de choque', `${(e.kind === 'tube' ? D.NH3 : g).lj[0]} Å`);
+    if (S.zoom === 'hole') h += kv('Número de Knudsen (recorrido libre ÷ ancho del agujero)', sig(p.Kn, 3)) + kv('Régimen', p.Kn >= 10 ? 'efusión' : p.Kn > 0.1 ? 'transición' : 'flujo en chorro');
     if (S.zoom === 'water') h += kv('Presión de vapor del agua', `${(M.pH2O(p.T) * 750.06).toFixed(2)} mmHg a ${fmtT(p.T)}`) + kv('Parte de las moléculas que son agua', p.wfracText);
     $('zoomStats').innerHTML = hook('zoom', h);
   }
@@ -6125,7 +6203,13 @@ ${aboutHTML()}`;
     const sl = (id, k) => $(id).oninput = ev => { const v = fromSlider(k, +ev.target.value); if (exp().kind === 'mixture') { if (k === 'T') S.T = v; if (k === 'V') S.V = v; } else { S[k] = v; S.last = k; } refresh(); };
     sl('sP', 'P'); sl('sV', 'V'); sl('sT', 'T'); sl('sN', 'n');
     document.querySelectorAll('#quickT button').forEach(b => b.onclick = () => { S.T = +b.dataset.t; S.last = 'T'; refresh(); });
-    $('btnSTP').onclick = () => { S.T = 273.15; S.P = ATM; if (S.hold === 'Vn') S.hold = 'Tn'; S.last = 'P'; if (exp().kind === 'cylinder') { const k = S.hold; S.hold = 'PT'; solve(); S.hold = k; } refresh(); };
+    $('btnSTP').onclick = () => { // the amount of gas stays; the volume goes to whatever it is at 0 °C and 1 atm
+      S.T = 273.15;
+      if (exp().kind === 'mixture') { for (let i = 0; i < 20; i++) { solve(); if (!(st.P > 0)) break; S.V *= st.P / ATM; } refresh(); return; }
+      S.P = ATM; if (S.hold === 'Vn') S.hold = 'Tn';
+      S.V = M.state({ d: d(), model: S.model, T: S.T, n: S.n, P: S.P, opts: opts(S.model, d()) }).V;
+      S.last = { Tn: 'P', Pn: 'T', PT: 'n' }[S.hold]; refresh();
+    };
     $('btnRecord').onclick = () => { S.rec.push({ P: st.P, V: st.V, T: S.T, n: S.n, Z: st.Z }); refresh(); };
     $('btnClearRec').onclick = () => { S.rec = []; refresh(); };
     document.querySelectorAll('#modelSeg button').forEach(b => b.onclick = () => { if (S.idealOnly && b.dataset.model !== 'ideal') return; S.model = b.dataset.model; buildLab(); refresh(); });
@@ -6256,7 +6340,8 @@ ${aboutHTML()}`;
   const MIX_M = x => x * D.C4H10.M + (1 - x) * D.C3H8.M;
   const METALS = { Mg: { n: 'magnesio', perH2: 24.305 }, Zn: { n: 'zinc', perH2: 65.38 }, Al: { n: 'aluminio', perH2: 26.9815 / 1.5 } };
   const LIQ = ['MeOH', 'acet', 'C6', 'CHCl3'];   // molar masses at least 35% apart, all boil below 70 °C
-  const metalTable = () => `<table class="clp-cands"><tr><th>Candidato</th><th>Reacción</th><th>Gramos de metal por mol de H₂</th></tr>${['Mg', 'Zn', 'Al'].map(k => `<tr><td>${METALS[k].n[0].toUpperCase() + METALS[k].n.slice(1)} (${LABS.REACTIONS[k].M} g/mol)</td><td>${LABS.REACTIONS[k].eq}</td><td>${METALS[k].perH2.toFixed(2)} g</td></tr>`).join('')}</table>`;
+  const g2 = v => (v + 1e-6).toFixed(2);   // 24.305 prints as 24.31, not 24.30
+  const metalTable = () => `<table class="clp-cands"><tr><th>Candidato</th><th>Reacción</th><th>Gramos de metal por mol de H₂</th></tr>${['Mg', 'Zn', 'Al'].map(k => `<tr><td>${METALS[k].n[0].toUpperCase() + METALS[k].n.slice(1)} (${LABS.REACTIONS[k].M} g/mol)</td><td>${LABS.REACTIONS[k].eq}</td><td>${g2(METALS[k].perH2)} g</td></tr>`).join('')}</table>`;
   // no boiling-point column: sliding the bath down to the "liquid stays" point would name the liquid without the calculation
   const liqTable = Troom => `<table class="clp-cands"><tr><th>Candidato</th><th>Masa molar</th><th>Presión de vapor a ${degC(Troom)}</th></tr>${LIQ.map(k => { const d = D[k]; return `<tr><td>${esc(d.name)} (${d.f})</td><td>${d.M.toFixed(2)} g/mol</td><td>${(M.psatBest(d, Troom) * MMHG).toFixed(0)} mmHg</td></tr>`; }).join('')}</table><p class="hint">Mantén el baño arriba de ${Math.ceil(Math.max(...LIQ.map(k => D[k].Tb)) - 273.15 + 1)} °C: así todos los candidatos se evaporan por completo.</p>`;
   // key column: what a student who misses these planted errors should report (typical lab at 22 °C, about 740 mmHg of dry gas in the tube)
@@ -6284,8 +6369,8 @@ ${aboutHTML()}`;
       intro: 'Haz reaccionar con ácido un trozo pesado de un metal desconocido, recolecta el hidrógeno sobre agua y calcula cuántos gramos de metal producen un mol de H₂.',
       gen: r => ({ m: ['Mg', 'Zn', 'Al'][Math.floor(r() * 3) % 3], g: (20 + Math.floor(r() * 15)) / 1000 }), // per student: a 0.020 to 0.034 g piece (fits the 50 mL tube for every candidate)
       same: u => u.m,
-      brief: u => `Tu metal es <b>Metal desconocido + HCl</b> en la lista de Reacción. Tu trozo pesa <b>${(u.g || 0.03).toFixed(3)} g</b> (ya está puesto; puedes pesar otra cantidad, pero el tubo tiene que poder contener el gas). Es uno de estos:${metalTable()}Encuentra los moles de H₂ de tu gas: n = (barómetro − vapor de agua − columna de agua) · V ÷ (R · T), R = 62.364 L·mmHg/(mol·K). Luego gramos de metal ÷ moles de H₂, y compara con la tabla.`,
-      key: u => `${METALS[u.m].n} (${METALS[u.m].perH2.toFixed(2)} g de metal por mol de H₂); ${(u.g || 0.03).toFixed(3)} g producen ${((u.g || 0.03) / METALS[u.m].perH2 * 1000).toFixed(3)} mmol H₂`,
+      brief: u => `Tu metal es <b>Metal desconocido + HCl</b> en la lista de Reacción. Tu trozo pesa <b>${(u.g || 0.03).toFixed(4)} g</b> (ya está puesto; puedes pesar otra cantidad, pero el tubo tiene que poder contener el gas). Es uno de estos:${metalTable()}Encuentra los moles de H₂ de tu gas: n = (barómetro − vapor de agua − columna de agua) · V ÷ (R · T), R = 62.364 L·mmHg/(mol·K). Luego gramos de metal ÷ moles de H₂, y compara con la tabla.`,
+      key: u => `${METALS[u.m].n} (${g2(METALS[u.m].perH2)} g de metal por mol de H₂); ${(u.g || 0.03).toFixed(4)} g producen ${((u.g || 0.03) / METALS[u.m].perH2 * 1000).toFixed(3)} mmol H₂`,
       expected: (u, sabs) => { if (!sabs || !sabs.length) return ''; const F = gasFactor(sabs, 'metal'); let k = F.k; const o = F.g('oxide'); if (o) k /= 1 - o.f / 100;
         const v = METALS[u.m].perH2 * k, near = Object.keys(METALS).sort((a, b) => Math.abs(METALS[a].perH2 - v) - Math.abs(METALS[b].perH2 - v))[0];
         return `alrededor de ${v.toFixed(1)} g de metal por mol de H₂ (el más cercano: ${METALS[near].n}${near === u.m ? ', el correcto' : ', el INCORRECTO'})${F.notes.length ? '; ' + F.notes.join('; ') : ''}`; } },
@@ -6303,9 +6388,9 @@ ${aboutHTML()}`;
     { id: 'metalMg', n: 'Identifica un metal desconocido por el hidrógeno que produce', tn: '(always magnesium; own mass, water temperature, barometer)', exp: 'molarvol', level: 'explore',
       intro: 'Haz reaccionar con ácido un trozo pesado de un metal desconocido, recolecta el hidrógeno sobre agua y calcula cuántos gramos de metal producen un mol de H₂.',
       gen: r => ({ m: 'Mg', g: (30 + Math.floor(r() * 16)) / 1000, T: Math.round((18 + r() * 7) * 10) / 10, P: Math.round(735 + r() * 35) }), // 0.030-0.045 g, water 18.0-25.0 °C, 735-770 mmHg
-      brief: u => `Tu metal es <b>Metal desconocido + HCl</b> en la lista de Reacción. Tu trozo pesa <b>${u.g.toFixed(3)} g</b>, tu agua está a <b>${u.T.toFixed(1)} °C</b> y el barómetro marca <b>${u.P} mmHg</b> (todo ya está fijado). Es uno de estos:${metalTable()}Encuentra los moles de H₂ de tu gas: n = (barómetro − vapor de agua − columna de agua) · V ÷ (R · T), R = 62.364 L·mmHg/(mol·K). Luego gramos de metal ÷ moles de H₂, y compara con la tabla.`,
+      brief: u => `Tu metal es <b>Metal desconocido + HCl</b> en la lista de Reacción. Tu trozo pesa <b>${u.g.toFixed(4)} g</b>, tu agua está a <b>${u.T.toFixed(1)} °C</b> y el barómetro marca <b>${u.P} mmHg</b> (todo ya está fijado). Es uno de estos:${metalTable()}Encuentra los moles de H₂ de tu gas: n = (barómetro − vapor de agua − columna de agua) · V ÷ (R · T), R = 62.364 L·mmHg/(mol·K). Luego gramos de metal ÷ moles de H₂, y compara con la tabla.`,
       key: u => { const T = u.T + 273.15, Pw = M.pH2O(T) * MMHG, n = u.g / METALS.Mg.perH2, V = n * 62.364 * T / (u.P - Pw) * 1000;
-        return `magnesio (24.31 g de metal por mol de H₂); ${u.g.toFixed(3)} g producen ${(n * 1000).toFixed(3)} mmol de H₂, unos ${V.toFixed(1)} mL a ${u.T.toFixed(1)} °C y ${u.P} mmHg con los niveles igualados (vapor de agua ${Pw.toFixed(1)} mmHg)`; },
+        return `magnesio (24.31 g de metal por mol de H₂); ${u.g.toFixed(4)} g producen ${(n * 1000).toFixed(3)} mmol de H₂, unos ${V.toFixed(1)} mL a ${u.T.toFixed(1)} °C y ${u.P} mmHg con los niveles igualados (vapor de agua ${Pw.toFixed(1)} mmHg)`; },
       expected: (u, sabs) => { if (!sabs || !sabs.length) return ''; const F = gasFactor(sabs, 'metal'); let k = F.k; const o = F.g('oxide'); if (o) k /= 1 - o.f / 100;
         const v = METALS.Mg.perH2 * k, near = Object.keys(METALS).sort((a, b) => Math.abs(METALS[a].perH2 - v) - Math.abs(METALS[b].perH2 - v))[0];
         return `alrededor de ${v.toFixed(1)} g de metal por mol de H₂ (el más cercano: ${METALS[near].n}${near === 'Mg' ? ', el correcto' : ', el INCORRECTO'})${F.notes.length ? '; ' + F.notes.join('; ') : ''}`; } }
@@ -6494,7 +6579,7 @@ ${aboutHTML()}`;
       out += row('Volumen de gas leído', L.out ? 'boca fuera del agua' : r.overflow ? 'más allá de la última marca' : `${r.Vread.toFixed(1)} mL`) + tubeRows(L, r) + '</table>';
       out += `<div class="steps"><button id="btnCopyCalc">Copiar lecturas</button></div><h3>Tu cálculo</h3><p>1. P(gas) = barómetro − vapor de agua − h ÷ 13.6 (todo en mmHg).<br>2. n = PV ÷ RT, con V en L, T en K y R = ${Rmm} L·mmHg/(mol·K).<br>3. M = masa de gas ÷ n.<br>4. Gas real: multiplica M por Z ≈ 0.977 (butano 0.970, propano 0.984 en condiciones del cuarto).<br>5. Fracción molar de butano x = (M − 44.10) ÷ (58.12 − 44.10).</p>`;
     } else if (e.kind === 'eudiometer') {
-      out += `<h3>Tus lecturas</h3><table class="calc" id="calcTbl">${row('Masa del metal', `${L.mass.toFixed(3)} g`)}${row('Volumen de gas leído', L.out ? 'boca fuera del agua' : r.overflow ? 'más allá de la última marca' : L.progress < 1 ? `${r.Vread.toFixed(1)} mL (todavía reaccionando)` : `${r.Vread.toFixed(1)} mL`)}${tubeRows(L, r)}</table>`;
+      out += `<h3>Tus lecturas</h3><table class="calc" id="calcTbl">${row('Masa del metal', `${L.mass.toFixed(4)} g`)}${row('Volumen de gas leído', L.out ? 'boca fuera del agua' : r.overflow ? 'más allá de la última marca' : L.progress < 1 ? `${r.Vread.toFixed(1)} mL (todavía reaccionando)` : `${r.Vread.toFixed(1)} mL`)}${tubeRows(L, r)}</table>`;
       out += `<div class="steps"><button id="btnCopyCalc">Copiar lecturas</button></div><h3>Tu cálculo</h3><p>1. P(H₂) = barómetro − vapor de agua − h ÷ 13.6 (todo en mmHg).<br>2. n(H₂) = PV ÷ RT, con V en L, T en K y R = ${Rmm} L·mmHg/(mol·K).<br>3. Gramos de metal por mol de H₂ = masa del metal ÷ n(H₂).<br>4. Compara con la tabla.</p>${metalTable()}`;
     } else {
       const Tb = L.Tbath || M.TbWater(L.Pbar);
@@ -6505,8 +6590,8 @@ ${aboutHTML()}`;
     return out + tail;
   };
   function tubeRows(L, r) {
-    const T = L.T;
-    return `<tr><td>Temperatura ambiente</td><td class="n">${degC(T)} (${T.toFixed(2)} K)</td></tr><tr><td>Barómetro</td><td class="n">${(L.Pbar * MMHG).toFixed(1)} mmHg</td></tr><tr><td>Presión de vapor del agua a ${degC(T)}</td><td class="n">${(r.pw * MMHG).toFixed(1)} mmHg</td></tr><tr><td>Agua de adentro menos la de afuera, h</td><td class="n">${L.h.toFixed(0)} mm (${(r.lev * MMHG).toFixed(1)} mmHg)</td></tr>`;
+    const T = L.T, nz = (v, n) => v.toFixed(n).replace(/^-(0(\.0+)?)$/, '$1');
+    return `<tr><td>Temperatura ambiente</td><td class="n">${degC(T)} (${T.toFixed(2)} K)</td></tr><tr><td>Barómetro</td><td class="n">${(L.Pbar * MMHG).toFixed(1)} mmHg</td></tr><tr><td>Presión de vapor del agua a ${degC(T)}</td><td class="n">${(r.pw * MMHG).toFixed(1)} mmHg</td></tr><tr><td>Agua de adentro menos la de afuera, h</td><td class="n">${nz(L.h, 0)} mm (${nz(r.lev * MMHG, 1)} mmHg)</td></tr>`;
   }
   function notesHTML(e, r) { // the model's notes, minus any that would name or describe the unknown
     let n = (r && r.notes) || [];
@@ -6617,7 +6702,7 @@ ${aboutHTML()}`;
     } else {
       f.mass = L.mass; f.metal = L.metal; f.perH2 = L.mass / n; f.Vm = r.VmExp; f.R = r.Rexp * 100; f.ox = L.oxide; const rx = LABS.REACTIONS[L.metal]; f.VmFull = (Pdry / 760) * (r.Vread / 1000) * 273.15 / L.T / (L.mass / rx.M * rx.ratio);
       if (U) { f.true = U.u.m; f.guess = Object.keys(METALS).reduce((a, k) => Math.abs(METALS[k].perH2 - f.perH2) < Math.abs(METALS[a].perH2 - f.perH2) ? k : a, 'Mg'); } /* no run.values.metal: the prediction compare would name the unknown */ else run.values.Vm = +r.VmExp.toFixed(2);
-      run.what = `${U ? 'metal desconocido' : LABS.REACTIONS[L.metal].label}: ${L.mass.toFixed(3)} g, ${r.Vread.toFixed(1)} mL a ${degC(L.T)}, ${f.P.toFixed(1)} mmHg`;
+      run.what = `${U ? 'metal desconocido' : LABS.REACTIONS[L.metal].label}: ${L.mass.toFixed(4)} g, ${r.Vread.toFixed(1)} mL a ${degC(L.T)}, ${f.P.toFixed(1)} mmHg`;
       run.result = U ? `${r.Vread.toFixed(1)} mL de hidrógeno` : `volumen molar ${r.VmExp.toFixed(2)} L/mol`;
     }
     CLX().runDone(run);
@@ -6668,9 +6753,9 @@ ${aboutHTML()}`;
       else q.push({ q: `Obtuviste una masa molar de ${n1(f.Mstu)} g/mol. El butano tiene 58.12 g/mol. ¿Hacia dónde te desviaste, y qué de tu procedimiento lo empujó hacia allá?`, look: `Con todas las correcciones sus lecturas dan ${f.MZ.toFixed(1)} g/mol (${f.Mfull.toFixed(1)} antes de Z). Baja: agua en el encendedor, aire en la probeta, vapor de agua sin restar. Alta: burbujas que no entraron, gas que escapó, Z ignorada (alrededor de 3%).${f.slips.length ? ' Registrado: ' + f.slips.join(' ') : ''}` });
       q.push({ q: `Tu encendedor pesaba ${f.m0.toFixed(4)} g antes y ${f.after.toFixed(4)} g después. ${f.dried ? 'Primero lo secaste. ¿Por qué importa eso?' : 'No lo secaste primero. ¿Qué le hizo eso a tu masa molar?'}`, look: 'El agua en el encendedor hace que la masa "después" salga demasiado alta, así que la masa de gas parece demasiado pequeña y M sale baja.' });
     } else if (run.kind === 'eudiometer') {
-      if (f.uid) q.push({ q: `Tu ${f.mass.toFixed(3)} g de metal produjeron ${n1(f.V)} mL de hidrógeno a ${degC(f.T)} y ${n1(f.P)} mmHg. ¿Cuántos gramos de metal producen un mol de H₂, y qué metal es?`, look: `P(H₂) = ${n1(f.Pdry)} mmHg; n(H₂) = ${(f.n * 1000).toFixed(3)} mmol; ${f.perH2.toFixed(1)} g por mol de H₂ → ${METALS[f.guess].n} (real: ${METALS[f.true].n}). El Al es 27.0 ÷ 1.5 = 18.0 porque 2 Al dan 3 H₂.` });
+      if (f.uid) q.push({ q: `Tu ${f.mass.toFixed(4)} g de metal produjeron ${n1(f.V)} mL de hidrógeno a ${degC(f.T)} y ${n1(f.P)} mmHg. ¿Cuántos gramos de metal producen un mol de H₂, y qué metal es?`, look: `P(H₂) = ${n1(f.Pdry)} mmHg; n(H₂) = ${(f.n * 1000).toFixed(3)} mmol; ${f.perH2.toFixed(1)} g por mol de H₂ → ${METALS[f.guess].n} (real: ${METALS[f.true].n}). El Al es 27.0 ÷ 1.5 = 18.0 porque 2 Al dan 3 H₂.` });
       else q.push({ q: `Tu volumen molar salió de ${f.Vm.toFixed(2)} L/mol. ¿Está arriba o abajo de 22.4 L/mol, y qué de tu experimento lo empujó hacia allá?`, look: `Con todas las correcciones sus lecturas dan ${f.VmFull.toFixed(2)} L/mol. Alto: vapor de agua sin restar, aire en el tubo. Bajo: gas que escapó, capa de óxido, niveles sin igualar (adentro más alto).${f.slips.length ? ' Registrado: ' + f.slips.join(' ') : ''}` });
-      q.push({ q: `Si hubieras usado el doble de metal (${(2 * f.mass).toFixed(3)} g), ¿cuánto gas esperarías, y lo aguantaría tu tubo de ${f.cap} mL?`, look: `Alrededor de ${n1(2 * f.V)} mL: ${2 * f.V > f.cap ? 'no, se desbordaría' : 'sí'}.` });
+      q.push({ q: `Si hubieras usado el doble de metal (${(2 * f.mass).toFixed(4)} g), ¿cuánto gas esperarías, y lo aguantaría tu tubo de ${f.cap} mL?`, look: `Alrededor de ${n1(2 * f.V)} mL: ${2 * f.V > f.cap ? 'no, se desbordaría' : 'sí'}.` });
     } else if (run.kind === 'dumas') {
       if (f.uid) q.push({ q: `Tu ${n1(f.V)} mL de matraz contenía ${n1(f.m)} mg de vapor condensado, calentado a ${degC(f.Tb)} at ${n1(f.P)} mmHg. ¿Qué masa molar da eso, y qué líquido es?`, look: `M = mRT/PV = ${n1(f.M)} g/mol antes de la corrección por aire; la respuesta es ${D[f.true].name} (${D[f.true].M.toFixed(2)} g/mol). Los líquidos ligeros y volátiles salen 10–20% bajos sin la corrección.` });
       else q.push({ q: `Tu masa molar salió de ${n1(f.M)} g/mol (antes de cualquier corrección). ${f.name} is ${f.Mtrue.toFixed(2)} g/mol. ¿Hacia dónde te desviaste, y por qué Dumas suele desviarse hacia allá?`, look: 'Normalmente baja: después de enfriar, algo de vapor se queda en el matraz e impide la entrada de aire, así que la masa condensada sale demasiado pequeña. El líquido que queda en el matraz la hace salir alta.' });
@@ -9550,10 +9635,16 @@ ${aboutHTML()}`;
   // Any picture can open large (Esc or the same button closes it), and the side panel can move under the bench.
   const wide = () => matchMedia('(min-width: 821px)').matches;
   const nudge = () => { dispatchEvent(new Event('resize')); setTimeout(() => dispatchEvent(new Event('resize')), 60); setTimeout(() => dispatchEvent(new Event('resize')), 300); };
-  function maxWin(w, on) {
-    const cur = $('.sh-max');
-    if (cur && cur !== w) maxWin(cur, false);
-    on = on == null ? !w.classList.contains('sh-max') : on;
+  // closing a big window puts the keyboard back on the button that opened it (some apps redraw that button, so look again shortly after)
+  function focusBack(w, from) {
+    const go = () => { const t = from && from.isConnected && from.offsetParent !== null ? from : $(':scope>.sh-exp', w) || $('.sh-wb[data-act=max]', w); if (t) t.focus({ preventScroll: true }); };
+    go(); [120, 450].forEach(ms => setTimeout(() => { if (document.activeElement === document.body && !$('.sh-max')) go(); }, ms));
+  }
+  function maxWin(w, on, quiet) {
+    const act = document.activeElement, cur = $('.sh-max');
+    if (cur && cur !== w) maxWin(cur, false, true);
+    const was = w.classList.contains('sh-max'); on = on == null ? !was : on;
+    if (on && !was) w._from = act && act !== document.body ? act : null;
     w.classList.toggle('sh-max', on); document.documentElement.classList.toggle('sh-maxing', on);
     w.style.removeProperty('left'); w.style.removeProperty('right'); w.style.removeProperty('bottom'); w._extra = 0;
     $$('.sh-fith').forEach(x => { x.classList.remove('sh-fith'); x.style.removeProperty('height'); });
@@ -9574,7 +9665,9 @@ ${aboutHTML()}`;
     if (on) { placeBar(w); [250, 600, 1000].forEach((t, i) => setTimeout(() => fitMax(w, i), t)); }
     else { w.style.removeProperty('padding-bottom'); w.style.removeProperty('bottom'); if (T) { T.el.style.left = T.el.style.right = T.el.style.bottom = ''; }
       if (w._fw) { const fw = w._fw; while (fw.firstChild) fw.before(fw.firstChild); fw.remove(); w._fw = null; } }
-    $$('.sh-exp,.sh-wb[data-act=max]', w).forEach(b => { b.innerHTML = on ? '✕<span> Cerrar (Esc)</span>' : '⤢<span> Ampliar</span>'; b.title = on ? 'Volver al tamaño normal (Esc)' : 'Abrir esto más grande'; });
+    $$('.sh-exp,.sh-wb[data-act=max]', w).forEach(b => { b.innerHTML = on ? '✕<span> Cerrar (Esc)</span>' : '⤢<span> Ampliar</span>'; b.title = on ? 'Volver al tamaño normal (Esc)' : 'Abrir esto más grande'; b.setAttribute('aria-label', on ? 'Cerrar (Esc)' : b.dataset.nm || 'Ampliar'); });
+    if (on && document.activeElement === document.body) { const x = $(':scope>.sh-exp', w); if (x) x.focus({ preventScroll: true }); } // moving the run bar drops the focus
+    if (!on && was && !quiet) focusBack(w, w._from);
     nudge();
   }
   // a tall picture that runs past the bottom of the screen gets narrower (and so shorter) until it fits
@@ -9657,23 +9750,27 @@ ${aboutHTML()}`;
     const L = $('.panel.left'), R = $('.panel.right'); if (!L) return; const main = L.parentElement;
     const stage = [...main.children].find(e => e !== L && e !== R && !e.classList.contains('sh-zone')); S.stage = stage;
     const tbEl = stage && $(':scope>.toolbar', stage); if (tbEl) S.tb = { el: tbEl };
-    const addExp = w => {
+    let graphs = 0, pics = 0;
+    const addExp = (w, bench) => {
       if (!w || w.querySelector(':scope > .sh-exp')) return;
       if (getComputedStyle(w).position === 'static') w.style.position = 'relative';
       const b = el('button', 'sh-exp', '⤢<span> Ampliar</span>'); b.type = 'button'; b.title = 'Abrir esto más grande';
+      // each one says what it opens
+      const isGraph = [w, ...$$('canvas,svg,[id]', w)].some(x => /chart|graph|plot|spec/i.test(x.id + ' ' + (x.getAttribute('class') || ''))), n = bench ? 1 : isGraph ? ++graphs : ++pics;
+      b.dataset.nm = (bench ? 'Ampliar la mesa de trabajo' : isGraph ? 'Ampliar la gráfica' : 'Ampliar la imagen') + (n > 1 ? ' ' + n : ''); b.setAttribute('aria-label', b.dataset.nm);
       b.onclick = e => { e.stopPropagation(); maxWin(w); }; w.appendChild(b);
       setTimeout(() => dodge(w, b), 900);
     };
     // a legend strip with small molecule icons is not a picture: an Expand there opened a near-empty window (kinetics)
     const notIcon = g => { const r = g.getBoundingClientRect(); return !(r.width || r.height) || r.width >= 80 || r.height >= 80; };
     if (stage) {
-      const bench = $('.mbench', stage); addExp(bench);
+      const bench = $('.mbench', stage); addExp(bench, true);
       [...stage.children].forEach(c => { if (c === bench || c.contains(bench) || c.classList.contains('toolbar') || c.classList.contains('sh-zone')) return; if ($$('canvas,svg', c).some(notIcon)) addExp(c); });
     }
     if (R) {
       const z = $(':scope > .sh-zone', R) || R.firstElementChild; const box = el('span', 'sh-winbtns');
       box.innerHTML = '<button type="button" class="sh-wb" data-act="stack"></button><button type="button" class="sh-wb" data-act="max" title="Abrir esto más grande">⤢<span> Ampliar</span></button>';
-      z.appendChild(box); z.classList.add('sh-zonerow');
+      z.appendChild(box); z.classList.add('sh-zonerow'); const mx = $('[data-act=max]', box); mx.dataset.nm = 'Ampliar Ver de cerca'; mx.setAttribute('aria-label', mx.dataset.nm);
       $('[data-act=stack]', box).onclick = () => setStack(!S.stack);
       $('[data-act=max]', box).onclick = () => maxWin(R);
       let on = !!S.cfg.stackDefault; try { const v = localStorage.getItem(stackKey()); if (v != null) on = v === '1'; } catch (e) { }
@@ -9745,8 +9842,8 @@ ${aboutHTML()}`;
       const tabsEl = el('div', 'sh-dtabs'), body = el('div', 'sh-dbody');
       tabsEl.setAttribute('role', 'tablist');
       have.forEach(([id, name]) => {
-        const b = el('button', id === active ? 'on' : '', (c.tabNames && c.tabNames[id]) || name); b.type = 'button'; b.setAttribute('role', 'tab');
-        b.onclick = () => { S.dtab = id; $$('button', tabsEl).forEach(x => x.classList.toggle('on', x === b)); $$('.sh-dpane', body).forEach(p => p.classList.toggle('hidden', p.dataset.id !== id)); };
+        const b = el('button', id === active ? 'on' : '', (c.tabNames && c.tabNames[id]) || name); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', id === active ? 'true' : 'false');
+        b.onclick = () => { S.dtab = id; $$('button', tabsEl).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b ? 'true' : 'false'); }); $$('.sh-dpane', body).forEach(p => p.classList.toggle('hidden', p.dataset.id !== id)); };
         tabsEl.appendChild(b); panes[id].dataset.id = id; panes[id].classList.toggle('hidden', id !== active); body.appendChild(panes[id]);
       });
       Rt.append(head, tabsEl, body); B.dataset.shDone = '1'; if (S.hintSync) setTimeout(S.hintSync, 0);
@@ -9772,6 +9869,80 @@ ${aboutHTML()}`;
     const m = $((S.cfg.teacher || {}).modal || '#modal'); if (m && !m.classList.contains('hidden')) { m.classList.add('hidden'); e.stopPropagation(); return; }
   }
 
+  // ------------------------------------------------------------------ keyboard and screen readers
+  // One light pass, on load and after a panel is redrawn. It only fills gaps: a name or state the app set itself is never touched.
+  const CTRL = 'input,select,textarea,button';
+  const mine = new WeakSet(); // buttons whose pressed state this pass keeps in step with their "on" class
+  function pressed() {
+    $$('.tabs,.modes,.seg,#speedSeg,#zoomSeg,#plotSeg').forEach(g => {
+      const bs = $$('button', g).filter(b => mine.has(b) || !(b.hasAttribute('aria-pressed') || b.hasAttribute('aria-selected') || b.hasAttribute('aria-current')));
+      if (!bs.some(b => mine.has(b) || b.classList.contains('on'))) return; // plain action buttons, not a choice
+      bs.forEach(b => { mine.add(b); const a = b.getAttribute('role') === 'tab' ? 'aria-selected' : 'aria-pressed', v = b.classList.contains('on') ? 'true' : 'false'; if (b.getAttribute(a) !== v) b.setAttribute(a, v); });
+    });
+  }
+  const tidy = t => String(t || '').replace(/\s+/g, ' ').replace(/[:：·]\s*$/, '').trim();
+  function words(n) { // the words of a label beside a control, without its live readout
+    if (n.nodeType === 3) return tidy(n.textContent); if (n.nodeType !== 1 || n.matches(CTRL + ',b,output,script,style') || n.querySelector(CTRL)) return '';
+    const c = n.cloneNode(true); $$('b,output,small', c).forEach(x => x.remove()); $$('*', c).forEach(x => x.before(' ')); return tidy(c.textContent);
+  }
+  function rowLabel(x) {
+    const row = x.closest('.row,.row2,.selrow,.numrow,label') || x.parentElement, ok = t => /\p{L}/u.test(t) && t.length < 70; let t = '';
+    for (let a = x; a && a !== row && !t; a = a.parentElement) for (let p = a.previousSibling; p && !t; p = p.previousSibling) {
+      if (p.nodeType === 1 && p.matches('select,button,textarea,input:not([type=range]):not([type=number])')) break; // that text belongs to another control
+      const w = words(p); if (ok(w)) t = w;
+    }
+    const sec = x.closest('section');
+    if (!t && sec && $$('select,input', sec).length === 1) { const h = $('.lbl,h3,h4', sec); const w = h ? words(h) : ''; if (ok(w)) t = w; }
+    if (!t || x.tagName === 'SELECT') return t;
+    // the unit, from the text after the box or from the readout in the same row ("25 °C")
+    const nx = x.nextSibling, rd = row && $$('input,select', row).length < 3 ? $('b,output', row) : null;
+    const m = /^[-−+]?[\d.,]+\s*([^\d\s][^\d]{0,11})$/.exec(rd ? tidy(rd.textContent) : ''), u = m ? m[1] : nx && !(nx.nodeType === 1 && nx.matches('b,output')) ? words(nx) : '';
+    return u && u.length <= 12 && !/[()\d]/.test(u) && !t.includes(u) ? `${t} (${u})` : t;
+  }
+  function names() {
+    $$('input[type=range],input[type=number],select').forEach(x => {
+      const own = x.dataset.clpNm; // the name this pass gave it, if any
+      if (own != null ? x.getAttribute('aria-label') !== own : x.hasAttribute('aria-label') || x.hasAttribute('aria-labelledby') || x.title || x.placeholder) return;
+      if (own == null && x.labels && [...x.labels].some(l => { const c = l.cloneNode(true); $$(CTRL, c).forEach(y => y.remove()); return tidy(c.textContent); })) return;
+      const t = rowLabel(x); if (t && t !== own) { x.dataset.clpNm = t; x.setAttribute('aria-label', t); }
+    });
+  }
+  const usable = b => b && b.isConnected && !b.disabled && b.offsetParent !== null && getComputedStyle(b).visibility !== 'hidden' && !b.closest('[inert]');
+  const runBtns = () => $$('.stage .toolbar :is(button,select,input)').filter(usable);
+  function skipTo() { const bs = runBtns(); return bs.find(b => b.matches('.go')) || bs.find(b => b.tagName === 'BUTTON' && !b.matches('.sh-reset')) || bs.find(b => b.tagName === 'BUTTON') || bs[0] || $('.stage .mbench') || null; }
+  function skipLink() {
+    if (!$('.stage') || $('.sh-skip')) return;
+    const a = el('a', 'sh-skip', 'Ir a la mesa de trabajo'); a.href = '#';
+    a.onclick = e => { e.preventDefault(); const t = skipTo(); if (!t) return; if (!t.matches(CTRL)) t.tabIndex = -1; t.focus(); };
+    document.body.prepend(a);
+  }
+  // A run button that disappears after a key press leaves the focus on the page body: move it to the next run button.
+  // Only for key presses, and only once the key is up, so holding Enter cannot run through the steps.
+  function keepRunFocus() {
+    let held = false, wait = null;
+    const fix = () => {
+      const w = wait; wait = null; if (!w || usable(w.b)) return; const act = document.activeElement;
+      if (act && act !== document.body && act !== w.b) return;
+      if ($$('.modal,[aria-modal=true]').some(m => m.getClientRects().length)) return;
+      const bs = runBtns().filter(b => b.tagName === 'BUTTON'), main = bs.filter(b => !b.matches('.sh-reset,.clp-pexp') && !b.closest('#speedSeg'));
+      const t = main.find(b => b.matches('.go')) || main[Math.min(w.i, main.length - 1)] || bs[0]; if (t) t.focus({ preventScroll: true });
+    };
+    const later = () => [60, 400].forEach(ms => { const w = wait; setTimeout(() => { if (wait === w && w && !held) { if (!usable(w.b)) fix(); else if (ms > 60) wait = null; } }, ms); });
+    addEventListener('keydown', () => { held = true; }, true);
+    addEventListener('keyup', () => { held = false; if (wait) later(); }, true);
+    document.addEventListener('click', e => {
+      wait = null; const b = e.isTrusted && e.detail === 0 && e.target.closest && e.target.closest('.stage .toolbar button'); if (!b) return;
+      wait = { b, i: runBtns().filter(x => x.tagName === 'BUTTON' && !x.matches('.sh-reset,.clp-pexp') && !x.closest('#speedSeg')).indexOf(b) }; if (!held) later();
+    }, true);
+  }
+  function access() {
+    skipLink(); keepRunFocus(); let t = 0;
+    const pass = () => { t = 0; pressed(); names(); const a = $('.sh-skip'); if (a) { const d = skipTo() ? '' : 'none'; if (a.style.display !== d) a.style.display = d; } };
+    pass(); const soon = () => { if (!t) t = setTimeout(pass, 200); };
+    new MutationObserver(rs => { if (rs.some(r => r.type === 'childList' || r.target.tagName === 'BUTTON' || r.target === document.body)) soon(); })
+      .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'data-mode'] });
+  }
+
   // ------------------------------------------------------------------ start
   // one plain byline on every playground (never a school, a course or a place)
   const BYLINE = 'Hecho por un profesor de química de preparatoria, con ayuda de Claude.';
@@ -9787,7 +9958,7 @@ ${aboutHTML()}`;
     S.cfg = cfg || {};
     document.documentElement.classList.add('clp-shell');
     const go = () => {
-      header(); zones(); tabs(); scene(); drawer(); levels(); readable(); windows(); credit();
+      header(); zones(); tabs(); scene(); drawer(); levels(); readable(); windows(); credit(); access();
       const tb = $('header.top .topbtns');
       if (tb) { const mo = new MutationObserver(() => { header(); mo.takeRecords(); }); mo.observe(tb, { childList: true }); }
       addEventListener('keydown', onKey, true); // capture: runs before the page's own Escape handlers
@@ -10128,7 +10299,7 @@ CLP.SHELL.init({
     return [...s.options].filter(o => !o.hidden && !o.disabled && o.style.display !== 'none' && !(o.parentElement && o.parentElement.tagName === 'OPTGROUP' && (o.parentElement.hidden || o.parentElement.disabled)))
       .map(o => ({ o, value: o.value, title: o.textContent.trim(), group: o.parentElement && o.parentElement.tagName === 'OPTGROUP' ? o.parentElement.label.trim() : '' }));
   }
-  const useful = g => g && !/^(explore|honors|investigate|research|all|experiments?)$/i.test(g);
+  const useful = g => g && !/^(explore|build|honors|investigate|research|all|experiments?)$/i.test(g);
   function current() { const L = items(); const i = L.findIndex(x => x.value === N.sel.value); return { L, i, it: L[i] }; }
   function go(value) {
     if (!N.sel || N.sel.disabled || value == null || value === N.sel.value) return; // a class code can lock the experiment
@@ -10358,11 +10529,15 @@ CLP.SHELL.init({
     n.innerHTML = '<i>Último cambio</i><span></span>'; b.after(n); return n;
   }
   const plain = t => String(t == null ? '' : t).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  // The line belongs to one experiment at one level. Each message remembers where it was written; after a switch an older one is cleared.
+  const expMenu = () => { const m = D.querySelector('meta[name="clp-nav-select"]'); let s = null; try { s = m && m.content ? D.querySelector(m.content) : null; } catch (e) { /* bad selector */ } return s || D.getElementById('experiment') || D.getElementById('rxn') || D.getElementById('scenario'); };
+  const place = () => { const s = expMenu(); return (s ? s.value : '') + '|' + (D.body.dataset.mode || ''); };
+  function stale() { const n = D.getElementById('lNews'); if (n && !n.hidden && n._at !== place()) { clearTimeout(n._t); n.hidden = true; n.lastChild.textContent = ''; } }
   function news(text, kind, fromApp) {
     const t = plain(text); if (!t) return; if (fromApp) lastApp = Date.now();
     const n = line(); if (!n) return;
     const warn = kind === 'warn' || kind === 'err' || kind === 'slip';
-    n.hidden = false; n.className = warn ? 'warn' : '';
+    n._at = place(); n.hidden = false; n.className = warn ? 'warn' : '';
     n.firstChild.textContent = warn ? '⚠ Revisa' : 'Último cambio'; n.lastChild.textContent = t.length > 160 ? t.slice(0, 157) + '…' : t;
     clearTimeout(n._t); n._t = setTimeout(() => { if (!n.classList.contains('warn')) n.classList.add('old'); }, 7000);
   }
@@ -10371,6 +10546,7 @@ CLP.SHELL.init({
     const sec = el.closest('section'), row = el.closest('.row, .selrow, .numrow, .chk, label');
     let name = '';
     if (row) { const c = row.cloneNode(true); c.querySelectorAll('input,select,button,b,small,option').forEach(x => x.remove()); name = plain(c.textContent); }
+    if (!name && el.labels && el.labels[0]) name = plain(el.labels[0].textContent);
     if (!name && el.getAttribute('aria-label')) name = el.getAttribute('aria-label');
     if (!name && sec) name = label(sec);
     return name.replace(/[:·]+$/, '').trim();
@@ -10379,7 +10555,9 @@ CLP.SHELL.init({
     if (el.tagName === 'SELECT') { const o = el.options[el.selectedIndex]; return o ? plain(o.textContent) : ''; }
     if (el.type === 'checkbox') return el.checked ? 'on' : 'off';
     const row = el.closest('.row, .numrow, .selrow'); const b = row && row.querySelector('b');
-    return b ? plain(b.textContent) : String(el.value);
+    if (b) return plain(b.textContent);
+    const nx = el.nextSibling, u = nx && !(nx.nodeType === 1 && (nx.matches('input,select,button') || nx.querySelector('input,select,button'))) ? plain(nx.textContent) : ''; // the unit written after the box
+    return String(el.value) + (u && u.length <= 12 && !/\d/.test(u) ? ' ' + u : '');
   }
   function generic(msg) { setTimeout(() => { if (Date.now() - lastApp > 400) news(msg); }, 60); }
   function onChange(e) {
@@ -10389,8 +10567,9 @@ CLP.SHELL.init({
     if (el.type === 'radio' && !el.checked) return;
     // filter and search boxes narrow a list; they don't set anything (Polarity: typing in the molecule filter said "Molecule set to SO2")
     if (el.tagName === 'INPUT' && (el.type === 'search' || (el.type === 'text' && (el.placeholder || el.getAttribute('list') || /filter|search|find/i.test(el.id + ' ' + el.className + ' ' + (el.getAttribute('aria-label') || '')))))) return;
-    const name = rowName(el), v = valueText(el); if (!name && !v) return;
-    generic(name ? (el.type === 'checkbox' ? `${name}: ${v}` : `${name} cambiado a ${v}`) : v);
+    const v = valueText(el); let name = rowName(el); if (!name || !v) return; // a bare number says nothing
+    const u = /^\S+ (\D+)$/.exec(v); if (u && name.endsWith(' ' + u[1])) name = name.slice(0, -u[1].length - 1).trim(); // "Volume mL set to 4 mL"
+    generic(el.type === 'checkbox' ? `${name}: ${v}` : `${name} cambiado a ${v}`);
   }
   function onClick(e) {
     const b = e.target && e.target.closest && e.target.closest('button'); if (!b) return;
@@ -10423,6 +10602,8 @@ CLP.SHELL.init({
       new MutationObserver(late).observe(D.body, { attributes: true }); new MutationObserver(late).observe(D.documentElement, { attributes: true });
     }
     D.addEventListener('change', onChange, true);
+    D.addEventListener('change', () => setTimeout(stale, 0)); new MutationObserver(() => setTimeout(stale, 0)).observe(D.body, { attributes: true, attributeFilter: ['data-mode'] });
+    setInterval(stale, 700); // apps that switch the experiment without a change event
     D.addEventListener('click', onClick, true);
     D.addEventListener('keydown', keyTap); tabbable(); let tq = 0; new MutationObserver(() => { if (!tq) tq = requestAnimationFrame(() => { tq = 0; tabbable(); }); }).observe(D.body, { childList: true, subtree: true });
     (meta.hooks || '').split(',').map(s => s.trim()).filter(Boolean).forEach(h => {
