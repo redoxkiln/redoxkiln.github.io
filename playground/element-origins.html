@@ -1427,9 +1427,14 @@ html.clp-look.clp-phone:has(body.pin-bench){scroll-padding-top:calc(var(--clp-bh
         : m < 25 ? { key: 'ns', n: 'core-collapse supernova leaving a neutron star', returns: 'oxygen, neon, magnesium, silicon, sulfur, calcium, some iron' }
           : { key: 'bh', n: 'collapse to a black hole (some explode, some may not)', returns: 'winds rich in He, C, N, O; an explosion if there is one' };
   O.FATE = { hewd: 'helium white dwarf', cowd: 'carbon–oxygen white dwarf', onewd: 'oxygen–neon white dwarf', ns: 'neutron star', bh: 'black hole' }; // short names for tables
+  // Core helium burning below 8 Suns: Domínguez, Chieffi, Limongi & Straniero 1999 (ApJ 524, 226), table 4, solar mix (Z = 0.02).
+  // Below about 2.3 Suns the helium core lights in a flash at nearly the same mass, so the stage lasts about the same time. Stars near
+  // 2.4 Suns light the smallest helium cores, so they burn helium the slowest.
+  O.HE = [[1.2, 110], [1.5, 111], [1.8, 119], [2, 130], [2.3, 192], [2.4, 259], [2.5, 234], [2.7, 196], [3, 141], [4, 46], [5, 20.8], [6, 10.3], [7, 7.3], [8, 5.1]]; // Msun, Myr
+  O.heLife = m => { const L = O.HE; if (m <= L[0][0]) return L[0][1]; for (let i = 1; i < L.length; i++) if (m <= L[i][0]) { const f = Math.log(m / L[i - 1][0]) / Math.log(L[i][0] / L[i - 1][0]); return L[i - 1][1] * Math.pow(L[i][1] / L[i - 1][1], f); } return L[L.length - 1][1]; };
   O.stagesFor = m => {
     if (m <= 0.5) return [['H', 'hydrogen', 'helium', 1.0e7, 100, O.msLife(m) * 1e6]];
-    if (m < 8) { const t = O.msLife(m) * 1e6; return [['H', 'hydrogen', 'helium', 1.4e7 + 1.4e6 * Math.log(m) * 5, 150 / Math.max(1, m), t], ['He', 'helium', 'carbon, oxygen', 1.0e8, 1e4, Math.min(1e8, t * 0.1)]]; } // helium cores of stars below about 2 Suns all light at the same mass, so they burn for about 0.1 billion years (Girardi 2016, ARA&A 54, 95)
+    if (m < 8) { const t = O.msLife(m) * 1e6; return [['H', 'hydrogen', 'helium', 1.4e7 + 1.4e6 * Math.log(m) * 5, 150 / Math.max(1, m), t], ['He', 'helium', 'carbon, oxygen', 1.0e8, 1e4, O.heLife(m) * 1e6]]; }
     const f = Math.max(0, Math.min(1, (Math.log(m) - Math.log(15)) / (Math.log(25) - Math.log(15)))); const fx = Math.log(m / 15) / Math.log(25 / 15);
     const L = O.STAGES15.map((s, i) => { const b = O.STAGES25[i]; const lerp = (a, c) => Math.exp(Math.log(a) + fx * (Math.log(c) - Math.log(a))); return [s[0], s[1], s[2], lerp(s[3], b[3]), lerp(s[4], b[4]), lerp(s[5], b[5])]; });
     L[0][5] = O.msLife(m) * 1e6; void f;
@@ -1938,6 +1943,16 @@ html.clp-look.clp-phone:has(body.pin-bench){scroll-padding-top:calc(var(--clp-bh
         honors: { ngss: ['HS-PS4-1', 'HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2'] },
         investigate: { ngss: ['HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2', 'S1.3'] },
         research: { college: 'Modern physics and physical chemistry: Lorentz transformations, spacetime diagrams, four-momentum and invariant mass, relativistic Doppler and aberration, relativistic quantum chemistry (6s contraction, inert pair), relativistic thermodynamics' }
+      }
+    },
+    'dimensions': {
+      name: 'Dimensions',
+      uses: 'a first-week or sub-day hook; mirror-image molecules (chirality) students can turn in their hands; telling evidence, theory and speculation apart; a bridge to geometry, relativity and string theory for curious students.',
+      levels: {
+        explore: { ngss: [], ap: [], ib: ['S3.2'] },
+        honors: { ngss: [], ap: [], ib: ['S3.2'] },
+        investigate: { ngss: ['HS-PS2-4', 'HS-ESS1-4'], ap: [], ib: ['S3.2'] },
+        research: { college: 'Introductory physics, mathematics and organic chemistry: rotations and determinants in four dimensions, polytopes and Petrie projections, proper time and the interval, stable orbits and the force law in D dimensions, ball volumes, meso forms and axial chirality, compact extra dimensions' }
       }
     },
     'scale': {
@@ -3912,6 +3927,20 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         result: 'Each decay moves the nucleus on the map, toward the band of stable nuclei. Too many neutrons: beta decay. Too many protons: positron decay or capture.',
         next: 'Click a different nucleus on the map and watch it decay.' }
     ],
+    dimensions: [
+      { exp: 'visit', icon: '👻', title: 'A visitor from 4D', hook: 'Something from the fourth dimension is about to pass through your room.', go: '#hkIn',
+        do: 'Press <b>Let it in</b>.', watch: 'Watch the thing in the room. What is it doing?',
+        result: 'It never changed size. You only saw the slice of a 4D ball that was inside your world.',
+        next: 'Press <b>Show both at once</b> to see a flat creature go through the same thing.' },
+      { exp: 'escape', icon: '🔓', title: 'Break out of a locked safe', hook: 'No door, no key, no broken glass. Get the gold ball out.', go: '#esW',
+        do: 'Move <b>Lift into the extra direction</b>, then <b>Slide across</b>, then lower it again.', watch: 'Watch the flat world for a clue.',
+        result: 'You went around the wall in a direction it does not block.',
+        next: 'Try to slide out without lifting first.' },
+      { exp: 'flip', icon: '🧬', title: 'Flip a molecule', hook: 'Can you turn a molecule into its own mirror image?', go: '#fl4',
+        do: 'Press <b>Turn it through 4D</b>.', watch: 'Watch the colored rings: they show how far each atom has left our space.',
+        result: 'It matches. A half turn through 4D does what no 3D turn can.',
+        next: 'Pick <b>Water</b> and predict: does it need 4D at all?' }
+    ],
     scale: [
       { exp: 'fly', icon: '🔬', title: 'Shrink to a proton', hook: 'You are about 1.7 m tall. How many ×10 shrinks to reach a proton?', go: '#btnDive',
         do: 'Press <b>Take the proton dive</b>, then press <b>Dive!</b>', watch: 'Count the shrinks as the window dives through cells, molecules and atoms.',
@@ -4085,6 +4114,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'molecular-orbitals': { wow: 0, ask: { i: 0, q: 'O₂ has two electrons left for two orbitals of the same energy. How do they sit?', o: ['Paired up in one orbital', 'One in each, unpaired'], a: 1 } },
     'molecular-vibrations': { wow: 0, ask: { i: 0, q: 'A water molecule vibrates. Which atoms move the most?', o: ['The oxygen', 'The hydrogens', 'All the same'], a: 1 } },
     nuclear: { wow: 1, ask: { i: 0, q: 'Each shake removes the coins that land heads. How much of what is left goes each shake?', o: ['About half', 'The same number of coins each time', 'All of it at once'], a: 0 } },
+    dimensions: { wow: 0, ask: { i: 0, q: 'A 4D ball passes straight through your room. What would you see?', o: ['A ball that grows, shrinks and vanishes', 'Nothing at all', 'A ball that flies across the room'], a: 0 } },
     scale: { wow: 0, ask: { i: 0, q: 'You are 1.7 m tall. Each shrink makes you 10 times smaller. How many shrinks until you are the size of a proton?', o: ['About 5', 'About 15', 'About 30'], a: 1 } },
     'solid-structures': { wow: 0, ask: { i: 0, q: 'You push the top half of a salt crystal sideways. What happens?', o: ['It bends like a metal', 'It shatters', 'Nothing, it is too strong'], a: 1 } },
     'periodic-trends': { wow: 0, ask: { i: 0, q: 'Add a proton (and an electron in the same shell). The atom gets…', o: ['Bigger', 'Smaller', 'No change'], a: 1 } },
@@ -6201,7 +6231,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 <h3>Calculated, and how</h3>
 <ul>
 <li><b>Big Bang (first 20 minutes)</b>: the neutron ↔ proton weak rates are integrated exactly (Born approximation, scaled to the measured neutron lifetime) while the Universe expands and cools, including the electron–positron annihilation that heats photons. Helium waits for the "deuterium bottleneck"; its start is set by a Saha condition with one constant calibrated so helium matches PRIMAT at the Planck density. After that one calibration, everything else is a test: the response to extra neutrino types and to the neutron lifetime match published network codes within ~10%. The dependence of helium on η is about half the real one (no full reaction network). Deuterium, helium-3 and lithium come from published power-law fits to full network codes (anchored to PRIMAT 2018), not from a network here.</li>
-<li><b>Stars</b>: Q values from atomic masses; energy-generation rates for pp, CNO and triple-alpha from textbook formulas (Kippenhahn, Weigert &amp; Weiss), so their temperature exponents (about 4, 18 and 40) come out right; Gamow peak from the WKB tunneling factor. Lifetimes and burning stages are rounded from stellar-evolution models (Schaller et al. 1992; Woosley, Heger &amp; Weaver 2002), not computed here. Below 8 Suns the helium stage is a rough rule: a tenth of the hydrogen stage, and at most 0.1 billion years. Stars up to about 0.5 Suns never burn helium, and only stars from about 1.5 Suns give back s-process elements.</li>
+<li><b>Stars</b>: Q values from atomic masses; energy-generation rates for pp, CNO and triple-alpha from textbook formulas (Kippenhahn, Weigert &amp; Weiss), so their temperature exponents (about 4, 18 and 40) come out right; Gamow peak from the WKB tunneling factor. Lifetimes and burning stages are rounded from stellar-evolution models (Schaller et al. 1992; Woosley, Heger &amp; Weaver 2002), not computed here. Below 8 Suns the length of the helium stage comes from a published grid (Domínguez et al. 1999, solar mix); stars near 2.4 Suns burn helium the longest, about 260 million years. Stars up to about 0.5 Suns never burn helium, and only stars from about 1.5 Suns give back s-process elements.</li>
 <li><b>s-process</b>: the "classical" model: a chain of neutron captures and beta decays from iron-56 to bismuth, solved step by step with measured cross sections, with an exponential spread of neutron exposures. One scale factor is fitted to the Sun's s-only isotopes (scatter about ×1.4; best exposure close to the published 0.30 per mb). Real stars are more complicated (pulses, two neutron sources); stellar models give a little less Sr–Zr and La than this model.</li>
 <li><b>r-process</b>: the waiting-point approximation: at each element the path sits where the next neutron is bound by about Sn₀ (Saha equation), and material moves to the next element by beta decay. Neutron binding comes from measured masses or, far from stability, from the drop + shell model of the Nuclear Models playground; beta half-lives from measurements or a simple fit (they come out too long, so the flood takes seconds instead of under a second). It makes peaks near A = 130 and 195; the first peak lands near 90 instead of 80.</li>
 <li><b>Watching the nuclei</b>: every nucleus is drawn with its real number of protons (red) and neutrons (grey), packed into a ball whose radius grows as A^⅓. The packing is a picture, not a structure model: real nucleons are spread-out quantum waves, and a nucleus is about 100,000 times smaller than its atom. Energies come from AME2020 masses. The path of one growing nucleus comes from the same data as the chart views: NUBASE half-lives for the slow s-process, and neutron binding energies (measured, or from the drop + shell model) for the r-process. Collider movies are drawn after published descriptions (LHC/ALICE, the 2010 Dubna element-117 experiment, LUNA); their timing is slowed down enormously so you can see it.</li>

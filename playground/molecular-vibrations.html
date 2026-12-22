@@ -1668,6 +1668,20 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         result: 'Each decay moves the nucleus on the map, toward the band of stable nuclei. Too many neutrons: beta decay. Too many protons: positron decay or capture.',
         next: 'Click a different nucleus on the map and watch it decay.' }
     ],
+    dimensions: [
+      { exp: 'visit', icon: '👻', title: 'A visitor from 4D', hook: 'Something from the fourth dimension is about to pass through your room.', go: '#hkIn',
+        do: 'Press <b>Let it in</b>.', watch: 'Watch the thing in the room. What is it doing?',
+        result: 'It never changed size. You only saw the slice of a 4D ball that was inside your world.',
+        next: 'Press <b>Show both at once</b> to see a flat creature go through the same thing.' },
+      { exp: 'escape', icon: '🔓', title: 'Break out of a locked safe', hook: 'No door, no key, no broken glass. Get the gold ball out.', go: '#esW',
+        do: 'Move <b>Lift into the extra direction</b>, then <b>Slide across</b>, then lower it again.', watch: 'Watch the flat world for a clue.',
+        result: 'You went around the wall in a direction it does not block.',
+        next: 'Try to slide out without lifting first.' },
+      { exp: 'flip', icon: '🧬', title: 'Flip a molecule', hook: 'Can you turn a molecule into its own mirror image?', go: '#fl4',
+        do: 'Press <b>Turn it through 4D</b>.', watch: 'Watch the colored rings: they show how far each atom has left our space.',
+        result: 'It matches. A half turn through 4D does what no 3D turn can.',
+        next: 'Pick <b>Water</b> and predict: does it need 4D at all?' }
+    ],
     scale: [
       { exp: 'fly', icon: '🔬', title: 'Shrink to a proton', hook: 'You are about 1.7 m tall. How many ×10 shrinks to reach a proton?', go: '#btnDive',
         do: 'Press <b>Take the proton dive</b>, then press <b>Dive!</b>', watch: 'Count the shrinks as the window dives through cells, molecules and atoms.',
@@ -1841,6 +1855,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'molecular-orbitals': { wow: 0, ask: { i: 0, q: 'O₂ has two electrons left for two orbitals of the same energy. How do they sit?', o: ['Paired up in one orbital', 'One in each, unpaired'], a: 1 } },
     'molecular-vibrations': { wow: 0, ask: { i: 0, q: 'A water molecule vibrates. Which atoms move the most?', o: ['The oxygen', 'The hydrogens', 'All the same'], a: 1 } },
     nuclear: { wow: 1, ask: { i: 0, q: 'Each shake removes the coins that land heads. How much of what is left goes each shake?', o: ['About half', 'The same number of coins each time', 'All of it at once'], a: 0 } },
+    dimensions: { wow: 0, ask: { i: 0, q: 'A 4D ball passes straight through your room. What would you see?', o: ['A ball that grows, shrinks and vanishes', 'Nothing at all', 'A ball that flies across the room'], a: 0 } },
     scale: { wow: 0, ask: { i: 0, q: 'You are 1.7 m tall. Each shrink makes you 10 times smaller. How many shrinks until you are the size of a proton?', o: ['About 5', 'About 15', 'About 30'], a: 1 } },
     'solid-structures': { wow: 0, ask: { i: 0, q: 'You push the top half of a salt crystal sideways. What happens?', o: ['It bends like a metal', 'It shatters', 'Nothing, it is too strong'], a: 1 } },
     'periodic-trends': { wow: 0, ask: { i: 0, q: 'Add a proton (and an electron in the same shell). The atom gets…', o: ['Bigger', 'Smaller', 'No change'], a: 1 } },
@@ -2305,7 +2320,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
  * force constants do not depend on the masses, isotope swaps simply recompute with new masses.
  * IR intensity: fixed partial charges q_i give dmu/dQ = sum q_i * dx_i/dQ, A = 42.255 |dmu/dQ|^2
  * km/mol (dmu/dQ in D / (A amu^1/2)). Fixed charges reproduce the selection rules exactly but the
- * peak heights are only qualitative (real molecules also move charge as bonds stretch).
+ * sizes are only qualitative (real molecules also move charge as bonds stretch), so peak heights use measured band
+ * strengths instead (V.strengths).
  * Code: PolyForm Noncommercial 1.0.0. Made with Claude.
  */
 (function (G) {
@@ -2488,6 +2504,24 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     return out;
   };
 
+  // Band strength of each computed mode (km/mol), from the measured strengths of the normal molecule.
+  // Each reference mode's dipole derivative keeps its model direction but takes the measured size. How the dipole responds
+  // to moving the atoms does not depend on their masses or on the force constants, so any other motion (isotope swap, edited
+  // springs) is written as a sum of reference modes plus a turn of the whole molecule, which carries the permanent dipole.
+  V.strengths = function (mol, R) {
+    const ref = V.reference(mol), RR = ref.R;
+    const f = RR.modes.map((m, k) => { const p = mol.modes[ref.assign[k]]; return p.A != null && m.I > 1e-6 ? Math.sqrt(p.A / (p.deg || 1) / m.I) : 1; });
+    return R.modes.map((m) => {
+      const d = m.dmu.slice();
+      RR.modes.forEach((r, k) => {
+        if (f[k] === 1) return;
+        const Q = r.L.reduce((s, l, i) => s + RR.masses[i] * dot(l, m.L[i]), 0); // amount of reference mode k in this motion
+        for (let a = 0; a < 3; a++) d[a] += (f[k] - 1) * Q * r.dmu[a];
+      });
+      return V.KMMOL * dot(d, d);
+    });
+  };
+
   // Full computation for the app: returns grouped modes (degenerate pairs merged)
   V.compute = function (mol, isoIdx, fc) {
     const masses = mol.atoms.map((a, i) => V.mass(a.el, isoIdx ? isoIdx[i] : 0));
@@ -2501,7 +2535,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       if (g) { g.members.push(i); g.I += m.I; }
       else groups.push({ set: asg[i], nu: m.nu, members: [i], I: m.I });
     });
-    groups.forEach((g) => { g.deg = g.members.length; g.ref = mol.modes[g.set]; g.active = g.I > 1e-3; });
+    const A = V.strengths(mol, R);
+    groups.forEach((g) => { g.A = g.members.reduce((s, i) => s + A[i], 0); g.deg = g.members.length; g.ref = mol.modes[g.set]; g.active = g.I > 1e-3; });
     groups.sort((a, b) => b.nu - a.nu);
     return { R, groups, masses, fc };
   };
@@ -2738,6 +2773,25 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       modes: [M('σg⁺', 'C–H symmetric stretch', 3374), M('σg⁺', 'C≡C stretch', 1974), M('σu⁺', 'C–H asymmetric stretch', 3289, 1, SH, { fermi: 'Split by Fermi resonance into 3295 and 3282 cm⁻¹.' }), M('πg', 'trans bend', 612, 2), M('πu', 'cis bend', 730, 2)],
       note: '4 atoms in a line: 3N − 5 = 7 vibrations. The center of symmetry makes the symmetric (g) modes IR inactive.' });
   })();
+
+  // Measured band strengths (km/mol, whole band: a degenerate set is one band), in the order of each molecule's mode list.
+  // null = IR inactive. Peak heights use these; the model's fixed charges only decide how a band changes when you swap
+  // isotopes or edit the force field (V.strengths in vib-model.js).
+  const BC = 'Bishop & Cheung 1982', CC = ' (NIST CCCBDB)';
+  const STRENGTH = {
+    HCl: [[33.2], BC], HF: [[77.5], BC], CO: [[61.2], BC],
+    H2O: [[2.9, 62.5, 41.7], 'Culot & Lievin 1992' + CC],
+    H2S: [[0.030, 0.16, 0.0055], 'HITRAN band sums, listed by Azzam et al. 2015'],
+    SO2: [[23.5, 27.0, 192], BC], O3: [[2.38, 4.4, 85.7], BC],
+    CO2: [[null, 48, 554], 'Zak et al. 2016'],
+    CS2: [[null, 5.0, 550], BC], OCS: [[600, 2.9, 8.22], BC], HCN: [[59.3, 50.2, 0.16], BC], N2O: [[59.1, 8.2, 289], BC],
+    NH3: [[7.1, 138, 4.3, 28.2], 'Koops et al. 1983' + CC],
+    CH4: [[null, null, 65.5, 31.8], BC], CF4: [[null, null, 935, 12.3], BC], CCl4: [[null, null, 322, 0.20], BC],
+    H2CO: [[75.5, 74.0, 11.2, 87.6, 9.9, 6.5], 'Nakanaga et al. 1982' + CC],
+    CH3Cl: [[17.6, 6.8, 23.2, 9.7, 12.3, 4.0], 'Dickson et al. 1957' + CC],
+    C2H2: [[null, null, 71.1, null, 175], 'Koops et al. 1984' + CC]
+  };
+  L.forEach((m) => { const s = STRENGTH[m.id]; if (s) { m.strengthSrc = s[1]; m.modes.forEach((k, i) => { k.A = s[0][i]; }); } });
 
   L.forEach((m) => (m.fitAlso || []).forEach((id) => { m.params.find((p) => p.id === id).fit = true; }));
   V.LIB = L;
@@ -4026,16 +4080,9 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   const visibleMols = () => V.LIB.filter((m) => !st.teacher.hidden.includes(m.id) && !unkPoolHidden(m.id));
 
   // ---------------- compute ----------------
-  // Fixed charges put CO₂'s two bands in the wrong order, so its peak heights are scaled to published band strengths:
-  // 9.20e-17 (asymmetric stretch) and 7.97e-18 cm/molecule (bend) = 554 and 48 km/mol (Zak et al., JQSRT 177, 31, 2016).
-  const isCO2 = () => (mol.base || mol.id) === 'CO2';
-  let co2F = null;
-  function heightFactor(g) {
-    if (!isCO2()) return 1;
-    if (!co2F) { const m = V.byId('CO2'), R = V.compute(m, m.atoms.map(() => 0), m.params.map((p) => p.value)); const at = (nu) => R.groups.find((x) => Math.abs(x.nu - nu) < 60).I; co2F = { str: 554 / at(2349), bend: 48 / at(667) }; }
-    const ped = C.R.modes[g.members[0]].ped, b = ped.reduce((s, p, k) => s + (mol.ics[k].t === 'l' ? p : 0), 0);
-    return b > 0.5 ? co2F.bend : co2F.str;
-  }
+  // Peak heights come from measured band strengths (V.strengths). Bands under 4% of the tallest are drawn at 4%, so they can be seen.
+  const MINH = 0.04;
+  const fmtA = (g) => !g.active ? '0' : g.A >= 10 ? g.A.toFixed(0) : g.A >= 1 ? g.A.toFixed(1) : g.A.toPrecision(2);
   // redrawing a list of buttons or boxes must not drop the keyboard focus: put it back on the same control
   function keepFocus(draw) {
     const a = document.activeElement, k = a && ['card', 'swap', 'atom', 'fc'].find((x) => a.dataset && a.dataset[x] != null), v = k && a.dataset[k];
@@ -4056,7 +4103,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     // amplitude normalization per computed mode
     C.R.modes.forEach((m) => { m.maxL = Math.max(...m.L.map((l) => Math.hypot(l[0], l[1], l[2]))) || 1; });
     C.maxAll = Math.max(...C.R.modes.map((m) => m.maxL));
-    C.groups.forEach((g) => { g.H = g.I * heightFactor(g); });
+    C.groups.forEach((g) => { g.H = g.active ? g.A : 0; });
     C.Imax = Math.max(1e-9, ...C.groups.map((g) => g.H));
     keepFocus(() => { renderLeft(); renderCards(); }); renderTab(); drawSpec(); updateReading();
   }
@@ -4307,8 +4354,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   let specHit = [];
   function specLines() {
     if (st.view === 'spring') { const r = springCalc(); const P = r.P; const s = st.spring; const homo = s.a1.split(':')[0] === s.a2.split(':')[0]; return [{ nu: r.nu, I: homo ? 0 : 1, active: !homo, sel: true, idx: 0, meas: P && springMatch().mass && springMatch().k && !st.teacher.hideMeasured ? P.nu0 : null }]; }
-    // every IR-active mode gets at least a small, visible dip (heights are qualitative): a very weak band such as OCS at 859 cm⁻¹ drew nothing
-    return C.groups.map((g, i) => ({ nu: g.nu, I: g.active ? Math.max(g.H / C.Imax, isCO2() ? 0 : 0.15) : g.H / C.Imax, active: g.active, sel: i === st.sel && !st.thermal, idx: i, meas: meas[i] && !st.teacher.hideMeasured ? meas[i].nu : null }));
+    // every IR-active mode gets at least a small, visible dip: a very weak band such as HCN at 2097 cm⁻¹ would draw nothing
+    return C.groups.map((g, i) => ({ nu: g.nu, I: g.active ? Math.max(g.H / C.Imax, MINH) : 0, active: g.active, sel: i === st.sel && !st.thermal, idx: i, meas: meas[i] && !st.teacher.hideMeasured ? meas[i].nu : null }));
   }
   // legend entries laid out in rows, so they wrap instead of printing over each other; the last one is the note on peak heights
   function specLegend(g, lines, L, R, d) {
@@ -4317,7 +4364,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       [(x, y) => { g.beginPath(); g.moveTo(x + 5 * d, y); g.lineTo(x + 10 * d, y + 5 * d); g.lineTo(x + 5 * d, y + 10 * d); g.lineTo(x, y + 5 * d); g.closePath(); g.strokeStyle = '#78716c'; g.lineWidth = 1.4 * d; g.stroke(); }, 'IR inactive (no peak)']];
     if (lines.some((l) => l.meas)) items.push([(x, y) => { g.fillStyle = '#c2571a'; g.beginPath(); g.moveTo(x + 5 * d, y); g.lineTo(x, y + 9 * d); g.lineTo(x + 10 * d, y + 9 * d); g.closePath(); g.fill(); }, 'Measured band']);
     if (st.earth && st.view === 'molecule' && st.mode !== 'explore') items.push([dot('rgba(194,87,26,0.3)'), "Earth's glow"], [dot('rgba(56,120,200,0.25)'), 'Window']);
-    if (st.view === 'molecule') items.push([null, isCO2() && !masked() ? 'Peak heights: published band strengths' : 'Peak heights are not to scale']);
+    if (st.view === 'molecule') items.push([null, 'Peak heights: published band strengths']);
     g.font = `${11 * d}px Segoe UI, system-ui, sans-serif`; const rows = [[]]; let x = L;
     items.forEach(([draw, txt]) => { const tw = g.measureText(txt).width + (draw ? 14 * d : 0); if (x > L && x + tw > R) { rows.push([]); x = L; } rows[rows.length - 1].push([draw, txt, x]); x += tw + 16 * d; });
     return rows;
@@ -4446,6 +4493,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       <div class="stat"><span>Change during ${modeName(st.sel)} (enlarged motion)</span><b>± ${fmt(dd * s, 2)} D</b></div>
       <div class="stat" data-min="research"><span>dμ/dQ</span><b>${fmt(dd, 3)} D Å⁻¹ u⁻½</b></div>
       <div class="stat" data-min="research"><span>Model intensity A = 42.26 |dμ/dQ|²</span><b>${fmt(g.I, 1)} km/mol</b></div>
+      <div class="stat" data-min="research"><span>Published band strength</span><b>${fmtA(g)} km/mol</b></div>
       <p class="hint">${g.active ? 'The dipole swings back and forth as the atoms move. An oscillating dipole can absorb light of the same frequency: IR active.' : 'The dipole does not change at all during this motion (the changes from each bond cancel by symmetry), so light has nothing to push on: IR inactive.'}</p>
       ${masked() ? '' : mol.chargeNote ? `<p class="hint">${esc(mol.chargeNote)}</p>` : mol.dipole ? '<p class="hint">Partial charges are scaled to reproduce the measured dipole moment (CRC Handbook).</p>' : ''}`;
   }
@@ -4503,13 +4551,13 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     }
     const hide = st.teacher.hideMeasured;
     $('dataT').innerHTML = `<table><tr><th>Mode<span class="sym" data-min="investigate">Sym.</span></th><th>Type</th><th class="n">Model</th><th class="n">Measured</th><th>IR<span class="sym" data-min="research">km/mol</span></th></tr>
-      ${C.groups.map((g, i) => `<tr><td>${modeName(i)}${g.deg > 1 ? ' ×' + g.deg : ''}<span class="sym" data-min="investigate">${groupSym(g)}</span></td><td>${esc(groupType(g))}</td><td class="n">${fmt(g.nu)}</td><td class="n">${hide ? '–' : meas[i] ? fmt(meas[i].nu) : '–'}</td><td>${g.active ? 'active' : 'inactive'}<span class="sym" data-min="research">${fmt(g.I, 1)}</span></td></tr>`).join('')}</table>
-      <p class="hint">Wavenumbers in cm⁻¹. ${masked() ? 'Measured values and sources are hidden while you identify your unknown.' : `Measured: ${esc([...new Set(meas.filter(Boolean).map((m) => m.src))].join('; ') || 'none for this isotope combination')}. Geometry: ${esc(mol.geoSrc)}. `}Intensities are model values from fixed partial charges and are qualitative.${isCO2() && !masked() ? ' They put the two CO₂ bands in the wrong order, so the spectrum and the Close-up use published band strengths instead: 554 km/mol for the asymmetric stretch and 48 km/mol for the bend (Zak and co-workers, 2016).' : ''}</p>`;
+      ${C.groups.map((g, i) => `<tr><td>${modeName(i)}${g.deg > 1 ? ' ×' + g.deg : ''}<span class="sym" data-min="investigate">${groupSym(g)}</span></td><td>${esc(groupType(g))}</td><td class="n">${fmt(g.nu)}</td><td class="n">${hide ? '–' : meas[i] ? fmt(meas[i].nu) : '–'}</td><td>${g.active ? 'active' : 'inactive'}<span class="sym" data-min="research">${fmtA(g)}</span></td></tr>`).join('')}</table>
+      <p class="hint">Wavenumbers in cm⁻¹. ${masked() ? 'Measured values and sources are hidden while you identify your unknown.' : `Measured: ${esc([...new Set(meas.filter(Boolean).map((m) => m.src))].join('; ') || 'none for this isotope combination')}. Geometry: ${esc(mol.geoSrc)}. `}Band strengths (km/mol) and peak heights: measured for the normal molecule${masked() ? '' : ` (${esc(mol.strengthSrc || 'no IR band')})`}, carried over by the model when you swap isotopes or edit the springs.</p>`;
   }
   function csv() {
     let rows;
     if (st.view === 'spring') rows = [['molecule', 'we_cm-1', 'nu0_measured_cm-1', 'k_N/m']].concat(V.DIATOMICS.map((x) => st.teacher.hideMeasured ? [x.id, '', '', ''] : [x.id, x.we, x.nu0, V.kFromNu(x.we, V.mass(x.a[0], x.iso[0]), V.mass(x.a[1], x.iso[1])).toFixed(1)])); // hidden by the teacher: no measured columns
-    else rows = [['molecule', 'isotopes', 'mode', 'symmetry', 'type', 'degeneracy', 'model_cm-1', 'measured_cm-1', 'measured_source', 'IR', 'model_intensity_km/mol']].concat(C.groups.map((g, i) => [masked() ? 'unknown' : mol.id, masked() ? '' : st.iso.map((k, j) => isoName(mol.atoms[j].el, k)).join(' '), modeName(i), groupSym(g), groupType(g), g.deg, g.nu.toFixed(1), meas[i] && !st.teacher.hideMeasured ? meas[i].nu : '', meas[i] && !st.teacher.hideMeasured ? meas[i].src : '', g.active ? 'active' : 'inactive', g.I.toFixed(2)]));
+    else rows = [['molecule', 'isotopes', 'mode', 'symmetry', 'type', 'degeneracy', 'model_cm-1', 'measured_cm-1', 'measured_source', 'IR', 'model_intensity_km/mol', 'band_strength_km/mol']].concat(C.groups.map((g, i) => [masked() ? 'unknown' : mol.id, masked() ? '' : st.iso.map((k, j) => isoName(mol.atoms[j].el, k)).join(' '), modeName(i), groupSym(g), groupType(g), g.deg, g.nu.toFixed(1), meas[i] && !st.teacher.hideMeasured ? meas[i].nu : '', meas[i] && !st.teacher.hideMeasured ? meas[i].src : '', g.active ? 'active' : 'inactive', g.I.toFixed(2), fmtA(g)]));
     const blob = new Blob([rows.map((r) => r.map((c) => /[",]/.test(String(c)) ? '"' + String(c).replace(/"/g, '""') + '"' : c).join(',')).join('\n')], { type: 'text/csv' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (st.view === 'spring' ? 'diatomics' : masked() ? 'unknown' : mol.id) + '-vibrations.csv'; a.click();
   }
@@ -4539,7 +4587,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       <p><b>Bonds as springs.</b> Each bond stretch, angle bend and out-of-plane motion has a force constant: how hard it pushes back when distorted. A few interaction constants describe how distorting one bond changes another. Together these make a <i>valence force field</i>.</p>
       <p><b>From springs to vibrations.</b> The app converts the force field into forces on every atom (Wilson's GF method in Cartesian form), divides by the atoms' masses, and solves for the patterns where all atoms move at one shared frequency. Those patterns are the normal modes. A molecule with N atoms gives 3N − 6 of them (3N − 5 if linear); the remaining solutions are the whole molecule moving or turning, which have zero frequency.</p>
       <p><b>Isotopes.</b> Swapping H for D leaves the force constants alone and changes only the mass, so every mode is recalculated from the same bonds. That is how the model predicts D₂O, CD₄ and ND₃ without seeing their spectra.</p>
-      <p><b>IR activity.</b> Each atom carries a fixed partial charge (scaled to the measured dipole moment for polar molecules). As a mode plays, the app adds up charge × displacement to get the changing dipole. If it never changes, the mode cannot absorb infrared light. This gets the selection rules exactly right. Peak heights are not to scale, because real molecules also shift electrons as bonds stretch. For CO₂ the fixed charges put the two bands in the wrong order, so its peak heights use published band strengths (Zak and co-workers, <i>J. Quant. Spectrosc. Radiat. Transfer</i> 177, 31, 2016).</p>
+      <p><b>IR activity.</b> Each atom carries a fixed partial charge (scaled to the measured dipole moment for polar molecules). As a mode plays, the app adds up charge × displacement to get the changing dipole. If it never changes, the mode cannot absorb infrared light. This gets the selection rules exactly right. The sizes are less exact, because real molecules also shift electrons as bonds stretch.</p>
+      <p><b>Peak heights.</b> These use measured band strengths of the normal molecule: Bishop &amp; Cheung (<i>J. Phys. Chem. Ref. Data</i> 11, 119, 1982), the NIST CCCBDB, HITRAN for H₂S, and Zak and co-workers (2016) for CO₂. When you swap an isotope or edit a force constant, the model works out how the new motions share those strengths. Bands weaker than 4% of the tallest are drawn at 4% so you can see them; the Data tab has the real numbers. The Dipole tab's “Model intensity” still comes from the fixed charges alone, so you can compare the two.</p>
       <p><b>Where the numbers come from.</b> Geometries: experimental bond lengths and angles from the NIST Computational Chemistry Comparison and Benchmark Database (CCCBDB). Measured frequencies: Shimanouchi, <i>Tables of Molecular Vibrational Frequencies</i>, NSRDS-NBS 39 (1972), via the NIST Chemistry WebBook; diatomic constants from Huber & Herzberg, <i>Constants of Diatomic Molecules</i> (1979). Dipole moments: CRC Handbook of Chemistry and Physics. Force constants: fitted in this app to the measured fundamentals of each normal molecule, the same way published valence force fields are built. For CO₂ the fit gives 15.5 mdyn/Å for C=O, close to the classic textbook value.</p>
       <p><b>Honest limits.</b> The model is harmonic: it cannot show anharmonic effects such as overtones, Fermi resonance (CO₂ 1388/1285, CCl₄ 789/768) or ammonia's inversion doubling, which the notes flag. Gas-phase spectra also have rotational fine structure (P and R branches) that this view leaves out; the Spectroscopy app's IR mode shows that for HCl. Charges for nonpolar molecules (CO₂, CH₄, CF₄, CCl₄, C₂H₂) are electronegativity estimates.</p>
       <p class="hint">Written and coded from scratch for Chem Lab Playground. Made with Claude.</p>`);
@@ -5125,6 +5174,16 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         honors: { ngss: ['HS-PS4-1', 'HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2'] },
         investigate: { ngss: ['HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2', 'S1.3'] },
         research: { college: 'Modern physics and physical chemistry: Lorentz transformations, spacetime diagrams, four-momentum and invariant mass, relativistic Doppler and aberration, relativistic quantum chemistry (6s contraction, inert pair), relativistic thermodynamics' }
+      }
+    },
+    'dimensions': {
+      name: 'Dimensions',
+      uses: 'a first-week or sub-day hook; mirror-image molecules (chirality) students can turn in their hands; telling evidence, theory and speculation apart; a bridge to geometry, relativity and string theory for curious students.',
+      levels: {
+        explore: { ngss: [], ap: [], ib: ['S3.2'] },
+        honors: { ngss: [], ap: [], ib: ['S3.2'] },
+        investigate: { ngss: ['HS-PS2-4', 'HS-ESS1-4'], ap: [], ib: ['S3.2'] },
+        research: { college: 'Introductory physics, mathematics and organic chemistry: rotations and determinants in four dimensions, polytopes and Petrie projections, proper time and the interval, stable orbits and the force law in D dimensions, ball volumes, meso forms and axial chirality, compact extra dimensions' }
       }
     },
     'scale': {

@@ -1427,9 +1427,14 @@ html.clp-look.clp-phone:has(body.pin-bench){scroll-padding-top:calc(var(--clp-bh
         : m < 25 ? { key: 'ns', n: 'supernova por colapso del núcleo que deja una estrella de neutrones', returns: 'oxígeno, neón, magnesio, silicio, azufre, calcio y algo de hierro' }
           : { key: 'bh', n: 'colapso a un agujero negro (algunas explotan, otras quizá no)', returns: 'vientos ricos en He, C, N, O; una explosión si la hay' };
   O.FATE = { hewd: 'enana blanca de helio', cowd: 'enana blanca de carbono–oxígeno', onewd: 'enana blanca de oxígeno–neón', ns: 'estrella de neutrones', bh: 'agujero negro' }; // short names for tables
+  // Core helium burning below 8 Suns: Domínguez, Chieffi, Limongi & Straniero 1999 (ApJ 524, 226), table 4, solar mix (Z = 0.02).
+  // Below about 2.3 Suns the helium core lights in a flash at nearly the same mass, so the stage lasts about the same time. Stars near
+  // 2.4 Suns light the smallest helium cores, so they burn helium the slowest.
+  O.HE = [[1.2, 110], [1.5, 111], [1.8, 119], [2, 130], [2.3, 192], [2.4, 259], [2.5, 234], [2.7, 196], [3, 141], [4, 46], [5, 20.8], [6, 10.3], [7, 7.3], [8, 5.1]]; // Msun, Myr
+  O.heLife = m => { const L = O.HE; if (m <= L[0][0]) return L[0][1]; for (let i = 1; i < L.length; i++) if (m <= L[i][0]) { const f = Math.log(m / L[i - 1][0]) / Math.log(L[i][0] / L[i - 1][0]); return L[i - 1][1] * Math.pow(L[i][1] / L[i - 1][1], f); } return L[L.length - 1][1]; };
   O.stagesFor = m => {
     if (m <= 0.5) return [['H', 'hidrógeno', 'helio', 1.0e7, 100, O.msLife(m) * 1e6]];
-    if (m < 8) { const t = O.msLife(m) * 1e6; return [['H', 'hidrógeno', 'helio', 1.4e7 + 1.4e6 * Math.log(m) * 5, 150 / Math.max(1, m), t], ['He', 'helio', 'carbono, oxígeno', 1.0e8, 1e4, Math.min(1e8, t * 0.1)]]; } // helium cores of stars below about 2 Suns all light at the same mass, so they burn for about 0.1 billion years (Girardi 2016, ARA&A 54, 95)
+    if (m < 8) { const t = O.msLife(m) * 1e6; return [['H', 'hidrógeno', 'helio', 1.4e7 + 1.4e6 * Math.log(m) * 5, 150 / Math.max(1, m), t], ['He', 'helio', 'carbono, oxígeno', 1.0e8, 1e4, O.heLife(m) * 1e6]]; }
     const f = Math.max(0, Math.min(1, (Math.log(m) - Math.log(15)) / (Math.log(25) - Math.log(15)))); const fx = Math.log(m / 15) / Math.log(25 / 15);
     const L = O.STAGES15.map((s, i) => { const b = O.STAGES25[i]; const lerp = (a, c) => Math.exp(Math.log(a) + fx * (Math.log(c) - Math.log(a))); return [s[0], s[1], s[2], lerp(s[3], b[3]), lerp(s[4], b[4]), lerp(s[5], b[5])]; });
     L[0][5] = O.msLife(m) * 1e6; void f;
@@ -1938,6 +1943,16 @@ html.clp-look.clp-phone:has(body.pin-bench){scroll-padding-top:calc(var(--clp-bh
         honors: { ngss: ['HS-PS4-1', 'HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2'] },
         investigate: { ngss: ['HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2', 'S1.3'] },
         research: { college: 'Física moderna y fisicoquímica: transformaciones de Lorentz, diagramas de espacio-tiempo, cuadrimomento y masa invariante, Doppler y aberración relativistas, química cuántica relativista (contracción del 6s, par inerte), termodinámica relativista' }
+      }
+    },
+    'dimensions': {
+      name: 'Dimensiones',
+      uses: 'una actividad gancho para la primera semana o un día con suplente; moléculas espejo (quiralidad) que los estudiantes pueden girar; distinguir evidencia, teoría y especulación; un puente a la geometría, la relatividad y la teoría de cuerdas para estudiantes curiosos.',
+      levels: {
+        explore: { ngss: [], ap: [], ib: ['S3.2'] },
+        honors: { ngss: [], ap: [], ib: ['S3.2'] },
+        investigate: { ngss: ['HS-PS2-4', 'HS-ESS1-4'], ap: [], ib: ['S3.2'] },
+        research: { college: 'Física introductoria, matemáticas y química orgánica: rotaciones y determinantes en cuatro dimensiones, politopos y proyecciones de Petrie, tiempo propio e intervalo, órbitas estables y la ley de la fuerza en D dimensiones, volumen de bolas, formas meso y quiralidad axial, dimensiones extra compactas' }
       }
     },
     'scale': {
@@ -3912,6 +3927,20 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         result: 'Cada desintegración mueve el núcleo en el mapa, hacia la banda de núcleos estables. Demasiados neutrones: desintegración beta. Demasiados protones: emisión de positrones o captura electrónica.',
         next: 'Haz clic en otro núcleo del mapa y mira cómo se desintegra.' }
     ],
+    dimensions: [
+      { exp: 'visit', icon: '👻', title: 'Un visitante de 4D', hook: 'Algo de la cuarta dimensión está por pasar por tu cuarto.', go: '#hkIn',
+        do: 'Presiona <b>Déjalo entrar</b>.', watch: 'Mira la cosa en el cuarto. ¿Qué está haciendo?',
+        result: 'Nunca cambió de tamaño. Solo viste el corte de una bola 4D que estaba dentro de tu mundo.',
+        next: 'Presiona <b>Mostrar los dos a la vez</b> para ver a una criatura plana vivir lo mismo.' },
+      { exp: 'escape', icon: '🔓', title: 'Escapa de una caja fuerte cerrada', hook: 'Sin puerta, sin llave, sin romper el vidrio. Saca la bola dorada.', go: '#esW',
+        do: 'Mueve <b>Levanta hacia la dirección extra</b>, luego <b>Desliza hacia el lado</b> y luego bájala otra vez.', watch: 'Mira el mundo plano para encontrar una pista.',
+        result: 'Rodeaste la pared por una dirección que ella no bloquea.',
+        next: 'Intenta deslizarla hacia afuera sin levantarla primero.' },
+      { exp: 'flip', icon: '🧬', title: 'Voltea una molécula', hook: '¿Puedes convertir una molécula en su propia imagen en el espejo?', go: '#fl4',
+        do: 'Presiona <b>Girarla por 4D</b>.', watch: 'Mira los anillos de color: muestran qué tan lejos de nuestro espacio está cada átomo.',
+        result: 'Coincide. Media vuelta por 4D logra lo que ningún giro en 3D puede.',
+        next: 'Elige <b>Agua</b> y predice: ¿de verdad necesita 4D?' }
+    ],
     scale: [
       { exp: 'fly', icon: '🔬', title: 'Encógete hasta un protón', hook: 'Mides cerca de 1.7 m. ¿Cuántas veces tienes que encogerte ×10 para llegar a un protón?', go: '#btnDive',
         do: 'Presiona <b>Haz el viaje al protón</b> y luego presiona <b>¡Viaja!</b>', watch: 'Cuenta las veces que te encoges mientras la ventana baja por células, moléculas y átomos.',
@@ -4085,6 +4114,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'molecular-orbitals': { wow: 0, ask: { i: 0, q: 'Al O₂ le quedan dos electrones para dos orbitales de la misma energía. ¿Cómo se acomodan?', o: ['Apareados en un orbital', 'Uno en cada uno, desapareados'], a: 1 } },
     'molecular-vibrations': { wow: 0, ask: { i: 0, q: 'Una molécula de agua vibra. ¿Qué átomos se mueven más?', o: ['El oxígeno', 'Los hidrógenos', 'Todos igual'], a: 1 } },
     nuclear: { wow: 1, ask: { i: 0, q: 'En cada agitada se quitan las monedas que caen en águila. ¿Cuánto de lo que queda se va en cada agitada?', o: ['Cerca de la mitad', 'El mismo número de monedas cada vez', 'Todo de una vez'], a: 0 } },
+    dimensions: { wow: 0, ask: { i: 0, q: 'Una bola 4D pasa directo a través de tu cuarto. ¿Qué verías?', o: ['Una bola que crece, se encoge y desaparece', 'Nada', 'Una bola que cruza el cuarto volando'], a: 0 } },
     scale: { wow: 0, ask: { i: 0, q: 'Mides 1.7 m. Cada vez que te encoges quedas 10 veces más pequeño. ¿Cuántas veces tienes que encogerte para tener el tamaño de un protón?', o: ['Unas 5', 'Unas 15', 'Unas 30'], a: 1 } },
     'solid-structures': { wow: 0, ask: { i: 0, q: 'Empujas de lado la mitad de arriba de un cristal de sal. ¿Qué pasa?', o: ['Se dobla como un metal', 'Se rompe en pedazos', 'Nada, es demasiado fuerte'], a: 1 } },
     'periodic-trends': { wow: 0, ask: { i: 0, q: 'Agrega un protón (y un electrón en la misma capa). El átomo se hace…', o: ['Más grande', 'Más pequeño', 'Sin cambio'], a: 1 } },
@@ -6201,7 +6231,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 <h3>Lo calculado, y cómo</h3>
 <ul>
 <li><b>Big Bang (primeros 20 minutos)</b>: las tasas débiles neutrón ↔ protón se integran exactamente (aproximación de Born, escalada a la vida promedio medida del neutrón) mientras el Universo se expande y se enfría, incluida la aniquilación electrón–positrón que calienta a los fotones. El helio espera al "cuello de botella del deuterio"; su inicio lo fija una condición de Saha con una constante calibrada para que el helio coincida con PRIMAT a la densidad de Planck. Después de esa única calibración, todo lo demás es una prueba: la respuesta a tipos extra de neutrinos y a la vida promedio del neutrón coincide con códigos de redes publicados dentro de ~10%. La dependencia del helio con η es como la mitad de la real (no hay una red completa de reacciones). El deuterio, el helio-3 y el litio vienen de ajustes de ley de potencias publicados para códigos de redes completas (anclados a PRIMAT 2018), no de una red aquí.</li>
-<li><b>Estrellas</b>: valores de Q a partir de masas atómicas; tasas de generación de energía para pp, CNO y triple alfa con fórmulas de libro de texto (Kippenhahn, Weigert &amp; Weiss), así que sus exponentes de temperatura (cerca de 4, 18 y 40) salen bien; pico de Gamow con el factor de efecto túnel WKB. Las vidas y las etapas de combustión están redondeadas de modelos de evolución estelar (Schaller et al. 1992; Woosley, Heger &amp; Weaver 2002), no calculadas aquí. Por debajo de 8 Soles la etapa de helio es una regla aproximada: una décima parte de la etapa de hidrógeno, y como máximo 100 millones de años. Las estrellas de hasta unos 0.5 Soles nunca queman helio, y solo las estrellas desde unos 1.5 Soles devuelven elementos del proceso s.</li>
+<li><b>Estrellas</b>: valores de Q a partir de masas atómicas; tasas de generación de energía para pp, CNO y triple alfa con fórmulas de libro de texto (Kippenhahn, Weigert &amp; Weiss), así que sus exponentes de temperatura (cerca de 4, 18 y 40) salen bien; pico de Gamow con el factor de efecto túnel WKB. Las vidas y las etapas de combustión están redondeadas de modelos de evolución estelar (Schaller et al. 1992; Woosley, Heger &amp; Weaver 2002), no calculadas aquí. Por debajo de 8 Soles la duración de la etapa de helio viene de una tabla de modelos publicada (Domínguez et al. 1999, mezcla solar); las estrellas de cerca de 2.4 Soles queman helio por más tiempo, unos 260 millones de años. Las estrellas de hasta unos 0.5 Soles nunca queman helio, y solo las estrellas desde unos 1.5 Soles devuelven elementos del proceso s.</li>
 <li><b>Proceso s</b>: el modelo "clásico": una cadena de capturas de neutrones y desintegraciones beta del hierro-56 al bismuto, resuelta paso a paso con secciones eficaces medidas, con una distribución exponencial de exposiciones a neutrones. Un factor de escala se ajusta a los isótopos solo-s del Sol (dispersión de unos ×1.4; la mejor exposición queda cerca de los 0.30 por mb publicados). Las estrellas reales son más complicadas (pulsos, dos fuentes de neutrones); los modelos estelares dan un poco menos de Sr–Zr y La que este modelo.</li>
 <li><b>Proceso r</b>: la aproximación de puntos de espera: en cada elemento el camino queda donde el siguiente neutrón está ligado por unos Sn₀ (ecuación de Saha), y el material pasa al siguiente elemento por desintegración beta. El enlace del neutrón sale de masas medidas o, lejos de la estabilidad, del modelo de gota + capas del playground Modelos nucleares; las vidas medias beta, de mediciones o de un ajuste simple (salen demasiado largas, así que la inundación tarda segundos en vez de menos de un segundo). Forma picos cerca de A = 130 y 195; el primer pico cae cerca de 90 en vez de 80.</li>
 <li><b>Cómo se ven los núcleos</b>: cada núcleo se dibuja con su número real de protones (rojo) y neutrones (gris), empacados en una bola cuyo radio crece como A^⅓. El empaque es un dibujo, no un modelo de estructura: los nucleones reales son ondas cuánticas extendidas, y un núcleo es unas 100,000 veces más pequeño que su átomo. Las energías salen de masas AME2020. El camino de un núcleo que crece sale de los mismos datos que las vistas del mapa: vidas medias de NUBASE para el proceso s lento, y energías de enlace de neutrones (medidas, o del modelo de gota + capas) para el proceso r. Las películas del colisionador están dibujadas a partir de descripciones publicadas (LHC/ALICE, el experimento de Dubna de 2010 del elemento 117, LUNA); su tiempo está muchísimo más lento que en la realidad para que puedas verlo.</li>
