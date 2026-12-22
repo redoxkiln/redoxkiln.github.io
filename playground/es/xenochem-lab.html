@@ -613,6 +613,7 @@ body.xl-home #chGoal, body.xqlab .clpT-hint { display: none !important; }
   .hm .hm-path button { flex-direction: row; align-items: center; gap: 12px; padding: 10px 12px; }
   .hm-pt { flex: 1; min-width: 0; }
   .hm-ps { margin-top: 0; white-space: nowrap; }
+  :lang(es) .hm-ps { white-space: normal; max-width: 34%; text-align: right; }
   .ch-goal { padding: 8px 12px; margin: 0 10px 8px; }
   .ch-g { font-size: .92rem; }
 }
@@ -769,6 +770,7 @@ html.xq:not(.clp-look) :is(.chartwrap, .specwrap, .diagwrap, .stripbox, .plotwra
   .modes{order:3;flex:1 1 100%;margin-left:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:2px}
   .modes button{padding:6px 4px;font-size:.86rem;min-width:0;white-space:normal}
   .modes button small{font-size:.6rem;white-space:normal}
+  html[lang|=es] .modes{display:flex}html[lang|=es] .modes button{flex:1 1 auto;padding-left:4px!important;padding-right:4px!important} /* "Investigación" is wider than an equal share */
   .modes .lvlinfo{padding:6px 10px}
   .topbtns{order:2;gap:6px}
   .topbtns button{font-size:.8rem;padding:5px 8px}
@@ -904,6 +906,7 @@ html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>:not(button):not(select):no
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*:has(button,select,input){flex-wrap:wrap;max-width:100%}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*:empty{display:none}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>.runbtns{display:contents}
+html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>.runbtns>.readout{white-space:normal;min-width:0;max-width:calc(100% + 8px);margin-right:-8px} /* a hint beside the run buttons wraps when it is wider than the phone */
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>:is(.readout,#reading){order:9}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar button{padding-left:12px!important;padding-right:12px!important}
 /* it stays right under the pinned bench while it is short (one or two rows); taller bars scroll with the page */
@@ -922,6 +925,10 @@ html.clp-phone .stage .mbench>.sh-exp,html.clp-phone .stage .mbench-first>.sh-ex
 html.clp-phone .clp-pexp{display:inline-flex;align-items:center;gap:4px;font-weight:700}
 html.sh-maxing body .stage>.mbench.mbench-multi.sh-max{display:block!important}
 html.sh-maxing body .stage .mbench.sh-max>.sh-exp,html.sh-maxing body.pin-bench .stage>.mbench.mbench-multi.sh-max>.sh-exp,html.sh-maxing body .stage .mbench-first.sh-max>.sh-exp{display:inline-flex!important}
+/* Spanish button names are longer: the bottom bar keeps them on one or two lines */
+:lang(es).clp-phone .clp-pbar{gap:2px;padding-left:4px;padding-right:4px}
+:lang(es).clp-phone .clp-pbar button{padding:4px 3px;font-size:13.5px!important}
+:lang(es).clp-phone .clp-pbar button[data-t=closer]{min-width:84px}
 
 </style>
 <style>
@@ -1683,8 +1690,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 .clpT-card h4{margin:0 0 6px;font-size:15px;color:#14323a}
 .clpT-card p{margin:0 0 8px}
 .clpT-card a{color:#0f6e6e;font-weight:600}
-.clpT-row{display:flex;align-items:center;gap:6px;margin-top:6px}
-.clpT-row .n{color:#6b7280;font-size:12px;margin-right:auto}
+.clpT-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.clpT-row .n{white-space:nowrap;color:#6b7280;font-size:12px;margin-right:auto}
 .clpT-row button{font:inherit;font-size:13px;padding:5px 12px;border-radius:8px;border:1px solid #cfc8b8;background:#fff;color:#1d2430;cursor:pointer}
 .clpT-row button.skip{border-color:transparent;color:#6b7280;padding:5px 6px}
 .clpT-row button.go{background:#0f6e6e;border-color:#0f6e6e;color:#fff}
@@ -1712,7 +1719,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     return s || null;
   }
   function sidebar() { const a = document.querySelector('aside.panel.left, aside.left, aside'); return vis(a) ? a : null; }
-  const viewRe = /^(Close-up|Particles|Particle box|Zoom in|Molecule|Lab bench|Bench)$/;
+  const viewRe = /^(Close-up|Particles|Particle box|Zoom in|Molecule|Lab bench|Bench|Ver de cerca|Acercamiento|Acercar|Partículas|Caja de partículas|Molécula|Mesa de laboratorio|Mesa)$/;
   function views() { return btn(viewRe); }
   function classBar() { const p = document.getElementById('clpPred') || document.getElementById('clpTask'); return p && vis(p) ? p.parentElement : null; }
 
@@ -1721,14 +1728,14 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   const THEORY = /^(lewis|vsepr|symmetry|molecular-orbitals|molecular-vibrations|polarity|intermolecular-forces|xenochem-lab)$/.test(APP);
   const touch = () => matchMedia('(hover: none)').matches || innerWidth <= 640;
   const byId = (id) => { const e = document.getElementById(id); return vis(e) ? e : null; };
-  const tabRow = () => { const t = document.querySelector('.panel.right .tabs') || (btn(/^Why\?$/) || {}).parentElement; return vis(t) ? t : null; };
+  const tabRow = () => { const t = document.querySelector('.panel.right .tabs') || (btn(/^(Why\?|¿Por qué\?)$/) || {}).parentElement; return vis(t) ? t : null; };
   const help = () => byId('btnHelp');
   const hasErrorsTab = () => { try { return !!(CLP.ERRORS && CLP.ERRORS.list && CLP.ERRORS.list().length); } catch (e) { return false; } };
 
   // per-app overrides: replace a generic step's finder/text, or add steps (see audit HUB-4)
   const PER = {
     'lewis': { pick: { title: 'Elige una molécula', text: 'Elige un conjunto de práctica o Dibujo libre, y luego una molécula de la biblioteca, o arma la tuya.' },
-      run: { find: () => btn(/^✓\s*Check/) || btn(/^⎯ Bond$/), title: 'Dibújala y luego revísala', text: 'Dibuja enlaces, pares libres y cargas con las herramientas, y luego presiona Revisar. Puedes equivocarte: el revisor cuenta electrones, octetos y cargas formales.' },
+      run: { find: () => btn(/^✓\s*(Check|Revisar)/) || btn(/^⎯ (Bond|Enlace)$/), title: 'Dibújala y luego revísala', text: 'Dibuja enlaces, pares libres y cargas con las herramientas, y luego presiona Revisar. Puedes equivocarte: el revisor cuenta electrones, octetos y cargas formales.' },
       extra: [
         { find: () => byId('toolSeg'), title: 'Herramientas de dibujo', text: 'Elige una herramienta y luego toca un átomo o un enlace: Enlace agrega una línea, Par libre agrega dos puntos, Borrar quita cosas.' },
         { find: () => byId('palette'), title: 'Elementos', text: 'Toca un elemento y luego toca la hoja para ponerlo, o arrástralo. Suéltalo sobre un átomo para cambiar ese átomo.' },
@@ -1738,7 +1745,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       run: { find: () => { const o = document.getElementById('ops'); return vis(o) ? o : null; }, title: 'Observa las operaciones de simetría', text: 'Presiona una operación (E, C₂, σᵥ…) para verla actuar sobre la molécula.' },
       reset: { title: 'Restablecer vista', text: 'Restablecer vista regresa la molécula a su posición inicial. Nada más cambia.' } },
     'vsepr': { pick: { title: 'Elige una molécula', text: 'Elige una molécula de la biblioteca, arma la tuya o prueba un complejo metálico. Desde el Nivel 2, el kit de formas te deja arrastrar enlaces y pares libres a un átomo a mano.' },
-      run: { title: 'Observa cómo se acomoda', text: 'Coloca los dominios de electrones al azar y observa cómo se repelen hasta acomodarse en la forma.' },
+      run: { title: 'Observa cómo se acomoda', text: 'Coloca los dominios electrónicos al azar y observa cómo se repelen hasta acomodarse en la forma.' },
       reset: { title: 'Restablecer vista', text: 'Restablecer vista regresa la molécula a su posición inicial. Nada más cambia.' } },
     'molecular-orbitals': { pick: { title: 'Elige una molécula', text: 'Elige una molécula de la biblioteca o arma una diatómica, y escoge el diagrama de OM o el diagrama de Walsh.' },
       run: { title: 'Llena los electrones', text: 'Agrega los electrones uno por uno, empezando por el nivel más bajo, y observa cómo cambia el orden de enlace.' },
@@ -1749,17 +1756,17 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'polarity': { pick: { title: 'Elige una molécula', text: 'Elige una molécula y ve cómo se suman sus dipolos de enlace.' },
       reset: { title: 'Restablecer orientación', text: 'Regresa la molécula a su orientación inicial.' },
       teacher: { text: 'Mantén a los estudiantes en un nivel, oculta los valores medidos y copia un enlace a esta configuración exacta. (Este playground todavía no tiene modo clase.)' } },
-    'beers-law': { run: { find: () => byId('bCollect'), title: 'Recolectar', text: 'Recolectar empieza a leer la celda que está en el soporte; vuelve a presionarlo para parar y guardar una corrida. En Absorbancia vs. Concentración, Guardar registra un punto con la concentración que escribes.' } },
+    'beers-law': { run: { find: () => byId('bCollect'), title: 'Recolectar', text: 'Recolectar empieza a leer la celda que está en el soporte; vuelve a presionarlo para parar y guardar una corrida. En Absorbancia vs. Concentración, Conservar registra un punto con la concentración que escribes.' } },
     'spectroscopy': { run: { title: 'Registrar un punto', text: 'Registrar punto guarda la lectura actual en la tabla de calibración. Medir desconocida mide tu muestra desconocida y la compara con esa tabla.' } },
-    'gas-laws': { run: { find: () => btn(/^(❚❚|⏸)\s*Pause|^●\s*Record point/), title: 'Siempre en marcha', text: 'Esta mesa funciona todo el tiempo. Pausa la congela; Registrar punto guarda una lectura en tu gráfica y tu tabla.' } },
-    'stoichiometry': { run: { find: () => btn(/^▶\s*Mix|⚖\s*Weigh|Check/), title: 'Ponlo en marcha', text: 'Mezcla y reacciona: presiona Mezclar y observa qué reactivo se acaba. Prácticas de mesa: primero pesa, luego calienta, enfría y vuelve a pesar. Práctica: escribe tu respuesta y presiona Revisar.' } },
-    'solubility': { run: { find: () => btn(/^(❚❚|⏸)\s*Pause|^✎\s*Record/), title: 'Siempre en marcha', text: 'Esta mesa funciona todo el tiempo. Pausa la congela; Registrar guarda cada vaso en la libreta.' } },
-    'intermolecular-forces': { run: { find: () => btn(/^(❚❚|⏸)\s*Pause/), title: 'Siempre en marcha', text: 'Las partículas se mueven todo el tiempo. Pausa las congela para que puedas ver un contacto.' } },
+    'gas-laws': { run: { find: () => btn(/^(❚❚|⏸)\s*Paus|^●\s*(Record point|Registrar punto)/), title: 'Siempre en marcha', text: 'Esta mesa funciona todo el tiempo. Pausa la congela; Registrar punto guarda una lectura en tu gráfica y tu tabla.' } },
+    'stoichiometry': { run: { find: () => btn(/^▶\s*(Mix|Mezclar)|⚖\s*(Weigh|Pesar)|Check|Revisar/), title: 'Ponlo en marcha', text: 'Mezcla y reacciona: presiona Mezclar y observa qué reactivo se acaba. Prácticas de mesa: primero pesa, luego calienta, enfría y vuelve a pesar. Práctica: escribe tu respuesta y presiona Revisar.' } },
+    'solubility': { run: { find: () => btn(/^(❚❚|⏸)\s*Paus|^✎\s*(Record|Registrar)/), title: 'Siempre en marcha', text: 'Esta mesa funciona todo el tiempo. Pausa la congela; Registrar guarda cada vaso en la libreta.' } },
+    'intermolecular-forces': { run: { find: () => btn(/^(❚❚|⏸)\s*Paus/), title: 'Siempre en marcha', text: 'Las partículas se mueven todo el tiempo. Pausa las congela para que puedas ver un contacto.' } },
     'extraction': { run: { find: () => byId('shake') || byId('addAq'), title: 'Usa el embudo', text: 'Agrega una capa acuosa y una capa orgánica, agita, y luego drena la capa de abajo o vierte la de arriba. Si lo llenas de más se derrama, igual que un embudo real.' } },
     'atomic-structure': { pick: { title: 'Elige una actividad', text: 'Elige una actividad y luego agrega o quita protones, neutrones y electrones, o haz una prueba a la flama o usa un tubo de gas o un espectrómetro.' } },
     'xenochem-lab': { extra: [
-      { find: () => byId('steps'), title: 'Seis pasos', text: 'Átomo, Tabla periódica, Lewis, Formas, Polaridad y FIM, y el reto final Primer Contacto. Cada paso se desbloquea al terminar el anterior.' },
-      { find: () => btn(/^\+\s*proton/), title: 'Arma el átomo', text: 'Agrega protones y electrones uno por uno y observa a dónde va cada electrón. Predice cuántos electrones llenan la capa antes de que la tabla lo muestre.' },
+      { find: () => byId('steps'), title: 'Seis pasos', text: 'Átomo, Tabla periódica, Lewis, Formas, Polaridad y FIM, y el reto final Primer contacto. Cada paso se desbloquea al terminar el anterior.' },
+      { find: () => btn(/^\+\s*prot[oó]n/), title: 'Arma el átomo', text: 'Agrega protones y electrones uno por uno y observa a dónde va cada electrón. Predice cuántos electrones llenan la capa antes de que la tabla lo muestre.' },
       { find: () => byId('btnUniverse'), title: 'Elige un universo', text: 'Elige o carga un universo. La Tierra tiene las reglas reales; los demás cambian cuántos electrones caben en un orbital o cuántos orbitales tiene un subnivel.' },
       { find: () => byId('btnModel'), title: 'Cómo se modela este universo', text: 'Las reglas detrás de este universo y lo que el modelo deja fuera.' } ] }
   };
@@ -1771,17 +1778,17 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     { find: levels, title: 'Elige un nivel', text: () => 'Los niveles suben como en un videojuego: Explorar, luego Construir (en algunas herramientas), Investigar e Investigación. Cada uno agrega herramientas y datos. Elige según qué tan a fondo quieres ir, no según tu grupo, y sube cuando quieras.' + (touch() ? '' : ' Pasa el cursor sobre un nivel para ver qué agrega.') },
     { find: () => inHeader(/^\?$/), title: '¿Qué nivel debo usar?', text: 'Lo que agrega cada nivel, los cursos en los que los profesores suelen usarlo y un enlace al paquete para profesores.' },
     pick('pick', { find: picker, title: 'Elige un experimento', text: 'Empieza con un experimento listo y luego cambia lo que quieras en este panel: sustancias, cantidades, temperatura, equipo. Puedes hacerlo mal; los errores se ven en los datos y quedan en la bitácora.' }),
-    pick('run', { find: () => btn(/^(▶|⏩)|^(Run|Heat|Develop|Fill electrons|Watch it settle|Record point)/), title: 'Ponlo en marcha', text: 'Inicia la corrida. Muchas herramientas tienen botones de velocidad al lado, y un botón para terminar todo el experimento de una vez.' }),
-    pick('reset', { find: () => btn(/^↺|^(Reset|Restart|New trial|Reset view|Start over)/), title: 'Empezar de nuevo', text: 'Reinicia el experimento. En modo clase tu propia muestra sigue igual, incluso después de reiniciar o recargar.' }),
+    pick('run', { find: () => btn(/^(▶|⏩)|^(Run|Heat|Develop|Fill electrons|Watch it settle|Record point|Correr|Ejecutar|Calentar|Desarrollar|Llenar electrones|Registrar punto)/), title: 'Ponlo en marcha', text: 'Inicia la corrida. Muchas herramientas tienen botones de velocidad al lado, y un botón para terminar todo el experimento de una vez.' }),
+    pick('reset', { find: () => btn(/^↺|^(Reset|Restart|New trial|Reset view|Start over|Reiniciar|Restablecer|Nuevo intento|Empezar de nuevo)/), title: 'Empezar de nuevo', text: 'Reinicia el experimento. En modo clase tu propia muestra sigue igual, incluso después de reiniciar o recargar.' }),
     { find: views, title: 'Todas las vistas a la vez', text: 'Cambia entre la mesa de laboratorio, un acercamiento a las partículas y otras vistas. Las gráficas y los números se actualizan juntos.' },
-    { find: () => btn(/^Why\?$/), title: '¿Por qué?', text: 'Explica lo que está pasando en este momento, al nivel que elegiste.' },
+    { find: () => btn(/^(Why\?|¿Por qué\?)$/), title: '¿Por qué?', text: 'Explica lo que está pasando en este momento, al nivel que elegiste.' },
     { find: () => { const r = tabRow(); return r && [...r.querySelectorAll('button')].some(b => /^(Data|Notebook|Math|Datos|Cuaderno|Matemáticas)$/.test(label(b))) ? r : null; }, title: 'Datos, matemáticas y cuaderno', text: 'Matemáticas muestra el cálculo resuelto, Datos cada lectura (cópiala o guarda un CSV) y Cuaderno lo que registraste más la bitácora.' },
     ...((P.extra) || []),
     { find: help, title: 'Ayuda', text: () => APP === 'xenochem-lab' ? 'Repite este recorrido desde aquí.' : 'Repite este recorrido, lee cómo funciona el modelo y qué tan bien coincide con los datos publicados, ve los estándares de cada nivel y abre la guía completa.' },
-    { find: () => inHeader(/^Standards$/), title: 'Estándares', text: 'Las etiquetas de NGSS, AP Chemistry (números de tema de otoño de 2024) e IB Chemistry para cada nivel, y cómo usan los profesores esta herramienta.' },
-    { find: () => inHeader(/^(Model accuracy|How it works)$/), title: '¿Qué tan bueno es el modelo?', text: 'Precisión del modelo compara el modelo con valores publicados, prueba por prueba. Cómo funciona (donde aparece) explica el modelo y sus límites.' },
+    { find: () => inHeader(/^(Standards|Estándares)$/), title: 'Estándares', text: 'Las etiquetas de NGSS, AP Chemistry (números de tema de otoño de 2024) e IB Chemistry para cada nivel, y cómo usan los profesores esta herramienta.' },
+    { find: () => inHeader(/^(Model accuracy|How it works|Exactitud del modelo|Cómo funciona)$/), title: '¿Qué tan bueno es el modelo?', text: 'Exactitud del modelo compara el modelo con valores publicados, prueba por prueba. Cómo funciona (donde aparece) explica el modelo y sus límites.' },
     { find: () => APP === 'xenochem-lab' ? null : inHeader(/Xenochem/), title: 'Xenochem', text: 'Cambia a un universo inventado con otras reglas para el átomo y luego usa sus elementos en este mismo playground. Todo lo extraterrestre dice EXTRATERRESTRE · NO ES REAL; para salir, presiona De vuelta a la Tierra.' },
-    { find: () => inHeader(/^Join class$/), title: 'Estudiantes: únanse a su grupo', text: 'Si tu profesor te dio un código o enlace de grupo, empieza aquí. Escribe tu nombre (o el número que te dio tu profesor) igual cada vez y tendrás tu propia muestra.' },
+    { find: () => inHeader(/^(Join class|Unirme al grupo)$/), title: 'Estudiantes: únanse a su grupo', text: 'Si tu profesor te dio un código o enlace de grupo, empieza aquí. Escribe tu nombre (o el número que te dio tu profesor) igual cada vez y tendrás tu propia muestra.' },
     { find: classBar, title: 'Tu práctica de grupo', text: 'Mi tarea presenta tu muestra y tu trabajo. Haz tu predicción antes de la corrida (si se pide), abre la tarjeta de revisión después de una corrida, reporta una falla si tus datos se ven mal y lleva la bitácora de laboratorio.' },
     pick('teacher', { find: () => document.getElementById('btnTeacher'), title: 'Profesores', text: () => 'Abre el panel Profesor: Práctica de grupo (muestras desconocidas propias, predecir primero, tarjetas de revisión' + (hasErrorsTab() ? ', errores plantados' : '') + ')' + (hasErrorsTab() ? ', Errores de laboratorio' : '') + ', Ajustes y compartir (mantener a los estudiantes en un nivel, ocultar respuestas, compartir esta configuración exacta) y, en algunas herramientas, Niveles.' }),
     { title: 'Eso es todo el recorrido', html: () => `<p>Repítelo cuando quieras desde ${vis(document.getElementById('btnTour')) ? 'el botón <b>Recorrido</b>' : '<b>Ayuda</b> → <b>Haz el recorrido</b>'}.</p><p>La guía completa explica paso a paso el modo clase, los errores de laboratorio, compartir, Xenochem y celulares: <a href="${GUIDE}" target="_blank" rel="noopener">Cómo usar Chem Lab Playground</a> <span style="color:#6b7280;font-size:12px">(<a href="${GUIDE_WEB}" target="_blank" rel="noopener">copia en línea</a>, en inglés)</span>.</p>` }
@@ -1848,7 +1855,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   function hint(on) {
     if (!on) { if (hintEl) { hintEl.remove(); hintEl = null; } try { localStorage.setItem(SEEN, '1'); } catch (e) { } return; }
     hintEl = document.createElement('div'); hintEl.className = 'clpT-hint';
-    hintEl.innerHTML = '<span>¿Eres nuevo? Un recorrido de un minuto muestra qué hace cada botón.</span><button class="go">Hacer el recorrido</button><button class="x" title="No, gracias">✕</button>';
+    hintEl.innerHTML = '<span>¿Eres nuevo? Un recorrido de un minuto muestra qué hace cada botón.</span><button class="go">Haz el recorrido</button><button class="x" title="No, gracias">✕</button>';
     hintEl.querySelector('.go').onclick = () => T.start();
     hintEl.querySelector('.x').onclick = () => hint(false); hintEl.querySelector('.x').setAttribute('aria-label', 'Cerrar');
     document.body.appendChild(hintEl);
@@ -1950,7 +1957,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     { id: 'rich', name: 'Amplio', orbs: l => 3 * l + 1, list: '1, 4, 7, 10', feel: 'Subniveles más grandes: una tabla periódica ancha.' },
     { id: 'lineland', name: 'Linealandia', orbs: () => 1, list: '1, 1, 1, 1', feel: 'Cada subnivel tiene un solo orbital. Solo 2 orbitales de valencia, así que las moléculas son líneas rectas.' },
     // appended (codes store the preset's index): Andrew chose this Dec 11 so molecules can reach 7-9 electron domains
-    { id: 'grand', name: 'Gigante', orbs: l => 7 * l + 1, list: '1, 8, 15, 22', feel: 'Subniveles enormes: 9 orbitales de valencia, así que un átomo central puede tener hasta 9 dominios de electrones.' }
+    { id: 'grand', name: 'Gigante', orbs: l => 7 * l + 1, list: '1, 8, 15, 22', feel: 'Subniveles enormes: 9 orbitales de valencia, así que un átomo central puede tener hasta 9 dominios electrónicos.' }
   ];
   // ---------------------------------------------------------------- advanced (hidden by default)
   XU.TYPES = [
@@ -2000,13 +2007,13 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     { id: 'lineland', tier: 'beginner', name: 'Linealandia', s: { epo: 2, preset: 'lineland', seed: 41 }, blurb: 'Un orbital por subnivel. Una regla de 4 y moléculas en línea recta.' },
     { id: 'lean', tier: 'intermediate', name: 'Estrecho', s: { epo: 2, preset: 'lean', seed: 47 }, blurb: 'Subniveles chicos y una tabla angosta. Una regla de 6, y con solo 2 orbitales p sus moléculas quedan planas.' },
     { id: 'rich', tier: 'advanced', name: 'Amplio', s: { epo: 2, preset: 'rich', seed: 53 }, blurb: 'Subniveles grandes y una tabla ancha. Una regla de 10.' },
-    { id: 'grand', tier: 'advanced', name: 'Gigante', s: { epo: 2, preset: 'grand', seed: 61 }, blurb: 'Subniveles p enormes (8 orbitales). Una regla de 18 y moléculas con hasta 9 dominios de electrones.' },
+    { id: 'grand', tier: 'advanced', name: 'Gigante', s: { epo: 2, preset: 'grand', seed: 61 }, blurb: 'Subniveles p enormes (8 orbitales). Una regla de 18 y moléculas con hasta 9 dominios electrónicos.' },
     { id: 'flattrio', tier: 'advanced', name: 'Trío plano', s: { epo: 3, preset: 'flatland', seed: 59 }, blurb: 'Planilandia con 3 electrones por orbital: una regla de 9, y sigue siendo plana.' }
   ];
   // Difficulty tiers for the teacher's universe-card deck (TEACHER-FACING ONLY: never show these words to students).
   // beginner: one simple change (a rule of 4 or 6, flat or straight shapes); intermediate: 3-electron orbitals or a narrow
   // table with its own d block; advanced: 5 to 9 electron domains, rules of 9 to 18, or two changes at once.
-  XU.TIERS = [['beginner', 'Principiante'], ['intermediate', 'Intermedio'], ['advanced', 'Avanzado']];
+  XU.TIERS = [['beginner', 'Básico'], ['intermediate', 'Intermedio'], ['advanced', 'Avanzado']];
   XU.named = id => { const n = XU.NAMED.find(x => x.id === id); return n ? XU.norm(n.s) : null; };
   XU.nameOf = s => { s = XU.norm(s); const n = XU.NAMED.find(x => XU.code(XU.norm(x.s)) === XU.code(s)); return n ? n.name : null; };
   // the atom's own rules only (electrons per orbital, sublevels, types, force): names, solvent and planet do not change the atoms
@@ -2640,8 +2647,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         'Las etiquetas de metal, metaloide y no metal vienen de esa electronegatividad.',
         'Polaridad: dipolos de enlace a partir de la diferencia de electronegatividad más los dipolos de dominios libres, sumados como vectores sobre la forma (ajustado a 18 moléculas de la Tierra, error medio 0.19 debye).',
         'Punto de ebullición: una suma ajustada de dispersión (por el tamaño de los átomos), dipolo–dipolo y puente de hidrógeno (25 moléculas de la Tierra, error medio 28 K). El punto de fusión es aproximadamente 0.7 × el punto de ebullición. Toma ambos como estimaciones.',
-        'Formas de moléculas: los dominios de electrones se reparten hacia la menor repulsión (una versión de TRePEV con puntos sobre una esfera, ajustada a la Tierra para que NH₃ y H₂O den 106.7° y 104.4°). Un ' + XU.loneWord(u) + ' empuja más fuerte que un enlace, y más mientras más electrones tenga.' +
-          (XU.dims(u) < 3 ? ' Este universo tiene ' + u.preset.orbs(1) + ' ' + XU.pl(u.preset.orbs(1), 'orbital p', 'orbitales p') + ', uno por dirección del espacio, así que las moléculas son ' + (XU.dims(u) === 2 ? 'flat.' : 'líneas rectas.') : u.preset.orbs(1) > 3 ? ' Este universo tiene ' + u.preset.orbs(1) + ' orbitales p; en un universo real eso significaría ' + u.preset.orbs(1) + ' direcciones del espacio. Aun así dibujamos las formas sobre una esfera común.' : '')].concat(u.periods.some((p, i) => i > 0 && i < 5 && p.start > 80) ? ['Algunos periodos aquí empiezan después del número atómico 80, donde los electrones se mueven cerca de la velocidad de la luz. El modelo agrega un empujón relativista aproximado, que hace que la energía de ionización vuelva a subir cerca del fondo de un grupo (la Tierra muestra una versión pequeña de esto en el francio). Toma esos números como los menos seguros de este universo.'] : []),
+        'Formas de moléculas: los dominios electrónicos se reparten hacia la menor repulsión (una versión de TRePEV con puntos sobre una esfera, ajustada a la Tierra para que NH₃ y H₂O den 106.7° y 104.4°). Un ' + XU.loneWord(u) + ' empuja más fuerte que un enlace, y más mientras más electrones tenga.' +
+          (XU.dims(u) < 3 ? ' Este universo tiene ' + u.preset.orbs(1) + ' ' + XU.pl(u.preset.orbs(1), 'orbital p', 'orbitales p') + ', uno por dirección del espacio, así que las moléculas son ' + (XU.dims(u) === 2 ? 'planas.' : 'líneas rectas.') : u.preset.orbs(1) > 3 ? ' Este universo tiene ' + u.preset.orbs(1) + ' orbitales p; en un universo real eso significaría ' + u.preset.orbs(1) + ' direcciones del espacio. Aun así dibujamos las formas sobre una esfera común.' : '')].concat(u.periods.some((p, i) => i > 0 && i < 5 && p.start > 80) ? ['Algunos periodos aquí empiezan después del número atómico 80, donde los electrones se mueven cerca de la velocidad de la luz. El modelo agrega un empujón relativista aproximado, que hace que la energía de ionización vuelva a subir cerca del fondo de un grupo (la Tierra muestra una versión pequeña de esto en el francio). Toma esos números como los menos seguros de este universo.'] : []),
       label: XU.LABEL
     };
   };
@@ -2821,7 +2828,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   const APPS = {
     chromatography: {
       name: 'Cromatografía',
-      uses: 'pre-laboratorio antes de una CCF real; corridas de CG y HPLC que un laboratorio escolar no puede hacer; estudiantes ausentes.',
+      uses: 'prelaboratorio antes de una CCF real; corridas de CG y HPLC que un laboratorio escolar no puede hacer; estudiantes ausentes.',
       levels: {
         explore: { ngss: ['HS-PS1-3'], ap: ['3.9'], ib: ['S1.1'] },
         honors: { ngss: ['HS-PS1-3'], ap: ['3.1', '3.9'], ib: ['S1.1', 'S2.2'] },
@@ -2831,7 +2838,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     },
     equilibrium: {
       name: 'Ácido-base y equilibrio',
-      uses: 'pre-laboratorio de titulación; estudiantes ausentes; ácidos polipróticos y gráficas de Gran que no da tiempo de hacer.',
+      uses: 'prelaboratorio de titulación; estudiantes ausentes; ácidos polipróticos y gráficas de Gran que no da tiempo de hacer.',
       levels: {
         explore: { ngss: ['HS-PS1-2', 'HS-PS1-7'], ap: ['4.6', '4.8', '8.1', '8.2'], ib: ['R3.1'] },
         honors: { ngss: ['HS-PS1-2', 'HS-PS1-6', 'HS-PS1-7'], ap: ['4.6', '7.1', '7.9', '8.1', '8.2', '8.3', '8.5'], ib: ['R2.1', 'R2.3', 'R3.1'] },
@@ -2841,12 +2848,12 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     },
     calorimetry: {
       name: 'Calorimetría y termoquímica',
-      uses: 'pre-laboratorio antes de la calorimetría con taza de unicel; calorimetría de bomba que no puedes hacer; estudiantes ausentes.',
+      uses: 'prelaboratorio antes de la calorimetría con vaso de unicel; calorimetría de bomba que no puedes hacer; estudiantes ausentes.',
       levels: {
         explore: { ngss: ['HS-PS3-1', 'HS-PS3-4'], ap: ['6.1', '6.3'], ib: ['R1.1'] },
         honors: { ngss: ['HS-PS1-4', 'HS-PS1-7', 'HS-PS3-4'], ap: ['6.1', '6.3', '6.4', '6.6', '6.9'], ib: ['R1.1', 'R1.2'] },
         investigate: { ngss: ['HS-PS1-4', 'HS-PS3-4'], ap: ['6.1', '6.2', '6.3', '6.4', '6.5', '6.6', '6.7', '6.8', '6.9'], ib: ['R1.1', 'R1.2', 'R1.3'] },
-        research: { college: 'Fisicoquímica y bioquímica: correcciones del calorímetro de bomba, DSC, ITC de unión' }
+        research: { college: 'Fisicoquímica y bioquímica: correcciones del calorímetro de bomba, DSC, unión por ITC' }
       }
     },
     kinetics: {
@@ -2877,9 +2884,9 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       }
     },
     colligative: {
-      name: 'Propiedades coligativas y diagramas de fase',
-      note: 'El examen AP deja fuera las propiedades coligativas y los diagramas de fase. Son comunes en el bachillerato y en química general.',
-      uses: 'reposiciones de masa molar por punto de congelación; demostraciones de diagramas de fase; días con suplente.',
+      name: 'Propiedades coligativas y diagramas de fases',
+      note: 'El examen AP deja fuera las propiedades coligativas y los diagramas de fases. Son comunes en la preparatoria y en química general.',
+      uses: 'reposición de la práctica de masa molar por punto de congelación; demostraciones de diagramas de fases; días con suplente.',
       levels: {
         explore: { ngss: ['HS-PS1-3'], ap: ['3.3', '3.7'], ib: ['S1.1'] },
         investigate: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['3.3', '3.7', '3.8'], ib: ['S1.1'] },
@@ -2888,7 +2895,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     },
     distillation: {
       name: 'Destilación',
-      uses: 'destilación al vacío y por arrastre de vapor que no puedes hacer con seguridad; pre-laboratorio; demostraciones de azeótropos.',
+      uses: 'destilación al vacío y por arrastre de vapor que no puedes hacer con seguridad; prelaboratorio; demostraciones de azeótropos.',
       levels: {
         explore: { ngss: ['HS-PS1-3'], ap: ['3.9'], ib: ['S1.1'] },
         investigate: { ngss: ['HS-PS1-3'], ap: ['3.1', '3.3', '3.7', '3.9'], ib: ['S1.1', 'S2.2'] },
@@ -2897,7 +2904,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     },
     extraction: {
       name: 'Extracción y purificación',
-      uses: 'pre-laboratorio antes de una práctica con embudo de separación; estudiantes ausentes; práctica sin desechos de disolventes.',
+      uses: 'prelaboratorio antes de una práctica con embudo de separación; estudiantes ausentes; práctica sin desechos de disolventes.',
       levels: {
         explore: { ngss: ['HS-PS1-2', 'HS-PS1-3'], ap: ['3.7', '3.9', '3.10'], ib: ['S1.1', 'S2.2'] },
         investigate: { ngss: ['HS-PS1-3'], ap: ['3.9', '3.10', '8.1', '8.7'], ib: ['S2.2', 'R3.1'] },
@@ -2961,7 +2968,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         explore: { ngss: ['HS-PS1-2', 'HS-PS1-7'], ap: ['3.10', '4.2', '4.9'], ib: ['R3.2'] },
         honors: { ngss: ['HS-PS1-2', 'HS-PS1-5', 'HS-PS1-7'], ap: ['3.10', '4.2', '4.8', '4.9'], ib: ['R2.1', 'R3.1', 'R3.2'] },
         investigate: { ngss: ['HS-PS1-2', 'HS-PS1-5', 'HS-PS1-7'], ap: ['3.10', '4.2', '4.8', '4.9', '7.11', '9.8'], ib: ['R2.1', 'R3.1', 'R3.2'] },
-        research: { college: 'Química general: balanceo como álgebra lineal, Kps y precipitación selectiva, conductividad de Kohlrausch, método de semirreacciones y potenciales estándar' }
+        research: { college: 'Química general: balanceo como álgebra lineal, Ksp y precipitación selectiva, conductividad de Kohlrausch, método de semirreacciones y potenciales estándar' }
       }
     },
     bonding: {
@@ -2996,7 +3003,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     },
     'intermolecular-forces': {
       name: 'Fuerzas intermoleculares',
-      uses: 'relacionar la estructura con el punto de ebullición; tarea; pre-laboratorio para prácticas de presión de vapor.',
+      uses: 'relacionar la estructura con el punto de ebullición; tarea; prelaboratorio para prácticas de presión de vapor.',
       levels: {
         explore: { ngss: ['HS-PS1-3'], ap: ['3.1'], ib: ['S2.2'] },
         honors: { ngss: ['HS-PS1-3'], ap: ['3.1', '3.2'], ib: ['S2.2'] },
@@ -3011,12 +3018,12 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         explore: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.1', '3.2'], ib: ['S2.4'] },
         honors: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.1', '2.3', '2.4', '3.1', '3.2'], ib: ['S2.1', 'S2.2', 'S2.3', 'S2.4'] },
         investigate: { ngss: ['HS-PS1-3', 'HS-PS2-6'], ap: ['2.1', '2.2', '2.3', '2.4', '3.1', '3.2'], ib: ['S2.1', 'S2.2', 'S2.3', 'S2.4'] },
-        research: { college: 'Química inorgánica y de materiales: estructuras cristalinas y empaquetamiento, equilibrios de defectos, estructura de bandas y dopaje, el modelo de banda d de la cohesión metálica, transición vítrea (VFT), elasticidad de polímeros, diagramas de fase de sólidos a alta presión, materiales topológicos' }
+        research: { college: 'Química inorgánica y de materiales: estructuras cristalinas y empaquetamiento, equilibrios de defectos, estructura de bandas y dopaje, el modelo de banda d de la cohesión metálica, transición vítrea (VFT), elasticidad de polímeros, diagramas de fases de sólidos a alta presión, materiales topológicos' }
       }
     },
     stoichiometry: {
       name: 'Estequiometría y reactivo limitante',
-      uses: 'práctica de reactivo limitante con dibujos de partículas; prácticas de hidratos, fórmula empírica y molecular, rendimiento porcentual y titulación redox que puedes usar como pre-laboratorio, en un día con suplente o para estudiantes ausentes; cobre en latón por color; series de práctica y muestras desconocidas para cada estudiante.',
+      uses: 'práctica de reactivo limitante con dibujos de partículas; prácticas de hidratos, fórmula empírica y molecular, rendimiento porcentual y titulación redox que puedes usar como prelaboratorio, en un día con suplente o para estudiantes ausentes; cobre en latón por color; series de práctica y muestras desconocidas para cada estudiante.',
       levels: {
         explore: { ngss: ['HS-PS1-7'], ap: ['1.1', '4.5'], ib: ['S1.4', 'R2.1'] },
         honors: { ngss: ['HS-PS1-2', 'HS-PS1-5', 'HS-PS1-7'], ap: ['1.1', '1.3', '1.4', '4.2', '4.5', '4.6', '4.7', '4.9'], ib: ['S1.4', 'R2.1', 'R3.2'] },
@@ -3026,7 +3033,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     },
     solubility: {
       name: 'Solubilidad y precipitación',
-      uses: 'la práctica de titulación de Ksp; práctica de análisis cualitativo; pre-laboratorios de precipitación.',
+      uses: 'la práctica de titulación de Ksp; práctica de análisis cualitativo; prelaboratorios de precipitación.',
       levels: {
         explore: { ngss: ['HS-PS1-2', 'HS-PS1-3'], ap: ['3.10', '4.2', '7.11'], ib: ['S2.1'] },
         investigate: { ngss: ['HS-PS1-6', 'HS-PS1-7'], ap: ['3.13', '4.2', '4.5', '7.11', '7.12', '8.11', '9.6'], ib: ['R2.3'] },
@@ -3045,7 +3052,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     },
     'xenochem-lab': {
       name: 'Xenochem Lab',
-      uses: 'práctica de configuración electrónica y de la tabla periódica que no se puede buscar en internet; la actividad de la tabla periódica extraterrestre, en vivo; por qué la regla del octeto es 8; estructuras de Lewis, formas TRePEV, polaridad y fuerzas intermoleculares que hay que razonar, no memorizar; un proyecto final de universo misterioso con clave para el profesor, y códigos de grupo que dan a toda la clase un universo o a cada estudiante el suyo.',
+      uses: 'práctica de configuración electrónica y de la tabla periódica que no se puede buscar en internet; la actividad de la tabla periódica extraterrestre, en vivo; por qué la regla del octeto es 8; estructuras de Lewis, formas TRePEV, polaridad y fuerzas intermoleculares que hay que razonar, no memorizar; un proyecto final de universo misterioso con clave para el profesor, y códigos de grupo que dan a todo el grupo un universo o a cada estudiante el suyo.',
       levels: {
         explore: { ngss: ['HS-PS1-1'], ap: ['1.5', '1.7', '2.5', '2.7'], ib: ['S1.3', 'S3.1', 'S2.2'] },
         honors: { ngss: ['HS-PS1-1', 'HS-PS1-2', 'HS-PS1-3'], ap: ['1.5', '1.7', '1.8', '2.5', '2.6', '2.7', '3.1', '3.10'], ib: ['S1.3', 'S3.1', 'S2.2'] },
@@ -3061,6 +3068,16 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         honors: { ngss: ['HS-PS4-1', 'HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2'] },
         investigate: { ngss: ['HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2', 'S1.3'] },
         research: { college: 'Física moderna y fisicoquímica: transformaciones de Lorentz, diagramas de espacio-tiempo, cuadrimomento y masa invariante, Doppler y aberración relativistas, química cuántica relativista (contracción del 6s, par inerte), termodinámica relativista' }
+      }
+    },
+    'scale': {
+      name: 'De los quarks al cosmos',
+      uses: 'la primera semana (medición, notación científica y prefijos métricos); el mol como un número que puedes imaginar; por qué necesitamos microscopios, rayos X y colisionadores; un vínculo con astronomía o ciencias de la Tierra; días con suplente y estudiantes curiosos.',
+      levels: {
+        explore: { ngss: ['HS-ESS1-2'], ap: [], ib: ['S1.1'] },
+        honors: { ngss: ['HS-ESS1-2', 'HS-PS4-1'], ap: ['1.1'], ib: ['S1.1', 'S1.4'] },
+        investigate: { ngss: ['HS-PS4-1', 'HS-PS4-3', 'HS-ESS1-2'], ap: ['1.1', '1.5', '3.11'], ib: ['S1.1', 'S1.2', 'S1.4'] },
+        research: { college: 'Física y química introductorias: órdenes de magnitud y estimación de Fermi, límites de resolución (Abbe, de Broglie), E = hc/λ para sondas, radios de carga nucleares, la escalera de distancias cósmicas, incertidumbre en tamaños publicados' }
       }
     },
     'general-relativity': {
@@ -3177,7 +3194,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     for (const k of levelsHere) {
       const l = a.levels[k] || (k === 'honors' ? a.levels.explore : null); if (!l) continue;
       const lv = LEVELS[k] || { name: k, course: '' };
-      const course = k === 'explore' && !levelsHere.includes('honors') ? 'cualquier curso de química de bachillerato' : lv.course;
+      const course = k === 'explore' && !levelsHere.includes('honors') ? 'cualquier curso de química de preparatoria' : lv.course;
       h += `<tr class="${k === mode ? 'on' : ''}"><td><b style="white-space:nowrap">${({ explore: 1, honors: 2, investigate: 3, research: 4 })[k] || ''} · ${esc(lv.name)}</b><small>${esc(course)}${k === mode ? ' · se muestra ahora' : ''}</small></td>`;
       if (l.college && !l.ngss && !l.ib) h += `<td colspan="3">${l.ap ? 'AP ' + chips(l.ap, AP) + '<br>' : ''}<b>Universidad:</b> ${esc(l.college)}</td></tr>`;
       else h += `<td>${chips(l.ngss, NGSS)}</td><td>${chips(l.ap, AP)}</td><td>${chips(l.ib, IB)}</td></tr>`;
@@ -3382,7 +3399,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     const deck = XU.NAMED.filter((n, i) => n.id !== 'earth' && (x.pool & (1 << i))); if (!deck.length) return null;
     const n = deck[h32(seed + ':xq') % deck.length]; let s = XU.norm(n.s);
     if (x.names) s = XU.norm(Object.assign({}, s, { seed: h32(seed + ':xqnames') % 64 }));
-    return { mode: 2, s, code: XU.code(s), name: n.name + (x.names && XU.code(s) !== XU.code(XU.norm(n.s)) ? ' (own alien names)' : ''), mystery: !!x.mystery };
+    return { mode: 2, s, code: XU.code(s), name: n.name + (x.names && XU.code(s) !== XU.code(XU.norm(n.s)) ? ' (con nombres extraterrestres propios)' : ''), mystery: !!x.mystery };
   }
   if (TESTING) { CLASS._packFull = packFull; CLASS._unpackFull = unpackFull; CLASS._xqFor = xqFor; }
   // teacher sign-in for pages with their own teacher tools (Xenochem Lab demo mode and answer key). It answers only after the class
@@ -3551,7 +3568,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     // and without it the first change the student makes on the bench counts as their first run.
     const recLabel = () => { const L = spec.recordLabel; const v = typeof L === 'function' ? L() : L; return v || null; };
     const recHint = () => { const J = C.joined; return !!(J && J.set.check && !C.checkRun && C.ranOnce && recLabel()); };
-    CLASS.ran = function () { if (!C.joined || C.checkRun) return; C.ranOnce = true; bar(); if (recHint() && !C.hinted) { C.hinted = true; toast(`Pulsa <b>${esc(recLabel())}</b> para guardar esta prueba y abrir tu tarjeta de revisión.`); } };
+    CLASS.ran = function () { if (!C.joined || C.checkRun) return; C.ranOnce = true; bar(); if (recHint() && !C.hinted) { C.hinted = true; toast(`Presiona <b>${esc(recLabel())}</b> para guardar esta prueba y abrir tu tarjeta de revisión.`); } };
     ['change', 'pointerup'].forEach(ev => document.addEventListener(ev, e => { if (!C.joined || C.ranOnce || !spec.recordLabel || spec.ranManual || !e.isTrusted) return; const t = e.target;
       if (!t || !t.closest || t.closest('.clp-cbar, #clpModal, .clp-modal, .modal, header')) return; setTimeout(() => CLASS.ran(), 4000); }, true));
     function bar() {
@@ -3565,8 +3582,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         <span class="sp"></span>
         <button id="clpTask">Mi tarea</button>
         ${J.set.predict || Object.keys(C.preds).length ? `<button id="clpPred">${J.set.predict ? 'Mi predicción' : 'Mi respuesta'}</button>` : ''}
-        ${J.set.check ? `<button id="clpCheck" class="${C.checkRun ? 'hot' : ''}" ${C.checkRun ? '' : `disabled title="${recLabel() ? 'Pulsa ' + esc(recLabel()) + ' para guardar primero una prueba' : 'Lista después de tu primera prueba'}"`}>Preguntas sobre mi experimento</button>` : ''}${recHint() ? `<span class="clp-rechint" role="status">👉 Pulsa <b>${esc(recLabel())}</b> para guardar esta prueba y abrir tu tarjeta de revisión.</span>` : ''}
-        ${J.set.sabMode && J.set.announce && !J.set.tell ? '<button id="clpFault">Reportar una falla</button>' : ''}${J.set.tell && J.sabs.length ? `<span>· <b>${J.sabs.length} error${J.sabs.length > 1 ? 'es plantados' : ' plantado'}</b> (ve Mi tarea)</span>` : ''}
+        ${J.set.check ? `<button id="clpCheck" class="${C.checkRun ? 'hot' : ''}" ${C.checkRun ? '' : `disabled title="${recLabel() ? 'Presiona ' + esc(recLabel()) + ' para guardar primero una prueba' : 'Lista después de tu primera prueba'}"`}>Preguntas sobre mi experimento</button>` : ''}${recHint() ? `<span class="clp-rechint" role="status">👉 Presiona <b>${esc(recLabel())}</b> para guardar esta prueba y abrir tu tarjeta de revisión.</span>` : ''}
+        ${J.set.sabMode && J.set.announce && !J.set.tell ? '<button id="clpFault">Reportar una falla</button>' : ''}${J.set.tell && J.sabs.length ? `<span>· <b>${J.sabs.length} falla${J.sabs.length > 1 ? 'es plantados' : ' plantado'}</b> (ve Mi tarea)</span>` : ''}
         <button id="clpProof" title="Un código para pegar en tu entrega: la clave de tu profesor lo revisa">Código de comprobación</button>
         <button id="clpLog">Bitácora${slips ? ` (${slips} descuido${slips > 1 ? 's' : ''})` : ''}</button>
         <button id="clpTeach" title="Para el profesor: mostrar la respuesta de este estudiante">Profesor</button>`;
@@ -3590,10 +3607,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       if ($('clpPredNow')) $('clpPredNow').onclick = () => openPredict({ key: 'run' }, null, false);
     }
     function xqCardHTML(J, print) {
-      if (J.xq.mystery && !print) return `<div class="note"><p style="margin:0 0 4px">🪐 <b>Tu universo: un misterio</b></p><p class="muted" style="margin:0">${J.xq.mode === 1 ? 'Toda tu clase cayó en el mismo universo desconocido.' : 'Tienes tu propio universo desconocido. Tus compañeros tienen otros.'} Su nombre y sus reglas están ocultos. Abre el Xenochem Lab y haz la misión <b>Primer Contacto</b> para descubrirlos con tus instrumentos. Xenochem en todos los playgrounds de esta computadora usa este universo. Es un universo de juguete: un modelo basado en reglas, no un cálculo de física.</p></div>`;
+      if (J.xq.mystery && !print) return `<div class="note"><p style="margin:0 0 4px">🪐 <b>Tu universo: un misterio</b></p><p class="muted" style="margin:0">${J.xq.mode === 1 ? 'Todo tu grupo cayó en el mismo universo desconocido.' : 'Tienes tu propio universo desconocido. Tus compañeros tienen otros.'} Su nombre y sus reglas están ocultos. Abre el Xenochem Lab y haz la misión <b>Primer contacto</b> para descubrirlos con tus instrumentos. Xenochem en todos los playgrounds de esta computadora usa este universo. Es un universo de juguete: un modelo basado en reglas, no un cálculo de física.</p></div>`;
       const x = J.xq, XU = G.CLP.XU, u = XU.make(x.s), ex = u.els.filter(e => e.period === 2 && e.l <= 1).slice(0, 3).map(e => esc(e.sym) + ' ' + esc(e.name)).join(', ');
       return `<div class="note"${print ? ' style="break-inside:avoid;border:1px dashed #999;margin:0 0 12px"' : ''}>${print ? `<p style="margin:0"><b>${esc(J.name)}</b> <code>${J.tag}</code></p>` : ''}<p style="margin:0 0 4px">🪐 <b>Tu universo: ${esc(x.name)}</b> <span class="code" style="font-size:.95rem;padding:1px 6px">${x.code}</span></p>
-        <p class="muted" style="margin:0">${x.mode === 1 ? 'Toda tu clase comparte este universo.' : 'Esta es tu propia tarjeta de universo. Tus compañeros pueden tener otra.'} ${u.epo} electr${u.epo > 1 ? 'ones' : 'ón'} por orbital; una capa externa llena tiene ${u.magic}. Primeros elementos extraterrestres: ${ex}. Abre Xenochem en cualquier playground de esta computadora y usará este universo. Es un universo de juguete: un modelo basado en reglas, no un cálculo de física.</p></div>`;
+        <p class="muted" style="margin:0">${x.mode === 1 ? 'Todo tu grupo comparte este universo.' : 'Esta es tu propia tarjeta de universo. Tus compañeros pueden tener otra.'} ${u.epo} electr${u.epo > 1 ? 'ones' : 'ón'} por orbital; una capa externa llena tiene ${u.magic}. Primeros elementos extraterrestres: ${ex}. Abre Xenochem en cualquier playground de esta computadora y usará este universo. Es un universo de juguete: un modelo basado en reglas, no un cálculo de física.</p></div>`;
     }
     // two clicks to leave, so a stray click cannot clear the bench; the record itself stays (see saveWork) if the same student joins again
     function confirmLeave() {
@@ -3670,7 +3687,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       if (l.kind === 2) { const st = +el.step || 1, mn = el.min === '' ? 0 : +el.min; return +(mn + l.v * st).toPrecision(12); }
       return decNum(l.v);
     }
-    function lockText(el, l) { const v = lockValue(el, l); if (v === undefined) return '?'; if (el.tagName === 'SELECT') { const o = Array.from(el.options).find(o => o.value === v); return o ? o.textContent.trim() : v; } return l.kind === 1 ? (v ? 'on' : 'off') : String(v); }
+    function lockText(el, l) { const v = lockValue(el, l); if (v === undefined) return '?'; if (el.tagName === 'SELECT') { const o = Array.from(el.options).find(o => o.value === v); return o ? o.textContent.trim() : v; } return l.kind === 1 ? (v ? 'activado' : 'desactivado') : String(v); }
     function same(el, v) { return el.type === 'checkbox' ? el.checked === v : el.tagName === 'SELECT' ? el.value === v : Math.abs(+el.value - v) <= 1e-9 * Math.max(1, Math.abs(v)); }
     function setCtl(el, v) {
       if (el.type === 'checkbox') el.checked = v; else el.value = v;
@@ -3753,7 +3770,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     function showProof() {
       const J = C.joined; if (!J) return; const p = proofCode();
       modal(`<h2>Código de comprobación</h2>${p ? `<p>Pega esto en tu tarea:</p><span class="code" id="clpProofCode">${p}</span><div class="btns"><button class="primary" id="clpProofCopy">Copiar código de comprobación</button></div>
-        <p class="muted">Le dice a tu profesor cuántas corridas terminaste (${C.runs.length}), cuánto tiempo trabajaste y tu último resultado. Se hace a partir de tu nombre y tu clase, así que la clave de tu profesor puede comprobarlo. El código de un compañero o uno inventado no pasa. Haz otra corrida y el código cambia: siempre pega el más nuevo.</p>` : '<p>Termina tu primera corrida y luego regresa aquí por tu código de comprobación.</p>'}`);
+        <p class="muted">Le dice a tu profesor cuántas corridas terminaste (${C.runs.length}), cuánto tiempo trabajaste y tu último resultado. Se hace a partir de tu nombre y tu grupo, así que la clave de tu profesor puede comprobarlo. El código de un compañero o uno inventado no pasa. Haz otra corrida y el código cambia: siempre pega el más nuevo.</p>` : '<p>Termina tu primera corrida y luego regresa aquí por tu código de comprobación.</p>'}`);
       if ($('clpProofCopy')) $('clpProofCopy').onclick = e => copy(p, e.target);
     }
     function proofCheckHTML() {
@@ -3768,7 +3785,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         const names = rows.map(r => r.name);
         $('cmProofOut').innerHTML = `<table><tr><th>Código</th><th>Estudiante</th><th>Corridas</th><th>Tiempo de trabajo</th><th>Fecha de la última corrida</th><th>Último resultado</th><th>Descuidos</th></tr>${found.map((c, i) => { const o = readProof(c, K, names), r = o && o.name ? rows.find(x => x.name === o.name) : null, twice = found.slice(0, i).some(x => clean32(x) === clean32(c));
           if (!o || !o.app) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">No es un código de comprobación de este playground</td></tr>`;
-          if (!o.name) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">No es válido para nadie de la lista (inventado, de otra clase, o el nombre se escribió distinto)</td></tr>`;
+          if (!o.name) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">No es válido para nadie de la lista (inventado, de otro grupo, o el nombre se escribió distinto)</td></tr>`;
           return `<tr><td><code>${esc(c)}</code></td><td class="ok">✓ ${esc(o.name)} <code>${r ? r.tag : ''}</code>${twice ? ' <span class="bad">(el mismo código pegado otra vez: ¿entregado dos veces, o copiado?)</span>' : ''}</td><td>${o.runs}${o.runs >= 127 ? '+' : ''}</td><td>${o.mins >= 2047 ? 'más de 34 h' : o.mins + ' min'}</td><td>${esc(o.date)}</td><td>${o.result == null ? '–' : esc(String(spec.resultText ? spec.resultText(o.result) : o.result))}</td><td>${o.slips}</td></tr>`; }).join('')}</table>
           <p class="muted">"Tiempo de trabajo" es el tiempo desde que se unió hasta la última corrida. "Último resultado" es el primer número de la última línea de resultado del estudiante; compáralo con la clave. Un código válido significa que este nombre hizo la práctica con este código de grupo.</p>`;
       };
@@ -3805,7 +3822,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       if (/class=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
     }
     function joinDialog(prefill) {
-      modal(`<h2>Únete a la práctica de tu grupo</h2><p class="muted">Tu profesor te da un código de grupo (o un enlace que lo incluye). Escribes tu nombre o número y recibes tu propia muestra. No se envía nada a ningún lado.</p>
+      modal(`<h2>Únete a tu grupo</h2><p class="muted">Tu profesor te da un código de grupo (o un enlace que lo incluye). Escribes tu nombre o número y recibes tu propia muestra. No se envía nada a ningún lado.</p>
         <div class="grid"><span>Código de grupo</span><input type="text" id="clpJCode" aria-label="Código de grupo" value="${esc(prefill || '')}" placeholder="Código de tu profesor" autocomplete="off" spellcheck="false">
         <span>Tu nombre</span><input type="text" id="clpJName" aria-label="Tu nombre" placeholder="Nombre o número" autocomplete="off"></div>
         <p class="muted">Escríbelo igual cada vez. Si lo escribes distinto, recibes otra muestra. Las mayúsculas y los espacios no importan.</p>
@@ -3826,7 +3843,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       const show = () => {
         const runs = C.runs.map(r => `<tr><td>${r.trial}</td><td>${esc(r.what || '')}</td><td>${esc(r.result || '')}</td></tr>`).join('');
         modal(`<h2>Vista del profesor: ${esc(J.name)} <span class="code" style="font-size:1rem;padding:2px 8px">${J.tag}</span></h2>
-          ${J.xq ? `<h3>Universo</h3><p>${esc(J.xq.name)} <code>${J.xq.code}</code>${J.xq.mode === 2 ? ' (tarjeta de universo)' : ' (toda la clase)'}</p>` : ''}
+          ${J.xq ? `<h3>Universo</h3><p>${esc(J.xq.name)} <code>${J.xq.code}</code>${J.xq.mode === 2 ? ' (tarjeta de universo)' : ' (todo el grupo)'}</p>` : ''}
           ${J.unknown ? `<h3>Muestra desconocida</h3><p>${esc(J.unknown.def.n)}: <b>${esc(specUnknown(J).key(J.unknown.u))}</b></p>` : ''}
           ${J.set.sabMode ? `<h3>${J.sabs.length > 1 ? 'Errores plantados' : 'Falla plantada'}${J.set.tell ? ' (se le dijo al estudiante)' : ''}</h3>${J.sabs.length ? J.sabs.map(x => `<p><b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}<br><span class="muted">Qué le hace a los datos: ${esc(x.def.clue)}</span>${x.def.effect ? `<br><span class="muted">Efecto en la respuesta: ${esc(x.def.effect)}</span>` : ''}</p>`).join('') : '<p><b>Ninguna</b> (control: la práctica de este estudiante funciona bien)</p>'}
             ${J.set.tell ? '' : `<p>Reporte del estudiante: ${C.fault ? `<b>${esc(C.fault.label)}</b>: “${esc(C.fault.why)}” <span class="${(J.sabs.length ? J.sabs.some(x => x.def.id === C.fault.id) : C.fault.id === 'none') ? 'ok' : 'bad'}">${(J.sabs.length ? J.sabs.some(x => x.def.id === C.fault.id) : C.fault.id === 'none') ? 'correcto' : 'no es la falla plantada'}</span>` : '<span class="muted">todavía no lo reporta</span>'}</p>`}` : ''}
@@ -3926,7 +3943,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
           const a = run.values[f.id], p = pr.v[f.id]; const num = typeof a === 'number' && typeof p === 'number';
           return `<tr><td>${esc(f.label)}</td><td>${esc(p)} ${esc(f.unit || '')}</td><td>${esc(num ? +a.toPrecision(4) : a)} ${esc(f.unit || '')}</td><td>${num ? (Math.abs(a - p) <= Math.max(Math.abs(a) * 0.05, f.tol || 0) ? '<span class="ok">cerca</span>' : `diferencia de ${+(p - a).toPrecision(3)}`) : (String(a) === String(p) ? '<span class="ok">correcto</span>' : '<span class="bad">distinto</span>')}</td></tr>`;
         });
-        if (rows.length) { pr.cmp = `<table><tr><th></th><th>Predicción</th><th>Medido</th><th></th></tr>${rows.join('')}</table>`; C.logEvent(`Prueba ${run.trial} contra la predicción: ` + pr.fields.filter(f => pr.v[f.id] != null && run.values && run.values[f.id] != null).map(f => `${f.label}: predicted ${pr.v[f.id]}, obtuviste ${typeof run.values[f.id] === 'number' ? +run.values[f.id].toPrecision(4) : run.values[f.id]}`).join('; '), 'pred'); }
+        if (rows.length) { pr.cmp = `<table><tr><th></th><th>Predicción</th><th>Medido</th><th></th></tr>${rows.join('')}</table>`; C.logEvent(`Prueba ${run.trial} contra la predicción: ` + pr.fields.filter(f => pr.v[f.id] != null && run.values && run.values[f.id] != null).map(f => `${f.label}: predijiste ${pr.v[f.id]}, obtuviste ${typeof run.values[f.id] === 'number' ? +run.values[f.id].toPrecision(4) : run.values[f.id]}`).join('; '), 'pred'); }
       }
       C.logEvent(`Prueba ${run.trial} terminada: ${run.what || ''}${run.result ? ' → ' + run.result : ''}`);
       C.trial++; saveWork(); bar();
@@ -3939,7 +3956,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       const pick = qs.slice(); for (let i = pick.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pick[i], pick[j]] = [pick[j], pick[i]]; }
       // keep the first question (always about the student's own headline number), shuffle the rest
       const first = qs[0], chosen = [first].concat(pick.filter(q => q !== first)).slice(0, 3);
-      return `<div class="clp-card"><div class="hd"><span><b>${esc(spec.title)} tarjeta de revisión</b> · ${esc(J.name)} · muestra ${J.tag}</span><span>prueba ${run.trial} · ${run.t}</span></div>
+      return `<div class="clp-card"><div class="hd"><span><b>Tarjeta de revisión: ${esc(spec.title)}</b> · ${esc(J.name)} · muestra ${J.tag}</span><span>prueba ${run.trial} · ${run.t}</span></div>
         <div class="muted">${esc(run.what || '')}${run.result ? ' · resultado: ' + esc(run.result) : ''}</div>
         <ol>${chosen.map(q => `<li>${q.q}${notes && q.look ? `<span class="look">Fíjate en: ${q.look}</span>` : ''}</li>`).join('')}</ol>
         <div class="muted">Responde en voz alta, con tus propias palabras y con tus propios números.</div></div>`;
@@ -4005,12 +4022,12 @@ ${C.fault ? `<p class="muted">Tu reporte actual: ${esc(C.fault.label)} (${C.faul
       const expName = id => (exps.find(x => x[0] === id) || [id, id])[1];
       const sab = spec.sabotage || [];
       if (!sab.length) T.sabMode = 0;
-      const html = `<h2>Modo clase</h2><p class="sh-jumpkey" style="margin:0 0 6px"><a href="#" id="cmJumpKey">¿Ya les diste un código a tus estudiantes? Salta a la clave de respuestas ↓</a></p><p class="muted">${spec.unknowns.length || sab.length ? 'Opciones: una muestra desconocida propia para cada estudiante, una predicción antes de la corrida (activada al inicio), tarjetas de revisión con preguntas sobre sus propios datos, y errores de laboratorio que plantas a propósito.' : XUq() ? 'Da a la clase un solo universo, o a cada estudiante su propia tarjeta de universo.' : 'Da a la clase una sola preparación, con predecir primero y tarjetas de revisión donde este playground las tenga.'} Todo funciona sin conexión: no se envía ni se guarda nada.</p>
+      const html = `<h2>Modo clase</h2><p class="sh-jumpkey" style="margin:0 0 6px"><a href="#" id="cmJumpKey">¿Ya les diste un código a tus estudiantes? Salta a la clave de respuestas ↓</a></p><p class="muted">${spec.unknowns.length || sab.length ? 'Opciones: una muestra desconocida propia para cada estudiante, una predicción antes de la corrida (activada al inicio), tarjetas de revisión con preguntas sobre sus propios datos, y errores de laboratorio que plantas a propósito.' : XUq() ? 'Da al grupo un solo universo, o a cada estudiante su propia tarjeta de universo.' : 'Da al grupo una sola preparación, con predecir primero y tarjetas de revisión donde este playground las tenga.'} Todo funciona sin conexión: no se envía ni se guarda nada.</p>
 ${msg ? `<div class="warnbox">${msg}</div>` : ''}
         <h3>1. Tu grupo</h3>
         <div class="grid"><span>Nombre del grupo</span><input type="text" id="cmCls" aria-label="Nombre del grupo" value="${esc(T.cls)}" placeholder="por ejemplo: Química B" autocomplete="off">
         <span>Contraseña</span><input type="password" id="cmPass" aria-label="Contraseña" value="${esc(T.pass)}" placeholder="una frase corta que vayas a recordar" autocomplete="off"></div>
-        <p class="muted">Al menos 8 caracteres; lo mejor es una frase corta. Necesitas otra vez el nombre de el grupo y la contraseña para abrir la clave de respuestas. Ninguno de los dos va en el código que reciben los estudiantes. En la contraseña importan las mayúsculas y los espacios (en el nombre del grupo no).</p>
+        <p class="muted">Al menos 8 caracteres; lo mejor es una frase corta. Necesitas otra vez el nombre del grupo y la contraseña para abrir la clave de respuestas. Ninguno de los dos va en el código que reciben los estudiantes. En la contraseña importan las mayúsculas y los espacios (en el nombre del grupo no).</p>
         <h3>2. Qué hacen los estudiantes</h3>
         <div class="grid"><span>Nivel</span><span><select id="cmLevel" style="width:auto">${levels.map((l, i) => [l, i]).sort((x, y) => LVRANK(x[0]) - LVRANK(y[0]) || x[1] - y[1]).map(([l, i]) => `<option value="${i}"${+T.level === i ? ' selected' : ''}>${({ explore: 'Explorar', honors: 'Construir', investigate: 'Investigar', research: 'Investigación' })[l] || l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select> <label><input type="checkbox" id="cmLock"${T.lock ? ' checked' : ''}> bloquearlo</label> <span class="muted" id="cmLevelNote"></span>${spec.levelNote ? `<br><span class="muted">${esc(spec.levelNote)}</span>` : ''}</span>
         <span${spec.unknowns.length ? '' : ' style="display:none"'}>La muestra desconocida propia de cada estudiante</span><select id="cmUnk"${spec.unknowns.length ? '' : ' style="display:none"'}><option value="0">Ninguna (la misma práctica para todos)</option>${spec.unknowns.map((u, i) => `<option value="${i + 1}"${+T.unk === i + 1 ? ' selected' : ''}>${esc(u.n)}${u.tn ? ' ' + esc(u.tn) : ''} · ${esc(expName(u.exp))} (${({explore:'cualquier nivel',honors:'Nivel 2 · Construir o superior',investigate:'Nivel 3 · Investigar o superior',research:'Nivel 4 · Investigación',learn:'Aprender'}[u.level]||u.level)})</option>`).join('')}</select><span${spec.unknowns.length ? '' : ' style="display:none"'}></span><span id="cmUnkNote" class="muted"${spec.unknowns.length ? '' : ' style="display:none"'}></span>
@@ -4020,18 +4037,18 @@ ${msg ? `<div class="warnbox">${msg}</div>` : ''}
         <p class="muted">Los estudiantes no pueden cambiar un ajuste bloqueado: se ve en gris en su pantalla. <b>Primero cierra esta ventana y prepara la práctica como la quieras</b> (experimento, sustancias, cantidades) en el nivel que elijas arriba. Luego regresa y marca qué bloquear, hasta ${LOCKMAX}. El código guarda los valores que muestra la página cuando presionas Crear el código de grupo.</p>
         <div class="sabs" id="cmLockBox"></div>
 ${sab.length ? '<h3>3. Errores plantados a propósito (opcional)</h3><p class="muted">Planta un error de laboratorio real. Cambia lo que pasa, no las etiquetas, así que se nota en los datos. Cada estudiante recibe un tamaño un poco distinto del error.</p>' : ''}
-        <div class="grid"${sab.length ? '' : ' style="display:none"'}><span>Errores plantados</span><select id="cmSab"><option value="0"${+T.sabMode === 0 ? ' selected' : ''}>Apagado</option><option value="1"${+T.sabMode === 1 ? ' selected' : ''}>Todos reciben el mismo</option><option value="2"${+T.sabMode === 2 ? ' selected' : ''}>Cada estudiante recibe uno al azar de una lista</option><option value="3"${+T.sabMode === 3 ? ' selected' : ''}>Todos reciben todos los errores que marque</option></select></div>
+        <div class="grid"${sab.length ? '' : ' style="display:none"'}><span>Errores plantados</span><select id="cmSab"><option value="0"${+T.sabMode === 0 ? ' selected' : ''}>Apagado</option><option value="1"${+T.sabMode === 1 ? ' selected' : ''}>Todos reciben el mismo</option><option value="2"${+T.sabMode === 2 ? ' selected' : ''}>Cada estudiante recibe uno al azar de una lista</option><option value="3"${+T.sabMode === 3 ? ' selected' : ''}>Todos reciben todos los errores marcados</option></select></div>
         <div id="cmSabBox"></div>
 ${XUq() ? `<h3>${sab.length ? '4' : '3'}. Universo Xenochem (opcional)</h3>
-        <div class="grid"><span>Universo</span><select id="cmXQ"><option value="0"${!T.xqMode ? ' selected' : ''}>Tierra (sin universo extraterrestre)</option><option value="1"${T.xqMode === 1 ? ' selected' : ''}>Fijar a toda la clase en un universo</option><option value="2"${T.xqMode === 2 ? ' selected' : ''}>Tarjetas de universo: cada estudiante recibe la suya</option></select></div>
+        <div class="grid"><span>Universo</span><select id="cmXQ"><option value="0"${!T.xqMode ? ' selected' : ''}>Tierra (sin universo extraterrestre)</option><option value="1"${T.xqMode === 1 ? ' selected' : ''}>Fijar a todo el grupo en un universo</option><option value="2"${T.xqMode === 2 ? ' selected' : ''}>Tarjetas de universo: cada estudiante recibe la suya</option></select></div>
         <div id="cmXQBox"></div>` : ''}
-        <div class="btns"><button class="primary" id="cmMake">Crear el código de clase</button></div>
+        <div class="btns"><button class="primary" id="cmMake">Crear el código de grupo</button></div>
         <div id="cmOut"></div>
         <h3 id="cmKeyHead">Clave de respuestas</h3>
-        <p class="muted">Usa el nombre de la clase y la contraseña escritos en el paso 1 (llénalos primero). Pega tu lista de estudiantes y presiona <b>Mostrar la clave</b>. Un nombre o número por línea; también funciona una lista separada por comas. Los estudiantes deben escribir su nombre como está en la lista (no importan mayúsculas, espacios ni acentos). No se guarda nada.</p>
+        <p class="muted">Usa el nombre del grupo y la contraseña escritos en el paso 1 (llénalos primero). Pega tu lista de estudiantes y presiona <b>Mostrar la clave</b>. Un nombre o número por línea; también funciona una lista separada por comas. Los estudiantes deben escribir su nombre como está en la lista (no importan mayúsculas, espacios ni acentos). No se guarda nada.</p>
         <textarea id="cmRoster" aria-label="Lista: un nombre o número por línea" rows="5" placeholder="Nombre Apellido&#10;Otro Estudiante&#10;12345"></textarea><p class="muted" id="cmRosterNote" style="margin:2px 0 0"></p>
-        <div class="btns"><button id="cmKey">Mostrar la clave</button><button id="cmSets" title="Sin nombres: los estudiantes escriben el número de conjunto de datos que les das">Usar conjuntos de datos 1–30</button><span class="muted" style="align-self:center">El código que usan tus estudiantes:</span><input type="text" id="cmLoad" aria-label="El código de clase que usan tus estudiantes" value="${esc(T.keyCode || '')}" placeholder="XXXXXX-XXXXXX-XXXXXX" style="width:290px" autocomplete="off" spellcheck="false"><button id="cmLoadGo">Cargar sus ajustes</button></div>
-        <p class="muted">La clave se compara con ese código, así que una contraseña mal escrita no puede darte la clave de otra clase. Si acabas de crear un código, ya está escrito aquí.</p>
+        <div class="btns"><button id="cmKey">Mostrar la clave</button><button id="cmSets" title="Sin nombres: los estudiantes escriben el número de conjunto de datos que les das">Usar conjuntos de datos 1–30</button><span class="muted" style="align-self:center">El código que usan tus estudiantes:</span><input type="text" id="cmLoad" aria-label="El código de grupo que usan tus estudiantes" value="${esc(T.keyCode || '')}" placeholder="XXXXXX-XXXXXX-XXXXXX" style="width:290px" autocomplete="off" spellcheck="false"><button id="cmLoadGo">Cargar sus ajustes</button></div>
+        <p class="muted">La clave se compara con ese código, así que una contraseña mal escrita no puede darte la clave de otro grupo. Si acabas de crear un código, ya está escrito aquí.</p>
         <div id="cmKeyOut"></div>
 ${aboutHTML()}`;
       modal(html, true);
@@ -4052,14 +4069,14 @@ ${aboutHTML()}`;
       sabBox();
       const xqBox = () => {
         const XU = XUq(), el = $('cmXQBox'); if (!XU || !el) return; const m = +$('cmXQ').value; const named = XU.NAMED.map((n, i) => [n, i]).filter(([n]) => n.id !== 'earth');
-        const tiers = XU.TIERS || [['beginner', 'Principiante'], ['intermediate', 'Intermedio'], ['advanced', 'Avanzado']];
-        const tierWhy = { beginner: 'un solo cambio: una regla de 4 o 6, moléculas planas o rectas', intermediate: '3 electrones por orbital, o una tabla angosta con su propio bloque d', advanced: 'reglas de 9 a 18, de 5 a 9 dominios de electrones, o dos cambios a la vez (AP y universidad)' };
+        const tiers = XU.TIERS || [['beginner', 'Básico'], ['intermediate', 'Intermedio'], ['advanced', 'Avanzado']];
+        const tierWhy = { beginner: 'un solo cambio: una regla de 4 o 6, moléculas planas o rectas', intermediate: '3 electrones por orbital, o una tabla angosta con su propio bloque d', advanced: 'reglas de 9 a 18, de 5 a 9 dominios electrónicos, o dos cambios a la vez (AP y universidad)' };
         if (!T.xqPool) named.forEach(([n, i]) => { if ((n.tier || '') === 'beginner') T.xqPool |= 1 << i; });
         const cur = T.xqS ? XU.code(XU.norm(T.xqS)) : XU.code(XU.named('trio'));
         let h = '';
-        if (m === 1) h = `<div class="grid"><span>Universo de la clase</span><span><select id="cmXQU" style="width:auto">${tiers.map(([t, tn]) => `<optgroup label="${tn}">` + named.filter(([n]) => (n.tier || 'advanced') === t).map(([n]) => `<option value="${XU.code(XU.norm(n.s))}"${XU.code(XU.norm(n.s)) === cur ? ' selected' : ''}>${esc(n.name)}</option>`).join('') + '</optgroup>').join('')}${named.some(([n]) => XU.code(XU.norm(n.s)) === cur) ? '' : `<option value="${cur}" selected>Personalizado ${cur}</option>`}</select> o un código de universo <input type="text" id="cmXQC" placeholder="XQ-7F3AK" style="width:120px" autocomplete="off" spellcheck="false"></span></div><p class="muted">Cada estudiante recibe este universo en todas las vistas Xenochem de este playground, y no puede cambiarlo hasta salir del modo clase. Crea el tuyo en el Xenochem Lab y pega su código.</p>`;
+        if (m === 1) h = `<div class="grid"><span>Universo del grupo</span><span><select id="cmXQU" style="width:auto">${tiers.map(([t, tn]) => `<optgroup label="${tn}">` + named.filter(([n]) => (n.tier || 'advanced') === t).map(([n]) => `<option value="${XU.code(XU.norm(n.s))}"${XU.code(XU.norm(n.s)) === cur ? ' selected' : ''}>${esc(n.name)}</option>`).join('') + '</optgroup>').join('')}${named.some(([n]) => XU.code(XU.norm(n.s)) === cur) ? '' : `<option value="${cur}" selected>Personalizado ${cur}</option>`}</select> o un código de universo <input type="text" id="cmXQC" placeholder="XQ-7F3AK" style="width:120px" autocomplete="off" spellcheck="false"></span></div><p class="muted">Cada estudiante recibe este universo en todas las vistas Xenochem de este playground, y no puede cambiarlo hasta salir del modo clase. Crea el tuyo en el Xenochem Lab y pega su código.</p>`;
         if (m === 2) h = `<p class="muted" style="margin:4px 0">Ordenados por dificultad para ti; los estudiantes nunca ven estas palabras. Selección rápida: ${tiers.map(([t, tn]) => `<button type="button" data-xqt="${t}" style="width:auto;padding:2px 10px">${tn}</button>`).join(' ')} <button type="button" data-xqt="all" style="width:auto;padding:2px 10px">Todos</button></p><div class="sabs">${tiers.map(([t, tn]) => named.some(([n]) => (n.tier || 'advanced') === t) ? `<p class="muted" style="margin:8px 0 2px"><b>${tn}</b> · ${esc(tierWhy[t] || '')}</p>` + named.filter(([n]) => (n.tier || 'advanced') === t).map(([n, i]) => `<label><input type="checkbox" data-xqp="${i}"${T.xqPool & (1 << i) ? ' checked' : ''}> <b>${esc(n.name)}</b> <span class="muted">${esc(n.blurb || '')}</span></label>`).join('') : '').join('')}</div><p class="muted">Las tarjetas se reparten al azar entre los universos marcados. Para dar a ciertos estudiantes una tarjeta Avanzada (Gigante, por ejemplo), crea un segundo código de grupo con solo Avanzado marcado y dáselo solo a esos estudiantes.</p><label class="muted"><input type="checkbox" id="cmXQN"${T.xqNames ? ' checked' : ''}> Dar a cada tarjeta sus propios nombres extraterrestres (mismas reglas, otros símbolos, para que los compañeros no copien los nombres de los elementos)</label><p class="muted">A cada estudiante le toca un universo de los marcados, elegido por su nombre igual que su muestra desconocida. La clave muestra la tarjeta de cada estudiante y puedes imprimir las tarjetas.</p>`;
-        if (m) h += `<label class="muted"><input type="checkbox" id="cmXQM"${T.xqMyst ? ' checked' : ''}> Universo misterioso: no se les dice a los estudiantes cuál tienen (su nombre y código quedan ocultos). Descubren sus reglas en la misión Primer Contacto del Xenochem Lab. Tu clave muestra todas las respuestas.</label>`;
+        if (m) h += `<label class="muted"><input type="checkbox" id="cmXQM"${T.xqMyst ? ' checked' : ''}> Universo misterioso: no se les dice a los estudiantes cuál tienen (su nombre y código quedan ocultos). Descubren sus reglas en la misión Primer contacto del Xenochem Lab. Tu clave muestra todas las respuestas.</label>`;
         el.innerHTML = h;
         el.querySelectorAll('[data-xqt]').forEach(b => b.onclick = () => { const t = b.dataset.xqt; el.querySelectorAll('[data-xqp]').forEach(c => { const n = XU.NAMED[+c.dataset.xqp]; c.checked = t === 'all' || (n.tier || 'advanced') === t; }); });
       };
@@ -4092,7 +4109,7 @@ ${aboutHTML()}`;
       // an app can mark its unknowns as needing their level (spec.strictLevel): the lab does not exist below it
       const needLevel = () => { const U = +$('cmUnk').value ? spec.unknowns[+$('cmUnk').value - 1] : null, i = U ? levels.indexOf(U.level) : -1;
         const LN = { explore: 'Nivel 1 · Explorar', honors: 'Nivel 2 · Construir', investigate: 'Nivel 3 · Investigar', research: 'Nivel 4 · Investigación' }, un = $('cmUnkNote');
-        if (un) un.textContent = !U || i < 0 ? '' : LVRANK(levels[i]) > LVRANK('explore') ? `Esta muestra desconocida funciona en ${LN[levels[i]] || levels[i]} o superior. Un nivel de clase más bajo se sube a ese nivel.` : 'Esta muestra desconocida funciona en cualquier nivel: los estudiantes mantienen el nivel de clase que elegiste.';
+        if (un) un.textContent = !U || i < 0 ? '' : LVRANK(levels[i]) > LVRANK('explore') ? `Esta muestra desconocida funciona en ${LN[levels[i]] || levels[i]} o superior. Un nivel de grupo más bajo se sube a ese nivel.` : 'Esta muestra desconocida funciona en cualquier nivel: los estudiantes mantienen el nivel de grupo que elegiste.';
         const nt = $('cmLevelNote'); if (i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value])) { $('cmLevel').value = i; if (nt) nt.textContent = `Nivel subido a ${({ explore: 'Explorar', honors: 'Construir', investigate: 'Investigar', research: 'Investigación' })[levels[i]] || levels[i][0].toUpperCase() + levels[i].slice(1)}: esta muestra desconocida necesita ese nivel.`; } else if (nt && !(i >= 0 && LVRANK(levels[i]) > LVRANK(levels[+$('cmLevel').value]))) nt.textContent = ''; };
       $('cmUnk').addEventListener('change', needLevel); $('cmLevel').addEventListener('change', needLevel); needLevel();
       const problems = forKey => { if (norm(T.cls).length < 1) return 'Ponle nombre al grupo.'; const pl = String(T.pass).trim().length; if (forKey && pl < 4) return 'Usa una contraseña de al menos 4 caracteres.'; /* old codes may have short ones */ if (!forKey && pl < 8) return 'Usa una contraseña de al menos 8 caracteres (una frase corta es más fácil de recordar). Un programa podría adivinar una corta.'; if (T.sabMode >= 2 && !T.mask) return 'Marca al menos un error.'; if (T.xqMode === 1 && T.xqBad) return 'Código de universo: ' + T.xqBad; if (T.xqMode === 1 && T.xqS && XUq().isEarth(T.xqS)) return 'Ese código de universo es la Tierra. Elige un universo extraterrestre, o pon el universo en Tierra.'; if (T.xqMode === 2 && !T.xqPool) return 'Marca al menos un universo para las tarjetas.'; if (T.lockBad) return `Bloquea como máximo ${LOCKMAX} ajustes.`;
@@ -4131,7 +4148,7 @@ ${aboutHTML()}`;
         const typed = $('cmLoad').value.trim();
         if (!typed) { $('cmKeyOut').innerHTML = '<p class="bad">Pega en la caja de arriba el código que usan tus estudiantes (o primero presiona Crear el código de grupo). La clave se compara con él.</p>'; return; }
         const s0 = unpackFull(typed, app); if (s0.err) { $('cmKeyOut').innerHTML = `<p class="bad">${s0.err}</p>`; return; }
-        if (classKey(T.cls, T.pass, s0.v) !== s0.K) { $('cmKeyOut').innerHTML = '<p class="bad">Este nombre de clase y esta contraseña no producen ese código, así que esta sería la clave de otra clase. Revisa la contraseña: importan las mayúsculas y los espacios.</p>'; return; }
+        if (classKey(T.cls, T.pass, s0.v) !== s0.K) { $('cmKeyOut').innerHTML = '<p class="bad">Este nombre de grupo y esta contraseña no producen ese código, así que esta sería la clave de otro grupo. Revisa la contraseña: importan las mayúsculas y los espacios.</p>'; return; }
         if (fromCode !== true && clean32(packFull(setXQ(settingsFromT()), app)) !== clean32(typed)) { // right class, other settings: use the code's settings, since that is what the students have
           loadSettings(s0); T.keyCode = typed; const keepRoster = $('cmRoster').value;
           openSetup('Los ajustes de esta página eran distintos a los del código, así que se reemplazaron por los del código. La clave de abajo es para el código que usan tus estudiantes.', { roster: keepRoster, key: true }); return;
@@ -4147,9 +4164,9 @@ ${aboutHTML()}`;
         const grp = {}; let dupNote = '';
         if (U) { const by = {}; rows.forEach((r, i) => { const k = U.same ? U.same(r.unknown.u) : U.key(r.unknown.u); (by[k] = by[k] || []).push(i); });
           let g = 0; Object.values(by).filter(l => l.length > 1).forEach(l => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[g % 26] + (g >= 26 ? Math.floor(g / 26) : ''); g++; l.forEach(i => grp[i] = L); });
-          if (g) dupNote = `<p class="note">${Object.keys(grp).length} estudiantes comparten una respuesta con alguien más (marcados <b>igual A</b>, <b>igual B</b>, …)${U.same ? ', aunque sus números medidos siguen siendo distintos' : ''}. Siéntalos separados, o cambia la contraseña para revolver a toda la clase.</p>`; }
+          if (g) dupNote = `<p class="note">${Object.keys(grp).length} estudiantes comparten una respuesta con alguien más (marcados <b>igual A</b>, <b>igual B</b>, …)${U.same ? ', aunque sus números medidos siguen siendo distintos' : ''}. Siéntalos separados, o cambia la contraseña para revolver a todo el grupo.</p>`; }
         const table = `<table><tr><th>Nombre</th><th>Etiqueta</th>${U ? `<th>${esc(U.n)}${U.tn ? ' ' + esc(U.tn) : ''}</th>` : ''}${set.sabMode ? '<th>Falla plantada</th>' : ''}${set.sabMode && U && U.expected ? '<th>Lo que este estudiante debería obtener con los errores</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(muy corto para unirse: necesita 2 letras o dígitos)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(igual a otra línea)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(igual ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'ninguna (práctica sin falla)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'igual a la respuesta verdadera'}</td>` : ''}</tr>`).join('')}</table>`;
-        const head = `<h2>${esc(spec.title)} clave de respuestas · ${esc(T.cls)}</h2><p class="muted">Código ${code}. ${U ? esc(U.n + (U.tn ? ' ' + U.tn : '')) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Cada estudiante tiene todos estos: ' : 'Fallas: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'ninguna (práctica sin falla)') + (set.tell ? ' (se les dice a los estudiantes)' : '') + '. ' : ''}Revisa que la etiqueta en la pantalla del estudiante coincida.</p>`;
+        const head = `<h2>Clave de respuestas: ${esc(spec.title)} · ${esc(T.cls)}</h2><p class="muted">Código ${code}. ${U ? esc(U.n + (U.tn ? ' ' + U.tn : '')) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Cada estudiante tiene todos estos: ' : 'Fallas: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'ninguna (práctica sin falla)') + (set.tell ? ' (se les dice a los estudiantes)' : '') + '. ' : ''}Revisa que la etiqueta en la pantalla del estudiante coincida.</p>`;
         const tagOnly = !U && !set.sabMode && !set.xq ? '<p class="note">Este código les da a todos la misma práctica, así que no hay columna de respuestas: la clave muestra la etiqueta de muestra de cada estudiante, para compararla con su pantalla. Sus respuestas salen de sus propias corridas; las tarjetas de revisión (Preguntas sobre mi experimento) preguntan sobre ellas.</p>' : '';
         $('cmKeyOut').innerHTML = head + tagOnly + dupNote + table + `<div class="btns"><button id="cmKeyPrint">Imprimir la clave</button><button id="cmKeyCSV">Copiar como hoja de cálculo</button></div>${set.sabMode ? `<details><summary>Qué le hace cada error a los datos y a la respuesta</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}${s.effect ? '<br><i>Respuesta: ' + esc(s.effect) + '</i>' : ''}</td></tr>`).join('')}</table></details>` : ''}`;
         $('cmKeyPrint').onclick = () => printHTML(head + dupNote + table);
@@ -4160,8 +4177,8 @@ ${aboutHTML()}`;
           const fcCells = code => { const p = XU.parse(code); if (p.error) return '<td></td><td></td><td></td><td></td>'; const u = XU.make(p.s), k = XU.contact(u);
             return `<td>${k.epo} / ${k.magic}</td><td>${XU.contactSamples(u).map(e => esc(e.sym) + ' ' + e.v).join(', ')}</td><td>${k.strongestAcids.length ? k.strongestAcids.map(a => esc(a.formula)).join(' o ') : 'none'}</td><td>${k.best ? esc(k.best.anode.red + ' | ' + k.best.cathode.ox) + ' ' + k.best.E.toFixed(2) + ' V (calificación completa desde ' + (k.best.E * 0.9).toFixed(1) + ' V)' : 'none'}</td>`; };
           const fcHead = fc ? '<th>e⁻ por orbital / número de capa llena</th><th>Misión 2: e⁻ de valencia</th><th>Ácido más fuerte</th><th>Mejor batería</th>' : '';
-          $('cmKeyOut').insertAdjacentHTML('beforeend', set.xq.mode === 1 ? `<h3>Universo Xenochem</h3><p>Toda la clase: <b>${esc(x0 ? x0.name : '')}</b> <code>${x0 ? x0.code : ''}</code></p>${fc && x0 ? `<table><tr>${fcHead}</tr><tr>${fcCells(x0.code)}</tr></table>` : ''}`
-            : `<h3>Tarjetas de universo</h3><table><tr><th>Nombre</th><th>Etiqueta</th><th>Universo</th><th>Código</th>${fcHead}</tr>${rows.map(r => `<tr><td>${esc(r.name)}</td><td><code>${r.tag}</code></td><td>${r.xq ? esc(r.xq.name) + xqTier(r.xq.name) : ''}</td><td><code>${r.xq ? r.xq.code : ''}</code></td>${fc ? (r.xq ? fcCells(r.xq.code) : '<td></td><td></td><td></td><td></td>') : ''}</tr>`).join('')}</table>${fc ? '<p class="muted">Respuestas de Primer Contacto (proyecto final del Xenochem Lab). Las muestras de la Misión 2 son los tres elementos que coloca cada estudiante; cualquier ácido empatado con el pH más bajo cuenta.</p>' : ''}<div class="btns"><button id="cmXQPrint">Imprimir las tarjetas de universo</button></div>`);
+          $('cmKeyOut').insertAdjacentHTML('beforeend', set.xq.mode === 1 ? `<h3>Universo Xenochem</h3><p>Todo el grupo: <b>${esc(x0 ? x0.name : '')}</b> <code>${x0 ? x0.code : ''}</code></p>${fc && x0 ? `<table><tr>${fcHead}</tr><tr>${fcCells(x0.code)}</tr></table>` : ''}`
+            : `<h3>Tarjetas de universo</h3><table><tr><th>Nombre</th><th>Etiqueta</th><th>Universo</th><th>Código</th>${fcHead}</tr>${rows.map(r => `<tr><td>${esc(r.name)}</td><td><code>${r.tag}</code></td><td>${r.xq ? esc(r.xq.name) + xqTier(r.xq.name) : ''}</td><td><code>${r.xq ? r.xq.code : ''}</code></td>${fc ? (r.xq ? fcCells(r.xq.code) : '<td></td><td></td><td></td><td></td>') : ''}</tr>`).join('')}</table>${fc ? '<p class="muted">Respuestas de Primer contacto (proyecto final del Xenochem Lab). Las muestras de la Misión 2 son los tres elementos que coloca cada estudiante; cualquier ácido empatado con el pH más bajo cuenta.</p>' : ''}<div class="btns"><button id="cmXQPrint">Imprimir las tarjetas de universo</button></div>`);
           if ($('cmXQPrint')) $('cmXQPrint').onclick = () => printHTML(`<h2>${esc(spec.title)} · tarjetas de universo · ${esc(T.cls)}</h2>` + rows.filter(r => r.xq).map(r => xqCardHTML(r, true)).join('')); }
         if (set.locks && set.locks.length) $('cmKeyOut').insertAdjacentHTML('beforeend', `<p class="muted">Bloqueado para los estudiantes: ${set.locks.map(l => { const f = lockables(true).find(x => x.k === l.k); return f ? esc(f.label) + ' = ' + esc(lockText(f.el, l)) : 'un ajuste que no está en esta página'; }).join(' · ')}</p>`);
         $('cmKeyOut').insertAdjacentHTML('beforeend', proofCheckHTML()); wireProofCheck(set.K, rows);
@@ -4170,7 +4187,7 @@ ${aboutHTML()}`;
       $('cmJumpKey').onclick = e => { e.preventDefault(); scrollTo($('cmKeyHead')); const f = !$('cmCls').value ? $('cmCls') : !$('cmPass').value ? $('cmPass') : $('cmRoster'); try { f.focus({ preventScroll: true }); } catch (_) { /* old browsers */ } };
       $('cmLoadGo').onclick = () => {
         read(); const s = unpackFull($('cmLoad').value, app); if (s.err) { $('cmKeyOut').innerHTML = `<p class="bad">${s.err}</p>`; return; }
-        if (classKey(T.cls, T.pass, s.v) !== s.K) { $('cmKeyOut').innerHTML = '<p class="bad">Primero escribe el nombre de el grupo y la contraseña que usaste para ese código (paso 1). Deben coincidir.</p>'; return; }
+        if (classKey(T.cls, T.pass, s.v) !== s.K) { $('cmKeyOut').innerHTML = '<p class="bad">Primero escribe el nombre del grupo y la contraseña que usaste para ese código (paso 1). Deben coincidir.</p>'; return; }
         loadSettings(s); T.keyCode = $('cmLoad').value.trim();
         const keepRoster = $('cmRoster').value; openSetup('Ajustes cargados del código. Pega la lista y presiona Mostrar la clave.', { roster: keepRoster });
       };
@@ -4202,7 +4219,7 @@ ${aboutHTML()}`;
     document.addEventListener('click', e => {
       const t = e.target && e.target.closest && e.target.closest('#btnTeacher'); if (!t || !C.joined || C.teacherOK) return;
       e.stopImmediatePropagation(); e.preventDefault();
-      modal(`<h2>Controles del profesor</h2><p class="muted">Esta práctica está en modo clase, así que los controles del profesor están bloqueados. Escribe el nombre de el grupo y la contraseña con que se hizo el código de grupo. Estudiantes: usen <b>Mi tarea</b> en la barra debajo del encabezado.</p>${unlockForm('clpT', 'Desbloquear')}`);
+      modal(`<h2>Controles del profesor</h2><p class="muted">Esta práctica está en modo clase, así que los controles del profesor están bloqueados. Escribe el nombre del grupo y la contraseña con que se hizo el código de grupo. Estudiantes: usen <b>Mi tarea</b> en la barra debajo del encabezado.</p>${unlockForm('clpT', 'Desbloquear')}`);
       $('clpTGo').onclick = () => { if (checkUnlock('clpT')) { close(); C.teacherOK = true; try { t.click(); } finally { C.teacherOK = false; } } }; // lets this one click through; the next one asks again
     }, true);
     CLASS.active = () => !!C.joined;
@@ -4248,7 +4265,7 @@ ${aboutHTML()}`;
   L.at = lv => LEVELS.indexOf(S.level) >= LEVELS.indexOf(lv);
   L.TABS = [
     { id: 'atom', t: 'Átomo' }, { id: 'table', t: 'Tabla periódica' },
-    { id: 'lewis', t: 'Lewis' }, { id: 'shapes', t: 'Formas' }, { id: 'polarity', t: 'Polaridad y FIM' }, { id: 'contact', t: 'Primer Contacto' }
+    { id: 'lewis', t: 'Lewis' }, { id: 'shapes', t: 'Formas' }, { id: 'polarity', t: 'Polaridad y FIM' }, { id: 'contact', t: 'Primer contacto' }
   ];
   L.dark = () => !!(XQ.themed && XQ.themed()); // canvases draw dark when the page wears the Xenochem colors
   L.mystery = () => false; // lab-contact.js: true while the universe is a mystery (its rules are for the student to find)
@@ -4323,7 +4340,7 @@ ${aboutHTML()}`;
   L.STATE_NAME = { solid: 'sólido', liquid: 'líquido', gas: 'gas' };
   L.stateName = s => L.STATE_NAME[s] || s;
   L.stOf = m => { const s = !m ? null : m.ionic ? 'solid' : m.o && m.o.state; return s ? { s: L.SS[s], word: L.stateName(s), T: m.o && m.o.planet ? m.o.planet.T : null } : null; };
-  L.fst = (formula, m) => { const t = L.stOf(m); return `<span class="xq-f">${L.esc(formula)}${t ? `<span class="xq-ss" title="${t.word}${t.T ? ' at ' + t.T + ' K en su planeta' : ''}">(${t.s})</span>` : ''}</span>`; };
+  L.fst = (formula, m) => { const t = L.stOf(m); return `<span class="xq-f">${L.esc(formula)}${t ? `<span class="xq-ss" title="${t.word}${t.T ? ' a ' + t.T + ' K en su planeta' : ''}">(${t.s})</span>` : ''}</span>`; };
   L.shellCounts = (u, C) => { const by = {}; for (const k in C) { const n = XU.kn(k); by[n] = (by[n] || 0) + C[k]; } return Object.keys(by).sort((a, b) => a - b).map(n => by[n]); };
   L.logEvent = t => { const d = new Date(); S.log.push(d.toLocaleTimeString() + '  ' + t); };
 
@@ -4346,10 +4363,10 @@ ${aboutHTML()}`;
     const home = L.mystery() ? null : L.TABS.find(t => t.home);
     // the chapters read as a path: done (✓), here (glow), open, and still ahead (outlined, with a lock); free tabs sit apart
     const homeHtml = home ? `<button data-tab="${home.id}" class="home ${S.tab === home.id ? 'on' : ''}" title="Volver a la pantalla de inicio" aria-label="Pantalla de inicio"><span class="n" aria-hidden="true">⌂</span><span class="t">Inicio</span></button><span class="arrow" aria-hidden="true"></span>` : '';
-    const freeHtml = free.map(t => `<span class="sep" aria-hidden="true"></span><button data-tab="${t.id}" class="free ${S.tab === t.id ? 'on' : ''}" title="Explore freely: no steps, nothing to unlock"><span class="n" aria-hidden="true">✦</span><span class="t">${t.t}</span></button>`).join('');
+    const freeHtml = free.map(t => `<span class="sep" aria-hidden="true"></span><button data-tab="${t.id}" class="free ${S.tab === t.id ? 'on' : ''}" title="Explora libremente: sin pasos ni nada que desbloquear"><span class="n" aria-hidden="true">✦</span><span class="t">${t.t}</span></button>`).join('');
     H.steps.innerHTML = homeHtml + tabs.map((t, i) => { const open = !t.soon && L.unlocked(t.id), done = open && L.done(t.id);
       return (i ? `<span class="arrow${open ? ' lit' : ''}" aria-hidden="true"></span>` : '') +
-      `<button data-tab="${t.id}" class="${S.tab === t.id ? 'on' : ''} ${open ? '' : 'locked'} ${done ? 'done' : ''}" title="${t.soon ? 'Se construye en la siguiente etapa' : open ? (done ? 'Listo' : '') : 'Más adelante: termina el capítulo anterior para abrirlo'}"${S.tab === t.id ? ' aria-current="step"' : ''}${open ? '' : ' tabindex="-1" aria-disabled="true"'}><span class="n">${done ? '✓' : i + 1}</span><span class="t">${t.t}</span>${open ? '' : '<span class="lk" aria-label="locked">🔒</span>'}</button>`; }).join('') + freeHtml;
+      `<button data-tab="${t.id}" class="${S.tab === t.id ? 'on' : ''} ${open ? '' : 'locked'} ${done ? 'done' : ''}" title="${t.soon ? 'Se construye en la siguiente etapa' : open ? (done ? 'Listo' : '') : 'Más adelante: termina el capítulo anterior para abrirlo'}"${S.tab === t.id ? ' aria-current="step"' : ''}${open ? '' : ' tabindex="-1" aria-disabled="true"'}><span class="n">${done ? '✓' : i + 1}</span><span class="t">${t.t}</span>${open ? '' : '<span class="lk" aria-label="bloqueado">🔒</span>'}</button>`; }).join('') + freeHtml;
     H.steps.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => L.go(b.dataset.tab));
     const cur = H.steps.querySelector('button.on'); if (H.steps.scrollWidth > H.steps.clientWidth) H.steps.scrollLeft = cur && cur.dataset.tab !== 'home' ? Math.max(0, cur.offsetLeft - H.steps.offsetLeft - 80) : 0;
     demoBadge();
@@ -4375,7 +4392,7 @@ ${aboutHTML()}`;
 
   function bar() {
     const u = L.u(); if (L.onBar) L.onBar(u); if (!H.bar) return;
-    if (!u.earth && L.mystery()) { H.bar.innerHTML = `<span class="xq-label">EXTRATERRESTRE · NO ES REAL</span><span>${XU.LABEL}</span><span><b>Universo misterioso</b>: sus reglas las descubres tú (Primer Contacto)</span>`; return; }
+    if (!u.earth && L.mystery()) { H.bar.innerHTML = `<span class="xq-label">EXTRATERRESTRE · NO ES REAL</span><span>${XU.LABEL}</span><span><b>Universo misterioso</b>: sus reglas las descubres tú (Primer contacto)</span>`; return; }
     H.bar.innerHTML = u.earth ? '' : `<span class="xq-label">EXTRATERRESTRE · NO ES REAL</span><span>${XU.LABEL}</span><span><b>${L.esc(L.uniName(u))}</b>: ${u.epo} ${L.pl(u.epo, 'electrón', 'electrones')} por orbital, subniveles de ${u.preset.list} orbitales, regla del ${u.magic}</span><span>Código de universo <span class="code">${u.code}</span></span><button class="small" id="xqCopyCode">Copiar código</button>`;
     const cc = $('xqCopyCode'); if (cc) cc.onclick = () => { try { navigator.clipboard.writeText(u.code); L.toast('Copiado: ' + u.code); } catch (_) { } };
   }
@@ -4407,14 +4424,14 @@ ${aboutHTML()}`;
   L.uniModal = uniModal;
   function uniModal() {
     const cur = XQ.settings(), cu = XU.make(cur);
-    if (L.mystery()) { L.modal(`<h2 style="margin-top:0">Universo misterioso</h2><p>El nombre y las reglas de este universo están ocultos: descubrirlos es la misión Primer Contacto.</p>${XQ.locked && XQ.locked() ? '<p class="hint">Lo fijó tu práctica de grupo.</p>' : '<p class="hint">Cuando termines, usa Revelar el universo en el paso Primer Contacto.</p>'}`); return; }
+    if (L.mystery()) { L.modal(`<h2 style="margin-top:0">Universo misterioso</h2><p>El nombre y las reglas de este universo están ocultos: descubrirlos es la misión Primer contacto.</p>${XQ.locked && XQ.locked() ? '<p class="hint">Lo fijó tu práctica de grupo.</p>' : '<p class="hint">Cuando termines, usa Revelar el universo en el paso Primer contacto.</p>'}`); return; }
     if (XQ.locked && XQ.locked()) { L.modal(`<h2 style="margin-top:0">El universo de tu grupo</h2><p>Tu práctica de grupo fijó este universo: <b>${L.esc(L.uniName(cu))}</b> <span class="codebox">${cu.code}</span></p><p class="hint">Se queda hasta que salgas del modo clase (la barra bajo el encabezado, luego Mi tarea, luego Salir del modo clase).</p>`); return; }
     const card = n => { const s = XU.named(n.id), u = XU.make(s); const on = XU.code(s) === cu.code;
       return `<button class="uni${on ? ' on' : ''}" data-named="${n.id}"><span class="mn">${u.magic}</span><b>${n.name}</b><small>${n.blurb}</small><small>${u.epo} e⁻ por orbital · subniveles ${u.preset.list}</small></button>`; };
     const seg = (name, opts, val) => `<div class="seg" data-dial="${name}">` + opts.map(o => `<button data-v="${o[0]}" class="${String(o[0]) === String(val) ? 'on' : ''}" title="${L.esc(o[2] || '')}">${o[1]}</button>`).join('') + '</div>';
     L.modal(`<h2 style="margin-top:0">Elige un universo</h2><p class="hint">Elige un universo. El número grande es su número de capa llena: cuántos electrones llenan la capa externa (el de la Tierra es 8).</p>
       <div class="unis">${XU.NAMED.map(card).join('')}</div>
-      ${L.contactStart && !(XQ.locked && XQ.locked()) ? '<div class="row" style="margin:8px 0"><button id="xqFCmodal">Primer Contacto: aterriza en un universo misterioso</button><span class="hint">Un universo al azar con sus reglas ocultas; descúbrelas con datos de instrumentos.</span></div>' : ''}
+      ${L.contactStart && !(XQ.locked && XQ.locked()) ? '<div class="row" style="margin:8px 0"><button id="xqFCmodal">Primer contacto: aterriza en un universo misterioso</button><span class="hint">Un universo al azar con sus reglas ocultas; descúbrelas con datos de instrumentos.</span></div>' : ''}
       <details class="adv"${cu.name ? '' : ' open'}><summary>Avanzado: las dos perillas y más ajustes</summary>
         <div class="dial"><span class="lbl">Perilla A: electrones por orbital</span>${seg('epo', XU.EPO.map(x => [x.v, x.v + ' (' + x.name + ')', x.what]), cur.epo)}</div>
         <div class="dial"><span class="lbl">Perilla B: orbitales por subnivel (s, p, d, f…)</span>${seg('preset', XU.PRESETS.map(p => [p.id, p.name + ' ' + p.list, p.feel]), cur.preset)}</div>
@@ -4444,7 +4461,7 @@ ${aboutHTML()}`;
   function modelModal() {
     const u = L.u(), n = u.note;
     if (!u.earth && L.mystery()) { L.modal(`<h2 style="margin-top:0">Cómo se modela este universo</h2><p><span class="xq-label">UNIVERSO MISTERIOSO</span> ${XU.LABEL}</p>
-      <p>Las reglas de este universo están ocultas: descubrirlas es la misión Primer Contacto. Lo que se cumple en todos los universos de Xenochem:</p>
+      <p>Las reglas de este universo están ocultas: descubrirlas es la misión Primer contacto. Lo que se cumple en todos los universos de Xenochem:</p>
       <ul><li>Los electrones llenan los orbitales desde la energía más baja hacia arriba, con la misma regla de llenado que en la Tierra.</li><li>Los átomos se enlazan hasta alcanzar la capa cerrada de este universo (su versión de la regla del octeto).</li><li>Las energías, los tamaños y la electronegatividad salen de un modelo ajustado a los átomos de la Tierra que luego se corre con las reglas de este universo. Estos números son aproximaciones.</li></ul>
       <p class="hint">La nota completa se abre después de Revelar el universo.</p>`); return; }
     L.modal(`<h2 style="margin-top:0">Cómo se modela este universo</h2><p><span class="xq-label">${u.earth ? 'TIERRA' : 'UNIVERSO DE JUGUETE'}</span> ${XU.LABEL}</p>
@@ -4473,7 +4490,7 @@ ${aboutHTML()}`;
       <label for="xqSiCls">Nombre del grupo</label><input id="xqSiCls" autocomplete="off"><label for="xqSiPw">Contraseña</label><input id="xqSiPw" type="password" autocomplete="off"></div>
       <p id="xqSiMsg" class="bad" role="alert"></p><div class="row"><button class="primary" id="xqSiGo">Desbloquear</button></div>
       <p class="hint">¿Todavía no tienes código de grupo? <button type="button" class="link" id="xqSiMake">Preparar una práctica de grupo</button>: elige cualquier nombre de grupo y contraseña, presiona Crear el código de grupo y luego regresa aquí. Nada se guarda ni se envía.</p>
-      <p class="hint">Límite honesto: esto es un solo archivo sin internet, así que es un tope, no una caja fuerte. Dentro de una práctica de grupo solo funciona la contraseña de tu grupo; fuera de ella, un estudiante que cree su propio código de grupo puede abrir la demostración. Califica con las tarjetas de revisión en persona. Usa una contraseña de 8 caracteres o más.</p>`);
+      <p class="hint">Límite honesto: esto es un solo archivo sin internet, así que es un obstáculo, no una caja fuerte. Dentro de una práctica de grupo solo funciona la contraseña de tu grupo; fuera de ella, un estudiante que cree su propio código de grupo puede abrir la demostración. Califica con las tarjetas de revisión en persona. Usa una contraseña de 8 caracteres o más.</p>`);
     const go = () => {
       const s = C.teacherCheck($('xqSiCode').value, appId(), $('xqSiCls').value, $('xqSiPw').value); if (s.err) { $('xqSiMsg').textContent = s.err; return; }
       // in a class lab, only the class the student joined counts (a code a student made for themselves unlocks nothing there)
@@ -4492,7 +4509,7 @@ ${aboutHTML()}`;
   }
   function keyFor(code) {
     const keys = classAtomKeys(); const p = XU.parse(code);
-    if (L._tSet && !keys) return '<p class="bad">Este código de grupo no le da al grupo ningún universo de Xenochem, así que no hay clave de Primer Contacto para él. Crea un código con universo (paso 3 de Preparar una práctica de grupo).</p>';
+    if (L._tSet && !keys) return '<p class="bad">Este código de grupo no le da al grupo ningún universo de Xenochem, así que no hay clave de Primer contacto para él. Crea un código con universo (paso 3 de Preparar una práctica de grupo).</p>';
     if (p.error) return `<p class="bad">${L.esc(p.error)}</p>`;
     if (keys && !keys.includes(XU.atomKey(p.s))) return '<p class="bad">Ese universo no es uno de los que reparte tu código de grupo. Escribe un código de la clave de tu grupo.</p>';
     return L.contactKey(code);
@@ -4506,7 +4523,7 @@ ${aboutHTML()}`;
       <h3 data-shtab="share">Modo demostración</h3>${ok ? `<label class="row"><input type="checkbox" id="xqTAll" ${S.teacherAll ? 'checked' : ''}> Abrir todos los capítulos sin las actividades de desbloqueo</label>
       <p class="hint">Mientras está activado, aparece una insignia de “Modo demostración” en la página y la bitácora lo registra. Se queda activado en esta pestaña del navegador hasta que lo desmarques.</p>`
       : `<p class="hint">Abre todos los capítulos sin las actividades de desbloqueo, para presentar. Necesita la contraseña de tu grupo.</p><button id="xqTSign1">Inicia sesión para usar el modo demostración</button>`}
-      ${L.contactKey ? `<h3 data-shtab="share">Clave de respuestas de Primer Contacto</h3>${ok ? `<div class="row"><label for="xqTKc" class="lbl" style="margin:0">Código de universo</label><input id="xqTKc" placeholder="XQ-…" size="12" autocomplete="off" spellcheck="false" value="${one}"><button id="xqTKgo">Mostrar la clave</button></div><div id="xqTKout"></div><p class="hint">${one ? 'Ya está escrito el universo de tu grupo.' : 'Escribe el código de universo de un estudiante, tomado de la clave de tu grupo.'} La clave completa de todos los estudiantes está en Preparar una práctica de grupo, Mostrar la clave.</p>`
+      ${L.contactKey ? `<h3 data-shtab="share">Clave de respuestas de Primer contacto</h3>${ok ? `<div class="row"><label for="xqTKc" class="lbl" style="margin:0">Código de universo</label><input id="xqTKc" placeholder="XQ-…" size="12" autocomplete="off" spellcheck="false" value="${one}"><button id="xqTKgo">Mostrar la clave</button></div><div id="xqTKout"></div><p class="hint">${one ? 'Ya está escrito el universo de tu grupo.' : 'Escribe el código de universo de un estudiante, tomado de la clave de tu grupo.'} La clave completa de todos los estudiantes está en Preparar una práctica de grupo, Mostrar la clave.</p>`
       : `<p class="hint">Lo que debe encontrar el informe de campo de cada estudiante. Necesita la contraseña de tu grupo.</p><button id="xqTSign2">Inicia sesión para ver la clave</button>`}` : ''}
       <h3 data-shtab="share">Nombres de actualidad</h3>${hookSection()}
       <h3 data-shtab="log">Bitácora</h3><pre style="white-space:pre-wrap;font-size:.875rem;max-height:240px;overflow:auto">${L.esc(S.log.join('\n') || '(nada todavía)')}</pre>`);
@@ -4521,7 +4538,7 @@ ${aboutHTML()}`;
   // A few elements near the start of each named universe carry names from current slang and events. They date fast, so a teacher can
   // swap them: on this device, or with a link that carries the names (nothing is sent anywhere; the names ride in the link itself).
   const HOOK_KEY = 'clp-xq-hooks';
-  const cleanName = v => { v = String(v || '').trim(); return /^[A-Za-z]{3,20}$/.test(v) ? v[0].toUpperCase() + v.slice(1).toLowerCase() : null; };
+  const cleanName = v => { v = String(v || '').trim(); return /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{3,20}$/.test(v) ? v[0].toUpperCase() + v.slice(1).toLowerCase() : null; };
   const hookList = () => { const out = []; XU.NAMED.forEach(n => { if (n.id === 'earth') return; XU.make(XU.named(n.id)).els.forEach(e => { if (e.hook) out.push({ k: e.hook, uni: n.name, Z: e.Z, def: e.hookDefault, now: e.name }); }); }); return out; };
   L.loadHooks = () => {
     let h = null;
@@ -4531,7 +4548,7 @@ ${aboutHTML()}`;
     XU.setHooks(ok);
   };
   function hookSection() {
-    const rows = hookList().map(r => `<label class="xq-hook"><span>${L.esc(r.uni)}, elemento ${r.Z} <small>(predeterminado: ${L.esc(r.def)})</small></span><input data-hook="${r.k}" value="${L.esc(r.now)}" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Nombre para ${L.esc(r.uni)} element ${r.Z}"></label>`).join('');
+    const rows = hookList().map(r => `<label class="xq-hook"><span>${L.esc(r.uni)}, elemento ${r.Z} <small>(predeterminado: ${L.esc(r.def)})</small></span><input data-hook="${r.k}" value="${L.esc(r.now)}" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Nombre para ${L.esc(r.uni)} elemento ${r.Z}"></label>`).join('');
     return `<p class="hint">Algunos de los primeros elementos llevan nombres de jerga y sucesos actuales, para enganchar a los estudiantes. La jerga pasa de moda rápido, así que puedes cambiarlos. Solo letras, de 3 a 20.</p>
       <div class="xq-hooks">${rows}</div><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><button class="primary" id="xqHkSave">Usar estos nombres</button><button id="xqHkLink">Copiar un enlace para estudiantes</button><button id="xqHkReset">Volver a los nombres predeterminados</button></div>
       <p class="hint" id="xqHkMsg" role="status"></p><p class="hint">Los nombres guardados se quedan solo en este navegador. Los estudiantes los reciben con el enlace; los nombres viajan dentro del enlace, así que nada se envía ni se guarda en otro lugar.</p>`;
@@ -4570,8 +4587,8 @@ ${aboutHTML()}`;
     // ---- left: build controls and the element card
     side.innerHTML = `<span class="lbl">Construye un átomo</span>
       <div class="row"><button id="xqAMinus" title="Quitar un protón y un electrón">− 1</button><button id="xqAPlus" class="primary" title="Agregar un protón y un electrón">+ protón y electrón</button></div>
-      <div class="row" style="margin-top:6px"><input id="xqAZ" type="range" min="1" max="${u.N}" value="${S.Z}" style="flex:1" aria-label="Atomic number"><b class="mono">Z = ${S.Z}</b></div><p class="xq-gloss">Z = número atómico: el número de protones (y, en un átomo neutro, de electrones).</p>
-      <div class="row" style="margin-top:6px">${nextNoble ? `<button id="xqANoble" class="small" title="Keep adding until the next closed shell">${nextNoble.period === 1 ? 'Llenar la primera capa' : 'Llenar la capa externa'} (hasta Z = ${nextNoble.Z}) →</button>` : ''}</div>
+      <div class="row" style="margin-top:6px"><input id="xqAZ" type="range" min="1" max="${u.N}" value="${S.Z}" style="flex:1" aria-label="Número atómico"><b class="mono">Z = ${S.Z}</b></div><p class="xq-gloss">Z = número atómico: el número de protones (y, en un átomo neutro, de electrones).</p>
+      <div class="row" style="margin-top:6px">${nextNoble ? `<button id="xqANoble" class="small" title="Seguir agregando hasta la siguiente capa cerrada">${nextNoble.period === 1 ? 'Llenar la primera capa' : 'Llenar la capa externa'} (hasta Z = ${nextNoble.Z}) →</button>` : ''}</div>
       ${filled(u) && !L.unlocked('table') ? `<div class="card" style="margin-top:8px;border-color:var(--acc)"><b>${L.esc(filled(u).name)} tiene una capa cerrada.</b><p style="margin:4px 0 6px">¿Cuántos electrones llenan sus subniveles s y p externos? Cuenta las cajas y luego revisa.</p>
         <div class="row"><input id="xqPMagic2" type="number" min="1" max="40" style="width:80px" aria-label="Electrones en los s y p externos llenos"><button id="xqPGo2" class="primary">Revisar</button></div><p id="xqPMsg2" class="hint"></p></div>` : ''}
       <span class="lbl">Este elemento</span>
@@ -4611,7 +4628,7 @@ ${aboutHTML()}`;
     info.innerHTML = h;
     // the same check from the prediction card (right) and from the closed-shell card beside the build buttons (left)
     let tries = 0; [['xqPMagic', 'xqPGo', 'xqPMsg'], ['xqPMagic2', 'xqPGo2', 'xqPMsg2']].forEach(([inp, btn, msg]) => { if (!$(btn)) return;
-      const go = () => { if (!String($(inp).value).trim()) { $(msg).textContent = 'Primero escribe un número en la caja.'; $(inp).focus(); return; } const v = +$(inp).value; tries++; L.logEvent('Predijo número de capa llena ' + v + ' (respuesta ' + u.magic + ')');
+      const go = () => { if (!String($(inp).value).trim()) { $(msg).textContent = 'Primero escribe un número en la caja.'; $(inp).focus(); return; } const v = +$(inp).value; tries++; L.logEvent('Predijiste número de capa llena ' + v + ' (respuesta ' + u.magic + ')');
         if (v === u.magic) { L.unlock('table', 'Correcto: ' + u.magic + '. El paso Tabla periódica está abierto.'); L.render(); }
         else $(msg).innerHTML = `<span class="bad">No es ${v}.</span> ${tries > 1 ? 'Cuenta los orbitales de un subnivel s y uno p (mira las cajas) y multiplica por cuántos electrones caben en cada caja.' : 'Mira las cajas de orbitales de los subniveles s y p.'}`; };
       $(btn).onclick = go; $(inp).onkeydown = ev => { if (ev.key === 'Enter') go(); }; });
@@ -4619,7 +4636,7 @@ ${aboutHTML()}`;
     const nowFilled = !!$('xqPMagic2'); if (nowFilled && !wasFilled) setTimeout(() => { const f = $('xqPMagic2'); if (f) f.focus({ preventScroll: true }); }, 60); wasFilled = nowFilled;
     // ---- center: canvas
     if (lastZ !== S.Z) { pulse = 1; lastZ = S.Z; }
-    stage.innerHTML = `<div class="xqcv"><canvas id="xqAtomCv" aria-label="Orbital boxes and shells for ${L.esc(e.name)}"></canvas></div>
+    stage.innerHTML = `<div class="xqcv"><canvas id="xqAtomCv" aria-label="Cajas de orbitales y capas de ${L.esc(e.name)}"></canvas></div>
       <p class="hint">${spinLegend(u)} Los subniveles están apilados por orden de llenado: la caja más baja se llena primero. La fila punteada es donde iría el siguiente electrón.</p>`;
     cv = $('xqAtomCv'); cancelAnimationFrame(raf); const loop = () => { draw(u, e); if (pulse > 0) { pulse = Math.max(0, pulse - 0.025); raf = requestAnimationFrame(loop); } }; loop();
   };
@@ -4713,7 +4730,7 @@ ${aboutHTML()}`;
     $('xqTColor').querySelectorAll('button').forEach(b => b.onclick = () => { T.color = b.dataset.v; L.render(); });
     $('xqTForm').querySelectorAll('button').forEach(b => b.onclick = () => { T.form = b.dataset.v; L.render(); });
     $('xqTCmp').onchange = ev => { T.compare = ev.target.checked; L.render(); };
-    $('xqTMys').onclick = () => { T.mystery = T.mystery ? null : startMystery(u); if (T.mystery) L.logEvent('Empezó la tabla misteriosa'); L.render(); };
+    $('xqTMys').onclick = () => { T.mystery = T.mystery ? null : startMystery(u); if (T.mystery) L.logEvent('Empezaste la tabla misteriosa'); L.render(); };
     // ---- stage: table, legend, plot, Earth's table
     const W = Math.max(300, stage.clientWidth || (G.innerWidth - 620));
     // the table card is this chapter's bench: on phones it stays on screen with the controls (core/mobile.js keeps a preset .mbench)
@@ -4735,7 +4752,7 @@ ${aboutHTML()}`;
     // one mark and one name per kind, the same in the legend, on every tile and in the element card (○ = noble gas)
     const marks = Object.keys(L.KIND_MARK).map(k => `<span>${L.KIND_MARK[k]} ${L.KIND_NAME[k]}${k === 'noble' ? ' (la última columna: una capa externa llena)' : ''}</span>`).join('');
     if (T.color === 'kind') return Object.keys(KINDC).map(k => `<span><i style="background:${KINDC[k]}"></i>${L.KIND_MARK[k]} ${L.KIND_NAME[k]}</span>`).join('');
-    if (T.color in PROPS) { const r = range(u, PROPS[T.color]); return `<span>bajo</span>${[0, .25, .5, .75, 1].map(t => `<i style="background:${heat(t).bg}"></i>`).join('')}<span>alto</span><span>(${PROPS[T.color].fmt({ ie: r[0], radius: r[0], en: r[0] })} to ${PROPS[T.color].fmt({ ie: r[1], radius: r[1], en: r[1] })})</span>` + marks; }
+    if (T.color in PROPS) { const r = range(u, PROPS[T.color]); return `<span>bajo</span>${[0, .25, .5, .75, 1].map(t => `<i style="background:${heat(t).bg}"></i>`).join('')}<span>alto</span><span>(${PROPS[T.color].fmt({ ie: r[0], radius: r[0], en: r[0] })} a ${PROPS[T.color].fmt({ ie: r[1], radius: r[1], en: r[1] })})</span>` + marks; }
     return u.blocks.map(l => { const hr = XU.BLOCK_HUE[XU.LL[l]]; return `<span><i style="background:linear-gradient(90deg,hsl(${hr[0]},70%,62%),hsl(${hr[1] % 360},70%,62%))"></i>bloque ${XU.LL[l]}</span>`; }).join('') + `` + marks;
   }
   function range(u, p) { const v = u.els.map(p.get).filter(x => x != null); return [Math.min(...v), Math.max(...v)]; }
@@ -4749,7 +4766,7 @@ ${aboutHTML()}`;
     u.els.forEach(e => {
       const pos = e[T.form]; const x = pos.col * (tw + gap), y = pos.row * (th + gap);
       const sty = `position:absolute;left:${x}px;top:${y}px;width:${tw}px;height:${th}px;` + (tw < 34 ? '--xqsmall:1;' : '');
-      if (main && T.mystery && !T.mystery.placed.has(e.Z) && T.mystery.ids.includes(e.Z)) { h += `<div class="cell-empty" data-cell="${e.Z}" style="${sty}" title="An empty square"></div>`; return; }
+      if (main && T.mystery && !T.mystery.placed.has(e.Z) && T.mystery.ids.includes(e.Z)) { h += `<div class="cell-empty" data-cell="${e.Z}" style="${sty}" title="Un cuadro vacío"></div>`; return; }
       if (main && T.mystery && !T.mystery.placed.has(e.Z)) { h += `<div class="cell-empty" data-cell="${e.Z}" style="${sty}opacity:.55"></div>`; return; }
       let bg, ink, val = null;
       if (p) { const v = p.get(e); if (v == null) { bg = '#3a4466'; ink = '#e8eefc'; } else { const c = heat((v - r[0]) / (r[1] - r[0] || 1)); bg = c.bg; ink = c.ink; if (showVal) val = p.short(e); } }
@@ -4832,9 +4849,9 @@ ${aboutHTML()}`;
   }
   function place(u, z, el) {
     const M = T.mystery; if (!M.cur) return; const e = u.el(M.cur);
-    if (z === M.cur) { M.placed.add(z); L.logEvent('Colocó ' + e.sym + ' correctly'); M.cur = M.ids.find(x => !M.placed.has(x)) || null;
+    if (z === M.cur) { M.placed.add(z); L.logEvent('Colocó ' + e.sym + ' correctamente'); M.cur = M.ids.find(x => !M.placed.has(x)) || null;
       if (!M.cur && !L.unlocked('lewis')) L.unlock('lewis', 'Todos los elementos colocados. El paso Lewis está abierto.'); // finishing the mystery table counts
-      if (!M.cur) { L.logEvent('Terminó la tabla misteriosa (' + M.wrong + ' intentos equivocados)'); } L.render(); return; }
+      if (!M.cur) { L.logEvent('Terminaste la tabla misteriosa (' + M.wrong + ' intentos equivocados)'); } L.render(); return; }
     M.wrong++; const t = u.el(z); L.logEvent('Intentó ' + e.sym + ' en la casilla de Z = ' + z);
     const why = t.period !== e.period ? 'Periodo equivocado: cuenta las capas (o el periodo de la pista).' : t.l !== e.l ? 'Periodo correcto, bloque equivocado: ¿en qué subnivel está su último electrón?' : 'Bloque correcto: ahora cuenta sus electrones en ese subnivel.';
     const m = $('xqMysMsg'); if (m) m.innerHTML = '<span class="bad">Ahí no.</span> ' + why; el.style.borderColor = '#ff7aa8';
@@ -4961,7 +4978,7 @@ ${aboutHTML()}`;
   function drawTools(u, Lw, d) {
     const D = drawnLewis(u, Lw, d); const used = D.atoms.reduce((t, a) => t + a.lone, 0) + u.epo * d.ord.reduce((t, x) => t + x, 0);
     return `<div class="card"><b>Tu dibujo</b> <span class="hint">${u.epo > 1 ? '+ y − agregan o quitan todo un ' + XU.loneWord(u) + ' (' + u.epo + ' electrones). ' : ''}Electrones colocados: ${used} de ${Lw.V}${used > Lw.V ? ' (demasiados)' : ''}</span>
-      <div class="kv" style="grid-template-columns:auto auto 1fr">${D.atoms.map((a, i) => `<span>${L.esc(a.sym)}${i ? ' ' + i : ' (centro)'}</span><span class="row"><button class="small" data-lone="${i}" data-d="${-u.epo}" aria-label="quitar un ${XU.loneWord(u)}">−</button><b class="mono">${a.lone}</b><button class="small" data-lone="${i}" data-d="${u.epo}" aria-label="agregar un ${XU.loneWord(u)}">+</button>${u.epo > 1 && Lw.V % u.epo ? `<button class="small ghost" data-lone="${i}" data-d="1" title="add a single electron">+1</button><button class="small ghost" data-lone="${i}" data-d="-1" title="remove a single electron">−1</button>` : ''}</span><span class="hint">electrones libres · cuenta ${a.counted} de ${a.T}</span>`).join('')}
+      <div class="kv" style="grid-template-columns:auto auto 1fr">${D.atoms.map((a, i) => `<span>${L.esc(a.sym)}${i ? ' ' + i : ' (centro)'}</span><span class="row"><button class="small" data-lone="${i}" data-d="${-u.epo}" aria-label="quitar un ${XU.loneWord(u)}">−</button><b class="mono">${a.lone}</b><button class="small" data-lone="${i}" data-d="${u.epo}" aria-label="agregar un ${XU.loneWord(u)}">+</button>${u.epo > 1 && Lw.V % u.epo ? `<button class="small ghost" data-lone="${i}" data-d="1" title="add a single electron">+1</button><button class="small ghost" data-lone="${i}" data-d="-1" title="quitar un solo electrón">−1</button>` : ''}</span><span class="hint">electrones libres · cuenta ${a.counted} de ${a.T}</span>`).join('')}
       ${d.ord.map((o, i) => `<span>Enlace con ${L.esc(D.atoms[i + 1].sym)} ${i + 1}</span><span class="row"><button class="small" data-bo="${i}" data-d="-1">−</button><b class="mono">${o}</b><button class="small" data-bo="${i}" data-d="1">+</button></span><span class="hint">${o === 1 ? 'sencillo' : o === 2 ? 'doble' : o === 3 ? 'triple' : o + ' enlaces'} (${o * u.epo} electrones)</span>`).join('')}</div>
       <div class="row"><button id="xqLCheck" class="primary">Revisar</button><span id="xqLMsg">${d.checked || ''}</span></div></div>`;
   }
@@ -4972,11 +4989,11 @@ ${aboutHTML()}`;
     $('xqLCheck').onclick = () => {
       const D = drawnLewis(u, Lw, d); const used = D.atoms.reduce((t, a) => t + a.lone, 0) + u.epo * d.ord.reduce((t, x) => t + x, 0);
       const msgs = []; if (used !== Lw.V) msgs.push(`Colocaste ${used} electrones; esta molécula tiene ${Lw.V}.`);
-      D.atoms.forEach((a, i) => { if (a.counted !== a.T && !(i === 0 && Lw.rule !== 'ok' && a.counted === Lw.atoms[0].counted)) msgs.push(`${a.sym}${i ? ' ' + i : ''} counts ${a.counted}, no ${a.T}.`); });
+      D.atoms.forEach((a, i) => { if (a.counted !== a.T && !(i === 0 && Lw.rule !== 'ok' && a.counted === Lw.atoms[0].counted)) msgs.push(`${a.sym}${i ? ' ' + i : ''} cuenta ${a.counted}, no ${a.T}.`); });
       const same = !msgs.length; const fcBetter = D.atoms.reduce((t, a) => t + Math.abs(a.fc), 0) > Lw.fcSum + 1e-9;
       if (same && fcBetter) msgs.push('Todos los conteos funcionan, pero las cargas formales son más grandes de lo necesario. Intenta mover un enlace múltiple.');
       d.checked = msgs.length ? '<span class="bad">Todavía no.</span> ' + msgs.join(' ') : '<span class="ok">Correcto.</span> Cada átomo alcanza su capa cerrada con el número correcto de electrones.';
-      L.logEvent(`Revisó un dibujo de ${Lw.formula}: ${msgs.length ? 'todavía no' : 'correcto'}`);
+      L.logEvent(`Revisaste un dibujo de ${Lw.formula}: ${msgs.length ? 'todavía no' : 'correcto'}`);
       const needsWork = Lw.atoms.some(a => a.lone > 0) || Lw.bonds.some(b => b.order > 1), anyWork = lib0().some(x => !x.ionic && (x.atoms.some(a => a.lone > 0) || x.bonds.some(b => b.order > 1)));
       if (!msgs.length && !Lw.ionic && (needsWork || !anyWork)) L.unlock('shapes', 'Estructura correcta. El paso Formas está abierto.');
       else if (!msgs.length && !Lw.ionic && !L.unlocked('shapes')) d.checked += ' Esta solo necesitaba enlaces sencillos. Para abrir Formas, dibuja una molécula con electrones libres o con un enlace múltiple.';
@@ -5052,7 +5069,7 @@ ${aboutHTML()}`;
   // real Earth molecules by (bonding domains, lone pairs), with measured angles (gas phase; CRC Handbook / NIST CCCBDB)
   const EARTH_REAL = {
     '2,0': ['CO₂', '180°'], '3,0': ['BF₃', '120°'], '4,0': ['CH₄', '109.5°'], '3,1': ['NH₃', '106.7°'], '2,2': ['H₂O', '104.5°'], '2,1': ['SO₂', '119.3°'],
-    '5,0': ['PCl₅', '90° y 120°'], '4,1': ['SF₄', '101.6° (equatorial), 173.1° (axial)'], '3,2': ['ClF₃', '87.5°'], '2,3': ['XeF₂', '180°'],
+    '5,0': ['PCl₅', '90° y 120°'], '4,1': ['SF₄', '101.6° (ecuatorial), 173.1° (axial)'], '3,2': ['ClF₃', '87.5°'], '2,3': ['XeF₂', '180°'],
     '6,0': ['SF₆', '90°'], '5,1': ['BrF₅', '84.8°'], '4,2': ['XeF₄', '90°'], '7,0': ['IF₇', '72° y 90°'], '8,0': ['iones tipo [ReF₈]⁻', 'alrededor de 72–80° (antiprisma cuadrado)'], '9,0': ['[ReH₉]²⁻', 'prisma trigonal triapuntado']
   };
   const fmt = d => (Math.abs(d - Math.round(d)) < 0.05 ? Math.round(d) : d.toFixed(1)) + '°';
@@ -5127,7 +5144,7 @@ ${aboutHTML()}`;
     return arr.sort();
   }
   function predictCard(u, g) {
-    return `<div class="card"><span class="lbl">Predice primero</span><p style="margin:2px 0">El átomo central tiene <b>${g.bondCount}</b> ${L.pl(g.bondCount, 'dominio de enlace', 'dominios de enlace')} y <b>${g.lone}</b> ${XU.loneWord(u, g.lone !== 1)}: ${g.steric} dominios de electrones en total. ¿Qué forma tienen los átomos en conjunto?</p>
+    return `<div class="card"><span class="lbl">Predice primero</span><p style="margin:2px 0">El átomo central tiene <b>${g.bondCount}</b> ${L.pl(g.bondCount, 'dominio de enlace', 'dominios de enlace')} y <b>${g.lone}</b> ${XU.loneWord(u, g.lone !== 1)}: ${g.steric} dominios electrónicos en total. ¿Qué forma tienen los átomos en conjunto?</p>
       <div class="row" style="gap:6px;flex-wrap:wrap" id="xqSPred">${options(u, g).map(o => `<button data-o="${L.esc(o)}">${L.esc(o)}</button>`).join('')}</div>
       <p class="hint" id="xqSPMsg" style="margin:6px 0 0"></p><button class="small" id="xqSSkip" style="margin-top:4px">Solo muéstrame</button></div>`;
   }
@@ -5136,7 +5153,7 @@ ${aboutHTML()}`;
     const noLone = !lib.some(x => x.loneDomains > 0), opts = options(u, g);
     if (!W.Lw.built && opts.length < 2 && !L.unlocked('polarity')) L.unlock('polarity', 'Este universo solo permite una forma aquí. El paso Polaridad y FIM está abierto.');
     document.querySelectorAll('#xqSPred button').forEach(b => b.onclick = () => {
-      const o = b.dataset.o; const right = o === g.shape; L.logEvent(`Formas: predijo ${o} for ${W.Lw.formula} (${right ? 'correcto' : 'incorrecto'})`);
+      const o = b.dataset.o; const right = o === g.shape; L.logEvent(`Formas: predijo ${o} para ${W.Lw.formula} (${right ? 'correcto' : 'incorrecto'})`);
       if (right) { W.revealed.add(k); if (!W.Lw.built && (g.lone > 0 || noLone)) L.unlock('polarity', g.lone > 0 ? 'Forma correcta con dominios libres. El paso Polaridad y FIM está abierto.' : 'Forma correcta. El paso Polaridad y FIM está abierto.'); L.toast('Correcto: ' + g.shape + '.'); L.render(); }
       else { const m = $('xqSPMsg'); m.innerHTML = `<span class="bad">No exactamente.</span> Recuerda: los ${XU.loneWord(u, 1)} ocupan espacio, pero no forman parte del nombre de la forma. Solo cuentan los átomos. Intenta otra vez.`; b.disabled = true; }
     });
@@ -5287,7 +5304,7 @@ ${aboutHTML()}`;
     const k = keyOf(u, Lw); const shown = Lw.ionic || W.revealed.has(k);
     W.u = u; W.Lw = Lw; W.g = g; W.p = p; W.shown = shown;
     stage.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><b style="font-size:1.15rem">${shown ? L.fst(Lw.formula, { ionic: Lw.ionic, o }) : L.esc(Lw.formula)}</b><span class="hint">${Lw.ionic ? 'mayormente iónico' : shown ? (p.polar ? 'polar' : 'nonpolar') + ', ' + D(p.mu) : 'Polaridad oculta hasta que la predigas'}</span></div>
-        ${Lw.ionic ? `<p class="hint">Mayormente iónico: una red de iones, no moléculas separadas. Los sólidos iónicos se funden a temperaturas mucho más altas que cualquier molécula de aquí.</p>` : `<div class="xqcv" style="border:0"><canvas id="xqPCv" aria-label="Dipoles of ${L.esc(Lw.formula)}"></canvas></div>${shown ? '<p class="hint">Flechas moradas: dipolos de enlace, apuntan hacia el átomo más electronegativo. Flecha dorada: toda la molécula.</p>' : ''}`}</div>
+        ${Lw.ionic ? `<p class="hint">Mayormente iónico: una red de iones, no moléculas separadas. Los sólidos iónicos se funden a temperaturas mucho más altas que cualquier molécula de aquí.</p>` : `<div class="xqcv" style="border:0"><canvas id="xqPCv" aria-label="Dipolos de ${L.esc(Lw.formula)}"></canvas></div>${shown ? '<p class="hint">Flechas moradas: dipolos de enlace, apuntan hacia el átomo más electronegativo. Flecha dorada: toda la molécula.</p>' : ''}`}</div>
       ${shown ? '' : predictCard(u, Lw)}
       <div class="card"><span class="lbl">Puntos de ebullición en este universo</span><div class="xqcv" style="border:0"><canvas id="xqPBp" aria-label="Escalera de puntos de ebullición"></canvas></div>
         <p class="hint">Barras: punto de ebullición estimado. Línea punteada: la temperatura del planeta (${o.planet.name}, ${K(u, o.planet.T)}). A la izquierda de la línea se evapora (g); a la derecha sigue líquido (l) o sólido (s). ${shown ? 'Color de barra: verde azulado, solo dispersión; violeta, polar; rosa, puentes de hidrógeno.' : 'Los colores de las barras (qué fuerzas tiene cada molécula) aparecen después de que predigas.'}</p></div>`;
@@ -5304,8 +5321,8 @@ ${aboutHTML()}`;
   }
   function wirePredict(u, Lw, p, k) {
     document.querySelectorAll('#xqPPred button').forEach(b => b.onclick = () => {
-      const right = (b.dataset.o === 'polar') === p.polar; L.logEvent(`Polaridad: predijo ${b.dataset.o} for ${Lw.formula} (${right ? 'correcto' : 'incorrecto'})`);
-      if (right) { W.revealed.add(k); L.toast('Correcto: ' + (p.polar ? 'polar' : 'nonpolar') + '.'); L.render(); }
+      const right = (b.dataset.o === 'polar') === p.polar; L.logEvent(`Polaridad: predijo ${b.dataset.o === 'polar' ? 'polar' : 'no polar'} para ${Lw.formula} (${right ? 'correcto' : 'incorrecto'})`);
+      if (right) { W.revealed.add(k); L.toast('Correcto: ' + (p.polar ? 'polar' : 'no polar') + '.'); L.render(); }
       else { $('xqPPMsg').innerHTML = `<span class="bad">No exactamente.</span> ${p.polar ? 'Los dipolos de los enlaces y de los dominios libres no se cancelan en esta forma.' : p.bondPolar ? 'Los enlaces son polares, pero la forma es simétrica, así que sus dipolos se cancelan.' : 'Los enlaces son apenas polares y la forma es simétrica.'}`; b.disabled = true; W.revealed.add(k); setTimeout(() => L.render(), 1800); }
     });
     $('xqPSkip').onclick = () => { W.revealed.add(k); L.render(); };
@@ -5411,7 +5428,7 @@ ${aboutHTML()}`;
   const rnd = seed => { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
   const kJ = eV => Math.round(eV * 96.485);
   const pHtxt = a => a.pH >= 6.95 ? '7.0 (sin cambio)' : a.pH.toFixed(1);
-  const acidName = k => k.strongestAcids.length ? k.strongestAcids.map(a => a.formula).join(' or ') : null; // ties all count
+  const acidName = k => k.strongestAcids.length ? k.strongestAcids.map(a => a.formula).join(' o ') : null; // ties all count
   const V2 = x => (x < 0 ? '−' : '') + Math.abs(x).toFixed(2) + ' V';
 
   // three elements to place in the table: one early metal, one middle element and one nonmetal just short of a closed shell, from periods 2-3
@@ -5422,16 +5439,16 @@ ${aboutHTML()}`;
     else s = XQ.settings();
     XQ.setMystery(XU.code(XU.norm(s))); XQ.set(s);
     Object.assign(F, { code: XQ.code(), m: 1, done: {}, notes: {}, picks: {}, tries: [], cell: { a: null, c: null } }); save();
-    L.logEvent('Primer Contacto: empezó una misión'); L.S.tab = 'contact'; L.render();
+    L.logEvent('Primer contacto: empezaste una misión'); L.S.tab = 'contact'; L.render();
   }
-  function reveal() { XQ.setMystery(null); L.unlock('contact'); L.logEvent('Primer Contacto: reveló el universo ' + XQ.code()); L.render(); }
+  function reveal() { XQ.setMystery(null); L.unlock('contact'); L.logEvent('Primer contacto: revelaste el universo ' + XQ.code()); L.render(); }
 
   V.leave = () => { };
   V.render = function (side, stage, info) {
     const u = L.u(), k = XU.contact(u), myst = L.mystery();
     if (F.code !== u.code) { const o = load(); Object.assign(F, o || { code: u.code, m: 1, done: {}, notes: {}, picks: {}, tries: [], cell: { a: null, c: null } }); }
     // ---- side: the mission list
-    side.innerHTML = `<span class="lbl">Primer Contacto</span>
+    side.innerHTML = `<span class="lbl">Primer contacto</span>
       <p class="hint">${myst ? 'Aterrizaste en un universo que nadie ha estudiado. Su nombre y sus reglas están ocultos. Descúbrelos con tus instrumentos.' : u.earth ? 'Si quieres, pruébalo primero en la Tierra: ya sabes las respuestas, así que puedes ver cómo funciona cada instrumento. Luego empieza un universo misterioso.' : 'Este universo no está oculto. Empieza una misión misteriosa para aterrizar en un lugar nuevo.'}</p>
       ${classX() ? '' : `<div class="row"><button class="${myst ? '' : 'primary'}" id="xqFCnew">Empezar una misión misteriosa</button>${myst ? '<button id="xqFCrev" class="small">Revelar el universo</button>' : ''}</div>`}
       <span class="lbl">Misiones</span>
@@ -5450,7 +5467,7 @@ ${aboutHTML()}`;
     const m = F.m;
     const note = (id, ph) => `<span class="lbl">Con tus propias palabras</span><textarea id="xqFCn${id}" rows="2" style="width:100%" placeholder="${ph}">${L.esc(F.notes[id] || '')}</textarea>`;
     const wireNote = id => { const t = $('xqFCn' + id); if (t) t.oninput = () => { F.notes[id] = t.value; save(); }; };
-    const finish = (id, msg) => { if (!F.done[id]) { F.done[id] = true; L.logEvent('Misión de Primer Contacto ' + id + ' done'); } F.m = Math.min(5, id + 1); save(); L.toast(msg); L.render(); };
+    const finish = (id, msg) => { if (!F.done[id]) { F.done[id] = true; L.logEvent('Misión de Primer contacto ' + id + ' done'); } F.m = Math.min(5, id + 1); save(); L.toast(msg); L.render(); };
     if (m === 1) {
       const n = Math.min(u.N, k.periods.slice(0, 3).reduce((a, b) => a + b, 0) + 3), els = u.els.slice(0, n);
       stage.innerHTML = `<div class="card"><h3 style="margin-top:0">Misión 1: el espectrómetro</h3>
@@ -5507,7 +5524,7 @@ ${aboutHTML()}`;
       $('xqFCgo4').onclick = () => { const a = C[+$('xqFCa').value], c = C[+$('xqFCc').value]; F.cell = { a: $('xqFCa').value, c: $('xqFCc').value };
         if (!a || !c || a === c) { $('xqFCmsg4').textContent = 'Elige dos semiceldas distintas.'; return; }
         const E = c.E - a.E, beyond = a.beyond || c.beyond, t = (E > 0 ? '' : '¡Al revés! ') + V2(E) + (beyond ? ' (fuera del ajuste)' : '');
-        F.tries.push({ a: a.kind === 'metal' ? a.red + ' (metal)' : a.red + ' ion', c: c.ox + (c.kind === 'metal' ? ' ions' : ''), v: V2(E) + (beyond ? ' *' : ''), t }); save(); L.logEvent('Celda de Primer Contacto ' + a.red + ' | ' + c.ox + ': ' + V2(E));
+        F.tries.push({ a: a.kind === 'metal' ? a.red + ' (metal)' : a.red + ' ion', c: c.ox + (c.kind === 'metal' ? ' ions' : ''), v: V2(E) + (beyond ? ' *' : ''), t }); save(); L.logEvent('Celda de Primer contacto ' + a.red + ' | ' + c.ox + ': ' + V2(E));
         if (E >= need - 1e-9 && k.best) { F.best = a.red + ' | ' + c.ox + ', ' + V2(E); finish(4, 'Esa pila funciona: ' + V2(E) + '. Escribe tu informe de campo.'); } else L.render(); };
     }
     if (m === 5) {
@@ -5517,7 +5534,7 @@ ${aboutHTML()}`;
         <div class="fcrep" id="xqFCrep">${rep.html}</div>
         <div class="row"><button id="xqFCcopy">Copiar el informe</button><button id="xqFCprint">Imprimir</button></div>${note(5, 'Tu conclusión: ¿en qué se parece este universo a la Tierra y en qué es diferente?')}</div>`;
       $('xqFCcopy').onclick = () => { try { navigator.clipboard.writeText(report(u, k).text); L.toast('Copiado'); } catch (_) { } };
-      $('xqFCprint').onclick = () => { const w = G.open('', '_blank'); if (!w) return; w.document.write('<title>Informe de campo de Primer Contacto</title><body style="font-family:system-ui;max-width:720px;margin:20px auto">' + report(u, k).html + '</body>'); w.document.close(); w.print(); };
+      $('xqFCprint').onclick = () => { const w = G.open('', '_blank'); if (!w) return; w.document.write('<title>Informe de campo de Primer contacto</title><body style="font-family:system-ui;max-width:720px;margin:20px auto">' + report(u, k).html + '</body>'); w.document.close(); w.print(); };
     }
     [1, 2, 3, 4, 5].forEach(wireNote);
   };
@@ -5532,10 +5549,10 @@ ${aboutHTML()}`;
       ['Ácido más fuerte', F.done[3] ? (acidName(k) || 'no hay ácidos binarios') : 'todavía no encontrado'],
       ['Mejor pila', F.done[4] && F.best ? F.best : 'todavía no construida']];
     const notes = [1, 2, 3, 4, 5].filter(i => F.notes[i]).map(i => [M[i - 1].t, F.notes[i]]);
-    const html = `<h3 style="margin:0 0 4px">Informe de campo de Primer Contacto</h3><p class="hint" style="margin:0 0 6px">${L.esc(who)}${who ? ' · ' : ''}${new Date().toLocaleDateString()} · ${XU.LABEL}</p>
+    const html = `<h3 style="margin:0 0 4px">Informe de campo de Primer contacto</h3><p class="hint" style="margin:0 0 6px">${L.esc(who)}${who ? ' · ' : ''}${new Date().toLocaleDateString()} · ${XU.LABEL}</p>
       <table class="fct">${rows.map(r => `<tr><td>${L.esc(r[0])}</td><td><b>${L.esc(r[1])}</b></td></tr>`).join('')}</table>
       ${notes.length ? `<h4>Notas</h4>${notes.map(n => `<p><b>${L.esc(n[0])}.</b> ${L.esc(n[1])}</p>`).join('')}` : ''}`;
-    const text = 'Informe de campo de Primer Contacto\n' + (who ? who + '\n' : '') + rows.map(r => r[0] + ': ' + r[1]).join('\n') + (notes.length ? '\n\nNotas\n' + notes.map(n => n[0] + ': ' + n[1]).join('\n') : '') + '\n\n' + XU.LABEL;
+    const text = 'Informe de campo de Primer contacto\n' + (who ? who + '\n' : '') + rows.map(r => r[0] + ': ' + r[1]).join('\n') + (notes.length ? '\n\nNotas\n' + notes.map(n => n[0] + ': ' + n[1]).join('\n') : '') + '\n\n' + XU.LABEL;
     return { html, text };
   }
   // the teacher's key for any universe code (Teacher panel)
@@ -5696,7 +5713,7 @@ ${aboutHTML()}`;
     { t: 'Deja que los orbitales tengan 3 electrones. ¿Qué le pasa al agua?', s: { epo: 3, preset: 'earth' }, k: 2 },
     { t: 'Planilandia: ¿alguna molécula puede seguir siendo 3D?', s: { epo: 2, preset: 'flatland' }, k: 2 },
     { t: 'Linealandia: solo 2 orbitales de valencia. ¿Qué forma queda?', s: { epo: 2, preset: 'lineland' }, k: 2 },
-    { t: 'Gigante: 9 dominios de electrones alrededor de un átomo.', s: { epo: 2, preset: 'grand' }, k: 9 },
+    { t: 'Gigante: 9 dominios electrónicos alrededor de un átomo.', s: { epo: 2, preset: 'grand' }, k: 9 },
     { t: 'Subniveles amplios: una regla de 10. ¿La molécula parecida al agua sigue siendo angular?', s: { epo: 2, preset: 'rich' }, k: 2 },
     { t: 'Reduce la fuerza eléctrica a la mitad. Átomos más grandes y blandos: ¿qué les pasa a los puntos de ebullición?', s: { epo: 2, preset: 'earth', coulomb: 0.5 }, k: 2 },
     { t: 'De vuelta a la Tierra: el agua que conocemos.', s: { epo: 2, preset: 'earth', coulomb: 1, types: 'n' }, k: 2 }
@@ -5828,7 +5845,7 @@ ${aboutHTML()}`;
       fact('A temperatura ambiente', `${L.stateName(stateWord)} (${L.SS[stateWord]})`, wv && wv.state !== stateWord && L.SS[wv.state] ? `${L.stateName(wv.state)} (${L.SS[wv.state]})` : null, 'st-' + stateWord),
       fact('Hierve a', m.ionic ? 'muy alto' : `${Math.round(m.pol.bp - 273.15)} °C` + (u.earth && MEAS[m.formula] ? `<small class="wi-meas"> (medido ${MEAS[m.formula][1] - 273} °C)</small>` : ''), wv && wv.bp != null && m.pol.bp && Math.abs(wv.bp - m.pol.bp) >= 2 ? `${Math.round(wv.bp - 273.15)} °C` + (wEarth && MEAS[wv.formula] ? ` en el modelo (medido ${MEAS[wv.formula][1] - 273} °C)` : '') : null)
     ] : [
-      factN('Geometría molecular', L.esc(shapeTxt), m.g ? `${m.g.steric} dominios de electrones${u.earth && MEAS_ANG[m.formula] && m.g.bondCount > 1 ? `; medido ${MEAS_ANG[m.formula]}°` : ''}` : '', wasShape && wasShape !== shapeTxt ? L.esc(wasShape) : null),
+      factN('Geometría molecular', L.esc(shapeTxt), m.g ? `${m.g.steric} dominios electrónicos${u.earth && MEAS_ANG[m.formula] && m.g.bondCount > 1 ? `; medido ${MEAS_ANG[m.formula]}°` : ''}` : '', wasShape && wasShape !== shapeTxt ? L.esc(wasShape) : null),
       factN('Momento dipolar', m.ionic ? 'iónico' : fmtD(m.pol.mu), m.ionic ? '' : (m.pol.polar ? 'polar' : 'nonpolar') + (u.earth && MEAS[m.formula] ? `; medido ${MEAS[m.formula][0].toFixed(2)} D` : ''), wmu && !m.ionic && wmu !== fmtD(m.pol.mu) ? wmu : null),
       factN(`Estado a ${m.o.planet.T} K`, L.stateName(stateWord), `se escribe (${L.SS[stateWord]}) después de la fórmula`, wv && wv.state !== stateWord ? L.stateName(wv.state) : null, 'st-' + stateWord),
       factN('Punto de ebullición normal', m.ionic ? 'muy alto' : fmtK(m.pol.bp), m.ionic ? '' : `${Math.round(m.pol.bp - 273.15)} °C, estimación del modelo${u.earth && MEAS[m.formula] ? `; medido ${MEAS[m.formula][1]} K` : ''}`, wv && wv.bp != null && m.pol.bp && Math.abs(wv.bp - m.pol.bp) >= 2 ? fmtK(wv.bp) : null)
@@ -5954,14 +5971,14 @@ ${aboutHTML()}`;
         : `<p class="wi-say">${m.bonds}${L.pl(m.bonds, ' enlace', ' enlaces')}${m.order > m.bonds ? ' (' + m.order + ' orbitales compartidos: enlaces múltiples)' : ''} y ${m.lone} ${XU.loneWord(u, m.lone !== 1)} en ${L.esc(p.sym)}. ${m.rule === 'ok' ? 'Cada átomo completa su número de capa llena.' : m.rule === 'deficient' ? `${L.esc(p.sym)} no llega a ${c.M}, como el boro en BF₃.` : m.rule === 'expanded' ? `${L.esc(p.sym)} cuenta más de ${c.M}: una capa expandida.` : 'No todos los átomos llegan a su número de capa llena.'}${m.radical ? ' Un dominio está solo parcialmente lleno: un radical.' : ''}</p>${domains(m, u)}`}`,
       Em ? `${Em.formula}: ${EARTH_NOTE[Em.formula] ? EARTH_NOTE[Em.formula] : Em.ionic ? 'iónico' : Em.bonds + L.pl(Em.bonds, ' enlace', ' enlaces') + ', ' + Em.lone + L.pl(Em.lone, ' par libre', ' pares libres')}.` : ''));
     if (m.ionic) {
-      out.push(card('shape', 6, 'Forma', 'los dominios de electrones se separan', `<p class="wi-say">Un cristal iónico no está hecho de moléculas separadas, así que no hay una forma molecular que describir.</p>`, ''));
+      out.push(card('shape', 6, 'Forma', 'los dominios electrónicos se separan', `<p class="wi-say">Un cristal iónico no está hecho de moléculas separadas, así que no hay una forma molecular que describir.</p>`, ''));
       out.push(card('polarity', 7, 'Polaridad', 'los dipolos de enlace se suman sobre la forma', `<p class="wi-say">Cargas completas, no parciales: ${L.esc(p.sym)} iones y ${L.esc(pz.sym)} iones.</p>`, ''));
       out.push(card('forces', 8, 'Fuerzas entre partículas', 'lo que mantiene unido al líquido', `<p class="wi-say">Atracción ion–ion, mucho más fuerte que cualquier fuerza entre moléculas. Es un <b>sólido</b> en su planeta y se funde a temperatura muy alta.</p>`, ''));
     } else {
       const g = m.g, Eg = Em && Em.g;
-      out.push(card('shape', 6, 'Forma', 'los dominios de electrones se separan lo más posible',
+      out.push(card('shape', 6, 'Forma', 'los dominios electrónicos se separan lo más posible',
         `<div class="wi-mol"><svg id="wiMol2" class="wi-molsvg" viewBox="-160 -120 320 240" role="img" aria-label="${L.esc(m.formula + ', ' + g.shape)}"></svg><div class="wi-molkey"><span><i class="b"></i>enlace</span><span><i class="l"></i>${XU.loneWord(u)}</span><span><i class="d"></i>dipolo</span></div></div>
-        <p class="wi-say"><b>${L.esc(g.shape)}</b>${m.angle != null && g.bondCount > 1 ? `, ángulo de enlace ${fmtA(m.angle)}` : ''}. ${g.steric}${L.pl(g.steric, ' dominio de electrones', ' dominios de electrones')} alrededor de ${L.esc(p.sym)}.${g.dims < 3 ? ` Con solo ${u.preset.orbs(1)}${L.pl(u.preset.orbs(1), ' orbital p', ' orbitales p')}, ${g.dims === 2 ? 'toda molécula es plana' : 'toda molécula es una línea recta'}.` : ''}</p>
+        <p class="wi-say"><b>${L.esc(g.shape)}</b>${m.angle != null && g.bondCount > 1 ? `, ángulo de enlace ${fmtA(m.angle)}` : ''}. ${g.steric}${L.pl(g.steric, ' dominio electrónico', ' dominios electrónicos')} alrededor de ${L.esc(p.sym)}.${g.dims < 3 ? ` Con solo ${u.preset.orbs(1)}${L.pl(u.preset.orbs(1), ' orbital p', ' orbitales p')}, ${g.dims === 2 ? 'toda molécula es plana' : 'toda molécula es una línea recta'}.` : ''}</p>
         <p class="hint">${g.dims < 3 ? 'Arrastra para girarla en su plano.' : 'Arrastra para girarla.'}${XU.dims(u) === 3 && u.preset.orbs(1) > 3 ? ` (${u.preset.orbs(1)} orbitales p significarían ${u.preset.orbs(1)} direcciones del espacio; se dibuja sobre una esfera común.)` : ''}</p>`,
         Eg ? `${Em.formula}: ${Eg.shape}${Em.angle != null && Eg.bondCount > 1 ? ', ' + fmtA(Em.angle) + ' en este modelo' + (MEAS_ANG[Em.formula] ? ` (medido ${MEAS_ANG[Em.formula]}°)` : '') : ''}.` : ''));
       out.push(card('polarity', 7, 'Polaridad', 'los dipolos de enlace y los dominios libres se suman sobre la forma',
@@ -6143,7 +6160,7 @@ ${aboutHTML()}`;
     contact: { hook: 'Aterriza en un universo misterioso y descifra sus reglas.', goal: 'Descubre las reglas de un universo misterioso a partir de datos de instrumentos.' }
   };
   const chapters = () => L.TABS.filter(t => !t.free);
-  const winText = why => String(why || '').replace(/\s*(The|the) [^.]*(step is|steps are) open\.?/g, '').trim();
+  const winText = why => String(why || '').replace(/\s*(?:(The|the) [^.]*(step is|steps are) open|(?:El paso|el paso|Los siguientes pasos|los siguientes pasos) [^.]*abiertos?)\.?/g, '').trim();
 
   // ---------------------------------------------------------------- goal banner on top of every chapter
   const clearBanner = () => { const g = $('chGoal'); if (g) { g.innerHTML = ''; g.className = ''; } };
@@ -6197,7 +6214,7 @@ ${aboutHTML()}`;
     ask: ['¿Y si los electrones siguieran <span class="hm-hl">otras reglas</span>?', 'Cambia una regla del átomo y mira cómo cambian la tabla periódica, las moléculas y hasta el agua. Primero: ¿quién eres?'],
     student: ['¿Y si los electrones siguieran <span class="hm-hl">otras reglas</span>?', 'Toca una regla y mira cómo cambia todo. Luego empieza la misión: seis capítulos, cada uno abre el siguiente.'],
     new: ['¿Y si los electrones siguieran <span class="hm-hl">otras reglas</span>?', 'Toda la química viene de unas cuantas reglas sobre los electrones. Aquí puedes cambiar una. Toca un número y observa.'],
-    teacher: ['Tus estudiantes construyen una <span class="hm-hl">química totalmente nueva</span> a partir de dos reglas.', 'Prueba la actividad inicial de un solo toque que ven primero. Luego dale un universo a tu clase, o abre todos los capítulos para una demostración.'],
+    teacher: ['Tus estudiantes construyen una <span class="hm-hl">química totalmente nueva</span> a partir de dos reglas.', 'Prueba la actividad inicial de un solo toque que ven primero. Luego dale un universo a tu grupo, o abre todos los capítulos para una demostración.'],
     play: ['Rompe la <span class="hm-hl">química</span>.', 'Toca lo que quieras. Nada puede salir mal, y nada se guarda.']
   };
 
@@ -6210,7 +6227,7 @@ ${aboutHTML()}`;
   }
   function setRule(key, val) { setRules({ [key]: val }, key); }
   function setRules(ch, key) {
-    if (XQ.locked && XQ.locked()) { L.toast('Tu clase fijó este universo. Sal del modo clase para cambiar las reglas.'); return; }
+    if (XQ.locked && XQ.locked()) { L.toast('Tu grupo fijó este universo. Sal del modo clase para cambiar las reglas.'); return; }
     const s = withSeed(Object.assign({}, XQ.settings(), ch)); const val = JSON.stringify(ch);
     if (XU.code(XU.norm(s)) === XQ.code()) return;
     Hs.prev = facts(L.u()); Hs.from = atomShells(L.u()); Hs.rects = tileRects(); Hs.t0 = performance.now(); Hs.moves.add(key); saveMoves();
@@ -6277,7 +6294,7 @@ ${aboutHTML()}`;
         <p class="xq-nobkey"><span class="xq-nobmk" aria-hidden="true">○</span> Las casillas con contorno son los <b>gases nobles</b>: cada uno cierra un periodo con la capa externa llena. Toca cualquier casilla para ver su nombre.</p>
         <p class="xq-tinfo" id="hmTInfo" aria-live="polite"></p>
       </div>
-      ${locked ? `<p class="hm-note">Tu clase fijó este universo: <b>${L.esc(L.uniName(u))}</b>. Las reglas están bloqueadas; empieza la misión para explorarlo.</p>` : `
+      ${locked ? `<p class="hm-note">Tu grupo fijó este universo: <b>${L.esc(L.uniName(u))}</b>. Las reglas están bloqueadas; empieza la misión para explorarlo.</p>` : `
       <div class="hm-dials">
         <label class="hm-dgrp" for="hmSA"><span class="hm-q"><span class="hm-step${Hs.moves.has('epo') ? ' done' : ''}">${Hs.moves.has('epo') ? '✓' : 'A'}</span><span>Electrones que caben en un orbital</span></span>
           <span class="hm-sv" id="hmSAv"><b>${s.epo}</b> ${EPOW[s.epo]}</span>
@@ -6317,14 +6334,14 @@ ${aboutHTML()}`;
           ${role === 'teacher' ? `<div class="hm-tcards">
             <button type="button" id="hmClass2"><b>Dale un universo al grupo</b><small>Un código de grupo: todos en un universo, o una tarjeta de universo para cada quien</small></button>
             <button type="button" id="hmDemo2"><b>${L.S.teacherAll ? 'Todos los capítulos están abiertos (demostración)' : 'Abrir todos los capítulos para una demostración'}</b><small>Necesita la contraseña de tu grupo; se muestra una insignia mientras está activo</small></button>
-            <button type="button" id="hmKey"><b>Clave de respuestas de Primer Contacto</b><small>Necesita la contraseña de tu grupo: lo que cada estudiante debería encontrar</small></button>
+            <button type="button" id="hmKey"><b>Clave de respuestas de Primer contacto</b><small>Necesita la contraseña de tu grupo: lo que cada estudiante debería encontrar</small></button>
             <button type="button" id="hmModel2"><b>Cómo funciona el modelo</b><small>Qué es exacto y qué está ajustado a la Tierra</small></button></div>` : ''}`}
         </div>
       </div>
       <div class="hm-journey"><h2>La misión</h2><p class="hm-jsub">Seis capítulos. Cada uno abre el siguiente.</p><ol class="hm-path">${ch.map((t, i) => { const open = L.unlocked(t.id), done = L.done(t.id), here = t === firstOpen;
-        return `<li class="${done ? 'done' : open ? 'open' : 'ahead'}${here ? ' here' : ''}"><button type="button" data-go="${t.id}" ${open ? '' : 'aria-disabled="true"'}><span class="hm-pn" aria-hidden="true">${done ? '✓' : i + 1}</span><span class="hm-pt"><b>${t.t}</b><small>${(L.CH[t.id] || {}).hook || ''}</small></span><span class="hm-ps">${done ? 'Listo' : here ? 'Empieza aquí' : open ? 'Abierto' : '🔒 después de ' + ch[i - 1].t}</span></button></li>`; }).join('')}</ol></div>
+        return `<li class="${done ? 'done' : open ? 'open' : 'ahead'}${here ? ' here' : ''}"><button type="button" data-go="${t.id}" ${open ? '' : 'aria-disabled="true"'}><span class="hm-pn" aria-hidden="true">${done ? '✓' : i + 1}</span><span class="hm-pt"><b>${t.t}</b><small>${(L.CH[t.id] || {}).hook || ''}</small></span><span class="hm-ps">${done ? 'Listo' : here ? 'Empieza aquí' : open ? 'Abierto' : '🔒 tras ' + ch[i - 1].t}</span></button></li>`; }).join('')}</ol></div>
       <div class="hm-teach"><span class="hm-tl">Para profesores</span>
-        <button type="button" class="link" id="hmClass">Dale un universo a la clase</button>
+        <button type="button" class="link" id="hmClass">Dale un universo al grupo</button>
         <button type="button" class="link" id="hmDemo">${L.S.teacherAll ? 'Todos los capítulos abiertos (demostración)' : 'Abrir todos los capítulos para una demostración'}</button>
         <button type="button" class="link" id="hmModel">Cómo funciona el modelo</button>
         <span class="hm-tn">${XU.LABEL} Gratis, sin conexión, no se guarda nada.</span></div>
@@ -6463,26 +6480,26 @@ ${aboutHTML()}`;
     setLevel(level, lock) { const lv = level || L.S.level; L.S.level = lv; document.querySelectorAll('[data-level]').forEach(x => { x.classList.toggle('on', x.dataset.level === lv); x.disabled = !!(level && lock && x.dataset.level !== lv); }); L.render(); },
     apply() { L.afterUniverse(); },
     levelNote: 'Cada nivel abre los seis capítulos en orden. El nivel define el detalle: Explorar usa palabras sencillas, Construir agrega configuraciones y el número de capa llena, Investigar agrega la carga nuclear efectiva, Investigación agrega las ecuaciones del modelo.',
-    about: { unknowns: 'El Laboratorio Xenochem no tiene muestras desconocidas ni fallas plantadas. Usa aquí el modo clase para darle a la clase un universo, o a cada estudiante su propia tarjeta de universo; luego el universo los sigue a cada laboratorio que abran en esa pestaña del navegador.' } });
+    about: { unknowns: 'El Laboratorio Xenochem no tiene muestras desconocidas ni fallas plantadas. Usa aquí el modo clase para darle al grupo un universo, o a cada estudiante su propia tarjeta de universo; luego el universo los sigue a cada laboratorio que abran en esa pestaña del navegador.' } });
   let rt; G.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(L.render, 150); });
   // this page's own tour (core/tour.js runs it; stops whose control is missing are skipped)
   const vis = el => el && el.getBoundingClientRect().width > 0 ? el : null;
   CLP.TOUR_STEPS = [
     { title: 'Bienvenido al Laboratorio Xenochem', text: 'Cambia dos reglas del átomo y construye una química totalmente nueva a partir de ellas: átomo, tabla periódica, estructuras de Lewis, formas y polaridad. Todo lo extraterrestre está marcado EXTRATERRESTRE · NO ES REAL.' },
     { find: () => vis(document.querySelector('.hm-dial')), title: 'Un toque lo cambia todo', text: 'Elige cuántos electrones caben en un orbital y mira cómo cambian el átomo, la tabla periódica y el agua de este universo.' },
-    { find: () => vis(document.querySelector('.hm-path')) || vis($('steps')), title: 'Seis capítulos, en orden', text: 'Cada capítulo se abre cuando terminas el anterior: encuentra el número de capa llena, lee la tabla extraterrestre, dibuja una estructura de Lewis, predice una forma. Primer Contacto es el proyecto final. Cada capítulo muestra su meta arriba.' },
-    { find: () => vis([...document.querySelectorAll('#stage .card, #side .card')].find(c => /predict first/i.test(c.textContent)) || null), title: 'Predecir primero', text: 'La mayoría de los pasos piden tu predicción antes de mostrar la respuesta. Un intento equivocado solo te dice por qué; vuelve a intentarlo.' },
+    { find: () => vis(document.querySelector('.hm-path')) || vis($('steps')), title: 'Seis capítulos, en orden', text: 'Cada capítulo se abre cuando terminas el anterior: encuentra el número de capa llena, lee la tabla extraterrestre, dibuja una estructura de Lewis, predice una forma. Primer contacto es el proyecto final. Cada capítulo muestra su meta arriba.' },
+    { find: () => vis([...document.querySelectorAll('#stage .card, #side .card')].find(c => /predict first|predice primero/i.test(c.textContent)) || null), title: 'Predecir primero', text: 'La mayoría de los pasos piden tu predicción antes de mostrar la respuesta. Un intento equivocado solo te dice por qué; vuelve a intentarlo.' },
     { find: () => vis(document.querySelector('#steps [data-tab="whatif"]')) || vis(document.getElementById('hmWhatif')), title: 'Explorador “¿Y si…?”', text: 'Sin pasos y nada que desbloquear: mueve las perillas y mira cómo un cambio se propaga desde el átomo hasta los puntos de ebullición. Enlaza directo aquí con #whatif al final de la dirección.' },
-    { find: () => vis($('btnUniverse')), title: 'Elige un universo', text: 'Universos con nombre para la clase, las dos perillas en Avanzado, o un código de universo de tu profesor.' },
+    { find: () => vis($('btnUniverse')), title: 'Elige un universo', text: 'Universos con nombre para el grupo, las dos perillas en Avanzado, o un código de universo de tu profesor.' },
     { find: () => vis($('btnXeno')), title: 'Xenochem y De vuelta a la Tierra', text: 'Cambia entre la Tierra y tu universo extraterrestre. El universo extraterrestre se queda en esta pestaña del navegador y te acompaña a los otros laboratorios; cierra la pestaña y desaparece.' },
     { find: () => vis($('btnHelp')), title: 'Ayuda', text: 'Cómo se modela este universo (qué se sigue exactamente de las reglas y qué es una aproximación ajustada a la Tierra), la guía y este recorrido.' },
-    { find: () => vis($('btnTeacher')), title: 'Profesores', text: 'Configura el modo clase (un universo para todos, o una tarjeta de universo para cada estudiante). El modo demostración y la clave de respuestas de Primer Contacto necesitan la contraseña de tu grupo.' },
-    { title: 'Ese es el recorrido', html: () => '<p>Vuelve a verlo desde <b>Ayuda</b> → <b>Hacer el recorrido</b>.</p>' }
+    { find: () => vis($('btnTeacher')), title: 'Profesores', text: 'Configura el modo clase (un universo para todos, o una tarjeta de universo para cada estudiante). El modo demostración y la clave de respuestas de Primer contacto necesitan la contraseña de tu grupo.' },
+    { title: 'Ese es el recorrido', html: () => '<p>Vuelve a verlo desde <b>Ayuda</b> → <b>Haz el recorrido</b>.</p>' }
   ];
   // the header's "Xenochem Lab" name goes to this lab's own start screen; "Chem Lab Playground ›" still goes to all playgrounds
   document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('header.top .brand b'); if (!b) return; e.preventDefault(); e.stopPropagation(); L.go('home'); }, true);
   setTimeout(() => { const b = document.querySelector('header.top .brand b'); if (b) b.title = 'Pantalla de inicio del Laboratorio Xenochem'; }, 0);
-  L.logEvent('Se abrió el Laboratorio Xenochem');
+  L.logEvent('Abriste el Laboratorio Xenochem');
   // #whatif in the address opens the What if? explorer (it needs no unlocking)
   // otherwise the start screen, unless this tab was already somewhere in the Lab
   if (/whatif/i.test(location.hash || '')) L.S.tab = 'whatif';
@@ -6546,7 +6563,7 @@ ${aboutHTML()}`;
     out.push({ t: 'Cómo usar los playgrounds', s: 'Guía completa: modo clase, errores, compartir, celular', f: () => window.open('../guide.html', '_blank', 'noopener') });
     const how = $('#howLink') || $('#btnHow');
     if (how) out.push({ t: 'Cómo funciona', s: 'El modelo y sus datos, para profesores', f: () => how.click() });
-    const acc = $('#btnAccuracy'); if (acc) out.push({ t: 'Precisión del modelo', s: 'Comparaciones con datos publicados', f: () => acc.click() });
+    const acc = $('#btnAccuracy'); if (acc) out.push({ t: 'Exactitud del modelo', s: 'Comparaciones con datos publicados', f: () => acc.click() });
     const std = $('.clpstd-btn'); if (std) out.push({ t: 'Estándares', s: 'NGSS, AP e IB para cada nivel', f: () => std.click() });
     const lv = $('#levelInfo'); if (lv) out.push({ t: '¿Qué nivel debo usar?', s: 'Cursos y qué agrega cada nivel', f: () => lv.click() });
     const src = $('#btnSources'); if (src) out.push({ t: 'Fuentes', f: () => src.click() });
@@ -6738,7 +6755,7 @@ ${aboutHTML()}`;
 
   // ------------------------------------------------------------------ Readable text
   // A quick reader sees one line: what to do and the question. The rest is one tap away.
-  const SPLIT = /(?<=[.?!])\s+(?=[A-Z0-9"“(])/;
+  const SPLIT = /(?<=[.?!])\s+(?=[A-ZÁÉÍÓÚÑ0-9"“(¿¡])/;
   const plain = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent.trim(); };
   let detailsOpen = false;
   function goalCard(intro) {
@@ -6746,7 +6763,7 @@ ${aboutHTML()}`;
     const draw = () => {
       let html = intro.innerHTML.trim(), think = [];
       // "Think about:" questions written into the intro become their own short list
-      const tm = html.match(/(?:<br\s*\/?>\s*)*<b>\s*Think about:?\s*<\/b>/i);
+      const tm = html.match(/(?:<br\s*\/?>\s*)*<b>\s*(?:Think about|Piensa en):?\s*<\/b>/i);
       if (tm) { think = html.slice(tm.index + tm[0].length).split(/<br\s*\/?>/i).map(x => x.replace(/^\s*[•·-]\s*/, '').trim()).filter(x => plain(x)); html = html.slice(0, tm.index).trim(); }
       const off = !html || intro.hidden || intro.style.display === 'none' || intro.classList.contains('hidden');
       card.style.display = off ? 'none' : ''; if (off) return;
@@ -7200,7 +7217,7 @@ ${aboutHTML()}`;
       email: 'Tu correo (opcional, solo si quieres respuesta)', noNames: 'Por favor no escribas tu nombre ni el de ningún estudiante.',
       s3: 'Paso 3 de 3', check: 'Esto es todo lo que se envía',
       f: { tool: 'Herramienta', where: 'Dónde', kind: 'Tipo', who: 'De', words: 'Texto en pantalla', should: 'Debería decir', msg: 'Mensaje', email: 'Correo' },
-      nothing: 'Nada más: sin nombre, sin código de clase, sin datos del laboratorio. Nada se guarda en este dispositivo.',
+      nothing: 'Nada más: sin nombre, sin código de grupo, sin datos del laboratorio. Nada se guarda en este dispositivo.',
       send: 'Enviar', sendNote: 'Abre un formulario corto de Google en otra pestaña con esto ya escrito. Toca Enviar allí. Necesita internet.',
       noForm: 'Copia el reporte y envíaselo al autor como prefieras.',
       copy: 'Copiar reporte', copied: 'Copiado. Pégalo en un correo o mensaje.', copyFail: 'No se pudo copiar aquí. Selecciona la lista de arriba y cópiala.',

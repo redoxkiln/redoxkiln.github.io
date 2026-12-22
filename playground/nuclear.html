@@ -64,7 +64,7 @@ a{color:var(--acc)}
 .readout{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.86rem;color:var(--muted);font-variant-numeric:tabular-nums}.readout b{color:var(--ink)}
 .cards{display:flex;gap:6px;flex-wrap:wrap}.cards:empty{display:none}
 .card{flex:1 1 120px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:.82rem;line-height:1.25;min-width:0}
-.card .lab{font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.card .lab{font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);overflow-wrap:break-word}
 .card .mv{font-size:1.04rem;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .card .ms{color:var(--muted);font-size:.78rem}
 .card.hot{border-color:var(--acc);box-shadow:0 0 0 1.5px var(--acc) inset}
@@ -161,6 +161,7 @@ body[data-ws=xeno] .canvaswrap{min-height:0;height:auto;flex:none;overflow:visib
   .modes{order:3;flex:1 1 100%;margin-left:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:2px}
   .modes button{padding:6px 4px;font-size:.86rem;min-width:0;white-space:normal}
   .modes button small{font-size:.6rem;white-space:normal}
+  html[lang|=es] .modes{display:flex}html[lang|=es] .modes button{flex:1 1 auto;padding-left:4px!important;padding-right:4px!important} /* "Investigación" is wider than an equal share */
   .modes .lvlinfo{padding:6px 10px}
   .topbtns{order:2;gap:6px}
   .topbtns button{font-size:.8rem;padding:5px 8px}
@@ -296,6 +297,7 @@ html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>:not(button):not(select):no
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*:has(button,select,input){flex-wrap:wrap;max-width:100%}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*:empty{display:none}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>.runbtns{display:contents}
+html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>.runbtns>.readout{white-space:normal;min-width:0;max-width:calc(100% + 8px);margin-right:-8px} /* a hint beside the run buttons wraps when it is wider than the phone */
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>:is(.readout,#reading){order:9}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar button{padding-left:12px!important;padding-right:12px!important}
 /* it stays right under the pinned bench while it is short (one or two rows); taller bars scroll with the page */
@@ -314,6 +316,10 @@ html.clp-phone .stage .mbench>.sh-exp,html.clp-phone .stage .mbench-first>.sh-ex
 html.clp-phone .clp-pexp{display:inline-flex;align-items:center;gap:4px;font-weight:700}
 html.sh-maxing body .stage>.mbench.mbench-multi.sh-max{display:block!important}
 html.sh-maxing body .stage .mbench.sh-max>.sh-exp,html.sh-maxing body.pin-bench .stage>.mbench.mbench-multi.sh-max>.sh-exp,html.sh-maxing body .stage .mbench-first.sh-max>.sh-exp{display:inline-flex!important}
+/* Spanish button names are longer: the bottom bar keeps them on one or two lines */
+:lang(es).clp-phone .clp-pbar{gap:2px;padding-left:4px;padding-right:4px}
+:lang(es).clp-phone .clp-pbar button{padding:4px 3px;font-size:13.5px!important}
+:lang(es).clp-phone .clp-pbar button[data-t=closer]{min-width:84px}
 
 </style>
 <style>
@@ -1546,6 +1552,16 @@ html.clp-look.clp-phone:has(body.pin-bench){scroll-padding-top:calc(var(--clp-bh
         honors: { ngss: ['HS-PS4-1', 'HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2'] },
         investigate: { ngss: ['HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2', 'S1.3'] },
         research: { college: 'Modern physics and physical chemistry: Lorentz transformations, spacetime diagrams, four-momentum and invariant mass, relativistic Doppler and aberration, relativistic quantum chemistry (6s contraction, inert pair), relativistic thermodynamics' }
+      }
+    },
+    'scale': {
+      name: 'Quarks to Cosmos',
+      uses: 'the first week (measurement, scientific notation and metric prefixes); the mole as a number you can picture; why we need microscopes, X-rays and colliders; an astronomy or earth-science tie-in; sub days and curious students.',
+      levels: {
+        explore: { ngss: ['HS-ESS1-2'], ap: [], ib: ['S1.1'] },
+        honors: { ngss: ['HS-ESS1-2', 'HS-PS4-1'], ap: ['1.1'], ib: ['S1.1', 'S1.4'] },
+        investigate: { ngss: ['HS-PS4-1', 'HS-PS4-3', 'HS-ESS1-2'], ap: ['1.1', '1.5', '3.11'], ib: ['S1.1', 'S1.2', 'S1.4'] },
+        research: { college: 'Introductory physics and chemistry: orders of magnitude and Fermi estimation, resolution limits (Abbe, de Broglie), E = hc/λ for probes, nuclear charge radii, the cosmic distance ladder, uncertainty in published sizes' }
       }
     },
     'general-relativity': {
@@ -3010,8 +3026,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 .clpT-card h4{margin:0 0 6px;font-size:15px;color:#14323a}
 .clpT-card p{margin:0 0 8px}
 .clpT-card a{color:#0f6e6e;font-weight:600}
-.clpT-row{display:flex;align-items:center;gap:6px;margin-top:6px}
-.clpT-row .n{color:#6b7280;font-size:12px;margin-right:auto}
+.clpT-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.clpT-row .n{white-space:nowrap;color:#6b7280;font-size:12px;margin-right:auto}
 .clpT-row button{font:inherit;font-size:13px;padding:5px 12px;border-radius:8px;border:1px solid #cfc8b8;background:#fff;color:#1d2430;cursor:pointer}
 .clpT-row button.skip{border-color:transparent;color:#6b7280;padding:5px 6px}
 .clpT-row button.go{background:#0f6e6e;border-color:#0f6e6e;color:#fff}
@@ -3398,6 +3414,20 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         result: 'Each decay moves the nucleus on the map, toward the band of stable nuclei. Too many neutrons: beta decay. Too many protons: positron decay or capture.',
         next: 'Click a different nucleus on the map and watch it decay.' }
     ],
+    scale: [
+      { exp: 'fly', icon: '🔬', title: 'Shrink to a proton', hook: 'You are about 1.7 m tall. How many ×10 shrinks to reach a proton?', go: '#btnDive',
+        do: 'Press <b>Take the proton dive</b>, pick a guess, then press <b>Dive!</b>', watch: 'Count the shrinks as the window dives through cells, molecules and atoms.',
+        result: 'Fifteen shrinks of ×10. Each step is ten times the last, so the proton is a million billion times smaller than you.',
+        next: 'Press <b>Now go the other way</b> and ride out to the edge of the universe.' },
+      { exp: 'mole', icon: '🏖', title: 'A mole of sand', hook: 'Pile up 6.022 × 10²³ grains of sand. How big is the pile?', go: '#moleGo',
+        do: 'Press <b>Build it</b>.', watch: 'Watch where the cube lands among real objects.',
+        result: 'A cube about 42 km on each side: almost five Mount Everests tall. A mole is an enormous number.',
+        next: 'Pick <b>water molecules</b> and build again: the cube fits in your hand.' },
+      { exp: 'see', icon: '🔭', title: 'Why can\'t we see atoms?', hook: 'Look at the tiny world through a light microscope.', then: ['#seeTools button[data-t="light"]'], go: '#zc',
+        do: 'Drag down in the window (or pinch) to zoom in toward the viruses.', watch: 'Watch what turns into a blur.',
+        result: 'Below about 200 nm everything is a smudge: light waves are too long to show smaller things. Viruses and atoms need electron microscopes.',
+        next: 'Pick <b>Electron microscope</b> and zoom in again.' }
+    ],
     'solid-structures': [
       { exp: 'push', icon: '🔨', title: 'Bend copper, shatter salt', hook: 'Push a block of rock salt sideways and see why it breaks instead of bending.', then: ['#pushMat button[data-v="salt"]'], go: '#pushGo',
         do: 'Press <b>Push ▶</b>.', watch: 'Watch which ions end up next to each other as the top rows slide.',
@@ -3557,6 +3587,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'molecular-orbitals': { wow: 0, ask: { i: 0, q: 'O₂ has two electrons left for two orbitals of the same energy. How do they sit?', o: ['Paired up in one orbital', 'One in each, unpaired'], a: 1 } },
     'molecular-vibrations': { wow: 0, ask: { i: 0, q: 'A water molecule vibrates. Which atoms move the most?', o: ['The oxygen', 'The hydrogens', 'All the same'], a: 1 } },
     nuclear: { wow: 1, ask: { i: 0, q: 'Each shake removes the coins that land heads. How much of what is left goes each shake?', o: ['About half', 'The same number of coins each time', 'All of it at once'], a: 0 } },
+    scale: { wow: 0, ask: { i: 0, q: 'You are 1.7 m tall. How many times would you shrink by 10× to be the size of a proton?', o: ['About 5', 'About 15', 'About 30'], a: 1 } },
     'solid-structures': { wow: 0, ask: { i: 0, q: 'You push the top half of a salt crystal sideways. What happens?', o: ['It bends like a metal', 'It shatters', 'Nothing, it is too strong'], a: 1 } },
     'periodic-trends': { wow: 0, ask: { i: 0, q: 'Add a proton (and an electron in the same shell). The atom gets…', o: ['Bigger', 'Smaller', 'No change'], a: 1 } },
     polarity: { wow: 0, ask: { i: 0, q: 'Turn on the electric field. Which end of water turns toward the positive plate?', o: ['The oxygen end', 'The hydrogen end', 'It does not turn'], a: 0 } },
@@ -3966,7 +3997,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     else { const ty = sp.y.ticks ? { t: sp.y.ticks.filter(v => v >= y0 && v <= y1), st: 1 } : nice(y0, y1, Math.max(3, Math.floor(r.h / 38))); ty.t.forEach(v => { c.beginPath(); c.moveTo(r.x, ly(v)); c.lineTo(r.x + r.w, ly(v)); c.stroke(); if (!sp.y.hideTicks) c.fillText(sp.y.fmt ? sp.y.fmt(v) : fmtTick(v, ty.st), r.x - 6, ly(v) + 3.5); }); }
     c.fillStyle = C.ink; c.font = '11.5px ' + FONT; c.textAlign = 'center'; c.fillText(sp.x.label || '', r.x + r.w / 2, H - 7);
     c.save(); c.translate(14, r.y + r.h / 2); c.rotate(-Math.PI / 2); c.fillText(sp.y.label || '', 0, 0); c.restore();
-    if (sp.title) { c.font = '600 12px ' + FONT; c.textAlign = 'left'; c.fillText(sp.title, r.x, 16); }
+    if (sp.title) { c.font = '600 12px ' + FONT; c.textAlign = 'left'; const tw = c.measureText(sp.title).width, room = W - r.x - 6; if (tw > room) c.font = '600 ' + Math.max(9, 12 * room / tw) + 'px ' + FONT; c.fillText(sp.title, r.x, 16); } // a long title shrinks to fit
     c.beginPath(); c.rect(r.x, r.y, r.w, r.h); c.clip();
     (sp.bands || []).forEach(b => { c.fillStyle = b.color; c.fillRect(Math.min(lx(b.x0), lx(b.x1)), r.y, Math.abs(lx(b.x1) - lx(b.x0)), r.h); if (b.label) { c.fillStyle = b.text || C.muted; c.font = '10px ' + FONT; c.textAlign = 'center'; c.fillText(b.label, (lx(b.x0) + lx(b.x1)) / 2, r.y + 12); } });
     (sp.vlines || []).forEach(v => { c.strokeStyle = v.color || '#94a3b8'; c.setLineDash(v.dash || [5, 4]); c.lineWidth = v.width || 1.2; c.beginPath(); c.moveTo(lx(v.x), r.y); c.lineTo(lx(v.x), r.y + r.h); c.stroke(); c.setLineDash([]); });
@@ -4259,13 +4290,15 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   }
 
   // ---------------------------------------------------------------- notebook and lab log
-  function record(entry) { S.nb.push(Object.assign({ n: S.nb.length + 1, exp: exp().t, trial: S.trial }, entry)); S.trial++; if (S.tab === 'nb') renderNotebook(); flash('Saved to the notebook'); logEvent(`Recorded: ${Object.entries(entry).map(([k, v]) => `${k} ${v}`).join(', ')}`); }
+  // column names shown in the notebook (the keys of what each workspace records)
+  const HEAD = { atoms: 'atoms', days: 'days', decay: 'decay', expected: 'expected', left: 'left', match: 'match', measured: 'measured', model: 'model', nucleus: 'nucleus', pieces: 'pieces', predicted: 'predicted', product: 'product', reaction: 'reaction', result: 'result', source: 'source', view: 'view' };
+  function record(entry) { S.nb.push(Object.assign({ n: S.nb.length + 1, exp: exp().t, trial: S.trial }, entry)); S.trial++; if (S.tab === 'nb') renderNotebook(); flash('Saved to the notebook'); logEvent(`Recorded: ${Object.entries(entry).map(([k, v]) => `${HEAD[k] || k} ${v}`).join(', ')}`); }
   function renderNotebook() {
     const keys = []; S.nb.forEach(r => Object.keys(r).forEach(k => { if (!keys.includes(k) && !['n', 'exp', 'trial'].includes(k)) keys.push(k); }));
-    const nb = S.nb.length ? `<table class="dt"><tr><th>#</th><th>Experiment</th>${keys.map(k => `<th>${esc(k)}</th>`).join('')}</tr>${S.nb.map(r => `<tr><td>${r.n}</td><td>${esc(r.exp)}</td>${keys.map(k => `<td class="n">${r[k] == null ? '' : esc(r[k])}</td>`).join('')}</tr>`).join('')}</table><div class="unitrow" style="margin-top:6px"><button id="nbCsv" class="small">Download CSV</button><button id="nbCopy" class="small">Copy table</button><button id="nbClear" class="small">Clear</button></div>` : '<p class="hint">Results you record appear here. Use the “Record” button in the toolbar.</p>';
+    const nb = S.nb.length ? `<table class="dt"><tr><th>#</th><th>Experiment</th>${keys.map(k => `<th>${esc(HEAD[k] || k)}</th>`).join('')}</tr>${S.nb.map(r => `<tr><td>${r.n}</td><td>${esc(r.exp)}</td>${keys.map(k => `<td class="n">${r[k] == null ? '' : esc(r[k])}</td>`).join('')}</tr>`).join('')}</table><div class="unitrow" style="margin-top:6px"><button id="nbCsv" class="small">Download CSV</button><button id="nbCopy" class="small">Copy table</button><button id="nbClear" class="small">Clear</button></div>` : '<p class="hint">Results you record appear here. Use the “Record” button in the toolbar.</p>';
     const lg = S.log.length ? S.log.slice().reverse().map(e => `<div class="${e.kind}">${e.t} · trial ${e.trial} · ${esc(e.text)}</div>`).join('') : '<div class="hint">Nothing yet. Predictions, reveals and slips are logged the moment they happen, with clock time and trial number.</div>';
     $('nbBox').innerHTML = `<h3 style="margin:2px 0 6px;font-size:.95rem">Results</h3>${nb}<h3 style="margin:14px 0 6px;font-size:.95rem">Lab log</h3><div class="log">${lg}</div><div style="margin-top:6px"><button id="logCopy" class="small">Copy log</button></div>`;
-    const csv = () => { const rows = [['#', 'experiment'].concat(keys)].concat(S.nb.map(r => [r.n, r.exp].concat(keys.map(k => r[k] == null ? '' : r[k])))); return rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n'); };
+    const csv = () => { const rows = [['#', 'experiment'].concat(keys.map(k => HEAD[k] || k))].concat(S.nb.map(r => [r.n, r.exp].concat(keys.map(k => r[k] == null ? '' : r[k])))); return rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n'); };
     if ($('nbCsv')) { $('nbCsv').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv()], { type: 'text/csv' })); a.download = 'nuclear-notebook.csv'; a.click(); }; $('nbCopy').onclick = ev => copyText(csv().replace(/"/g, '').replace(/,/g, '\t'), ev.target); $('nbClear').onclick = () => { S.nb = []; renderNotebook(); }; }
     $('logCopy').onclick = ev => copyText(S.log.map(e => `${e.t}\ttrial ${e.trial}\t${e.kind === 'info' ? '' : e.kind.toUpperCase() + ': '}${e.text}`).join('\n'), ev.target);
   }
@@ -4500,7 +4533,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     lines.push([inf.stable ? 'Stable' : `Half-life: ${inf.measured ? '' : '≈ '}${M.fmtLogT(inf.logT)}${o && o.hl === -1 ? ' (seen; time not measured)' : ''}`]);
     if (!inf.stable && inf.mode) lines.push([`Decays by ${M.MODE[inf.mode] || inf.mode}${inf.measured ? '' : ' (predicted)'}`]);
     const ba = M.BA(Z, N); if (ba != null) lines.push([`Binding: ${D.sig(ba, 4)} MeV per nucleon`]); else if (Z + N > 1) { const b = M.Bpred(Z, N, v(S)); if (b) lines.push([`Binding ≈ ${D.sig(b / (Z + N), 4)} MeV per nucleon (model)`, false, '#7c3aed']); }
-    if (o && o.ab > 0) lines.push([`${D.sig(o.ab, 4)}% of natural ${el.name.toLowerCase()}`]);
+    if (o && o.ab > 0) lines.push([`${D.sig(o.ab, 4)}${el.sym === 'Ag' ? '% of natural ' : '% of natural '}${el.name.toLowerCase()}`]);
     const magicZ = [2, 8, 20, 28, 50, 82].includes(Z), magicN = [2, 8, 20, 28, 50, 82, 126, 184].includes(N); if (magicZ && magicN) lines.push(['Doubly magic', true, '#6d28d9']); else if (magicZ || magicN) lines.push([`Magic ${magicZ ? 'proton' : 'neutron'} number`, false, '#6d28d9']);
     const h = 14 + lines.length * 18; D.panel(c, x, y, w, h, { fill: 'rgba(255,255,255,.95)' }); Lb.reserve(x, y, w, h);
     lines.forEach((l, i) => D.text(c, l[0], x + 10, y + 22 + i * 18, { size: i === 0 ? 14 : 12, bold: !!l[1], color: l[2] || '#1b2330' }));
@@ -5272,7 +5305,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   W_.plots = function (S, e) { const s = S.setup; if (s.iso === 'coin') return [['left', 'Pieces left vs shakes'], ['ln', 'ln(left) vs shakes', 'honors']]; if (s.iso) return [['cnt', 'Counts vs time'], ['ln', 'ln(counts) vs time', 'honors'], ['hist', 'Spread of counts', 'investigate']]; if (s.chain) return [['act', 'Activity of each member'], ['amt', 'Amounts: U vs Pb']]; if (s.gamow) return [['gn', 'Gamow vs measured'], ['scan', 'Half-life vs Q']]; return [['gn', 'Geiger–Nuttall']]; };
   W_.drawPlot = function (S, e, id, c, W, H) {
     const s = S.setup;
-    if (s.iso === 'coin') { const n0 = ST.shakes[0][1]; const pts = ST.shakes.map(([k, n]) => [k, id === 'ln' ? Math.log(Math.max(n, 0.5)) : n]); const ex = []; for (let k = 0; k <= Math.max(10, ST.shakes.length); k += 0.2) { const n = n0 * Math.pow(1 - s.p, k); ex.push([k, id === 'ln' ? Math.log(n) : n]); } return D.plot(c, W, H, { title: id === 'ln' ? 'A straight line: slope = ln(1 − p)' : `Expected (dashed): halves every ${(Math.LN2 / -Math.log(1 - s.p)).toFixed(2)} shakes`, x: { label: 'Shakes', min: 0, max: Math.max(10, ST.shakes.length) }, y: { label: id === 'ln' ? 'ln(pieces left)' : 'Pieces left', min: 0 }, series: [{ pts: ex, color: '#94a3b8', dash: [5, 3], width: 1.5 }, { pts, color: '#b45309', width: 2 }, { pts, scatter: true, size: 4, color: '#b45309' }] }); }
+    if (s.iso === 'coin') { const n0 = ST.shakes[0][1]; const pts = ST.shakes.map(([k, n]) => [k, id === 'ln' ? Math.log(Math.max(n, 0.5)) : n]); const ex = []; for (let k = 0; k <= Math.max(10, ST.shakes.length); k += 0.2) { const n = n0 * Math.pow(1 - s.p, k); ex.push([k, id === 'ln' ? Math.log(n) : n]); } return D.plot(c, W, H, { title: id === 'ln' ? 'A straight line: slope = ln(1 − p)' : s.p === 0.5 ? 'Expected (dashed): halves every 1.00 shakes' : `Expected (dashed): halves every ${(Math.LN2 / -Math.log(1 - s.p)).toFixed(2)} shakes`, x: { label: 'Shakes', min: 0, max: Math.max(10, ST.shakes.length) }, y: { label: id === 'ln' ? 'ln(pieces left)' : 'Pieces left', min: 0 }, series: [{ pts: ex, color: '#94a3b8', dash: [5, 3], width: 1.5 }, { pts, color: '#b45309', width: 2 }, { pts, scatter: true, size: 4, color: '#b45309' }] }); }
     if (s.iso) { const bg = s.bg * s.dt; const pts = ST.counts.map(([t, n]) => [t, s.sub ? n - bg : n]); const myst = mystery(S); const T = myst ? 1 : iso(S)[2]; const xmax = Math.max(myst ? 60 : T * 4, ...pts.map(p => p[0]), 1); const sc = T >= Y ? Y : T >= 86400 ? 86400 : T >= 3600 ? 3600 : T >= 60 ? 60 : 1; const un = { 1: 's', 60: 'min', 3600: 'h', 86400: 'd' }[sc] || 'y';
       if (id === 'hist') { const h = {}; ST.counts.slice(-80).forEach(([, n]) => { h[n] = (h[n] || 0) + 1; }); const hp = Object.keys(h).map(k => [+k, h[k]]); return D.plot(c, W, H, { title: 'How many times each count came up (last 80 intervals). Random, but the spread is about √N.', x: { label: 'Counts in an interval' }, y: { label: 'How often', min: 0 }, series: [{ pts: hp, bars: true, color: '#0f6e6e', barW: Math.max(3, (W - 100) / (hp.length * 2 + 2)) }] }); }
       const P2 = pts.map(p => [p[0] / sc, id === 'ln' ? Math.log(Math.max(p[1], 0.5)) : p[1]]); return D.plot(c, W, H, { title: id === 'ln' ? 'ln(counts): a straight line once the background is subtracted. Slope = −λ.' : `Counts per ${fmtDt(S)} interval${s.sub ? ' (background subtracted)' : ' (background included)'}`, x: { label: `Time (${un})`, min: 0, max: xmax / sc }, y: { label: id === 'ln' ? 'ln(counts)' : 'Counts', min: id === 'ln' ? null : 0 }, series: [{ pts: P2, scatter: true, size: 3.5, color: '#0f6e6e' }], hlines: !s.sub && id !== 'ln' ? [{ y: bg, color: '#b45309' }] : [] }); }

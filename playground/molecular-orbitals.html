@@ -201,6 +201,7 @@ body[data-mode=explore] [data-min=investigate],body[data-mode=explore] [data-min
   .modes{order:3;flex:1 1 100%;margin-left:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:2px}
   .modes button{padding:6px 4px;font-size:.86rem;min-width:0;white-space:normal}
   .modes button small{font-size:.6rem;white-space:normal}
+  html[lang|=es] .modes{display:flex}html[lang|=es] .modes button{flex:1 1 auto;padding-left:4px!important;padding-right:4px!important} /* "Investigación" is wider than an equal share */
   .modes .lvlinfo{padding:6px 10px}
   .topbtns{order:2;gap:6px}
   .topbtns button{font-size:.8rem;padding:5px 8px}
@@ -336,6 +337,7 @@ html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>:not(button):not(select):no
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*:has(button,select,input){flex-wrap:wrap;max-width:100%}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*:empty{display:none}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>.runbtns{display:contents}
+html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>.runbtns>.readout{white-space:normal;min-width:0;max-width:calc(100% + 8px);margin-right:-8px} /* a hint beside the run buttons wraps when it is wider than the phone */
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>:is(.readout,#reading){order:9}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar button{padding-left:12px!important;padding-right:12px!important}
 /* it stays right under the pinned bench while it is short (one or two rows); taller bars scroll with the page */
@@ -354,6 +356,10 @@ html.clp-phone .stage .mbench>.sh-exp,html.clp-phone .stage .mbench-first>.sh-ex
 html.clp-phone .clp-pexp{display:inline-flex;align-items:center;gap:4px;font-weight:700}
 html.sh-maxing body .stage>.mbench.mbench-multi.sh-max{display:block!important}
 html.sh-maxing body .stage .mbench.sh-max>.sh-exp,html.sh-maxing body.pin-bench .stage>.mbench.mbench-multi.sh-max>.sh-exp,html.sh-maxing body .stage .mbench-first.sh-max>.sh-exp{display:inline-flex!important}
+/* Spanish button names are longer: the bottom bar keeps them on one or two lines */
+:lang(es).clp-phone .clp-pbar{gap:2px;padding-left:4px;padding-right:4px}
+:lang(es).clp-phone .clp-pbar button{padding:4px 3px;font-size:13.5px!important}
+:lang(es).clp-phone .clp-pbar button[data-t=closer]{min-width:84px}
 
 </style>
 <style>
@@ -1332,8 +1338,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 .clpT-card h4{margin:0 0 6px;font-size:15px;color:#14323a}
 .clpT-card p{margin:0 0 8px}
 .clpT-card a{color:#0f6e6e;font-weight:600}
-.clpT-row{display:flex;align-items:center;gap:6px;margin-top:6px}
-.clpT-row .n{color:#6b7280;font-size:12px;margin-right:auto}
+.clpT-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.clpT-row .n{white-space:nowrap;color:#6b7280;font-size:12px;margin-right:auto}
 .clpT-row button{font:inherit;font-size:13px;padding:5px 12px;border-radius:8px;border:1px solid #cfc8b8;background:#fff;color:#1d2430;cursor:pointer}
 .clpT-row button.skip{border-color:transparent;color:#6b7280;padding:5px 6px}
 .clpT-row button.go{background:#0f6e6e;border-color:#0f6e6e;color:#fff}
@@ -1720,6 +1726,20 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         result: 'Each decay moves the nucleus on the map, toward the band of stable nuclei. Too many neutrons: beta decay. Too many protons: positron decay or capture.',
         next: 'Click a different nucleus on the map and watch it decay.' }
     ],
+    scale: [
+      { exp: 'fly', icon: '🔬', title: 'Shrink to a proton', hook: 'You are about 1.7 m tall. How many ×10 shrinks to reach a proton?', go: '#btnDive',
+        do: 'Press <b>Take the proton dive</b>, pick a guess, then press <b>Dive!</b>', watch: 'Count the shrinks as the window dives through cells, molecules and atoms.',
+        result: 'Fifteen shrinks of ×10. Each step is ten times the last, so the proton is a million billion times smaller than you.',
+        next: 'Press <b>Now go the other way</b> and ride out to the edge of the universe.' },
+      { exp: 'mole', icon: '🏖', title: 'A mole of sand', hook: 'Pile up 6.022 × 10²³ grains of sand. How big is the pile?', go: '#moleGo',
+        do: 'Press <b>Build it</b>.', watch: 'Watch where the cube lands among real objects.',
+        result: 'A cube about 42 km on each side: almost five Mount Everests tall. A mole is an enormous number.',
+        next: 'Pick <b>water molecules</b> and build again: the cube fits in your hand.' },
+      { exp: 'see', icon: '🔭', title: 'Why can\'t we see atoms?', hook: 'Look at the tiny world through a light microscope.', then: ['#seeTools button[data-t="light"]'], go: '#zc',
+        do: 'Drag down in the window (or pinch) to zoom in toward the viruses.', watch: 'Watch what turns into a blur.',
+        result: 'Below about 200 nm everything is a smudge: light waves are too long to show smaller things. Viruses and atoms need electron microscopes.',
+        next: 'Pick <b>Electron microscope</b> and zoom in again.' }
+    ],
     'solid-structures': [
       { exp: 'push', icon: '🔨', title: 'Bend copper, shatter salt', hook: 'Push a block of rock salt sideways and see why it breaks instead of bending.', then: ['#pushMat button[data-v="salt"]'], go: '#pushGo',
         do: 'Press <b>Push ▶</b>.', watch: 'Watch which ions end up next to each other as the top rows slide.',
@@ -1879,6 +1899,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'molecular-orbitals': { wow: 0, ask: { i: 0, q: 'O₂ has two electrons left for two orbitals of the same energy. How do they sit?', o: ['Paired up in one orbital', 'One in each, unpaired'], a: 1 } },
     'molecular-vibrations': { wow: 0, ask: { i: 0, q: 'A water molecule vibrates. Which atoms move the most?', o: ['The oxygen', 'The hydrogens', 'All the same'], a: 1 } },
     nuclear: { wow: 1, ask: { i: 0, q: 'Each shake removes the coins that land heads. How much of what is left goes each shake?', o: ['About half', 'The same number of coins each time', 'All of it at once'], a: 0 } },
+    scale: { wow: 0, ask: { i: 0, q: 'You are 1.7 m tall. How many times would you shrink by 10× to be the size of a proton?', o: ['About 5', 'About 15', 'About 30'], a: 1 } },
     'solid-structures': { wow: 0, ask: { i: 0, q: 'You push the top half of a salt crystal sideways. What happens?', o: ['It bends like a metal', 'It shatters', 'Nothing, it is too strong'], a: 1 } },
     'periodic-trends': { wow: 0, ask: { i: 0, q: 'Add a proton (and an electron in the same shell). The atom gets…', o: ['Bigger', 'Smaller', 'No change'], a: 1 } },
     polarity: { wow: 0, ask: { i: 0, q: 'Turn on the electric field. Which end of water turns toward the positive plate?', o: ['The oxygen end', 'The hydrogen end', 'It does not turn'], a: 0 } },
@@ -5146,13 +5167,14 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     R.aos.forEach((a, i) => { const w = Math.max(0, vec[i] * Sv[i]); const key = (R.atoms.length > 2 && R.atoms.filter((b) => b.el === a.el).length > 1 && a.atom !== R.central ? a.el + '(' + 'ligands' + ')' : maskOn() ? 'atom ' + pseudoEl(R, a.el) : a.el) + ' ' + a.n + ['s', 'p', 'd'][a.l]; tot[key] = (tot[key] || 0) + w; all += w; });
     return Object.entries(tot).map(([k, v]) => [k, v / all]).filter((x) => x[1] > 0.02).sort((a, b) => b[1] - a[1]).slice(0, 5);
   }
+  const charName = (c) => ({ core: 'core', bonding: 'bonding', antibonding: 'antibonding', nonbonding: 'nonbonding' }[c] || c);
   function renderInfo() {
     const box = $('orbInfo');
     if (st.view === 'walsh') { const R = walshR(); if (!R || st.walsh.line == null) { box.innerHTML = W && !W.error && !W.pending ? `<b>${esc(M.WALSH[W.fam].name)}</b> · click a curve to view its orbital` : ''; return; } const k = walshK(); box.innerHTML = `<b>${esc(W.lines[st.walsh.line].labLo)} → ${esc(W.lines[st.walsh.line].labHi)}</b> at ${W.angles[st.walsh.i].toFixed(0)}° · ${fmt(R.eps[k] * EV, 2)} eV · ${R.occ[k] ? R.occ[k] + ' e⁻' : 'empty'}`; return; }
     if (!C || !C.R) { box.innerHTML = ''; return; }
     const R = C.R; const s = st.sel; const vec = selVector(); if (!vec) { box.innerHTML = ''; return; }
     let line2 = '';
-    if (s.kind === 'mo') { const ch = (C.bo && C.bo.char[s.k]) || R.moChar[s.k]; line2 = `<span style="color:${DG.charColor(ch)}">${ch}</span> · ${st.mode === 'explore' ? '' : fmt(R.eps[s.k] * EV, 2) + ' eV · '}${R.occ[s.k] ? (+R.occ[s.k].toFixed(2)) + ' electron' + (R.occ[s.k] === 1 ? '' : 's') : 'empty'}`; }
+    if (s.kind === 'mo') { const ch = (C.bo && C.bo.char[s.k]) || R.moChar[s.k]; line2 = `<span style="color:${DG.charColor(ch)}">${charName(ch)}</span> · ${st.mode === 'explore' ? '' : fmt(R.eps[s.k] * EV, 2) + ' eV · '}${R.occ[s.k] ? (+R.occ[s.k].toFixed(2)) + ' electron' + (R.occ[s.k] === 1 ? '' : 's') : 'empty'}`; }
     else if (s.kind === 'frag') line2 = `fragment orbital · ${fmt(C.frags[s.f].orbs[s.k].e * EV, 2)} eV`;
     else line2 = 'localised from the occupied MOs (Pipek–Mezey)';
     const comp = composition(vec); const pal = ['#0f766e', '#c2571a', '#2563eb', '#9333ea', '#b45309'];
@@ -5361,7 +5383,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   }
   function tabData() {
     const R = st.view === 'walsh' ? walshR() : C.R; if (!R) return '';
-    const rows = R.eps.map((e, k) => `<tr data-k="${k}"><td>${k + 1}</td><td>${esc(R.symLabel[k])}</td><td class="n">${(e * EV).toFixed(3)}</td><td class="n">${+R.occ[k].toFixed(2)}</td><td>${esc((C && C.bo && st.view !== 'walsh' && C.bo.char[k]) || R.moChar[k])}</td><td>${R.atoms.map((a, i) => (R.moAtom[k][i] > 0.05 ? a.el + sub(i + 1) + ' ' + (R.moAtom[k][i] * 100).toFixed(0) + '%' : '')).filter(Boolean).join(', ')}</td></tr>`).join('');
+    const rows = R.eps.map((e, k) => `<tr data-k="${k}"><td>${k + 1}</td><td>${esc(R.symLabel[k])}</td><td class="n">${(e * EV).toFixed(3)}</td><td class="n">${+R.occ[k].toFixed(2)}</td><td>${esc(charName((C && C.bo && st.view !== 'walsh' && C.bo.char[k]) || R.moChar[k]))}</td><td>${R.atoms.map((a, i) => (R.moAtom[k][i] > 0.05 ? a.el + sub(i + 1) + ' ' + (R.moAtom[k][i] * 100).toFixed(0) + '%' : '')).filter(Boolean).join(', ')}</td></tr>`).join('');
     return `<button id="btnCSV" class="small">Download CSV</button><table style="margin-top:6px"><tr><th>#</th><th>label</th><th class="n">energy (eV)</th><th class="n">e⁻</th><th>character</th><th>where (Mulliken)</th></tr>${rows}</table>`;
   }
   // One table row is a whole Walsh scan. Rerunning six Hartree–Fock scans on every redraw froze the page for seconds, so
@@ -5533,7 +5555,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       : { q: 'Which species did you think your unknown was before it was shown, and what on the diagram told you?', look: `It was ${f.f} (${f.ve} valence electrons). No answer was locked in, so ask why.` });
     if (f.bo != null) q.push({ q: `Your diagram gives a bond order of ${f.bo}. Show me which electrons you counted as bonding and which as antibonding.`, look: `(${f.nb} bonding − ${f.na} antibonding) ÷ 2 = ${f.bo}.` });
     q.push({ q: f.unp ? `Your species has ${f.unp} unpaired electron${f.unp > 1 ? 's' : ''}. Point to the level that holds ${f.unp > 1 ? 'them' : 'it'}. Why don't they pair up?` : 'Your species has no unpaired electrons. How can you tell from the diagram that it is diamagnetic?', look: f.unp ? "Hund's rule: in a degenerate pair of levels (π or π*), electrons go one per orbital with the same spin before pairing." : 'Every occupied level holds two electrons with opposite spins.' });
-    if (f.homoCh) q.push({ q: `The highest filled level (HOMO) of your species is ${f.homoCh}. If you took one electron away, would the bond get stronger or weaker? Why?`, look: /anti/.test(f.homoCh) ? 'Stronger: removing an antibonding electron raises the bond order by ½.' : /bond/.test(f.homoCh) ? 'Weaker: removing a bonding electron lowers the bond order by ½.' : 'About the same: a nonbonding electron does not change the bond order.' });
+    if (f.homoCh) q.push({ q: `The highest filled level (HOMO) of your species is ${charName(f.homoCh)}. If you took one electron away, would the bond get stronger or weaker? Why?`, look: /anti/.test(f.homoCh) ? 'Stronger: removing an antibonding electron raises the bond order by ½.' : /bond/.test(f.homoCh) ? 'Weaker: removing a bonding electron lowers the bond order by ½.' : 'About the same: a nonbonding electron does not change the bond order.' });
     q.push({ q: 'Are the two atoms in your species the same element? What on the diagram tells you?', look: f.homo ? 'Yes: the atomic levels on both sides sit at the same energy and the diagram is symmetric (g/u labels).' : 'No: the atomic levels on the two sides sit at different energies, and the lower (more electronegative) atom holds more of the bonding orbitals.' });
     q.push({ q: `Compare your species with one other candidate. Which would have the longer bond, and why?`, look: 'Lower bond order means a longer, weaker bond.' });
     return q;
@@ -5953,6 +5975,16 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         honors: { ngss: ['HS-PS4-1', 'HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2'] },
         investigate: { ngss: ['HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2', 'S1.3'] },
         research: { college: 'Modern physics and physical chemistry: Lorentz transformations, spacetime diagrams, four-momentum and invariant mass, relativistic Doppler and aberration, relativistic quantum chemistry (6s contraction, inert pair), relativistic thermodynamics' }
+      }
+    },
+    'scale': {
+      name: 'Quarks to Cosmos',
+      uses: 'the first week (measurement, scientific notation and metric prefixes); the mole as a number you can picture; why we need microscopes, X-rays and colliders; an astronomy or earth-science tie-in; sub days and curious students.',
+      levels: {
+        explore: { ngss: ['HS-ESS1-2'], ap: [], ib: ['S1.1'] },
+        honors: { ngss: ['HS-ESS1-2', 'HS-PS4-1'], ap: ['1.1'], ib: ['S1.1', 'S1.4'] },
+        investigate: { ngss: ['HS-PS4-1', 'HS-PS4-3', 'HS-ESS1-2'], ap: ['1.1', '1.5', '3.11'], ib: ['S1.1', 'S1.2', 'S1.4'] },
+        research: { college: 'Introductory physics and chemistry: orders of magnitude and Fermi estimation, resolution limits (Abbe, de Broglie), E = hc/λ for probes, nuclear charge radii, the cosmic distance ladder, uncertainty in published sizes' }
       }
     },
     'general-relativity': {

@@ -280,6 +280,7 @@ table.systab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:n
   .modes{order:3;flex:1 1 100%;margin-left:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:2px}
   .modes button{padding:6px 4px;font-size:.86rem;min-width:0;white-space:normal}
   .modes button small{font-size:.6rem;white-space:normal}
+  html[lang|=es] .modes{display:flex}html[lang|=es] .modes button{flex:1 1 auto;padding-left:4px!important;padding-right:4px!important} /* "Investigación" is wider than an equal share */
   .modes .lvlinfo{padding:6px 10px}
   .topbtns{order:2;gap:6px}
   .topbtns button{font-size:.8rem;padding:5px 8px}
@@ -415,6 +416,7 @@ html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>:not(button):not(select):no
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*:has(button,select,input){flex-wrap:wrap;max-width:100%}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*:empty{display:none}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>.runbtns{display:contents}
+html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>.runbtns>.readout{white-space:normal;min-width:0;max-width:calc(100% + 8px);margin-right:-8px} /* a hint beside the run buttons wraps when it is wider than the phone */
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>:is(.readout,#reading){order:9}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar button{padding-left:12px!important;padding-right:12px!important}
 /* it stays right under the pinned bench while it is short (one or two rows); taller bars scroll with the page */
@@ -433,6 +435,10 @@ html.clp-phone .stage .mbench>.sh-exp,html.clp-phone .stage .mbench-first>.sh-ex
 html.clp-phone .clp-pexp{display:inline-flex;align-items:center;gap:4px;font-weight:700}
 html.sh-maxing body .stage>.mbench.mbench-multi.sh-max{display:block!important}
 html.sh-maxing body .stage .mbench.sh-max>.sh-exp,html.sh-maxing body.pin-bench .stage>.mbench.mbench-multi.sh-max>.sh-exp,html.sh-maxing body .stage .mbench-first.sh-max>.sh-exp{display:inline-flex!important}
+/* Spanish button names are longer: the bottom bar keeps them on one or two lines */
+:lang(es).clp-phone .clp-pbar{gap:2px;padding-left:4px;padding-right:4px}
+:lang(es).clp-phone .clp-pbar button{padding:4px 3px;font-size:13.5px!important}
+:lang(es).clp-phone .clp-pbar button[data-t=closer]{min-width:84px}
 
 </style>
 <style>
@@ -1411,8 +1417,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 .clpT-card h4{margin:0 0 6px;font-size:15px;color:#14323a}
 .clpT-card p{margin:0 0 8px}
 .clpT-card a{color:#0f6e6e;font-weight:600}
-.clpT-row{display:flex;align-items:center;gap:6px;margin-top:6px}
-.clpT-row .n{color:#6b7280;font-size:12px;margin-right:auto}
+.clpT-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.clpT-row .n{white-space:nowrap;color:#6b7280;font-size:12px;margin-right:auto}
 .clpT-row button{font:inherit;font-size:13px;padding:5px 12px;border-radius:8px;border:1px solid #cfc8b8;background:#fff;color:#1d2430;cursor:pointer}
 .clpT-row button.skip{border-color:transparent;color:#6b7280;padding:5px 6px}
 .clpT-row button.go{background:#0f6e6e;border-color:#0f6e6e;color:#fff}
@@ -1799,6 +1805,20 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         result: 'Each decay moves the nucleus on the map, toward the band of stable nuclei. Too many neutrons: beta decay. Too many protons: positron decay or capture.',
         next: 'Click a different nucleus on the map and watch it decay.' }
     ],
+    scale: [
+      { exp: 'fly', icon: '🔬', title: 'Shrink to a proton', hook: 'You are about 1.7 m tall. How many ×10 shrinks to reach a proton?', go: '#btnDive',
+        do: 'Press <b>Take the proton dive</b>, pick a guess, then press <b>Dive!</b>', watch: 'Count the shrinks as the window dives through cells, molecules and atoms.',
+        result: 'Fifteen shrinks of ×10. Each step is ten times the last, so the proton is a million billion times smaller than you.',
+        next: 'Press <b>Now go the other way</b> and ride out to the edge of the universe.' },
+      { exp: 'mole', icon: '🏖', title: 'A mole of sand', hook: 'Pile up 6.022 × 10²³ grains of sand. How big is the pile?', go: '#moleGo',
+        do: 'Press <b>Build it</b>.', watch: 'Watch where the cube lands among real objects.',
+        result: 'A cube about 42 km on each side: almost five Mount Everests tall. A mole is an enormous number.',
+        next: 'Pick <b>water molecules</b> and build again: the cube fits in your hand.' },
+      { exp: 'see', icon: '🔭', title: 'Why can\'t we see atoms?', hook: 'Look at the tiny world through a light microscope.', then: ['#seeTools button[data-t="light"]'], go: '#zc',
+        do: 'Drag down in the window (or pinch) to zoom in toward the viruses.', watch: 'Watch what turns into a blur.',
+        result: 'Below about 200 nm everything is a smudge: light waves are too long to show smaller things. Viruses and atoms need electron microscopes.',
+        next: 'Pick <b>Electron microscope</b> and zoom in again.' }
+    ],
     'solid-structures': [
       { exp: 'push', icon: '🔨', title: 'Bend copper, shatter salt', hook: 'Push a block of rock salt sideways and see why it breaks instead of bending.', then: ['#pushMat button[data-v="salt"]'], go: '#pushGo',
         do: 'Press <b>Push ▶</b>.', watch: 'Watch which ions end up next to each other as the top rows slide.',
@@ -1958,6 +1978,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'molecular-orbitals': { wow: 0, ask: { i: 0, q: 'O₂ has two electrons left for two orbitals of the same energy. How do they sit?', o: ['Paired up in one orbital', 'One in each, unpaired'], a: 1 } },
     'molecular-vibrations': { wow: 0, ask: { i: 0, q: 'A water molecule vibrates. Which atoms move the most?', o: ['The oxygen', 'The hydrogens', 'All the same'], a: 1 } },
     nuclear: { wow: 1, ask: { i: 0, q: 'Each shake removes the coins that land heads. How much of what is left goes each shake?', o: ['About half', 'The same number of coins each time', 'All of it at once'], a: 0 } },
+    scale: { wow: 0, ask: { i: 0, q: 'You are 1.7 m tall. How many times would you shrink by 10× to be the size of a proton?', o: ['About 5', 'About 15', 'About 30'], a: 1 } },
     'solid-structures': { wow: 0, ask: { i: 0, q: 'You push the top half of a salt crystal sideways. What happens?', o: ['It bends like a metal', 'It shatters', 'Nothing, it is too strong'], a: 1 } },
     'periodic-trends': { wow: 0, ask: { i: 0, q: 'Add a proton (and an electron in the same shell). The atom gets…', o: ['Bigger', 'Smaller', 'No change'], a: 1 } },
     polarity: { wow: 0, ask: { i: 0, q: 'Turn on the electric field. Which end of water turns toward the positive plate?', o: ['The oxygen end', 'The hydrogen end', 'It does not turn'], a: 0 } },
@@ -5681,7 +5702,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const z = ws().zoom ? ws().zoom(S, exp(), S.zoom) : null; if (!z) { c.clearRect(0, 0, W, H); return; }
     const res = COL.CLOSE[z.mode](c, W, H, z.vm, dt);
     $('zoomHead').querySelector('b').textContent = z.head || ''; $('zoomHead').querySelector('span').textContent = z.sub || '';
-    if (z.stats) $('zoomStats').innerHTML = z.stats(res);
+    $('zoomStats').innerHTML = z.stats ? z.stats(res) : ''; // no rows left over from another experiment
   }
 
   // ---------------------------------------------------------------- mouse: drag and click on the bench and the plot
@@ -5701,12 +5722,14 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   }
 
   // ---------------------------------------------------------------- notebook
+  // column names shown in the notebook (the keys of what each workspace records)
+  const HEAD = { antifreeze: 'antifreeze', beaker: 'beaker', cell: 'cell', composition: 'composition', dissolved: 'dissolved', flask: 'flask', liquid: 'liquid', mixture: 'mixture', molality: 'molality', phase: 'phase', region: 'region', sample: 'sample', solute: 'solute', solvent: 'solvent', substance: 'substance', system: 'system', tube: 'tube' };
   function record(entry) { S.nb.push(Object.assign({ n: S.nb.length + 1, exp: exp().t, level: S.mode }, entry)); if (S.tab === 'nb') renderNotebook(); flash('Saved to the notebook'); }
   function renderNotebook() {
     if (!S.nb.length) { $('nbBox').innerHTML = '<p class="hint">Results you record appear here. Use the “Record” button in the toolbar after a run.</p>'; return; }
     const keys = []; S.nb.forEach(r => Object.keys(r).forEach(k => { if (!keys.includes(k) && !['n', 'exp', 'level'].includes(k)) keys.push(k); }));
-    $('nbBox').innerHTML = `<table class="notebook"><tr><th>#</th><th>Experiment</th>${keys.map(k => `<th>${esc(k)}</th>`).join('')}</tr>${S.nb.map(r => `<tr><td>${r.n}</td><td>${esc(r.exp)}</td>${keys.map(k => `<td class="n">${r[k] == null ? '' : esc(r[k])}</td>`).join('')}</tr>`).join('')}</table><div class="recbtn"><button id="nbCsv" class="small">Download CSV</button><button id="nbClear" class="small">Clear</button></div>`;
-    $('nbCsv').onclick = () => { const rows = [['#', 'experiment'].concat(keys)].concat(S.nb.map(r => [r.n, r.exp].concat(keys.map(k => r[k] == null ? '' : r[k])))); const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'colligative-notebook.csv'; a.click(); };
+    $('nbBox').innerHTML = `<table class="notebook"><tr><th>#</th><th>Experiment</th>${keys.map(k => `<th>${esc(HEAD[k] || k)}</th>`).join('')}</tr>${S.nb.map(r => `<tr><td>${r.n}</td><td>${esc(r.exp)}</td>${keys.map(k => `<td class="n">${r[k] == null ? '' : esc(r[k])}</td>`).join('')}</tr>`).join('')}</table><div class="recbtn"><button id="nbCsv" class="small">Download CSV</button><button id="nbClear" class="small">Clear</button></div>`;
+    $('nbCsv').onclick = () => { const rows = [['#', 'experiment'].concat(keys.map(k => HEAD[k] || k))].concat(S.nb.map(r => [r.n, r.exp].concat(keys.map(k => r[k] == null ? '' : r[k])))); const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'colligative-notebook.csv'; a.click(); };
     $('nbClear').onclick = () => { S.nb = []; renderNotebook(); };
   }
   function flash(msg) { const r = $('reading'); const old = r.innerHTML; r.innerHTML = `<b style="color:#0f766e">${msg}</b>`; setTimeout(() => { if (r.innerHTML.includes(msg)) refreshText(); }, 1600); }
@@ -5862,7 +5885,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       if (rt.an) { out.Tf = rt.an.Tf; out.dT = Tref - rt.an.Tf; if (tb.solu && out.dT > 0.005) { const su = M.SOLU[soluOf(S, tb.solu)]; const iA = st.iAssume === 'ideal' && su.kind === 'el' ? su.nc + su.na : 1; out.iA = iA; out.mApp = out.dT / (Kf * iA); out.Mcalc = (tb.gSolu / (out.mApp * tb.gSolv / 1000)); out.iMeas = out.dT / (Kf * s2.m); } }
       return out; });
   }
-  function recordFP(S) { const a = A(); results(S).forEach((r, i) => { if (r.Tf == null) return; a.record({ tube: i + 1, solvent: r.tb.solv, solute: r.tb.solu ? shortName(r.tb.solu) : 'pure', 'g solute': r.tb.gSolu, 'g solvent': r.tb.gSolv, 'Tf (°C)': r.Tf.toFixed(3), 'ΔTf (K)': r.dT != null ? r.dT.toFixed(3) : '', 'M calc (g/mol)': r.Mcalc ? r.Mcalc.toFixed(1) : '', 'i measured': r.iMeas ? r.iMeas.toFixed(2) : '' }); }); }
+  function recordFP(S) { const a = A(); results(S).forEach((r, i) => { if (r.Tf == null) return; a.record({ tube: i + 1, solvent: M.SOLV[r.tb.solv].n, solute: r.tb.solu ? shortName(r.tb.solu) : 'pure', 'g solute': r.tb.gSolu, 'g solvent': r.tb.gSolv, 'Tf (°C)': r.Tf.toFixed(3), 'ΔTf (K)': r.dT != null ? r.dT.toFixed(3) : '', 'M calc (g/mol)': r.Mcalc ? r.Mcalc.toFixed(1) : '', 'i measured': r.iMeas ? r.iMeas.toFixed(2) : '' }); }); }
   FP.bench = (S, e, c, W, H, L) => {
     const st = S.setup, R = S.R, U = A().U; const sv = M.SOLV[st.tubes[0].solv];
     const vm = { tubes: st.tubes.map((tb, i) => { const sim = R.tubes[i].sim; return { label: `${i + 1}: ${shortName(tb.solu)}`, reading: U.fTc(R.tubes[i].Ts[R.tubes[i].Ts.length - 1], st.therm === 'beckmann' ? 3 : st.therm === 'probe' ? 2 : 1), f: sim.f, liqColor: solvColor(sv), soluColor: soluColor(tb.solu && M.SOLU[soluOf(S, tb.solu)]), undissolved: sim.st.undissolved, q: R.tubes[i].q }; }),
@@ -6016,7 +6039,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     a.bindSel('bSu', v => { st.solu = v || null; if (v && !st.gSolu) st.gSolu = 5; a.buildSidebar(); re(); }); a.bindRange('bG', v => { st.gSolu = v; re(); }, v => `${v.toFixed(1)} g`);
     a.bindSel('bPre', v => { if (v) { st.P = +v; a.buildSidebar(); re(); } }); a.bindRange('bP', v => { st.P = v; re(); }, v => a.U.fP(v * 1000)); a.bindRange('bW', v => { st.power = v; S.R.sim && (S.R.sim = S.R.sim); re(); }, v => `${v} W`); a.bindChk('bRef', v => { st.reflux = v; re(); }); };
   BP.buttons = (S, e) => [S.phase === 'running' ? { label: '⏸ Pause', fn: () => { S.phase = 'paused'; } } : { label: S.phase === 'done' ? '▶ Run again' : S.t > 0 ? '▶ Resume' : '▶ Start heating', cls: 'go', fn: () => { if (S.phase === 'done') { BP.init(S, e); S.t = 0; } S.phase = 'running'; } }, { label: '✎ Record', disabled: !S.R.sim.boiling, fn: () => recordBP(S) }];
-  function recordBP(S) { const st = S.setup, r = bpRes(S); A().record({ solvent: st.solv, solute: st.solu || 'none', 'g solute': st.gSolu, 'g solvent': (S.R.sim.gSolv).toFixed(1), 'P (kPa)': st.P, 'Tb (°C)': r.Tb.toFixed(3), 'ΔTb (K)': r.dT.toFixed(3), 'M calc': r.Mcalc ? r.Mcalc.toFixed(1) : '' }); }
+  function recordBP(S) { const st = S.setup, r = bpRes(S); A().record({ solvent: M.SOLV[st.solv].n, solute: st.solu ? shortName(st.solu) : 'none', 'g solute': st.gSolu, 'g solvent': (S.R.sim.gSolv).toFixed(1), 'P (kPa)': st.P, 'Tb (°C)': r.Tb.toFixed(3), 'ΔTb (K)': r.dT.toFixed(3), 'M calc': r.Mcalc ? r.Mcalc.toFixed(1) : '' }); }
   function bpRes(S) { const st = S.setup, sim = S.R.sim, sv = M.SOLV[st.solv]; const Tb = sim.Tb(); const pure = M.boilT(sv, 0, st.P); const dT = Tb - pure; let Mcalc = null; const conc = !!(st.solu && sim.st && (sim.st.undissolved > 0 || sim.st.m > 1)); // ΔTb = i·Kb·m is for dilute solutions; a crystallizing salt is not all in solution
     if (st.solu && dT > 1e-3 && !conc) { const su = M.SOLU[st.solu]; const i = su.kind === 'el' && sv.pol === 'water' ? su.nc + su.na : 1; Mcalc = st.gSolu / (dT / (sv.Kb * i) * sim.gSolv / 1000); } return { Tb, pure, dT, Mcalc, conc, st: sim.st }; }
   BP.step = (S, e, dt) => { const sim = S.R.sim; const n = Math.max(1, Math.round(dt)); for (let k = 0; k < n; k++) sim.step(dt / n); if (Math.floor(sim.t / 2) > S.R.hist.length - 1) S.R.hist.push([sim.t, sim.readT()]); if ((sim.t > 7200 || sim.gSolv <= S.setup.gSolv * 0.06) && S.phase !== 'done') { S.phase = 'done'; A().buildRunBtns(); } };
@@ -6791,6 +6814,16 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         research: { college: 'Modern physics and physical chemistry: Lorentz transformations, spacetime diagrams, four-momentum and invariant mass, relativistic Doppler and aberration, relativistic quantum chemistry (6s contraction, inert pair), relativistic thermodynamics' }
       }
     },
+    'scale': {
+      name: 'Quarks to Cosmos',
+      uses: 'the first week (measurement, scientific notation and metric prefixes); the mole as a number you can picture; why we need microscopes, X-rays and colliders; an astronomy or earth-science tie-in; sub days and curious students.',
+      levels: {
+        explore: { ngss: ['HS-ESS1-2'], ap: [], ib: ['S1.1'] },
+        honors: { ngss: ['HS-ESS1-2', 'HS-PS4-1'], ap: ['1.1'], ib: ['S1.1', 'S1.4'] },
+        investigate: { ngss: ['HS-PS4-1', 'HS-PS4-3', 'HS-ESS1-2'], ap: ['1.1', '1.5', '3.11'], ib: ['S1.1', 'S1.2', 'S1.4'] },
+        research: { college: 'Introductory physics and chemistry: orders of magnitude and Fermi estimation, resolution limits (Abbe, de Broglie), E = hc/λ for probes, nuclear charge radii, the cosmic distance ladder, uncertainty in published sizes' }
+      }
+    },
     'general-relativity': {
       name: 'General Relativity',
       uses: 'a gravity or astronomy unit that goes past Newton; modern-physics demos with real data (GPS clocks, the 1919 eclipse, Mercury, the black-hole photos, the first gravitational waves); curious students and families.',
@@ -7178,7 +7211,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   });
   function fpRecord(S, e) { // the notebook gets readings and label masses, never values from the true solution
     const U = A().U, calc = !unkHere();
-    fpRes(S).forEach(r => { if (r.Tf == null) return; A().record({ tube: r.i + 1, solvent: r.tb.solv, solute: r.tb.solu ? sn(r.tb.solu) : 'pure', 'g solute': r.tb.gSolu, 'g solvent': r.tb.gSolv, 'Tf (°C)': r.Tf.toFixed(3), 'ΔTf (K)': r.dT != null ? r.dT.toFixed(3) : '', 'M calc (g/mol)': calc && r.tb.solu !== 'unknown' && r.Mcalc ? r.Mcalc.toFixed(1) : '', 'i measured': calc && r.tb.solu !== 'unknown' && r.iMeas ? r.iMeas.toFixed(2) : '' }); });
+    fpRes(S).forEach(r => { if (r.Tf == null) return; A().record({ tube: r.i + 1, solvent: M.SOLV[r.tb.solv].n, solute: r.tb.solu ? sn(r.tb.solu) : 'pure', 'g solute': r.tb.gSolu, 'g solvent': r.tb.gSolv, 'Tf (°C)': r.Tf.toFixed(3), 'ΔTf (K)': r.dT != null ? r.dT.toFixed(3) : '', 'M calc (g/mol)': calc && r.tb.solu !== 'unknown' && r.Mcalc ? r.Mcalc.toFixed(1) : '', 'i measured': calc && r.tb.solu !== 'unknown' && r.iMeas ? r.iMeas.toFixed(2) : '' }); });
     void U;
   }
   wrap(FP, 'buttons', orig => (S, e) => {
@@ -7268,7 +7301,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   }
   function bpRecord(S, e) {
     const st = S.setup, sim = S.R.sim, T = sim.readT();
-    A().record({ solvent: st.solv, solute: st.solu ? sn(st.solu) : 'none', 'g solute': st.solu ? st.gSolu : 0, 'g solvent': sim.gSolv.toFixed(1), 'P (kPa)': st.P, 'thermometer (°C)': T.toFixed(2) });
+    A().record({ solvent: M.SOLV[st.solv].n, solute: st.solu ? sn(st.solu) : 'none', 'g solute': st.solu ? st.gSolu : 0, 'g solvent': sim.gSolv.toFixed(1), 'P (kPa)': st.P, 'thermometer (°C)': T.toFixed(2) });
     return T;
   }
   function bpDone(S, e) {

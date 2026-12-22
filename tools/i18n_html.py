@@ -173,6 +173,8 @@ def collect(src):
 
     def walk(node):
         if node.tag in SKIP:
+            if node.tag == "svg":  # read out loud by screen readers; its contents stay as they are
+                attr_spans(node)
             return
         if node.tag != "#root":
             attr_spans(node)

@@ -442,6 +442,7 @@ html.xq:not(.clp-look) :is(.chartwrap, .specwrap, .diagwrap, .stripbox, .plotwra
   .modes{order:3;flex:1 1 100%;margin-left:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:2px}
   .modes button{padding:6px 4px;font-size:.86rem;min-width:0;white-space:normal}
   .modes button small{font-size:.6rem;white-space:normal}
+  html[lang|=es] .modes{display:flex}html[lang|=es] .modes button{flex:1 1 auto;padding-left:4px!important;padding-right:4px!important} /* "Investigación" is wider than an equal share */
   .modes .lvlinfo{padding:6px 10px}
   .topbtns{order:2;gap:6px}
   .topbtns button{font-size:.8rem;padding:5px 8px}
@@ -577,6 +578,7 @@ html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>:not(button):not(select):no
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*:has(button,select,input){flex-wrap:wrap;max-width:100%}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*:empty{display:none}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>.runbtns{display:contents}
+html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>.runbtns>.readout{white-space:normal;min-width:0;max-width:calc(100% + 8px);margin-right:-8px} /* a hint beside the run buttons wraps when it is wider than the phone */
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>:is(.readout,#reading){order:9}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar button{padding-left:12px!important;padding-right:12px!important}
 /* it stays right under the pinned bench while it is short (one or two rows); taller bars scroll with the page */
@@ -595,6 +597,10 @@ html.clp-phone .stage .mbench>.sh-exp,html.clp-phone .stage .mbench-first>.sh-ex
 html.clp-phone .clp-pexp{display:inline-flex;align-items:center;gap:4px;font-weight:700}
 html.sh-maxing body .stage>.mbench.mbench-multi.sh-max{display:block!important}
 html.sh-maxing body .stage .mbench.sh-max>.sh-exp,html.sh-maxing body.pin-bench .stage>.mbench.mbench-multi.sh-max>.sh-exp,html.sh-maxing body .stage .mbench-first.sh-max>.sh-exp{display:inline-flex!important}
+/* Spanish button names are longer: the bottom bar keeps them on one or two lines */
+:lang(es).clp-phone .clp-pbar{gap:2px;padding-left:4px;padding-right:4px}
+:lang(es).clp-phone .clp-pbar button{padding:4px 3px;font-size:13.5px!important}
+:lang(es).clp-phone .clp-pbar button[data-t=closer]{min-width:84px}
 
 </style>
 <style>
@@ -1411,8 +1417,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 .clpT-card h4{margin:0 0 6px;font-size:15px;color:#14323a}
 .clpT-card p{margin:0 0 8px}
 .clpT-card a{color:#0f6e6e;font-weight:600}
-.clpT-row{display:flex;align-items:center;gap:6px;margin-top:6px}
-.clpT-row .n{color:#6b7280;font-size:12px;margin-right:auto}
+.clpT-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.clpT-row .n{white-space:nowrap;color:#6b7280;font-size:12px;margin-right:auto}
 .clpT-row button{font:inherit;font-size:13px;padding:5px 12px;border-radius:8px;border:1px solid #cfc8b8;background:#fff;color:#1d2430;cursor:pointer}
 .clpT-row button.skip{border-color:transparent;color:#6b7280;padding:5px 6px}
 .clpT-row button.go{background:#0f6e6e;border-color:#0f6e6e;color:#fff}
@@ -1799,6 +1805,20 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         result: 'Each decay moves the nucleus on the map, toward the band of stable nuclei. Too many neutrons: beta decay. Too many protons: positron decay or capture.',
         next: 'Click a different nucleus on the map and watch it decay.' }
     ],
+    scale: [
+      { exp: 'fly', icon: '🔬', title: 'Shrink to a proton', hook: 'You are about 1.7 m tall. How many ×10 shrinks to reach a proton?', go: '#btnDive',
+        do: 'Press <b>Take the proton dive</b>, pick a guess, then press <b>Dive!</b>', watch: 'Count the shrinks as the window dives through cells, molecules and atoms.',
+        result: 'Fifteen shrinks of ×10. Each step is ten times the last, so the proton is a million billion times smaller than you.',
+        next: 'Press <b>Now go the other way</b> and ride out to the edge of the universe.' },
+      { exp: 'mole', icon: '🏖', title: 'A mole of sand', hook: 'Pile up 6.022 × 10²³ grains of sand. How big is the pile?', go: '#moleGo',
+        do: 'Press <b>Build it</b>.', watch: 'Watch where the cube lands among real objects.',
+        result: 'A cube about 42 km on each side: almost five Mount Everests tall. A mole is an enormous number.',
+        next: 'Pick <b>water molecules</b> and build again: the cube fits in your hand.' },
+      { exp: 'see', icon: '🔭', title: 'Why can\'t we see atoms?', hook: 'Look at the tiny world through a light microscope.', then: ['#seeTools button[data-t="light"]'], go: '#zc',
+        do: 'Drag down in the window (or pinch) to zoom in toward the viruses.', watch: 'Watch what turns into a blur.',
+        result: 'Below about 200 nm everything is a smudge: light waves are too long to show smaller things. Viruses and atoms need electron microscopes.',
+        next: 'Pick <b>Electron microscope</b> and zoom in again.' }
+    ],
     'solid-structures': [
       { exp: 'push', icon: '🔨', title: 'Bend copper, shatter salt', hook: 'Push a block of rock salt sideways and see why it breaks instead of bending.', then: ['#pushMat button[data-v="salt"]'], go: '#pushGo',
         do: 'Press <b>Push ▶</b>.', watch: 'Watch which ions end up next to each other as the top rows slide.',
@@ -1958,6 +1978,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'molecular-orbitals': { wow: 0, ask: { i: 0, q: 'O₂ has two electrons left for two orbitals of the same energy. How do they sit?', o: ['Paired up in one orbital', 'One in each, unpaired'], a: 1 } },
     'molecular-vibrations': { wow: 0, ask: { i: 0, q: 'A water molecule vibrates. Which atoms move the most?', o: ['The oxygen', 'The hydrogens', 'All the same'], a: 1 } },
     nuclear: { wow: 1, ask: { i: 0, q: 'Each shake removes the coins that land heads. How much of what is left goes each shake?', o: ['About half', 'The same number of coins each time', 'All of it at once'], a: 0 } },
+    scale: { wow: 0, ask: { i: 0, q: 'You are 1.7 m tall. How many times would you shrink by 10× to be the size of a proton?', o: ['About 5', 'About 15', 'About 30'], a: 1 } },
     'solid-structures': { wow: 0, ask: { i: 0, q: 'You push the top half of a salt crystal sideways. What happens?', o: ['It bends like a metal', 'It shatters', 'Nothing, it is too strong'], a: 1 } },
     'periodic-trends': { wow: 0, ask: { i: 0, q: 'Add a proton (and an electron in the same shell). The atom gets…', o: ['Bigger', 'Smaller', 'No change'], a: 1 } },
     polarity: { wow: 0, ask: { i: 0, q: 'Turn on the electric field. Which end of water turns toward the positive plate?', o: ['The oxygen end', 'The hydrogen end', 'It does not turn'], a: 0 } },
@@ -4981,6 +5002,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     CuOH2: 'pale blue', FeOH3: 'rust brown', FeOH2: 'pale green, turns brown in air', NiOH2: 'green', CoOH2: 'pink (blue when fresh)', MnOH2: 'off-white, darkens in air', CuC2O4: 'pale blue', BaCrO4: 'yellow', SrCrO4: 'yellow', FePO4: 'pale yellow',
     CuS: 'black', CdS: 'yellow', FeS: 'black', NiS: 'black', CoS: 'black', MnS: 'salmon pink', CuIO32: 'pale blue', NiDMG: 'bright red', Hg2Cl2: 'white (black with NH₃)' };
   K.colorName = id => K.CNAME[id] || 'white';
+  // color + solid in one phrase. English puts the color first; a translation table sets SOLID_FIRST to put it last.
+  const SOLID_FIRST = '';
+  K.colorShort = id => K.colorName(id).replace(/ \(.*\)/, '');
+  K.colorSolid = (id, f) => SOLID_FIRST ? `${f} ${K.colorShort(id)}` : `${K.colorShort(id)} ${f}`;
+  K.colorPpt = id => SOLID_FIRST ? `precipitate ${K.colorShort(id)}` : `${K.colorShort(id)} precipitate`;
   K.swatch = id => `<span title="${K.colorName(id)}" style="display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px;background:${K.colorOf(id)};box-shadow:inset 0 0 0 1px #0004"></span>`;
   K.colorTag = id => `${K.swatch(id)}<span style="color:#475569">${K.colorName(id)}</span>`;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -5516,7 +5542,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     }
     if (st.meter !== 'none') { const txt = st.meter === 'ph' ? `pH ${R.r.pH.toFixed(2)}` : st.meter === 'pAg' ? `pAg ${fpAg(R.r)}` : ionTxt(S); DR.meter(c, 20, g.benchY - 140, 130, st.meter === 'ph' ? 'pH meter' : st.meter === 'pAg' ? 'Silver electrode' : 'Ion analyzer', txt); L.reserve(18, g.benchY - 142, 134, 56); DR.probeCable(c, 140, g.benchY - 92, g.fx + g.fw * 0.62, g.fy - 30, st.meter === 'ph' ? '#0ea5e9' : '#a3aab5'); }
     const solids = Object.keys(R.vis).filter(id => R.vis[id] * V * M.SALT[id].M > 2e-6);
-    solids.forEach((id, k) => { const mg = R.vis[id] * V * M.SALT[id].M * 1000; L.tag(g.fx + g.fw * (0.3 + 0.2 * k), g.fy + g.fh - 20, [`${K.colorName(id).replace(/ \(.*\)/, '')} ${M.SALT[id].f.replace(/ \(.*\)/, '')}`, K.mass(mg)], { side: k % 2 ? 'right' : 'left', size: 11, dot: K.colorOf(id) }); });
+    solids.forEach((id, k) => { const mg = R.vis[id] * V * M.SALT[id].M * 1000; L.tag(g.fx + g.fw * (0.3 + 0.2 * k), g.fy + g.fh - 20, [K.colorSolid(id, M.SALT[id].f.replace(/ \(.*\)/, '')), K.mass(mg)], { side: k % 2 ? 'right' : 'left', size: 11, dot: K.colorOf(id) }); });
     if (!solids.length) L.tag(g.fx + g.fw / 2, g.fy + g.fh - 30, ['no precipitate', a.lvOK('investigate') ? qLine(S) : 'all ions stay dissolved'], { side: 'right', size: 11 });
     if (st.mohr) L.tag(g.fx + g.fw / 2, g.fy + g.fh * 0.55, ['Color', endColor(S)], { side: 'left', size: 11, border: (R.vis.Ag2CrO4 || 0) > VIS_CR ? '#a8402e' : null });
     if (st.fajans) L.tag(g.fx + g.fw / 2, g.fy + g.fh * 0.55, ['Precipitate color', fajansPink(S) > 0.3 ? 'pink: end point passed' : 'white / pale yellow-green'], { side: 'left', size: 11 });
@@ -5701,8 +5727,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   W.buttons = (S, e) => [{ label: '⬚ Fill every well', cls: 'primary', fn: () => { S.R.wells.forEach(w => { w.c = S.setup.drops; w.a = S.setup.drops; w.t0 = S.t; solveWell(S, w); }); } }, { label: '✕ Rinse the plate', fn: () => { S.R.wells.forEach(w => { w.c = 0; w.a = 0; w.r = null; }); S.R.sel = null; } }, { label: '✎ Record row', title: 'Save the selected row to the notebook', fn: () => recordRow(S) }];
   function recordRow(S) { const a = A(); const sel = S.R.sel || { i: 0 }; const row = { metal: catName(S, S.setup.rows[sel.i]) }; const hide = S.setup.unknown && S.setup.rows[sel.i] === 'unk' && S.R.guess !== S.R.unk; S.setup.cols.forEach((col, j) => { const w = wellAt(S, sel.i, j); row[ANL[col]] = w.r ? (hide ? describeSeen(w) : describe(w)) : '—'; }); a.record(row); }
   // what a student can see in an unknown's well: colors only, no formulas
-  function describeSeen(w) { const ids = Object.keys(w.r.solids).filter(id => w.r.solids[id] > 1e-7); return ids.length ? ids.map(id => K.colorName(id).replace(/ \(.*\)/, '') + ' precipitate').join(' + ') : 'no precipitate'; }
-  function describe(w) { if (!w.r) return 'empty'; const ids = Object.keys(w.r.solids).filter(id => w.r.solids[id] > 1e-7); if (!ids.length) return 'no precipitate'; return ids.map(id => `${K.colorName(id).replace(/ \(.*\)/, '')} ${M.SALT[id].f.replace(/ \(.*\)/, '')}`).join(' + '); }
+  function describeSeen(w) { const ids = Object.keys(w.r.solids).filter(id => w.r.solids[id] > 1e-7); return ids.length ? ids.map(id => K.colorPpt(id)).join(' + ') : 'no precipitate'; }
+  function describe(w) { if (!w.r) return 'empty'; const ids = Object.keys(w.r.solids).filter(id => w.r.solids[id] > 1e-7); if (!ids.length) return 'no precipitate'; return ids.map(id => K.colorSolid(id, M.SALT[id].f.replace(/ \(.*\)/, ''))).join(' + '); }
   function colorWord(hex) { const [r, g, b] = DR.hexRGB(hex).map(v => v / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1)); if (l < 0.18) return 'black'; if (sat < 0.15 || d < 0.08) return l > 0.85 ? 'white' : l > 0.5 ? 'grey-white' : 'grey'; let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; const pale = l > 0.82 ? 'pale ' : ''; if (h < 15 || h >= 340) return l < 0.45 ? 'red-brown' : pale + 'red'; if (h < 40) return l < 0.5 ? 'brown' : pale + 'orange'; if (h < 70) return pale + 'yellow'; if (h < 165) return pale + 'green'; if (h < 200) return pale + 'blue-green'; if (h < 260) return pale + 'blue'; return pale + 'purple'; }
   const formed = (w, id) => (w.r.solids[id] || 0) > 1e-7;
   // solids worth listing for a well: what formed, then the closest misses; hydroxides only when OH⁻ was added or one formed
@@ -6224,7 +6250,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   W.buttons = (S, e) => [{ label: '⟳ Centrifuge all', cls: 'primary', fn: () => spin(S) }, { label: '✎ Record observations', fn: () => S.R.tubes.forEach(tb => { if (tb.V > 0) A().record({ tube: tb.name, 'volume (mL)': tb.V.toFixed(2), 'T (°C)': tb.T, observation: describe(tb) }); }) }];
   function spin(S) { S.R.spin = 1.6; S.R.tubes.forEach(tb => tb.packed = true); S.R.msg = 'Centrifuged: the solids are packed at the bottom. Drag a tube onto another to pour off (decant) the clear liquid.'; }
   const seen = tb => tb.r ? Object.keys(tb.r.solids).filter(id => tb.r.solids[id] * tb.V / 1000 > 4e-6) : [];
-  function describe(tb) { if (!tb.r) return 'empty'; const parts = []; if (tb.hg > 1e-9) parts.push('black/grey solid (Hg + HgNH₂Cl)'); seen(tb).sort((a, b) => tb.r.solids[b] - tb.r.solids[a]).forEach(id => parts.push(`${K.colorName(id).replace(/ \(.*\)/, '')} ${M.SALT[id].f} solid`)); const liq = M.solColor(tb.r, 2); const yellow = liq[2] < 170 && liq[0] > 200; parts.push(yellow ? 'yellow solution' : 'colorless solution'); return parts.join(', '); }
+  function describe(tb) { if (!tb.r) return 'empty'; const parts = []; if (tb.hg > 1e-9) parts.push('black/grey solid (Hg + HgNH₂Cl)'); seen(tb).sort((a, b) => tb.r.solids[b] - tb.r.solids[a]).forEach(id => parts.push(`${K.colorSolid(id, M.SALT[id].f)} solid`)); const liq = M.solColor(tb.r, 2); const yellow = liq[2] < 170 && liq[0] > 200; parts.push(yellow ? 'yellow solution' : 'colorless solution'); return parts.join(', '); }
   function decant(S, from, to) { const f = S.R.tubes[from], t = S.R.tubes[to]; if (!f.r || f.V < 0.1) return; const keep = 0.05; const frac = (f.V - keep) / f.V; if (!f.packed) S.R.msg = 'Cloudy liquid poured: centrifuge first or solid goes along with it.';
     const moved = {}; const diss = f.r.diss; Object.keys(diss).forEach(k => moved[k] = (diss[k] || 0) * f.V / 1000 * frac); // dissolved part
     if (!f.packed) Object.keys(f.tot).forEach(k => moved[k] = (f.tot[k] || 0) * frac);
@@ -6799,8 +6825,8 @@ CLP.SOL.APP.start();
   const plateMask = S => plateGuard(S) || (!!S.setup.unknown && S.R.guess !== S.R.unk);
   const unkSel = S => { const w = selWell(S); return plateMask(S) && w && w.row === 'unk' ? w : null; };
   const solidsOf = w => w && w.r ? Object.keys(w.r.solids).filter(id => w.r.solids[id] > 1e-7) : [];
-  const seen = w => { const ids = solidsOf(w); return !w || !w.r ? 'empty' : ids.length ? ids.map(id => K.colorName(id).replace(/ \(.*\)/, '') + ' precipitate').join(' + ') : 'no precipitate'; };
-  const scrubDescr = s => String(s).split(' + ').map(p => /precipitate|empty/.test(p) ? p : p.replace(/ \S+$/, ' precipitate')).join(' + ');
+  const seen = w => { const ids = solidsOf(w); return !w || !w.r ? 'empty' : ids.length ? ids.map(id => K.colorPpt(id)).join(' + ') : 'no precipitate'; };
+  const scrubDescr = s => String(s).split(' + ').map(p => { const id = Object.keys(M.SALT).find(k => K.colorSolid(k, M.SALT[k].f.replace(/ \(.*\)/, '')) === p); return id ? K.colorPpt(id) : p; }).join(' + '); // hides the formula, whatever the word order
   wrap(PLT, 'init', orig => (S, e) => {
     const u = unkHere('plateCat'); if (u && e.id === u.def.exp) { const rows = S.setup.rows, at = rows.indexOf('unk'); PLATE_CANDS.forEach(c => { if (!rows.includes(c)) rows.splice(at < 0 ? rows.length : rows.indexOf('unk'), 0, c); }); const keep = S.teacher.unk; S.teacher.unk = u.u.c; try { orig(S, e); } finally { S.teacher.unk = keep; } }
     else orig(S, e);
@@ -7267,6 +7293,16 @@ CLP.SOL.APP.start();
         honors: { ngss: ['HS-PS4-1', 'HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2'] },
         investigate: { ngss: ['HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2', 'S1.3'] },
         research: { college: 'Modern physics and physical chemistry: Lorentz transformations, spacetime diagrams, four-momentum and invariant mass, relativistic Doppler and aberration, relativistic quantum chemistry (6s contraction, inert pair), relativistic thermodynamics' }
+      }
+    },
+    'scale': {
+      name: 'Quarks to Cosmos',
+      uses: 'the first week (measurement, scientific notation and metric prefixes); the mole as a number you can picture; why we need microscopes, X-rays and colliders; an astronomy or earth-science tie-in; sub days and curious students.',
+      levels: {
+        explore: { ngss: ['HS-ESS1-2'], ap: [], ib: ['S1.1'] },
+        honors: { ngss: ['HS-ESS1-2', 'HS-PS4-1'], ap: ['1.1'], ib: ['S1.1', 'S1.4'] },
+        investigate: { ngss: ['HS-PS4-1', 'HS-PS4-3', 'HS-ESS1-2'], ap: ['1.1', '1.5', '3.11'], ib: ['S1.1', 'S1.2', 'S1.4'] },
+        research: { college: 'Introductory physics and chemistry: orders of magnitude and Fermi estimation, resolution limits (Abbe, de Broglie), E = hc/λ for probes, nuclear charge radii, the cosmic distance ladder, uncertainty in published sizes' }
       }
     },
     'general-relativity': {

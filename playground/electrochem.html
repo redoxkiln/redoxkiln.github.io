@@ -159,6 +159,7 @@ html.xq:not(.clp-look) .etab tr:hover td{background:rgba(169,139,255,.14)}
   .modes{order:3;flex:1 1 100%;margin-left:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:2px}
   .modes button{padding:6px 4px;font-size:.86rem;min-width:0;white-space:normal}
   .modes button small{font-size:.6rem;white-space:normal}
+  html[lang|=es] .modes{display:flex}html[lang|=es] .modes button{flex:1 1 auto;padding-left:4px!important;padding-right:4px!important} /* "Investigación" is wider than an equal share */
   .modes .lvlinfo{padding:6px 10px}
   .topbtns{order:2;gap:6px}
   .topbtns button{font-size:.8rem;padding:5px 8px}
@@ -294,6 +295,7 @@ html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>:not(button):not(select):no
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*:has(button,select,input){flex-wrap:wrap;max-width:100%}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*:empty{display:none}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>.runbtns{display:contents}
+html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>.runbtns>.readout{white-space:normal;min-width:0;max-width:calc(100% + 8px);margin-right:-8px} /* a hint beside the run buttons wraps when it is wider than the phone */
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>:is(.readout,#reading){order:9}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar button{padding-left:12px!important;padding-right:12px!important}
 /* it stays right under the pinned bench while it is short (one or two rows); taller bars scroll with the page */
@@ -312,6 +314,10 @@ html.clp-phone .stage .mbench>.sh-exp,html.clp-phone .stage .mbench-first>.sh-ex
 html.clp-phone .clp-pexp{display:inline-flex;align-items:center;gap:4px;font-weight:700}
 html.sh-maxing body .stage>.mbench.mbench-multi.sh-max{display:block!important}
 html.sh-maxing body .stage .mbench.sh-max>.sh-exp,html.sh-maxing body.pin-bench .stage>.mbench.mbench-multi.sh-max>.sh-exp,html.sh-maxing body .stage .mbench-first.sh-max>.sh-exp{display:inline-flex!important}
+/* Spanish button names are longer: the bottom bar keeps them on one or two lines */
+:lang(es).clp-phone .clp-pbar{gap:2px;padding-left:4px;padding-right:4px}
+:lang(es).clp-phone .clp-pbar button{padding:4px 3px;font-size:13.5px!important}
+:lang(es).clp-phone .clp-pbar button[data-t=closer]{min-width:84px}
 
 </style>
 <style>
@@ -1290,8 +1296,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 .clpT-card h4{margin:0 0 6px;font-size:15px;color:#14323a}
 .clpT-card p{margin:0 0 8px}
 .clpT-card a{color:#0f6e6e;font-weight:600}
-.clpT-row{display:flex;align-items:center;gap:6px;margin-top:6px}
-.clpT-row .n{color:#6b7280;font-size:12px;margin-right:auto}
+.clpT-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.clpT-row .n{white-space:nowrap;color:#6b7280;font-size:12px;margin-right:auto}
 .clpT-row button{font:inherit;font-size:13px;padding:5px 12px;border-radius:8px;border:1px solid #cfc8b8;background:#fff;color:#1d2430;cursor:pointer}
 .clpT-row button.skip{border-color:transparent;color:#6b7280;padding:5px 6px}
 .clpT-row button.go{background:#0f6e6e;border-color:#0f6e6e;color:#fff}
@@ -1678,6 +1684,20 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         result: 'Each decay moves the nucleus on the map, toward the band of stable nuclei. Too many neutrons: beta decay. Too many protons: positron decay or capture.',
         next: 'Click a different nucleus on the map and watch it decay.' }
     ],
+    scale: [
+      { exp: 'fly', icon: '🔬', title: 'Shrink to a proton', hook: 'You are about 1.7 m tall. How many ×10 shrinks to reach a proton?', go: '#btnDive',
+        do: 'Press <b>Take the proton dive</b>, pick a guess, then press <b>Dive!</b>', watch: 'Count the shrinks as the window dives through cells, molecules and atoms.',
+        result: 'Fifteen shrinks of ×10. Each step is ten times the last, so the proton is a million billion times smaller than you.',
+        next: 'Press <b>Now go the other way</b> and ride out to the edge of the universe.' },
+      { exp: 'mole', icon: '🏖', title: 'A mole of sand', hook: 'Pile up 6.022 × 10²³ grains of sand. How big is the pile?', go: '#moleGo',
+        do: 'Press <b>Build it</b>.', watch: 'Watch where the cube lands among real objects.',
+        result: 'A cube about 42 km on each side: almost five Mount Everests tall. A mole is an enormous number.',
+        next: 'Pick <b>water molecules</b> and build again: the cube fits in your hand.' },
+      { exp: 'see', icon: '🔭', title: 'Why can\'t we see atoms?', hook: 'Look at the tiny world through a light microscope.', then: ['#seeTools button[data-t="light"]'], go: '#zc',
+        do: 'Drag down in the window (or pinch) to zoom in toward the viruses.', watch: 'Watch what turns into a blur.',
+        result: 'Below about 200 nm everything is a smudge: light waves are too long to show smaller things. Viruses and atoms need electron microscopes.',
+        next: 'Pick <b>Electron microscope</b> and zoom in again.' }
+    ],
     'solid-structures': [
       { exp: 'push', icon: '🔨', title: 'Bend copper, shatter salt', hook: 'Push a block of rock salt sideways and see why it breaks instead of bending.', then: ['#pushMat button[data-v="salt"]'], go: '#pushGo',
         do: 'Press <b>Push ▶</b>.', watch: 'Watch which ions end up next to each other as the top rows slide.',
@@ -1837,6 +1857,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'molecular-orbitals': { wow: 0, ask: { i: 0, q: 'O₂ has two electrons left for two orbitals of the same energy. How do they sit?', o: ['Paired up in one orbital', 'One in each, unpaired'], a: 1 } },
     'molecular-vibrations': { wow: 0, ask: { i: 0, q: 'A water molecule vibrates. Which atoms move the most?', o: ['The oxygen', 'The hydrogens', 'All the same'], a: 1 } },
     nuclear: { wow: 1, ask: { i: 0, q: 'Each shake removes the coins that land heads. How much of what is left goes each shake?', o: ['About half', 'The same number of coins each time', 'All of it at once'], a: 0 } },
+    scale: { wow: 0, ask: { i: 0, q: 'You are 1.7 m tall. How many times would you shrink by 10× to be the size of a proton?', o: ['About 5', 'About 15', 'About 30'], a: 1 } },
     'solid-structures': { wow: 0, ask: { i: 0, q: 'You push the top half of a salt crystal sideways. What happens?', o: ['It bends like a metal', 'It shatters', 'Nothing, it is too strong'], a: 1 } },
     'periodic-trends': { wow: 0, ask: { i: 0, q: 'Add a proton (and an electron in the same shell). The atom gets…', o: ['Bigger', 'Smaller', 'No change'], a: 1 } },
     polarity: { wow: 0, ask: { i: 0, q: 'Turn on the electric field. Which end of water turns toward the positive plate?', o: ['The oxygen end', 'The hydrogen end', 'It does not turn'], a: 0 } },
@@ -5681,9 +5702,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       if (L === 0) {
         const nm = (hs) => mystery() && hs === g.L ? 'metal X' : (hs.cp.kind === 'metal' ? D.METALS[hs.cp.metal].name.toLowerCase() : 'the ' + hs.cp.label + ' couple');
         const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-        const anode = an.cp !== cat.cp ? `${esc(cap(nm(an)))} gives up electrons more easily than ${esc(nm(cat))}${an.E0 > cat.E0 ? ' in these solutions' : ''}, so it is oxidized and its electrons flow through the wire.`
+        const the = (hs) => hs.cp.kind !== 'metal' ? nm(hs) : (/^plata/.test(nm(hs)) ? '' : '') + nm(hs); // English uses no article here; translation tables fill in the two slots (feminine, masculine)
+        const anode = an.cp !== cat.cp ? `${esc(cap(the(an)))} gives up electrons more easily than ${esc(the(cat))}${an.E0 > cat.E0 ? ' in these solutions' : ''}, so it is oxidized and its electrons flow through the wire.`
           : Math.abs(g.Eoc) < 0.0005 ? 'Neither. Both sides are the same, so there is no voltage.'
-          : `Both electrodes are ${esc(nm(an))}, so the concentrations decide. The more dilute side is the anode: ${esc(nm(an))} dissolves there and adds ions, while ions plate out on the more concentrated side. The two concentrations move closer together.`;
+          : `Both electrodes are ${esc(nm(an))}, so the concentrations decide. The more dilute side is the anode: ${esc(the(an))} dissolves there and adds ions, while ions plate out on the more concentrated side. The two concentrations move closer together.`;
         const link = st.bridge === 'porous' ? '<b>What does the porous cup do?</b> It keeps the two solutions from mixing, but ions can pass through its tiny holes. That keeps both solutions neutral, so the current can keep flowing.'
           : st.bridge === 'none' ? '<b>Why is there no current?</b> Nothing joins the two solutions, so ions cannot move between them and the circuit is open.'
           : '<b>What does the salt bridge do?</b> As the anode makes positive ions and the cathode uses them up, the bridge lets ions drift in to keep each beaker neutral. Lift it out and the current stops at once.';
@@ -6294,6 +6316,16 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         honors: { ngss: ['HS-PS4-1', 'HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2'] },
         investigate: { ngss: ['HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2', 'S1.3'] },
         research: { college: 'Modern physics and physical chemistry: Lorentz transformations, spacetime diagrams, four-momentum and invariant mass, relativistic Doppler and aberration, relativistic quantum chemistry (6s contraction, inert pair), relativistic thermodynamics' }
+      }
+    },
+    'scale': {
+      name: 'Quarks to Cosmos',
+      uses: 'the first week (measurement, scientific notation and metric prefixes); the mole as a number you can picture; why we need microscopes, X-rays and colliders; an astronomy or earth-science tie-in; sub days and curious students.',
+      levels: {
+        explore: { ngss: ['HS-ESS1-2'], ap: [], ib: ['S1.1'] },
+        honors: { ngss: ['HS-ESS1-2', 'HS-PS4-1'], ap: ['1.1'], ib: ['S1.1', 'S1.4'] },
+        investigate: { ngss: ['HS-PS4-1', 'HS-PS4-3', 'HS-ESS1-2'], ap: ['1.1', '1.5', '3.11'], ib: ['S1.1', 'S1.2', 'S1.4'] },
+        research: { college: 'Introductory physics and chemistry: orders of magnitude and Fermi estimation, resolution limits (Abbe, de Broglie), E = hc/λ for probes, nuclear charge radii, the cosmic distance ladder, uncertainty in published sizes' }
       }
     },
     'general-relativity': {

@@ -309,6 +309,7 @@ html.clp-phone .toolbar > #nextStep { flex: 1 1 100%; order: -10; margin: 0 0 4p
   .modes{order:3;flex:1 1 100%;margin-left:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:2px}
   .modes button{padding:6px 4px;font-size:.86rem;min-width:0;white-space:normal}
   .modes button small{font-size:.6rem;white-space:normal}
+  html[lang|=es] .modes{display:flex}html[lang|=es] .modes button{flex:1 1 auto;padding-left:4px!important;padding-right:4px!important} /* "Investigación" is wider than an equal share */
   .modes .lvlinfo{padding:6px 10px}
   .topbtns{order:2;gap:6px}
   .topbtns button{font-size:.8rem;padding:5px 8px}
@@ -444,6 +445,7 @@ html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>:not(button):not(select):no
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*:has(button,select,input){flex-wrap:wrap;max-width:100%}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*:empty{display:none}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>.runbtns{display:contents}
+html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>.runbtns>.readout{white-space:normal;min-width:0;max-width:calc(100% + 8px);margin-right:-8px} /* a hint beside the run buttons wraps when it is wider than the phone */
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>:is(.readout,#reading){order:9}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar button{padding-left:12px!important;padding-right:12px!important}
 /* it stays right under the pinned bench while it is short (one or two rows); taller bars scroll with the page */
@@ -462,6 +464,10 @@ html.clp-phone .stage .mbench>.sh-exp,html.clp-phone .stage .mbench-first>.sh-ex
 html.clp-phone .clp-pexp{display:inline-flex;align-items:center;gap:4px;font-weight:700}
 html.sh-maxing body .stage>.mbench.mbench-multi.sh-max{display:block!important}
 html.sh-maxing body .stage .mbench.sh-max>.sh-exp,html.sh-maxing body.pin-bench .stage>.mbench.mbench-multi.sh-max>.sh-exp,html.sh-maxing body .stage .mbench-first.sh-max>.sh-exp{display:inline-flex!important}
+/* Spanish button names are longer: the bottom bar keeps them on one or two lines */
+:lang(es).clp-phone .clp-pbar{gap:2px;padding-left:4px;padding-right:4px}
+:lang(es).clp-phone .clp-pbar button{padding:4px 3px;font-size:13.5px!important}
+:lang(es).clp-phone .clp-pbar button[data-t=closer]{min-width:84px}
 
 </style>
 <style>
@@ -1278,8 +1284,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 .clpT-card h4{margin:0 0 6px;font-size:15px;color:#14323a}
 .clpT-card p{margin:0 0 8px}
 .clpT-card a{color:#0f6e6e;font-weight:600}
-.clpT-row{display:flex;align-items:center;gap:6px;margin-top:6px}
-.clpT-row .n{color:#6b7280;font-size:12px;margin-right:auto}
+.clpT-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.clpT-row .n{white-space:nowrap;color:#6b7280;font-size:12px;margin-right:auto}
 .clpT-row button{font:inherit;font-size:13px;padding:5px 12px;border-radius:8px;border:1px solid #cfc8b8;background:#fff;color:#1d2430;cursor:pointer}
 .clpT-row button.skip{border-color:transparent;color:#6b7280;padding:5px 6px}
 .clpT-row button.go{background:#0f6e6e;border-color:#0f6e6e;color:#fff}
@@ -1666,6 +1672,20 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         result: 'Each decay moves the nucleus on the map, toward the band of stable nuclei. Too many neutrons: beta decay. Too many protons: positron decay or capture.',
         next: 'Click a different nucleus on the map and watch it decay.' }
     ],
+    scale: [
+      { exp: 'fly', icon: '🔬', title: 'Shrink to a proton', hook: 'You are about 1.7 m tall. How many ×10 shrinks to reach a proton?', go: '#btnDive',
+        do: 'Press <b>Take the proton dive</b>, pick a guess, then press <b>Dive!</b>', watch: 'Count the shrinks as the window dives through cells, molecules and atoms.',
+        result: 'Fifteen shrinks of ×10. Each step is ten times the last, so the proton is a million billion times smaller than you.',
+        next: 'Press <b>Now go the other way</b> and ride out to the edge of the universe.' },
+      { exp: 'mole', icon: '🏖', title: 'A mole of sand', hook: 'Pile up 6.022 × 10²³ grains of sand. How big is the pile?', go: '#moleGo',
+        do: 'Press <b>Build it</b>.', watch: 'Watch where the cube lands among real objects.',
+        result: 'A cube about 42 km on each side: almost five Mount Everests tall. A mole is an enormous number.',
+        next: 'Pick <b>water molecules</b> and build again: the cube fits in your hand.' },
+      { exp: 'see', icon: '🔭', title: 'Why can\'t we see atoms?', hook: 'Look at the tiny world through a light microscope.', then: ['#seeTools button[data-t="light"]'], go: '#zc',
+        do: 'Drag down in the window (or pinch) to zoom in toward the viruses.', watch: 'Watch what turns into a blur.',
+        result: 'Below about 200 nm everything is a smudge: light waves are too long to show smaller things. Viruses and atoms need electron microscopes.',
+        next: 'Pick <b>Electron microscope</b> and zoom in again.' }
+    ],
     'solid-structures': [
       { exp: 'push', icon: '🔨', title: 'Bend copper, shatter salt', hook: 'Push a block of rock salt sideways and see why it breaks instead of bending.', then: ['#pushMat button[data-v="salt"]'], go: '#pushGo',
         do: 'Press <b>Push ▶</b>.', watch: 'Watch which ions end up next to each other as the top rows slide.',
@@ -1825,6 +1845,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'molecular-orbitals': { wow: 0, ask: { i: 0, q: 'O₂ has two electrons left for two orbitals of the same energy. How do they sit?', o: ['Paired up in one orbital', 'One in each, unpaired'], a: 1 } },
     'molecular-vibrations': { wow: 0, ask: { i: 0, q: 'A water molecule vibrates. Which atoms move the most?', o: ['The oxygen', 'The hydrogens', 'All the same'], a: 1 } },
     nuclear: { wow: 1, ask: { i: 0, q: 'Each shake removes the coins that land heads. How much of what is left goes each shake?', o: ['About half', 'The same number of coins each time', 'All of it at once'], a: 0 } },
+    scale: { wow: 0, ask: { i: 0, q: 'You are 1.7 m tall. How many times would you shrink by 10× to be the size of a proton?', o: ['About 5', 'About 15', 'About 30'], a: 1 } },
     'solid-structures': { wow: 0, ask: { i: 0, q: 'You push the top half of a salt crystal sideways. What happens?', o: ['It bends like a metal', 'It shatters', 'Nothing, it is too strong'], a: 1 } },
     'periodic-trends': { wow: 0, ask: { i: 0, q: 'Add a proton (and an electron in the same shell). The atom gets…', o: ['Bigger', 'Smaller', 'No change'], a: 1 } },
     polarity: { wow: 0, ask: { i: 0, q: 'Turn on the electric field. Which end of water turns toward the positive plate?', o: ['The oxygen end', 'The hydrogen end', 'It does not turn'], a: 0 } },
@@ -3117,7 +3138,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   QA.err = id => { const e = G.CLP.ERRORS && G.CLP.ERRORS.get ? G.CLP.ERRORS.get(id) : null; if (!e) return null; return { def: e.def, p: e.p && typeof e.p === 'object' ? e.p.f : e.p }; };
   QA.liquidRGB = function (t, path) { if (!t.r) return [236, 244, 250]; const rgb = M.solColor(t.r, path || 1.5); const i2 = (t.x.I2 || 0) / Math.max(1e-6, t.V / 1000); if (i2 > 0) { const A = [0.35, 1.0, 1.7].map(e => e * i2 * 300 * (path || 1.5)); return rgb.map((v, i) => Math.round(v * Math.pow(10, -Math.min(A[i], 3)))); } return rgb; };
   QA.colorWord = function (rgb) { const [r, g, b] = rgb; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx - mn < 22) return mx > 200 ? 'colorless' : mx > 120 ? 'grey' : 'dark'; let h; if (mx === r) h = (g - b) / (mx - mn) * 60; else if (mx === g) h = (2 + (b - r) / (mx - mn)) * 60; else h = (4 + (r - g) / (mx - mn)) * 60; if (h < 0) h += 360; const pale = mx - mn < 60 ? 'pale ' : mx < 110 ? 'dark ' : '';
-    const name = h < 15 || h >= 335 ? (mx < 160 ? 'red-brown' : 'red') : h < 33 ? (mx < 160 ? 'brown' : 'orange') : h < 42 ? (mx < 160 ? 'brown' : 'yellow-orange') : h < 65 ? 'yellow' : h < 150 ? 'green' : h < 180 ? 'blue-green' : h < 250 ? 'blue' : h < 290 ? 'violet' : 'pink'; if (name === 'blue' && !pale && mx - mn > 110) return 'deep blue'; return pale + name; };
+    const name = h < 15 || h >= 335 ? (mx < 160 ? 'red-brown' : 'red') : h < 33 ? (mx < 160 ? 'brown' : 'orange') : h < 42 ? (mx < 160 ? 'brown' : 'yellow-orange') : h < 65 ? 'yellow' : h < 150 ? 'green' : h < 180 ? 'blue-green' : h < 250 ? 'blue' : h < 290 ? 'violet' : 'pink'; if (name === 'blue' && !pale && mx - mn > 110) return 'deep blue'; return (pale === 'pale ' ? `pale ${name}` : pale ? `dark ${name}` : name).trim(); };
   // a structured observation of the tube right now
   QA.look = function (t, path) {
     if (t.V <= 0) return { empty: true, text: 'empty' };
@@ -3131,7 +3152,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   };
   function colorWordHex(h) { if (!h) return 'white'; const n = parseInt(h.slice(1), 16); const rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255]; const mx = Math.max(...rgb), mn = Math.min(...rgb); if (mx < 80) return 'black'; if (mx - mn < 30) return mx > 225 ? 'white' : mx > 150 ? 'grey' : 'dark grey'; const w = QA.colorWord(rgb); return w === 'colorless' ? 'white' : w; }
   QA.colorWordHex = colorWordHex;
-  QA.solidWord = s => (s.faint ? 'a faint ' : /^[aeiou]/i.test(s.name) ? 'an ' : 'a ') + s.name + ' precipitate';
+  QA.solidWord = s => (s.faint ? `a faint ${s.name} precipitate` : /^[aeiou]/i.test(s.name) ? `an ${s.name} precipitate` : `a ${s.name} precipitate`).trim();
   // QA.NAMES: name formulas and gases in observations (known samples, or after the student commits). Off: only what is seen.
   QA.NAMES = false; // or a function () => boolean (the app sets one)
   const NM = t => !!(t && t.known) || !!(typeof QA.NAMES === 'function' ? QA.NAMES() : QA.NAMES);
@@ -3140,7 +3161,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     if (o.empty) return 'empty';
     const parts = [];
     if (o.solids.length) parts.push(o.solids.map(s => QA.solidWord(s) + (NM(o) ? ' (' + fShort(s.f) + ')' : '')).join(' and ')); else parts.push('no precipitate');
-    parts.push(o.liquid === 'colorless' ? 'clear, colorless liquid' : `clear ${o.liquid} liquid`);
+    parts.push(o.liquid === 'colorless' ? 'clear, colorless liquid' : `clear ${o.liquid} liquid`.trim());
     if (o.ring) parts.push('a brown ring at the boundary');
     if (o.gas.includes('CO2')) parts.push(NM(o) ? 'fizzing (CO₂)' : 'fizzing');
     if (o.smell) parts.push('smells of ' + o.smell);
@@ -4993,12 +5014,14 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   }
 
   // ---------------------------------------------------------------- notebook
+  // column names shown in the notebook (the keys of what each workspace records)
+  const HEAD = { answer: 'answer', flame: 'flame', glass: 'glass', guess: 'guess', ion: 'ion', ligand: 'ligand', observation: 'observation', reagent: 'reagent', result: 'result', sample: 'sample', test: 'test', tests: 'tests', tube: 'tube' };
   function record(entry) { S.nb.push(Object.assign({ n: S.nb.length + 1, exp: exp().t, level: S.mode }, entry)); if (S.tab === 'nb') renderNotebook(); flash('Saved to the notebook'); }
   function renderNotebook() {
     if (!S.nb.length) { $('nbBox').innerHTML = '<p class="hint">Results you record appear here. Use the “Record” button in the toolbar after a run.</p>'; return; }
     const keys = []; S.nb.forEach(r => Object.keys(r).forEach(k => { if (!keys.includes(k) && !['n', 'exp', 'level'].includes(k)) keys.push(k); }));
-    $('nbBox').innerHTML = `<table class="notebook"><tr><th>#</th><th>Experiment</th>${keys.map(k => `<th>${esc(k)}</th>`).join('')}</tr>${S.nb.map(r => `<tr><td>${r.n}</td><td>${esc(r.exp)}</td>${keys.map(k => `<td class="n">${r[k] == null ? '' : esc(r[k])}</td>`).join('')}</tr>`).join('')}</table><div class="recbtn"><button id="nbCsv" class="small">Download CSV</button><button id="nbClear" class="small">Clear</button></div>`;
-    $('nbCsv').onclick = () => { const rows = [['#', 'experiment'].concat(keys)].concat(S.nb.map(r => [r.n, r.exp].concat(keys.map(k => r[k] == null ? '' : r[k])))); const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'qual-analysis-notebook.csv'; a.click(); };
+    $('nbBox').innerHTML = `<table class="notebook"><tr><th>#</th><th>Experiment</th>${keys.map(k => `<th>${esc(HEAD[k] || k)}</th>`).join('')}</tr>${S.nb.map(r => `<tr><td>${r.n}</td><td>${esc(r.exp)}</td>${keys.map(k => `<td class="n">${r[k] == null ? '' : esc(r[k])}</td>`).join('')}</tr>`).join('')}</table><div class="recbtn"><button id="nbCsv" class="small">Download CSV</button><button id="nbClear" class="small">Clear</button></div>`;
+    $('nbCsv').onclick = () => { const rows = [['#', 'experiment'].concat(keys.map(k => HEAD[k] || k))].concat(S.nb.map(r => [r.n, r.exp].concat(keys.map(k => r[k] == null ? '' : r[k])))); const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'qual-analysis-notebook.csv'; a.click(); };
     $('nbClear').onclick = () => { S.nb = []; renderNotebook(); };
   }
   function flash(msg) { const r = $('reading'); const old = r.innerHTML; r.innerHTML = `<b style="color:#0f766e">${msg}</b>`; setTimeout(() => { if (r.innerHTML.includes(msg)) refreshText(); }, 1600); }
@@ -5125,6 +5148,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     CuOH2: 'pale blue', FeOH3: 'rust brown', FeOH2: 'pale green, turns brown in air', NiOH2: 'green', CoOH2: 'pink (blue when fresh)', MnOH2: 'off-white, darkens in air', CuC2O4: 'pale blue', BaCrO4: 'yellow', SrCrO4: 'yellow', FePO4: 'pale yellow',
     CuS: 'black', CdS: 'yellow', FeS: 'black', NiS: 'black', CoS: 'black', MnS: 'salmon pink', CuIO32: 'pale blue', NiDMG: 'bright red', Hg2Cl2: 'white (black with NH₃)' };
   K.colorName = id => K.CNAME[id] || 'white';
+  // color + solid in one phrase. English puts the color first; a translation table sets SOLID_FIRST to put it last.
+  const SOLID_FIRST = '';
+  K.colorShort = id => K.colorName(id).replace(/ \(.*\)/, '');
+  K.colorSolid = (id, f) => SOLID_FIRST ? `${f} ${K.colorShort(id)}` : `${K.colorShort(id)} ${f}`;
+  K.colorPpt = id => SOLID_FIRST ? `precipitate ${K.colorShort(id)}` : `${K.colorShort(id)} precipitate`;
   K.swatch = id => `<span title="${K.colorName(id)}" style="display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px;background:${K.colorOf(id)};box-shadow:inset 0 0 0 1px #0004"></span>`;
   K.colorTag = id => `${K.swatch(id)}<span style="color:#475569">${K.colorName(id)}</span>`;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -5403,9 +5431,9 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       if (!items.length) { DR.text(c, 'Fill some wells first.', 10, 20, { size: 13, color: '#475569' }); return null; } items.sort((p, q) => p.k - q.k); const bh = Math.max(10, Math.min(18, (Hd - 30) / items.length - 3)); const x0 = 120, w = Wd - x0 - 60;
       items.forEach((it, k) => { const y = 10 + k * (bh + 3); const f = Math.min(1, -it.k / 50); DR.rr(c, x0, y, w * f, bh, 3); c.fillStyle = it.col; c.fill(); c.strokeStyle = '#64748b'; c.lineWidth = 0.8; c.stroke(); DR.text(c, it.f, x0 - 6, y + bh - 3, { size: 12, align: 'right' }); DR.text(c, `10^${it.k.toFixed(1)}`, x0 + w * f + 6, y + bh - 3, { size: 11.5, color: '#475569' }); }); return null; }
     // reference chart table
-    const cw = (Wd - 80) / COLS.length, rh = Math.max(11, Math.min(24, (Hd - 30) / rs.length)); const SHORTC = ['HCl', 'NaOH 1 dr', 'NaOH xs', 'NH₃ xs', 'H₂SO₄', 'Na₂CO₃', 'K₂CrO₄', 'KSCN', 'KI'];
-    COLS.forEach((col, j) => DR.text(c, cw < 70 ? SHORTC[j] : col[2].replace('\n', ' ').slice(0, 10), 72 + j * cw + cw / 2, 14, { size: 11, bold: true, align: 'center' }));
-    rs.forEach((r, i) => { const y = 24 + i * rh; DR.text(c, QA.CAT[r].n, 64, y + rh - 6, { size: 12, bold: true, align: 'right' }); COLS.forEach((col, j) => { if (!R.done[r + '|' + col[0]]) return; const o = QA.look(well(S, r, col[0]), 0.15); const s = o.solids[0]; const txt = s ? QA.colorWordHex(s.col) : (o.liquid === 'colorless' ? '–' : o.liquid); if (s) { DR.rr(c, 72 + j * cw + 3, y + 3, 10, 10, 2); c.fillStyle = s.col; c.fill(); c.strokeStyle = '#0004'; c.stroke(); } DR.text(c, txt.slice(0, 9), 72 + j * cw + (s ? 16 : cw / 2), y + rh - 6, { size: 11, align: s ? 'left' : 'center', color: '#334155' }); }); }); return null; };
+    const cw = (Wd - 80) / COLS.length, slant = cw < 52, top = slant ? 58 : 24, rh = Math.max(11, Math.min(24, (Hd - top - 6) / rs.length)); const SHORTC = ['HCl', 'NaOH 1 dr', 'NaOH xs', 'NH₃ xs', 'H₂SO₄', 'Na₂CO₃', 'K₂CrO₄', 'KSCN', 'KI'];
+    COLS.forEach((col, j) => { if (slant) { c.save(); c.translate(72 + j * cw + cw / 2, top - 4); c.rotate(-0.95); DR.text(c, SHORTC[j], 0, 0, { size: 11, bold: true }); c.restore(); } else DR.text(c, cw < 70 ? SHORTC[j] : col[2].replace('\n', ' ').slice(0, 10), 72 + j * cw + cw / 2, 14, { size: 11, bold: true, align: 'center' }); });
+    rs.forEach((r, i) => { const y = top + i * rh; DR.text(c, QA.CAT[r].n, 64, y + rh - 6, { size: 12, bold: true, align: 'right' }); COLS.forEach((col, j) => { if (!R.done[r + '|' + col[0]]) return; const o = QA.look(well(S, r, col[0]), 0.15); const s = o.solids[0]; const txt = s ? QA.colorWordHex(s.col) : (o.liquid === 'colorless' ? '–' : o.liquid); if (s) { DR.rr(c, 72 + j * cw + 3, y + 3, 10, 10, 2); c.fillStyle = s.col; c.fill(); c.strokeStyle = '#0004'; c.stroke(); } DR.text(c, txt.slice(0, 9), 72 + j * cw + (s ? 16 : cw / 2), y + rh - 6, { size: 11, align: s ? 'left' : 'center', color: '#334155' }); }); }); return null; };
   W.math = (S) => { const R = S.R; if (!R.sel) return '<p class="hint">Tap a well.</p>'; const [r, cId] = R.sel.split('|'); if (r === '?') return '<p class="hint">Hidden for the mystery row.</p>'; const t = well(S, r, cId); const a = A(); if (!t.r) return '';
     return `<h3>${QA.CAT[r].n} + ${COLS.find(x => x[0] === cId)[2].replace('\n', ' ')}: pH ${QA.pH(t).toFixed(1)}</h3><table class="mini"><tr><th>Species</th><th>mol/L</th></tr>${t.r.spec.filter(sp => (t.r.c[sp.id] || 0) > 1e-5 && !['H', 'OH'].includes(sp.id)).sort((p, q) => t.r.c[q.id] - t.r.c[p.id]).slice(0, 8).map(sp => `<tr><td>${sp.n}</td><td>${a.expo(t.r.c[sp.id], 2)}</td></tr>`).join('')}</table>` + (a.lvOK('investigate') ? `<p class="hint">Solids that could form and their log(Q/Ksp): ${Object.keys(t.r.SI).map(id => `${M.SALT[id].f} ${t.r.SI[id] === 0 ? '0 (formed)' : t.r.SI[id].toFixed(1)}`).slice(0, 8).join(', ')}</p>` : ''); };
   W.why = () => `<h3>Why do some ions make a solid and others don't?</h3><p>A precipitate forms when the ions' product (Q) is bigger than the solubility product, Ksp. Silver chloride's Ksp is about 10⁻¹⁰, so even dilute Ag⁺ and Cl⁻ make a cloud. Calcium chloride is very soluble, so nothing happens.</p><p>Some solids dissolve again in <b>excess</b> reagent: Zn(OH)₂, Al(OH)₃ and Pb(OH)₂ become hydroxide complexes in strong base (they are amphoteric). Cu(OH)₂, Ni(OH)₂, Zn(OH)₂ and AgOH dissolve in ammonia because NH₃ grabs the metal ion to make an ammine complex, like deep-blue Cu(NH₃)₄²⁺. That is how one reagent tells several ions apart.</p>`;
@@ -6408,6 +6436,16 @@ CLP.SOL.APP.start();
         honors: { ngss: ['HS-PS4-1', 'HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2'] },
         investigate: { ngss: ['HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2', 'S1.3'] },
         research: { college: 'Modern physics and physical chemistry: Lorentz transformations, spacetime diagrams, four-momentum and invariant mass, relativistic Doppler and aberration, relativistic quantum chemistry (6s contraction, inert pair), relativistic thermodynamics' }
+      }
+    },
+    'scale': {
+      name: 'Quarks to Cosmos',
+      uses: 'the first week (measurement, scientific notation and metric prefixes); the mole as a number you can picture; why we need microscopes, X-rays and colliders; an astronomy or earth-science tie-in; sub days and curious students.',
+      levels: {
+        explore: { ngss: ['HS-ESS1-2'], ap: [], ib: ['S1.1'] },
+        honors: { ngss: ['HS-ESS1-2', 'HS-PS4-1'], ap: ['1.1'], ib: ['S1.1', 'S1.4'] },
+        investigate: { ngss: ['HS-PS4-1', 'HS-PS4-3', 'HS-ESS1-2'], ap: ['1.1', '1.5', '3.11'], ib: ['S1.1', 'S1.2', 'S1.4'] },
+        research: { college: 'Introductory physics and chemistry: orders of magnitude and Fermi estimation, resolution limits (Abbe, de Broglie), E = hc/λ for probes, nuclear charge radii, the cosmic distance ladder, uncertainty in published sizes' }
       }
     },
     'general-relativity': {

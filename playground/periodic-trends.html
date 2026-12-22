@@ -160,6 +160,7 @@ body[data-mode=investigate] [data-min=research]{display:none!important}
   .modes{order:3;flex:1 1 100%;margin-left:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:2px}
   .modes button{padding:6px 4px;font-size:.86rem;min-width:0;white-space:normal}
   .modes button small{font-size:.6rem;white-space:normal}
+  html[lang|=es] .modes{display:flex}html[lang|=es] .modes button{flex:1 1 auto;padding-left:4px!important;padding-right:4px!important} /* "Investigación" is wider than an equal share */
   .modes .lvlinfo{padding:6px 10px}
   .topbtns{order:2;gap:6px}
   .topbtns button{font-size:.8rem;padding:5px 8px}
@@ -295,6 +296,7 @@ html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>:not(button):not(select):no
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*:has(button,select,input){flex-wrap:wrap;max-width:100%}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*:empty{display:none}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>.runbtns{display:contents}
+html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>.runbtns>.readout{white-space:normal;min-width:0;max-width:calc(100% + 8px);margin-right:-8px} /* a hint beside the run buttons wraps when it is wider than the phone */
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>:is(.readout,#reading){order:9}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar button{padding-left:12px!important;padding-right:12px!important}
 /* it stays right under the pinned bench while it is short (one or two rows); taller bars scroll with the page */
@@ -313,6 +315,10 @@ html.clp-phone .stage .mbench>.sh-exp,html.clp-phone .stage .mbench-first>.sh-ex
 html.clp-phone .clp-pexp{display:inline-flex;align-items:center;gap:4px;font-weight:700}
 html.sh-maxing body .stage>.mbench.mbench-multi.sh-max{display:block!important}
 html.sh-maxing body .stage .mbench.sh-max>.sh-exp,html.sh-maxing body.pin-bench .stage>.mbench.mbench-multi.sh-max>.sh-exp,html.sh-maxing body .stage .mbench-first.sh-max>.sh-exp{display:inline-flex!important}
+/* Spanish button names are longer: the bottom bar keeps them on one or two lines */
+:lang(es).clp-phone .clp-pbar{gap:2px;padding-left:4px;padding-right:4px}
+:lang(es).clp-phone .clp-pbar button{padding:4px 3px;font-size:13.5px!important}
+:lang(es).clp-phone .clp-pbar button[data-t=closer]{min-width:84px}
 
 </style>
 <style>
@@ -1455,6 +1461,9 @@ html.clp-look.clp-phone:has(body.pin-bench){scroll-padding-top:calc(var(--clp-bh
     28: [[29, 1], [30, 2], [31, 3], [32, 4]],
     23: [[25, 2], [26, 3]]
   };
+  // names shown on screen, in the same order as GROUPSETS (its keys are ids that experiments use)
+  const GROUPLABELS = ['Group 1 (+1)', 'Group 2 (+2)', 'Group 13 (+3)', 'Group 16 (−2)', 'Group 17 (−1)', 'Lanthanides (+3)'];
+  T.groupName = k => GROUPLABELS[Object.keys(T.GROUPSETS).indexOf(k)] || k;
   T.GROUPSETS = {
     'Group 1 (+1)': [[3, 1], [11, 1], [19, 1], [37, 1], [55, 1], [87, 1]],
     'Group 2 (+2)': [[4, 2], [12, 2], [20, 2], [38, 2], [56, 2], [88, 2]],
@@ -1943,6 +1952,16 @@ html.clp-look.clp-phone:has(body.pin-bench){scroll-padding-top:calc(var(--clp-bh
         honors: { ngss: ['HS-PS4-1', 'HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2'] },
         investigate: { ngss: ['HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2', 'S1.3'] },
         research: { college: 'Modern physics and physical chemistry: Lorentz transformations, spacetime diagrams, four-momentum and invariant mass, relativistic Doppler and aberration, relativistic quantum chemistry (6s contraction, inert pair), relativistic thermodynamics' }
+      }
+    },
+    'scale': {
+      name: 'Quarks to Cosmos',
+      uses: 'the first week (measurement, scientific notation and metric prefixes); the mole as a number you can picture; why we need microscopes, X-rays and colliders; an astronomy or earth-science tie-in; sub days and curious students.',
+      levels: {
+        explore: { ngss: ['HS-ESS1-2'], ap: [], ib: ['S1.1'] },
+        honors: { ngss: ['HS-ESS1-2', 'HS-PS4-1'], ap: ['1.1'], ib: ['S1.1', 'S1.4'] },
+        investigate: { ngss: ['HS-PS4-1', 'HS-PS4-3', 'HS-ESS1-2'], ap: ['1.1', '1.5', '3.11'], ib: ['S1.1', 'S1.2', 'S1.4'] },
+        research: { college: 'Introductory physics and chemistry: orders of magnitude and Fermi estimation, resolution limits (Abbe, de Broglie), E = hc/λ for probes, nuclear charge radii, the cosmic distance ladder, uncertainty in published sizes' }
       }
     },
     'general-relativity': {
@@ -3407,8 +3426,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 .clpT-card h4{margin:0 0 6px;font-size:15px;color:#14323a}
 .clpT-card p{margin:0 0 8px}
 .clpT-card a{color:#0f6e6e;font-weight:600}
-.clpT-row{display:flex;align-items:center;gap:6px;margin-top:6px}
-.clpT-row .n{color:#6b7280;font-size:12px;margin-right:auto}
+.clpT-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.clpT-row .n{white-space:nowrap;color:#6b7280;font-size:12px;margin-right:auto}
 .clpT-row button{font:inherit;font-size:13px;padding:5px 12px;border-radius:8px;border:1px solid #cfc8b8;background:#fff;color:#1d2430;cursor:pointer}
 .clpT-row button.skip{border-color:transparent;color:#6b7280;padding:5px 6px}
 .clpT-row button.go{background:#0f6e6e;border-color:#0f6e6e;color:#fff}
@@ -3795,6 +3814,20 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         result: 'Each decay moves the nucleus on the map, toward the band of stable nuclei. Too many neutrons: beta decay. Too many protons: positron decay or capture.',
         next: 'Click a different nucleus on the map and watch it decay.' }
     ],
+    scale: [
+      { exp: 'fly', icon: '🔬', title: 'Shrink to a proton', hook: 'You are about 1.7 m tall. How many ×10 shrinks to reach a proton?', go: '#btnDive',
+        do: 'Press <b>Take the proton dive</b>, pick a guess, then press <b>Dive!</b>', watch: 'Count the shrinks as the window dives through cells, molecules and atoms.',
+        result: 'Fifteen shrinks of ×10. Each step is ten times the last, so the proton is a million billion times smaller than you.',
+        next: 'Press <b>Now go the other way</b> and ride out to the edge of the universe.' },
+      { exp: 'mole', icon: '🏖', title: 'A mole of sand', hook: 'Pile up 6.022 × 10²³ grains of sand. How big is the pile?', go: '#moleGo',
+        do: 'Press <b>Build it</b>.', watch: 'Watch where the cube lands among real objects.',
+        result: 'A cube about 42 km on each side: almost five Mount Everests tall. A mole is an enormous number.',
+        next: 'Pick <b>water molecules</b> and build again: the cube fits in your hand.' },
+      { exp: 'see', icon: '🔭', title: 'Why can\'t we see atoms?', hook: 'Look at the tiny world through a light microscope.', then: ['#seeTools button[data-t="light"]'], go: '#zc',
+        do: 'Drag down in the window (or pinch) to zoom in toward the viruses.', watch: 'Watch what turns into a blur.',
+        result: 'Below about 200 nm everything is a smudge: light waves are too long to show smaller things. Viruses and atoms need electron microscopes.',
+        next: 'Pick <b>Electron microscope</b> and zoom in again.' }
+    ],
     'solid-structures': [
       { exp: 'push', icon: '🔨', title: 'Bend copper, shatter salt', hook: 'Push a block of rock salt sideways and see why it breaks instead of bending.', then: ['#pushMat button[data-v="salt"]'], go: '#pushGo',
         do: 'Press <b>Push ▶</b>.', watch: 'Watch which ions end up next to each other as the top rows slide.',
@@ -3954,6 +3987,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'molecular-orbitals': { wow: 0, ask: { i: 0, q: 'O₂ has two electrons left for two orbitals of the same energy. How do they sit?', o: ['Paired up in one orbital', 'One in each, unpaired'], a: 1 } },
     'molecular-vibrations': { wow: 0, ask: { i: 0, q: 'A water molecule vibrates. Which atoms move the most?', o: ['The oxygen', 'The hydrogens', 'All the same'], a: 1 } },
     nuclear: { wow: 1, ask: { i: 0, q: 'Each shake removes the coins that land heads. How much of what is left goes each shake?', o: ['About half', 'The same number of coins each time', 'All of it at once'], a: 0 } },
+    scale: { wow: 0, ask: { i: 0, q: 'You are 1.7 m tall. How many times would you shrink by 10× to be the size of a proton?', o: ['About 5', 'About 15', 'About 30'], a: 1 } },
     'solid-structures': { wow: 0, ask: { i: 0, q: 'You push the top half of a salt crystal sideways. What happens?', o: ['It bends like a metal', 'It shatters', 'Nothing, it is too strong'], a: 1 } },
     'periodic-trends': { wow: 0, ask: { i: 0, q: 'Add a proton (and an electron in the same shell). The atom gets…', o: ['Bigger', 'Smaller', 'No change'], a: 1 } },
     polarity: { wow: 0, ask: { i: 0, q: 'Turn on the electric field. Which end of water turns toward the positive plate?', o: ['The oxygen end', 'The hydrogen end', 'It does not turn'], a: 0 } },
@@ -4363,7 +4397,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     else { const ty = sp.y.ticks ? { t: sp.y.ticks.filter(v => v >= y0 && v <= y1), st: 1 } : nice(y0, y1, Math.max(3, Math.floor(r.h / 38))); ty.t.forEach(v => { c.beginPath(); c.moveTo(r.x, ly(v)); c.lineTo(r.x + r.w, ly(v)); c.stroke(); if (!sp.y.hideTicks) c.fillText(sp.y.fmt ? sp.y.fmt(v) : fmtTick(v, ty.st), r.x - 6, ly(v) + 3.5); }); }
     c.fillStyle = C.ink; c.font = '11.5px ' + FONT; c.textAlign = 'center'; c.fillText(sp.x.label || '', r.x + r.w / 2, H - 7);
     c.save(); c.translate(14, r.y + r.h / 2); c.rotate(-Math.PI / 2); c.fillText(sp.y.label || '', 0, 0); c.restore();
-    if (sp.title) { c.font = '600 12px ' + FONT; c.textAlign = 'left'; c.fillText(sp.title, r.x, 16); }
+    if (sp.title) { c.font = '600 12px ' + FONT; c.textAlign = 'left'; const tw = c.measureText(sp.title).width, room = W - r.x - 6; if (tw > room) c.font = '600 ' + Math.max(9, 12 * room / tw) + 'px ' + FONT; c.fillText(sp.title, r.x, 16); } // a long title shrinks to fit
     c.beginPath(); c.rect(r.x, r.y, r.w, r.h); c.clip();
     (sp.bands || []).forEach(b => { c.fillStyle = b.color; c.fillRect(Math.min(lx(b.x0), lx(b.x1)), r.y, Math.abs(lx(b.x1) - lx(b.x0)), r.h); if (b.label) { c.fillStyle = b.text || C.muted; c.font = '10px ' + FONT; c.textAlign = 'center'; c.fillText(b.label, (lx(b.x0) + lx(b.x1)) / 2, r.y + 12); } });
     (sp.vlines || []).forEach(v => { c.strokeStyle = v.color || '#94a3b8'; c.setLineDash(v.dash || [5, 4]); c.lineWidth = v.width || 1.2; c.beginPath(); c.moveTo(lx(v.x), r.y); c.lineTo(lx(v.x), r.y + r.h); c.stroke(); c.setLineDash([]); });
@@ -6246,7 +6280,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       h += X.section('Show', X.chk('iFbd', s.fbd !== false, 'Forces on the outer electron') + X.chk('iGhost', s.ghost !== false, 'Outline of the neutral atom'));
     }
     if (s.view === 'iso') h += X.section('Electron count', X.sel('Electrons', 'iNe', Object.keys(A.ISO).map(k => [k, ISO_NAMES[k] || k + ' electrons']), s.ne) + '<p class="hint">Every species here has the same electrons in the same orbitals. Only the number of protons changes.</p>');
-    if (s.view === 'set') h += X.section('Set', X.sel('Ions', 'iSet', Object.keys(A.GROUPSETS).map(k => [k, k]), s.set) + X.chk('iAtoms', !!s.atoms, 'Show each neutral atom as an outline'));
+    if (s.view === 'set') h += X.section('Set', X.sel('Ions', 'iSet', Object.keys(A.GROUPSETS).map(k => [k, A.groupName(k)]), s.set) + X.chk('iAtoms', !!s.atoms, 'Show each neutral atom as an outline'));
     return h;
   };
   W_.bind = function (S, e) {
@@ -6306,7 +6340,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       const sl = TM.slater(Z, q); if (sl) D.text(c, `Zeff ${D.sig(sl.zeff, 3)}`, cx, by + 66, { size: 10.5, color: '#99f6e4', align: 'center' });
       hits.push({ x: cx - cellW / 2, y: 30, w: cellW, h: H - 60, tip: `${TM.ionName(Z, q)}: ${TM.cfgShort(Z, q)}<br>${r.r ? X.U.L(r.r) : '—'} · ${r.src}` });
     });
-    const title = s.view === 'iso' ? `Isoelectronic series: ${s.ne} electrons each. More protons pull the same cloud tighter.` : `${s.set}: drawn to one scale${s.atoms ? ' (dashed = neutral atom)' : ''}`;
+    const title = s.view === 'iso' ? `Isoelectronic series: ${s.ne} electrons each. More protons pull the same cloud tighter.` : `${A.groupName(s.set)}: drawn to one scale${s.atoms ? ' (dashed = neutral atom)' : ''}`;
     D.text(c, title, 16, 26, { size: 14, bold: true, color: '#f1f5f9' });
     AV().scaleBar(c, W - 170, H - 22, px, true);
     return hits;
@@ -6315,7 +6349,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   W_.cards = function (S) {
     const s = S.setup, X = P();
     if (s.view === 'one') { const r = TM.radius(s.Z, s.q), r0 = TM.radius(s.Z, 0), sl = TM.slater(s.Z, s.q); return X.card('Species', TM.ionName(s.Z, s.q), `${s.Z} p⁺, ${s.Z - s.q} e⁻`, true) + X.card('Radius', r.r ? X.U.L(r.r) : '—', r.kind === 'data' ? 'measured' : 'model') + X.card('Change vs atom', r.r && r0.r && s.q ? `${r.r > r0.r ? '+' : ''}${((r.r / r0.r - 1) * 100).toFixed(0)}%` : '—', 'radius') + X.card('Zeff (outer e⁻)', sl ? D.sig(sl.zeff, 3) : '—', sl ? sl.k + ' electron' : ''); }
-    const L0 = list(S); const rs = L0.map(([Z, q]) => rOf(S, Z, q).r).filter(Boolean); return X.card('Species', String(L0.length), s.view === 'iso' ? `${s.ne} e⁻ each` : s.set) + X.card('Largest', X.U.L(Math.max(...rs)), '') + X.card('Smallest', X.U.L(Math.min(...rs)), '') + X.card('Ratio', `${D.sig(Math.max(...rs) / Math.min(...rs), 3)}×`, 'largest / smallest', true);
+    const L0 = list(S); const rs = L0.map(([Z, q]) => rOf(S, Z, q).r).filter(Boolean); return X.card('Species', String(L0.length), s.view === 'iso' ? `${s.ne} e⁻ each` : A.groupName(s.set)) + X.card('Largest', X.U.L(Math.max(...rs)), '') + X.card('Smallest', X.U.L(Math.min(...rs)), '') + X.card('Ratio', `${D.sig(Math.max(...rs) / Math.min(...rs), 3)}×`, 'largest / smallest', true);
   };
   W_.reading = S => S.setup.view === 'one' ? `<b>${TM.ionName(S.setup.Z, S.setup.q)}</b> ${TM.cfgShort(S.setup.Z, S.setup.q)}` : '';
   W_.legend = () => '<span><i style="background:#15803d"></i>measured radius</span><span><i style="background:#b45309"></i>model (no measurement)</span><span><i style="background:#14b8a6"></i>net pull on the outer electron</span>';
@@ -6334,7 +6368,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     const pts = L0.map(([Z, q], i) => { const r = rOf(S, Z, q); return [i + 1, X.U.Lv(r.r), r.kind === 'data' ? '#15803d' : '#b45309', Z, q]; });
     const ser = [{ pts: pts.map(p => [p[0], p[1]]), color: '#94a3b8', width: 1.2 }, { pts, scatter: true, color: '#15803d', size: 6 }];
     if (id === 'setA') ser.push({ pts: L0.map(([Z], i) => [i + 1, X.U.Lv(TM.radius(Z, 0).r)]), scatter: true, color: '#64748b', size: 5 });
-    return D.plot(c, W, H, { title: id === 'setA' ? 'Ion (green) vs neutral atom (grey)' : `${s.set}: radius`, x: { label: '', min: 0.5, max: L0.length + 0.5, ticks: L0.map((_, i) => i + 1), fmt: v => { const a = L0[Math.round(v) - 1]; return a ? TM.ionName(a[0], a[1]) : ''; } }, y: { label: `Radius (${X.U.lu})`, min: 0 }, series: ser });
+    return D.plot(c, W, H, { title: id === 'setA' ? 'Ion (green) vs neutral atom (grey)' : `${A.groupName(s.set)}: radius`, x: { label: '', min: 0.5, max: L0.length + 0.5, ticks: L0.map((_, i) => i + 1), fmt: v => { const a = L0[Math.round(v) - 1]; return a ? TM.ionName(a[0], a[1]) : ''; } }, y: { label: `Radius (${X.U.lu})`, min: 0 }, series: ser });
   };
   W_.plotTip = function (S, e, id, x) { const X = P(); if (id === 'q' || id === 'zq') { const q = Math.round(x); const r = TM.radius(S.setup.Z, q); return r.r ? `${TM.ionName(S.setup.Z, q)}: ${X.U.L(r.r)} (${r.kind === 'data' ? 'measured' : 'model'})` : ''; } return ''; };
   W_.plotClick = function (S, e, id, x) { if (id === 'q') { const q = Math.round(x); if (q >= -3 && q < S.setup.Z) { S.setup.q = q; P().buildSidebar(); } } };

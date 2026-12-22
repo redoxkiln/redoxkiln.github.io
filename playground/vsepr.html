@@ -205,6 +205,7 @@ body[data-pf="1"] #title,body[data-pf="1"] #cards,body[data-pf="1"] #countBox,bo
   .modes{order:3;flex:1 1 100%;margin-left:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:2px}
   .modes button{padding:6px 4px;font-size:.86rem;min-width:0;white-space:normal}
   .modes button small{font-size:.6rem;white-space:normal}
+  html[lang|=es] .modes{display:flex}html[lang|=es] .modes button{flex:1 1 auto;padding-left:4px!important;padding-right:4px!important} /* "Investigación" is wider than an equal share */
   .modes .lvlinfo{padding:6px 10px}
   .topbtns{order:2;gap:6px}
   .topbtns button{font-size:.8rem;padding:5px 8px}
@@ -340,6 +341,7 @@ html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>:not(button):not(select):no
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*:has(button,select,input){flex-wrap:wrap;max-width:100%}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*:empty{display:none}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>.runbtns{display:contents}
+html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>.runbtns>.readout{white-space:normal;min-width:0;max-width:calc(100% + 8px);margin-right:-8px} /* a hint beside the run buttons wraps when it is wider than the phone */
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>:is(.readout,#reading){order:9}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar button{padding-left:12px!important;padding-right:12px!important}
 /* it stays right under the pinned bench while it is short (one or two rows); taller bars scroll with the page */
@@ -358,6 +360,10 @@ html.clp-phone .stage .mbench>.sh-exp,html.clp-phone .stage .mbench-first>.sh-ex
 html.clp-phone .clp-pexp{display:inline-flex;align-items:center;gap:4px;font-weight:700}
 html.sh-maxing body .stage>.mbench.mbench-multi.sh-max{display:block!important}
 html.sh-maxing body .stage .mbench.sh-max>.sh-exp,html.sh-maxing body.pin-bench .stage>.mbench.mbench-multi.sh-max>.sh-exp,html.sh-maxing body .stage .mbench-first.sh-max>.sh-exp{display:inline-flex!important}
+/* Spanish button names are longer: the bottom bar keeps them on one or two lines */
+:lang(es).clp-phone .clp-pbar{gap:2px;padding-left:4px;padding-right:4px}
+:lang(es).clp-phone .clp-pbar button{padding:4px 3px;font-size:13.5px!important}
+:lang(es).clp-phone .clp-pbar button[data-t=closer]{min-width:84px}
 
 </style>
 <style>
@@ -1336,8 +1342,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 .clpT-card h4{margin:0 0 6px;font-size:15px;color:#14323a}
 .clpT-card p{margin:0 0 8px}
 .clpT-card a{color:#0f6e6e;font-weight:600}
-.clpT-row{display:flex;align-items:center;gap:6px;margin-top:6px}
-.clpT-row .n{color:#6b7280;font-size:12px;margin-right:auto}
+.clpT-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.clpT-row .n{white-space:nowrap;color:#6b7280;font-size:12px;margin-right:auto}
 .clpT-row button{font:inherit;font-size:13px;padding:5px 12px;border-radius:8px;border:1px solid #cfc8b8;background:#fff;color:#1d2430;cursor:pointer}
 .clpT-row button.skip{border-color:transparent;color:#6b7280;padding:5px 6px}
 .clpT-row button.go{background:#0f6e6e;border-color:#0f6e6e;color:#fff}
@@ -1724,6 +1730,20 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         result: 'Each decay moves the nucleus on the map, toward the band of stable nuclei. Too many neutrons: beta decay. Too many protons: positron decay or capture.',
         next: 'Click a different nucleus on the map and watch it decay.' }
     ],
+    scale: [
+      { exp: 'fly', icon: '🔬', title: 'Shrink to a proton', hook: 'You are about 1.7 m tall. How many ×10 shrinks to reach a proton?', go: '#btnDive',
+        do: 'Press <b>Take the proton dive</b>, pick a guess, then press <b>Dive!</b>', watch: 'Count the shrinks as the window dives through cells, molecules and atoms.',
+        result: 'Fifteen shrinks of ×10. Each step is ten times the last, so the proton is a million billion times smaller than you.',
+        next: 'Press <b>Now go the other way</b> and ride out to the edge of the universe.' },
+      { exp: 'mole', icon: '🏖', title: 'A mole of sand', hook: 'Pile up 6.022 × 10²³ grains of sand. How big is the pile?', go: '#moleGo',
+        do: 'Press <b>Build it</b>.', watch: 'Watch where the cube lands among real objects.',
+        result: 'A cube about 42 km on each side: almost five Mount Everests tall. A mole is an enormous number.',
+        next: 'Pick <b>water molecules</b> and build again: the cube fits in your hand.' },
+      { exp: 'see', icon: '🔭', title: 'Why can\'t we see atoms?', hook: 'Look at the tiny world through a light microscope.', then: ['#seeTools button[data-t="light"]'], go: '#zc',
+        do: 'Drag down in the window (or pinch) to zoom in toward the viruses.', watch: 'Watch what turns into a blur.',
+        result: 'Below about 200 nm everything is a smudge: light waves are too long to show smaller things. Viruses and atoms need electron microscopes.',
+        next: 'Pick <b>Electron microscope</b> and zoom in again.' }
+    ],
     'solid-structures': [
       { exp: 'push', icon: '🔨', title: 'Bend copper, shatter salt', hook: 'Push a block of rock salt sideways and see why it breaks instead of bending.', then: ['#pushMat button[data-v="salt"]'], go: '#pushGo',
         do: 'Press <b>Push ▶</b>.', watch: 'Watch which ions end up next to each other as the top rows slide.',
@@ -1883,6 +1903,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'molecular-orbitals': { wow: 0, ask: { i: 0, q: 'O₂ has two electrons left for two orbitals of the same energy. How do they sit?', o: ['Paired up in one orbital', 'One in each, unpaired'], a: 1 } },
     'molecular-vibrations': { wow: 0, ask: { i: 0, q: 'A water molecule vibrates. Which atoms move the most?', o: ['The oxygen', 'The hydrogens', 'All the same'], a: 1 } },
     nuclear: { wow: 1, ask: { i: 0, q: 'Each shake removes the coins that land heads. How much of what is left goes each shake?', o: ['About half', 'The same number of coins each time', 'All of it at once'], a: 0 } },
+    scale: { wow: 0, ask: { i: 0, q: 'You are 1.7 m tall. How many times would you shrink by 10× to be the size of a proton?', o: ['About 5', 'About 15', 'About 30'], a: 1 } },
     'solid-structures': { wow: 0, ask: { i: 0, q: 'You push the top half of a salt crystal sideways. What happens?', o: ['It bends like a metal', 'It shatters', 'Nothing, it is too strong'], a: 1 } },
     'periodic-trends': { wow: 0, ask: { i: 0, q: 'Add a proton (and an electron in the same shell). The atom gets…', o: ['Bigger', 'Smaller', 'No change'], a: 1 } },
     polarity: { wow: 0, ask: { i: 0, q: 'Turn on the electric field. Which end of water turns toward the positive plate?', o: ['The oxygen end', 'The hydrogen end', 'It does not turn'], a: 0 } },
@@ -4895,7 +4916,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       h += `<tr class="tot"><td>Electrons around ${an.A}</td><td class="n">${an.electrons}</td></tr></table>`;
     }
     if (!an.valid) { $('countBox').innerHTML = h + `<div class="err">${esc(an.msg)}</div>`; return; }
-    h += `<div style="margin-top:6px">${an.electrons} e⁻ = <b>${an.pairs}</b> ${grp(an, an.pairs)}${an.odd ? ' + ' + (((an.electrons % an.spin) + an.spin) % an.spin) + ' leftover electron' + ((((an.electrons % an.spin) + an.spin) % an.spin) > 1 ? 's' : '') : ''} → <b>${an.nLig}</b> bonding domain${an.nLig === 1 ? '' : 's'} + <b>${an.nLP}</b> lone ${grp(an, an.nLP)}${an.odd ? ' + 1 partly filled domain' : ''}</div>`;
+    h += `<div style="margin-top:6px">${an.electrons} e⁻ = <b>${an.pairs}</b> ${grp(an, an.pairs)}${an.odd ? ' + ' + (((an.electrons % an.spin) + an.spin) % an.spin) + ' leftover electron' + ((((an.electrons % an.spin) + an.spin) % an.spin) > 1 ? 's' : '') : ''} → <b>${an.nLig}</b> bonding domain${an.nLig === 1 ? '' : 's'} + <b>${an.nLP}</b> ${loneGrp(an, an.nLP)}${an.odd ? ' + 1 partly filled domain' : ''}</div>`;
     h += `<div>Steric number <b>${an.SN}</b> · electron geometry <b>${esc(an.eShape)}</b></div><div>Molecular shape <b>${esc(an.shape)}</b> (${an.AXE})</div>`;
     $('countBox').innerHTML = h;
   }
@@ -4906,7 +4927,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     $('central').innerHTML = list.map((e) => `<option value="${e}" ${e === st.build.A ? 'selected' : ''}>${M.EL[e].alien ? '★ ' : ''}${e} · ${M.EL[e].name} · ${M.EL[e].val} valence e⁻ · χ ${M.EL[e].chi.toFixed(2)}</option>`).join('');
   }
   function ligChoices() { const base = LOW() ? ['H', 'F', 'Cl', 'Br', 'I', 'O'] : st.mode === 'investigate' ? ['H', 'F', 'Cl', 'Br', 'I', 'O', 'S', 'N', 'CH3', 'OH'] : Object.keys(M.LIG); return base.filter(k => !(M.XLIG || []).includes(k)).concat(M.XLIG || []); }
-  const grp = (an, n) => (an.spin === 3 ? 'triplet' : an.spin === 1 ? 'single electron' : 'pair') + (n === 1 ? '' : 's'); // Xenochem: domains hold 3 (or 1) electrons
+  const grp = (an, n) => (an.spin === 3 ? (n === 1 ? 'triplet' : 'triplets') : an.spin === 1 ? (n === 1 ? 'single electron' : 'single electrons') : n === 1 ? 'pair' : 'pairs'); // Xenochem: domains hold 3 (or 1) electrons
+  const loneGrp = (an, n) => (an.spin === 3 ? (n === 1 ? 'lone triplet' : 'lone triplets') : an.spin === 1 ? (n === 1 ? 'lone single electron' : 'lone single electrons') : n === 1 ? 'lone pair' : 'lone pairs');
   function renderLigs() {
     const ch = ligChoices();
     $('ligList').innerHTML = st.build.L.map((l, i) => `<div class="ligrow"><span>${i + 1}</span><select data-lig="${i}">${(ch.includes(l) ? ch : ch.concat([l])).map((c) => `<option value="${c}" ${c === l ? 'selected' : ''}>${esc(M.LIG[c].name)}</option>`).join('')}</select><button data-rm="${i}" title="Remove this ligand">×</button></div>`).join('') || '<p class="hint">No ligands yet.</p>';
@@ -5080,7 +5102,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   function tabWhy() {
     const an = C.an, e = C.entry; const base = an.AXE.replace('•', '');
     let h = `<div class="why"><h3>1. Count the electrons</h3><p>Around ${an.A} there are <b>${an.electrons}</b> valence electrons (see the count on the left), which make <b>${an.pairs}</b> ${grp(an, an.pairs)}${an.odd ? (an.spin === 2 ? ' and one unpaired electron' : ' and a partly filled domain') : ''}.</p>`;
-    h += `<h3>2. Sort them into domains</h3><p>${an.nLig} pair${an.nLig === 1 ? '' : 's'} hold the ligands (a double or triple bond still counts as one domain). That leaves <b>${an.nLP}</b> lone ${grp(an, an.nLP)}${an.odd ? ' and a partly filled domain' : ''}. Steric number = ${an.SN}.</p>${an.spin !== 2 ? `<p><b>Alien rule (Xenochem):</b> in this universe each domain holds ${an.spin} electron${an.spin > 1 ? 's' : ''}, so electrons are grouped in ${grp(an, 2)} instead of pairs. That grouping is our model extension; see About this universe.</p>` : ''}`;
+    h += `<h3>2. Sort them into domains</h3><p>${an.nLig} pair${an.nLig === 1 ? '' : 's'} hold the ligands (a double or triple bond still counts as one domain). That leaves <b>${an.nLP}</b> ${loneGrp(an, an.nLP)}${an.odd ? ' and a partly filled domain' : ''}. Steric number = ${an.SN}.</p>${an.spin !== 2 ? `<p><b>Alien rule (Xenochem):</b> in this universe each domain holds ${an.spin} electron${an.spin > 1 ? 's' : ''}, so electrons are grouped in ${grp(an, 2)} instead of pairs. That grouping is our model extension; see About this universe.</p>` : ''}`;
     h += `<h3>3. Spread the domains apart</h3><p>${esc(AXE_WHY[base] || 'The domains spread out to minimise repulsion.')}${an.odd ? ' A single electron takes less room than a lone pair, so it pushes the bonds less.' : ''}</p>`;
     if (!LOW()) h += `<h3>4. Fine detail (Investigate)</h3><p>Not all domains are the same size. A lone pair is held by one nucleus and spreads out; a bond to an electronegative atom (F, Cl, O) is pulled away from the centre and takes less room; a double bond holds four electrons and takes more room. The domain model turns these ideas into numbers and finds the arrangement with the lowest repulsion.</p>`;
     if (e && e.note) h += (st.teacher.hideMeas && C.specs.some((sp, i) => measuredHidden(i))) ? '<p class="hint">A note about the measured structure appears here after the measured angle is revealed.</p>' : `<div class="note"><b>${e.flag ? 'Where VSEPR breaks down: ' : 'Note: '}</b>${esc(e.note)}</div>`;
@@ -8496,6 +8518,16 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         honors: { ngss: ['HS-PS4-1', 'HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2'] },
         investigate: { ngss: ['HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2', 'S1.3'] },
         research: { college: 'Modern physics and physical chemistry: Lorentz transformations, spacetime diagrams, four-momentum and invariant mass, relativistic Doppler and aberration, relativistic quantum chemistry (6s contraction, inert pair), relativistic thermodynamics' }
+      }
+    },
+    'scale': {
+      name: 'Quarks to Cosmos',
+      uses: 'the first week (measurement, scientific notation and metric prefixes); the mole as a number you can picture; why we need microscopes, X-rays and colliders; an astronomy or earth-science tie-in; sub days and curious students.',
+      levels: {
+        explore: { ngss: ['HS-ESS1-2'], ap: [], ib: ['S1.1'] },
+        honors: { ngss: ['HS-ESS1-2', 'HS-PS4-1'], ap: ['1.1'], ib: ['S1.1', 'S1.4'] },
+        investigate: { ngss: ['HS-PS4-1', 'HS-PS4-3', 'HS-ESS1-2'], ap: ['1.1', '1.5', '3.11'], ib: ['S1.1', 'S1.2', 'S1.4'] },
+        research: { college: 'Introductory physics and chemistry: orders of magnitude and Fermi estimation, resolution limits (Abbe, de Broglie), E = hc/λ for probes, nuclear charge radii, the cosmic distance ladder, uncertainty in published sizes' }
       }
     },
     'general-relativity': {

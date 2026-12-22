@@ -130,6 +130,10 @@ body[data-mode=explore] [data-min=investigate],body[data-mode=explore] [data-min
 @media (max-width:820px){.layout{grid-template-columns:1fr}}
 /* two-column screens (small laptops, 125% zoom): the bench fits the screen instead of a fixed 520 px, so the result line sits closer to it */
 @media (max-width:1180px) and (min-width:821px){.canvaswrap{flex:0 0 auto;min-height:280px;height:clamp(280px,calc(100vh - 300px),520px)}}
+/* buttons here never wrap, but the start cards, the experiment list and the phone's bottom bar must, or they run off the screen */
+.clpS-tile,.clp-nav-row,html.clp-phone .clp-pbar button{white-space:normal}
+/* Spanish labels ("Disolvente", "Disolución") need a wider first column */
+:lang(es) .f{grid-template-columns:86px minmax(0,1fr) 64px}
 
 </style>
 <style>
@@ -160,6 +164,7 @@ body[data-mode=explore] [data-min=investigate],body[data-mode=explore] [data-min
   .modes{order:3;flex:1 1 100%;margin-left:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:2px}
   .modes button{padding:6px 4px;font-size:.86rem;min-width:0;white-space:normal}
   .modes button small{font-size:.6rem;white-space:normal}
+  html[lang|=es] .modes{display:flex}html[lang|=es] .modes button{flex:1 1 auto;padding-left:4px!important;padding-right:4px!important} /* "Investigación" is wider than an equal share */
   .modes .lvlinfo{padding:6px 10px}
   .topbtns{order:2;gap:6px}
   .topbtns button{font-size:.8rem;padding:5px 8px}
@@ -295,6 +300,7 @@ html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>:not(button):not(select):no
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*:has(button,select,input){flex-wrap:wrap;max-width:100%}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>*:empty{display:none}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>.runbtns{display:contents}
+html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>.runbtns>.readout{white-space:normal;min-width:0;max-width:calc(100% + 8px);margin-right:-8px} /* a hint beside the run buttons wraps when it is wider than the phone */
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar>:is(.readout,#reading){order:9}
 html.clp-phone :is(.layout,.klayout)>.stage>.toolbar button{padding-left:12px!important;padding-right:12px!important}
 /* it stays right under the pinned bench while it is short (one or two rows); taller bars scroll with the page */
@@ -313,6 +319,10 @@ html.clp-phone .stage .mbench>.sh-exp,html.clp-phone .stage .mbench-first>.sh-ex
 html.clp-phone .clp-pexp{display:inline-flex;align-items:center;gap:4px;font-weight:700}
 html.sh-maxing body .stage>.mbench.mbench-multi.sh-max{display:block!important}
 html.sh-maxing body .stage .mbench.sh-max>.sh-exp,html.sh-maxing body.pin-bench .stage>.mbench.mbench-multi.sh-max>.sh-exp,html.sh-maxing body .stage .mbench-first.sh-max>.sh-exp{display:inline-flex!important}
+/* Spanish button names are longer: the bottom bar keeps them on one or two lines */
+:lang(es).clp-phone .clp-pbar{gap:2px;padding-left:4px;padding-right:4px}
+:lang(es).clp-phone .clp-pbar button{padding:4px 3px;font-size:13.5px!important}
+:lang(es).clp-phone .clp-pbar button[data-t=closer]{min-width:84px}
 
 </style>
 <style>
@@ -1291,8 +1301,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 .clpT-card h4{margin:0 0 6px;font-size:15px;color:#14323a}
 .clpT-card p{margin:0 0 8px}
 .clpT-card a{color:#0f6e6e;font-weight:600}
-.clpT-row{display:flex;align-items:center;gap:6px;margin-top:6px}
-.clpT-row .n{color:#6b7280;font-size:12px;margin-right:auto}
+.clpT-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.clpT-row .n{white-space:nowrap;color:#6b7280;font-size:12px;margin-right:auto}
 .clpT-row button{font:inherit;font-size:13px;padding:5px 12px;border-radius:8px;border:1px solid #cfc8b8;background:#fff;color:#1d2430;cursor:pointer}
 .clpT-row button.skip{border-color:transparent;color:#6b7280;padding:5px 6px}
 .clpT-row button.go{background:#0f6e6e;border-color:#0f6e6e;color:#fff}
@@ -1679,6 +1689,20 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         result: 'Each decay moves the nucleus on the map, toward the band of stable nuclei. Too many neutrons: beta decay. Too many protons: positron decay or capture.',
         next: 'Click a different nucleus on the map and watch it decay.' }
     ],
+    scale: [
+      { exp: 'fly', icon: '🔬', title: 'Shrink to a proton', hook: 'You are about 1.7 m tall. How many ×10 shrinks to reach a proton?', go: '#btnDive',
+        do: 'Press <b>Take the proton dive</b>, pick a guess, then press <b>Dive!</b>', watch: 'Count the shrinks as the window dives through cells, molecules and atoms.',
+        result: 'Fifteen shrinks of ×10. Each step is ten times the last, so the proton is a million billion times smaller than you.',
+        next: 'Press <b>Now go the other way</b> and ride out to the edge of the universe.' },
+      { exp: 'mole', icon: '🏖', title: 'A mole of sand', hook: 'Pile up 6.022 × 10²³ grains of sand. How big is the pile?', go: '#moleGo',
+        do: 'Press <b>Build it</b>.', watch: 'Watch where the cube lands among real objects.',
+        result: 'A cube about 42 km on each side: almost five Mount Everests tall. A mole is an enormous number.',
+        next: 'Pick <b>water molecules</b> and build again: the cube fits in your hand.' },
+      { exp: 'see', icon: '🔭', title: 'Why can\'t we see atoms?', hook: 'Look at the tiny world through a light microscope.', then: ['#seeTools button[data-t="light"]'], go: '#zc',
+        do: 'Drag down in the window (or pinch) to zoom in toward the viruses.', watch: 'Watch what turns into a blur.',
+        result: 'Below about 200 nm everything is a smudge: light waves are too long to show smaller things. Viruses and atoms need electron microscopes.',
+        next: 'Pick <b>Electron microscope</b> and zoom in again.' }
+    ],
     'solid-structures': [
       { exp: 'push', icon: '🔨', title: 'Bend copper, shatter salt', hook: 'Push a block of rock salt sideways and see why it breaks instead of bending.', then: ['#pushMat button[data-v="salt"]'], go: '#pushGo',
         do: 'Press <b>Push ▶</b>.', watch: 'Watch which ions end up next to each other as the top rows slide.',
@@ -1838,6 +1862,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'molecular-orbitals': { wow: 0, ask: { i: 0, q: 'O₂ has two electrons left for two orbitals of the same energy. How do they sit?', o: ['Paired up in one orbital', 'One in each, unpaired'], a: 1 } },
     'molecular-vibrations': { wow: 0, ask: { i: 0, q: 'A water molecule vibrates. Which atoms move the most?', o: ['The oxygen', 'The hydrogens', 'All the same'], a: 1 } },
     nuclear: { wow: 1, ask: { i: 0, q: 'Each shake removes the coins that land heads. How much of what is left goes each shake?', o: ['About half', 'The same number of coins each time', 'All of it at once'], a: 0 } },
+    scale: { wow: 0, ask: { i: 0, q: 'You are 1.7 m tall. How many times would you shrink by 10× to be the size of a proton?', o: ['About 5', 'About 15', 'About 30'], a: 1 } },
     'solid-structures': { wow: 0, ask: { i: 0, q: 'You push the top half of a salt crystal sideways. What happens?', o: ['It bends like a metal', 'It shatters', 'Nothing, it is too strong'], a: 1 } },
     'periodic-trends': { wow: 0, ask: { i: 0, q: 'Add a proton (and an electron in the same shell). The atom gets…', o: ['Bigger', 'Smaller', 'No change'], a: 1 } },
     polarity: { wow: 0, ask: { i: 0, q: 'Turn on the electric field. Which end of water turns toward the positive plate?', o: ['The oxygen end', 'The hydrogen end', 'It does not turn'], a: 0 } },
@@ -4294,11 +4319,12 @@ globalThis.CLP=globalThis.CLP||{};CLP.EX_VALIDATION={"logP":[{"solvent":"1-Octan
       if (f.kind === 'block') { cx.strokeStyle = `rgba(200,40,40,${f.t / 0.6})`; cx.lineWidth = 2.2; cx.beginPath(); cx.moveTo(f.x - 5, f.y - 5); cx.lineTo(f.x + 5, f.y + 5); cx.moveTo(f.x + 5, f.y - 5); cx.lineTo(f.x - 5, f.y + 5); cx.stroke(); }
       else { cx.strokeStyle = `rgba(255,190,40,${f.t / 0.5})`; cx.lineWidth = 2; cx.beginPath(); cx.arc(f.x, f.y, 14 * (1.2 - f.t), 0, TAU); cx.stroke(); }
     }
+    // (the count keeps one English wording; translation tables give 1 its own form)
     // labels in chips (never on molecules: placed at the region corners)
     const nOrg = S.sol.filter(p => p.org).length, nAq = S.sol.length - nOrg, nIon = S.sol.filter(p => !p.org && p.ion).length;
     if (!cfg.oneLayer) {
       chip(cx, [cfg.orgName, `${nOrg} of ${S.sol.length} ${cfg.short} molecules`], 10, S.or[0] + 22, { bold: true });
-      chip(cx, ['Water' + (cfg.pH != null ? ` · pH ${cfg.pH.toFixed(1)}` : ''), `${nAq} molecules${nIon ? `, ${nIon} as ions` : ''}`], 10, S.aq[0] + 22, { bold: true });
+      chip(cx, ['Water' + (cfg.pH != null ? ` · pH ${cfg.pH.toFixed(1)}` : ''), `${nAq} ${nAq === 1 ? 'molecules' : 'molecules'}${nIon ? `, ${nIon} as ions` : ''}`], 10, S.aq[0] + 22, { bold: true });
     } else chip(cx, ['One layer: ' + cfg.orgName + ' mixes with water', 'there is no boundary to cross'], 10, 32, { bold: true });
     const tgt = cfg.oneLayer ? null : Math.round(100 * cfg.fOrgTarget);
     chip(cx, [`Model: ${tgt == null ? '—' : tgt + '%'} in the organic layer`, `crossings: ${S.cross.up} into, ${S.cross.down} out of the organic` + (S.cross.blocked ? `; ions turned back: ${S.cross.blocked}` : '')], W - 10, (cfg.topOrg ? S.or[0] : S.aq[0]) + 22, { align: 'right', size: 11 });
@@ -5546,6 +5572,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   function ionColor(id) { if (isMetal(id)) return compColor(id); const m = MOL[id]; return (m && m.ionColor) || compColor(id); }
   const solName = (id) => XS[id] ? XS[id].name : id;
   const shortSol = (id) => solName(id).replace(/\s*\(.*\)/, '');
+  const LOWER_NAMES = ''; // a translation table can set this: names inside a sentence then start in lower case
+  const midName = (n) => LOWER_NAMES ? n.replace(/^((?:[\d,]+-)*)(\p{Lu})(?=\p{Ll})/u, (m, a, b) => a + b.toLowerCase()) : n;
   const visibleColor = (id) => { if (isMetal(id)) return true; const m = MOL[id]; return m && (m.color || m.ionColor || m.z) && !/^#f[0-9a-f]f[0-9a-f]f/i.test(m.color || ''); };
 
   // ---------------- funnel state ----------------
@@ -5631,7 +5659,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     st.settle = (!eq.miscible && eq.orgLiquid && eq.aqLiquid) ? C.settling(eq.solvent, eq.rhoAq, st.shakeHow, st.detergent, 0.04) : null;
     st.emulsion = st.settle ? (st.settle.risk === 'high' ? 1 : st.settle.risk === 'medium' ? 0.35 : 0) : 0;
     if (eq.miscible) msg.push(`<b>One layer.</b> ${esc(solName(eq.solvent))} mixes completely with water, so there is nothing to separate.`);
-    else if (eq.orgLiquid && eq.aqLiquid) msg.push(`The <b>${eq.top === 'org' ? esc(solName(eq.solvent)) + ' layer' : 'water layer'}</b> is on top (${fmt(Math.min(eq.rhoOrg, eq.rhoAq), 3)} vs ${fmt(Math.max(eq.rhoOrg, eq.rhoAq), 3)} g/mL). Water layer pH ${fmt(eq.pH, 1)}.`);
+    else if (eq.orgLiquid && eq.aqLiquid) msg.push(`The <b>${eq.top === 'org' ? `${esc(midName(solName(eq.solvent)))} layer` : 'water layer'}</b> is on top (${fmt(Math.min(eq.rhoOrg, eq.rhoAq), 3)} vs ${fmt(Math.max(eq.rhoOrg, eq.rhoAq), 3)} g/mL). Water layer pH ${fmt(eq.pH, 1)}.`);
     else if (eq.aqLiquid) msg.push(`Water only: pH ${fmt(eq.pH, 1)}. Add an organic solvent to extract into.`);
     else msg.push('Only organic solvent in the funnel. Add a water layer and shake again.');
     if (st.settle) {
@@ -5644,7 +5672,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       if (st.novent) msg.push(`<span class="warn">${Math.round(eq.gasmL)} mL of CO2 in ${Math.round(head)} mL of headspace: ${fmt(P, 1)} atm. The stopper would blow out.</span>`);
       else msg.push(`Vented ${Math.round(eq.gasmL)} mL of CO2.`);
     }
-    if (eq.lostOrg > 0.5) msg.push(`${fmt(eq.lostOrg, 1)} mL of the ${esc(shortSol(eq.solvent))} dissolved in the water.`);
+    if (eq.lostOrg > 0.5) msg.push(`${fmt(eq.lostOrg, 1)} mL of the ${esc(midName(shortSol(eq.solvent)))} dissolved in the water.`);
     for (const id of eq.ids) if (eq.comp[id].fSolid > 0.02) msg.push(`${esc(compName(id))} is coming out of solution (${pct(eq.comp[id].fSolid)}).`);
     status(msg.join(' '));
     logStep('Shook (' + C.SHAKE[st.shakeHow].name.toLowerCase() + ')', eq);
@@ -5654,7 +5682,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     buildParticles(); cuReset(); afterChange(true); if (CX()) CX().shaken(eq);
   }
   function newFlask(liquids, desc) { st.flaskN++; const f = { n: st.flaskN, label: 'Flask ' + st.flaskN, liquids, desc }; st.flasks.push(f); st.selFlask = f.n; return f; }
-  function phaseLabel(L) { if (L.kind === 'org') return shortSol(L.solvent) + ' layer'; if (L.kind === 'solid') return 'solid'; return 'water layer (pH ' + fmt(C.equilibrate([L]).pH, 1) + ')'; }
+  function phaseLabel(L) { if (L.kind === 'org') return `${midName(shortSol(L.solvent))} layer`; if (L.kind === 'solid') return 'solid'; return 'water layer (pH ' + fmt(C.equilibrate([L]).pH, 1) + ')'; }
   function doDrain(which) {
     if (!st.funnel.length) { status('The funnel is empty.'); return; }
     if (CX()) CX().draining(which);
@@ -5806,7 +5834,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   function cuConfig() {
     const v = view(); const id = $('cuPick').value || allIds()[0]; if (!id) return null;
     const sv = v.solvent || st.solvent, S = XS[sv]; const pH = v.pH != null ? v.pH : C.reagentPH(st.reagent, st.bufferPH);
-    const cfg = { key: '', topOrg: v.top === 'org', solvent: sv, orgName: shortSol(sv), short: shortName(id), color: compColor(id), ionColor: ionColor(id), pH, oneLayer: !!(S && S.miscible) || v.unmixedMiscible || (v.Vorg && v.Vaq ? v.oneLayer : false),
+    const cfg = { key: '', topOrg: v.top === 'org', solvent: sv, orgName: shortSol(sv), short: midName(shortName(id)), color: compColor(id), ionColor: ionColor(id), pH, oneLayer: !!(S && S.miscible) || v.unmixedMiscible || (v.Vorg && v.Vaq ? v.oneLayer : false),
       showWater: $('cuWater').checked, showHB: $('cuHB').checked, showIons: $('cuIons').checked, speed: +$('cuSpeed').value, nacl: v.naclM || 0, orgTint: (S && S.density > 1) ? '#eceff2' : '#fbf3d8' };
     const aqL = st.funnel.find(L => L.kind === 'aq'); cfg.carbonate = !!(aqL && aqL.ct > 0); cfg.strongIon = aqL ? Math.min(12, (aqL.na + aqL.cl - 2 * aqL.nacl) / Math.max(0.001, aqL.V / 1000) * 3) : 0;
     if (isMetal(id)) {
@@ -5982,7 +6010,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const pH = v.pH != null ? v.pH : C.reagentPH(st.reagent, st.bufferPH), nacl = v.naclM != null && v.Vaq ? v.naclM : (C.REAGENTS[st.reagent].nacl || 0) + st.saltM;
     const d = C.distribution(m, sv, pH, nacl), maxAbs = Math.max(1, ...d.terms.map(t => Math.abs(t.v)));
     const plain = { c: 'starting value for this solvent', e: 'polarizable electron clouds: favour the organic layer', s: 'dipoles: water rewards these more', a: 'H-bond donors (O–H, N–H): water and solvent compete', b: 'H-bond acceptors: water donates H-bonds, most solvents cannot', v: "size: big molecules break water's H-bond network" };
-    let h = `<p class="hint">${lvl === 0 ? 'Each bar is one kind of attraction. Bars to the right push the molecule into the organic layer; bars to the left keep it in the water.' : 'Abraham solvation equation, water → ' + esc(solName(sv)) + ' (' + S.eq + ' solvent): log P = c + eE + sS + aA + bB + vV'}</p>`;
+    let h = `<p class="hint">${lvl === 0 ? 'Each bar is one kind of attraction. Bars to the right push the molecule into the organic layer; bars to the left keep it in the water.' : 'Abraham solvation equation, water → ' + esc(solName(sv)) + (S.eq === 'wet' ? ' (wet solvent)' : ' (dry solvent)') + ': log P = c + eE + sS + aA + bB + vV'}</p>`;
     for (const t of d.terms) { const w = Math.abs(t.v) / maxAbs * 50, left = t.v >= 0 ? 50 : 50 - w; h += `<div class="whyrow"><span>${esc(lvl === 0 ? plain[t.key] : C.TERM_LABELS[t.key])}</span><div class="whybar"><i style="left:${left}%;width:${w}%;background:${t.v >= 0 ? '#e2b84f' : '#7fb3d5'}"></i></div><b>${t.v >= 0 ? '+' : ''}${fmt(t.v)}</b></div>`; }
     const fN = 1 / (1 + d.r), logD = Math.log10(Math.max(1e-12, d.D)), pk = C.pKaOf(m);
     h += `<div class="stat"><span>log P (neutral molecule)</span><b>${fmt(d.logP)}</b></div>`;
@@ -6737,6 +6765,16 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         honors: { ngss: ['HS-PS4-1', 'HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2'] },
         investigate: { ngss: ['HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2', 'S1.3'] },
         research: { college: 'Modern physics and physical chemistry: Lorentz transformations, spacetime diagrams, four-momentum and invariant mass, relativistic Doppler and aberration, relativistic quantum chemistry (6s contraction, inert pair), relativistic thermodynamics' }
+      }
+    },
+    'scale': {
+      name: 'Quarks to Cosmos',
+      uses: 'the first week (measurement, scientific notation and metric prefixes); the mole as a number you can picture; why we need microscopes, X-rays and colliders; an astronomy or earth-science tie-in; sub days and curious students.',
+      levels: {
+        explore: { ngss: ['HS-ESS1-2'], ap: [], ib: ['S1.1'] },
+        honors: { ngss: ['HS-ESS1-2', 'HS-PS4-1'], ap: ['1.1'], ib: ['S1.1', 'S1.4'] },
+        investigate: { ngss: ['HS-PS4-1', 'HS-PS4-3', 'HS-ESS1-2'], ap: ['1.1', '1.5', '3.11'], ib: ['S1.1', 'S1.2', 'S1.4'] },
+        research: { college: 'Introductory physics and chemistry: orders of magnitude and Fermi estimation, resolution limits (Abbe, de Broglie), E = hc/λ for probes, nuclear charge radii, the cosmic distance ladder, uncertainty in published sizes' }
       }
     },
     'general-relativity': {
