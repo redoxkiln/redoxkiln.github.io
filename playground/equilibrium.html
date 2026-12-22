@@ -6388,6 +6388,7 @@ molar mass = ${st.solid.m.toFixed(3)} g ÷ (mmol acid ÷ 1000)</div></div>`;
   const lcSol = () => st.tech === 'gas' && st.lcSys !== 'no2';
   const lcD = () => Q.LC[st.lcSys];
   function lcNew() {
+    if (!LC_STARTS[st.lcSys]) return; // N₂O₄ has no test tube
     st.lcT = 25; $('lcT').value = 25; $('lcT_n').value = 25; // a fresh tube comes from the stock bottle at room temperature
     const s0 = LC_STARTS[st.lcSys][st.lcStart[st.lcSys]] || Object.values(LC_STARTS[st.lcSys])[0], v = s0.V / 1000;
     st.lc = { sys: st.lcSys, V: s0.V, M: s0.M * v, L: s0.L * v, Ag: 0, ppt: 0, X: 0, fx: 0, b: Q.lcSolve(st.lcSys, s0.M, s0.L, st.lcT) * v, clock: 0, hold: 0.6, hist: [], marks: [{ t: 0, label: 'start' }], spilled: false, recAt: -1 };
@@ -6581,7 +6582,7 @@ molar mass = ${st.solid.m.toFixed(3)} g ÷ (mmol acid ÷ 1000)</div></div>`;
     $('lcEqn').textContent = lcD().eqn;
     const btn = a => `<button data-add="${a.id}"${a.T != null ? ' class="lctemp"' : ''}${a.tip ? ` title="${esc(a.tip)}"` : ''}>${esc(a.t)}</button>`;
     $('lcBtns').innerHTML = LC_ADD[st.lcSys].filter(a => a.T == null).map(btn).join('') + '<div class="lctrow">' + LC_ADD[st.lcSys].filter(a => a.T != null).map(btn).join('') + '</div>';
-    $('lcBtns').querySelectorAll('[data-add]').forEach(b => b.onclick = () => lcStress(LC_ADD[st.lcSys].find(a => a.id === b.dataset.add)));
+    $('lcBtns').querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const s = (LC_ADD[st.lcSys] || []).find(a => a.id === b.dataset.add); if (s) lcStress(s); });
     const S = LC_STARTS[st.lcSys]; $('lcStartPick').innerHTML = Object.entries(S).map(([k, v]) => `<option value="${k}" ${k === st.lcStart[st.lcSys] ? 'selected' : ''}>${esc(v.t)}</option>`).join('');
     $('lcStart').textContent = 'Starting tube: ' + (S[st.lcStart[st.lcSys]] || Object.values(S)[0]).t + '.';
     if (!st.lc || st.lc.sys !== st.lcSys) lcNew();
@@ -6716,9 +6717,9 @@ molar mass = ${st.solid.m.toFixed(3)} g ÷ (mmol acid ÷ 1000)</div></div>`;
   // gas
   const showGT = bindField('gT', () => st.gT, v => st.gT = v, 0, () => { renderChart(); renderNow(); renderWhy(); drawBench(); });
   document.querySelectorAll('#lcSys button').forEach(b => b.onclick = () => { st.lcSys = b.dataset.sys; fillLc(); fillChartTabs(); Z.lc = null; renderAll(); });
-  const showLcT = bindField('lcT', () => st.lcT, v => st.lcT = v, 0, () => { if (st.lc) lcMark(st.lcT + ' °C'); renderNow(); renderWhy(); drawBench(); renderChart(); });
+  const showLcT = bindField('lcT', () => st.lcT, v => st.lcT = v, 0, () => { if (st.lc && lcSol()) lcMark(st.lcT + ' °C'); renderNow(); renderWhy(); drawBench(); renderChart(); });
   on('lcNew', 'click', () => { lcNew(); renderAll(); });
-  on('lcStartPick', 'change', e => { st.lcStart[st.lcSys] = e.target.value; fillLc(); lcNew(); renderAll(); });
+  on('lcStartPick', 'change', e => { if (!LC_STARTS[st.lcSys]) return; st.lcStart[st.lcSys] = e.target.value; fillLc(); lcNew(); renderAll(); });
   const showGP = bindField('gP', () => st.gP, v => { st.gP = v; if (st.gShown) st.gShown.P = v; }, 2, () => { renderChart(); renderNow(); renderWhy(); drawBench(); });
 
   // ------------------------------------------------------------------ class mode set-up (unknowns, faults, predictions, check-card questions)
