@@ -1241,6 +1241,16 @@ body:has(.clp-nav-sheet) .clpT-hint{display:none!important}
         research: { college: 'Modern physics and physical chemistry: Lorentz transformations, spacetime diagrams, four-momentum and invariant mass, relativistic Doppler and aberration, relativistic quantum chemistry (6s contraction, inert pair), relativistic thermodynamics' }
       }
     },
+    'dimensions': {
+      name: 'Dimensions',
+      uses: 'a first-week or sub-day hook; mirror-image molecules (chirality) students can turn in their hands; telling evidence, theory and speculation apart; a bridge to geometry, relativity and string theory for curious students.',
+      levels: {
+        explore: { ngss: [], ap: [], ib: ['S3.2'] },
+        honors: { ngss: [], ap: [], ib: ['S3.2'] },
+        investigate: { ngss: ['HS-PS2-4', 'HS-ESS1-4'], ap: [], ib: ['S3.2'] },
+        research: { college: 'Introductory physics, mathematics and organic chemistry: rotations and determinants in four dimensions, polytopes and Petrie projections, proper time and the interval, stable orbits and the force law in D dimensions, ball volumes, meso forms and axial chirality, compact extra dimensions' }
+      }
+    },
     'scale': {
       name: 'Quarks to Cosmos',
       uses: 'the first week (measurement, scientific notation and metric prefixes); the mole as a number you can picture; why we need microscopes, X-rays and colliders; an astronomy or earth-science tie-in; sub days and curious students.',
@@ -2025,11 +2035,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         const found = String($('cmProof').value || '').toUpperCase().match(/P-?[0-9A-Z]{4,5}(?:-?[0-9A-Z]{4,5}){3,4}/g) || [];
         if (!found.length) { $('cmProofOut').innerHTML = '<p class="bad">No proof codes found. They start with P- and have 19 more letters and numbers.</p>'; return; }
         const names = rows.map(r => r.name);
-        $('cmProofOut').innerHTML = `<table><tr><th>Code</th><th>Student</th><th>Runs</th><th>Worked</th><th>Date of last run</th><th>Last result</th><th>Slips</th></tr>${found.map((c, i) => { const o = readProof(c, K, names), r = o && o.name ? rows.find(x => x.name === o.name) : null, twice = found.slice(0, i).some(x => clean32(x) === clean32(c));
-          if (!o || !o.app) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">Not a proof code from this playground</td></tr>`;
-          if (!o.name) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">Not valid for anyone on the roster (made up, from another class, or the name was typed differently)</td></tr>`;
-          return `<tr><td><code>${esc(c)}</code></td><td class="ok">✓ ${esc(o.name)} <code>${r ? r.tag : ''}</code>${twice ? ' <span class="bad">(same code pasted again: handed in twice, or copied?)</span>' : ''}</td><td>${o.runs}${o.runs >= 127 ? '+' : ''}</td><td>${o.mins >= 2047 ? 'over 34 h' : o.mins + ' min'}</td><td>${esc(o.date)}</td><td>${o.result == null ? '–' : esc(lastResult(o.result, r))}</td><td>${o.slips}</td></tr>`; }).join('')}</table>
-          <p class="muted">"Worked" is the time from joining to the last run. "Last result" is the main number of the student's last run, or how much of a locked-in answer was right. If the key lists the same quantity, compare them. A valid code means this name ran the lab with this class code.</p>`;
+        $('cmProofOut').innerHTML = `<table><tr><th>Code</th><th>Student</th><th>Runs</th><th>Worked</th><th>Date of last run</th><th>Last result</th><th>Answer key</th><th>Mistakes logged</th></tr>${found.map((c, i) => { const o = readProof(c, K, names), r = o && o.name ? rows.find(x => x.name === o.name) : null, twice = found.slice(0, i).some(x => clean32(x) === clean32(c));
+          if (!o || !o.app) return `<tr><td><code>${esc(c)}</code></td><td colspan="7" class="bad">Not a proof code from this playground</td></tr>`;
+          if (!o.name) return `<tr><td><code>${esc(c)}</code></td><td colspan="7" class="bad">Not valid for anyone on the roster (made up, from another class, or the name was typed differently)</td></tr>`;
+          return `<tr><td><code>${esc(c)}</code></td><td>${esc(o.name)} <code>${r ? r.tag : ''}</code> <span class="muted">(real code)</span>${twice ? ' <span class="bad">(same code pasted again: handed in twice, or copied?)</span>' : ''}</td><td>${o.runs}${o.runs >= 127 ? '+' : ''}</td><td>${o.mins >= 2047 ? 'over 34 h' : o.mins + ' min'}</td><td>${esc(o.date)}</td><td>${o.result == null ? '–' : esc(lastResult(o.result, r))}</td><td>${r && r.unknown ? esc(specUnknown(r).key(r.unknown.u)) : '–'}</td><td>${o.slips}</td></tr>`; }).join('')}</table>
+          <p class="muted">"Worked" is the time from joining to the last run. "Last result" is the main number of the student's last run, or how much of a locked-in answer was right. Compare it with the answer key beside it: “real code” only means this name ran the lab with this class code, not that the answer is right.</p>`;
       };
     }
 
@@ -2087,7 +2097,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         const runs = C.runs.map(r => `<tr><td>${r.trial}</td><td>${esc(r.what || '')}</td><td>${esc(r.result || '')}</td></tr>`).join('');
         modal(`<h2>Teacher view: ${esc(J.name)} <span class="code" style="font-size:1rem;padding:2px 8px">${J.tag}</span></h2>
           ${J.xq ? `<h3>Universe</h3><p>${esc(J.xq.name)} <code>${J.xq.code}</code>${J.xq.mode === 2 ? ' (universe card)' : ' (whole class)'}</p>` : ''}
-          ${J.unknown ? `<h3>Unknown</h3><p>${esc(J.unknown.def.n)}: <b>${esc(specUnknown(J).key(J.unknown.u))}</b></p>` : ''}
+          ${J.unknown ? `<h3>Unknown</h3><p>${esc(J.unknown.def.n)}: <b>${esc(specUnknown(J).key(J.unknown.u)).replace(/\n/g, '<br>')}</b></p>` : ''}
           ${J.set.sabMode ? `<h3>Planted ${J.sabs.length > 1 ? 'errors' : 'fault'}${J.set.tell ? ' (told to the student)' : ''}</h3>${J.sabs.length ? J.sabs.map(x => `<p><b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}<br><span class="muted">What it does to the data: ${esc(x.def.clue)}</span>${x.def.effect ? `<br><span class="muted">Effect on the answer: ${esc(x.def.effect)}</span>` : ''}</p>`).join('') : '<p><b>None</b> (control: this student\'s lab is working properly)</p>'}
             ${J.set.tell ? '' : `<p>Student's report: ${C.fault ? `<b>${esc(C.fault.label)}</b>: “${esc(C.fault.why)}” <span class="${(J.sabs.length ? J.sabs.some(x => x.def.id === C.fault.id) : C.fault.id === 'none') ? 'ok' : 'bad'}">${(J.sabs.length ? J.sabs.some(x => x.def.id === C.fault.id) : C.fault.id === 'none') ? 'correct' : 'not the planted fault'}</span>` : '<span class="muted">not reported yet</span>'}</p>`}` : ''}
           <h3>Runs</h3>${runs ? `<table><tr><th>Trial</th><th>Setup</th><th>Result</th></tr>${runs}</table>` : '<p class="muted">No finished runs yet.</p>'}
@@ -2116,7 +2126,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     }
     if (spec.autoPredict) {
       const guard = e => {
-        if (!C.joined || (typeof spec.autoPredict === 'function' && !spec.autoPredict()) || !needPrediction(nowInfo().key)) return; const t = e.target; if (!t || !t.closest) return;
+        if (!C.joined || (typeof spec.autoPredict === 'function' && !spec.autoPredict()) || !needPrediction(nowInfo().key) || !formFor(nowInfo())) return; const t = e.target; if (!t || !t.closest) return;
         const st = t.closest('.stage'); if (!st || t.closest('#clpModal, .sh-exp, .sh-max-close')) return;
         if (e.type === 'click' ? !t.closest('button, [role="button"], canvas') : t.tagName !== 'CANVAS') return;
         e.preventDefault(); e.stopImmediatePropagation(); if (e.type === 'click' || !document.getElementById('clpModal') || document.getElementById('clpModal').classList.contains('hidden')) openPredict(nowInfo(), null);
@@ -2127,7 +2137,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     CLASS.gate = function (info, proceed) {
       const key = (info && info.key) || 'run';
       // force: the form IS the task (lock in an answer, then the unknown is shown), so it opens even when Predict first is off
-      const forced = !!(info && info.force && C.joined && !C.preds[key]);
+      const forced = !!(info && info.force && C.joined && !(C.preds[key] && C.preds[key].ans));
       if (!forced && !needPrediction(key)) { proceed(); return true; }
       openPredict(info, proceed); return false;
     };
@@ -2166,9 +2176,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         if (!filled && !(sk && sk.pts.length > 3)) { $('clpPmsg').textContent = ans ? 'Fill in your answer first.' : 'Fill in at least one prediction (or sketch the graph) first.'; return; }
         for (const f of P.fields) { const bad = !f.choices && v[f.id] != null && badNumber(f, v[f.id]); if (bad) { $('clpPmsg').textContent = bad; $('clpPf_' + f.id).focus(); return; } }
         if (!$('clpPwhy').value.trim()) { $('clpPmsg').textContent = 'Say why you think so. One sentence is enough.'; $('clpPwhy').focus(); return; }
-        const pr = { key, v, why: $('clpPwhy').value.trim(), sketch: sk && sk.pts.length > 3 ? sk.pts : null, sk: P.sketch, t: clock(), trial: C.trial + 1, fields: P.fields, exp: nowExp(), early: !proceed };
-        C.preds[key] = pr; C.logEvent((ans ? 'Answer locked in: ' : `Prediction locked for trial ${pr.trial}: `) + P.fields.filter(f => v[f.id] != null).map(f => `${f.label} ${v[f.id]}${f.unit ? ' ' + f.unit : ''}`).join('; ') + (pr.sketch ? (filled ? '; ' : '') + 'graph sketched' : ''), 'pred');
+        const pr = { key, v, why: $('clpPwhy').value.trim(), sketch: sk && sk.pts.length > 3 ? sk.pts : null, sk: P.sketch, t: clock(), trial: C.trial + 1, fields: P.fields, exp: nowExp(), early: !proceed, ans };
+        C.preds[key] = pr; C.logEvent((ans ? 'Answer locked in: ' : `Prediction locked for trial ${pr.trial}: `) + P.fields.filter(f => v[f.id] != null).map(f => `${f.label} ${v[f.id]}${f.unit ? ' ' + f.unit : ''}`).join('; ') + (pr.sketch ? (filled ? '; ' : '') + 'graph sketched' : '') + `. Reason: “${pr.why}”`, 'pred');
         close(); toast(ans ? 'Answer locked in.' : 'Prediction locked in. It is in your lab log.'); bar(); if (proceed) proceed();
+        document.dispatchEvent(new CustomEvent('clp-predicted')); // pages that wait for a prediction redraw right away
       };
     }
     // freehand sketch on a grid with the app's axes; stored in data coordinates so the app can plot it with its own scale
@@ -2218,7 +2229,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       if (pr && pr.trial === run.trial) {
         const rows = pr.fields.filter(f => pr.v[f.id] != null && vals[f.id] != null).map(f => {
           const a = vals[f.id], p = pr.v[f.id]; const num = bothNum(a, p);
-          return `<tr><td>${esc(f.label)}</td><td>${esc(p)} ${esc(f.unit || '')}</td><td>${esc(num ? +a.toPrecision(4) : a)} ${esc(f.unit || '')}</td><td>${num ? (near(f, a, p) ? '<span class="ok">close</span>' : `off by ${+(p - a).toPrecision(3)}`) : (right(f, a, p) ? '<span class="ok">right</span>' : '<span class="bad">different</span>')}</td></tr>`;
+          return `<tr><td>${esc(f.label)}</td><td>${esc(p)} ${esc(f.unit || '')}</td><td>${esc(num ? +a.toPrecision(4) : a)} ${esc(f.unit || '')}</td><td>${num ? (+a.toPrecision(4) === +p.toPrecision(4) ? '<span class="ok">right</span>' : near(f, a, p) ? '<span class="ok">close</span>' : `off by ${+(p - a).toPrecision(3)}`) : (right(f, a, p) ? '<span class="ok">right</span>' : '<span class="bad">different</span>')}</td></tr>`;
         });
         if (rows.length) { pr.cmp = `<table><tr><th></th><th>Predicted</th><th>Measured</th><th></th></tr>${rows.join('')}</table>`; C.logEvent(`Trial ${run.trial} vs prediction: ` + pr.fields.filter(f => pr.v[f.id] != null && vals[f.id] != null).map(f => `${f.label}: predicted ${pr.v[f.id]}, got ${typeof vals[f.id] === 'number' ? +vals[f.id].toPrecision(4) : vals[f.id]}`).join('; '), 'pred'); }
       }
@@ -2411,7 +2422,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         $('cmOut').innerHTML = `<div class="note"><p style="margin:0 0 6px">Students type this code (or open the link), then their name:</p><span class="code">${code}</span>
           <div class="btns"><button id="cmCopyCode">Copy code</button><button id="cmCopyLink">Copy link</button><button id="cmPrintSlip">Print a code slip</button><button id="cmTry">Try it as a student</button></div>
           ${freed.length ? `<p class="warnbox"><b>Not locked: ${freed.map(esc).join(', ')}.</b> The unknown sets this for each student, so it stays open.</p>` : ''}
-          <p class="muted" style="margin:4px 0 0">The link opens this same file with the code filled in. It works from your website, an LMS or a USB copy, as long as students open the same playground.</p></div>`;
+          <p class="muted" style="margin:4px 0 0">The link opens this same file with the code filled in. It works from the website, your class website or a USB copy, as long as students open the same playground.</p></div>`;
         $('cmCopyCode').onclick = e => copy(code, e.target); $('cmCopyLink').onclick = e => copy(link, e.target);
         $('cmPrintSlip').onclick = () => printHTML([0, 1, 2, 3].map(() => `<div style="border:1px dashed #999;padding:10px 14px;margin:0 0 12px">${slip}</div>`).join(''));
         $('cmTry').onclick = () => joinDialog(code);
@@ -2446,18 +2457,18 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         const grp = {}; let dupNote = '';
         if (U) { const by = {}; rows.forEach((r, i) => { const id = U.same ? U.same(r.unknown.u) : null, k = id == null ? U.key(r.unknown.u) : id; (by[k] = by[k] || []).push(i); });
           let g = 0; Object.values(by).filter(l => l.length > 1).forEach(l => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[g % 26] + (g >= 26 ? Math.floor(g / 26) : ''); g++; l.forEach(i => grp[i] = L); });
-          if (g) dupNote = `<p class="note">${Object.keys(grp).length} students share an answer with someone else (marked <b>same A</b>, <b>same B</b>, …)${U.same ? ', though their measured numbers still differ' : ''}. Seat them apart, or change the password to reshuffle the whole class.</p>`; }
-        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}${U.tn ? ' ' + esc(U.tn) : ''}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}${set.sabMode && U && U.expected ? '<th>What this student should get with the errors</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(too short to join: needs 2 letters or digits)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'none (working lab)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'same as the true answer'}</td>` : ''}</tr>`).join('')}</table>`;
-        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n + (U.tn ? ' ' + U.tn : '')) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Every student has all of: ' : 'Faults: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'none (working lab)') + (set.tell ? ' (students are told)' : '') + '. ' : ''}Each tag must match the one next to the student's name in the bar at the top of their screen.</p>`;
+          if (g) dupNote = `<p class="note">${Object.keys(grp).length} students share an answer with someone else (marked <b>same A</b>, <b>same B</b>, …)${U.same ? '. Some of their measured numbers may still differ' : ''}. Seat them apart, or change the password to reshuffle the whole class.</p>`; }
+        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}${U.tn ? ' ' + esc(U.tn) : ''}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}${set.sabMode && U && U.expected ? '<th>What this student should get with the errors</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(too short to join: needs 2 letters or digits)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u)).replace(/\n/g, '<br>')}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'none (working lab)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'same as the true answer'}</td>` : ''}</tr>`).join('')}</table>`;
+        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n + (U.tn ? ' ' + U.tn : '')) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Every student has all of: ' : 'Faults: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'none (working lab)') + (set.tell ? ' (students are told)' : '') + '. ' : ''}Each tag must match the one next to the student's name in the bar at the top of their screen.</p>${U ? '<p class="muted"><b>Fair range for measured numbers:</b> within about 5% of the key, or 10% when random error or a planted fault is on, unless the key gives its own range.</p>' : ''}`;
         const tagOnly = !U && !set.sabMode && !set.xq ? '<p class="note">This code gives everyone the same lab, so there is no answer column: the key lists each student\'s sample tag, to check against their screen. Their answers come from their own runs; the check cards (Questions about my run) ask about those. To see what a good answer includes, open a student\'s check card and press Teacher notes.</p>' : '';
         $('cmKeyOut').innerHTML = head + tagOnly + dupNote + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each error does to the data and the answer</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}${s.effect ? '<br><i>Answer: ' + esc(s.effect) + '</i>' : ''}</td></tr>`).join('')}</table></details>` : ''}`;
         $('cmKeyPrint').onclick = () => printHTML(head + dupNote + table);
         const xp = set.sabMode && U && U.expected;
-        $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n + (U.tn ? ' ' + U.tn : '')] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : []).concat(xp ? ['Should get with the errors'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sabs.length ? [r.sabs.map(x => x.def.n).join(' + '), r.sabs.map(x => x.def.what(x.p)).join('; ')] : ['none', '']) : []).concat(xp ? [r.sabs.length ? expectedOf(U, r) || '' : 'true answer'] : []))).map(l => l.join('\t')).join('\n'), e.target);
+        $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n + (U.tn ? ' ' + U.tn : '')] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : []).concat(xp ? ['Should get with the errors'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u).replace(/\n/g, '; ')] : []).concat(set.sabMode ? (r.sabs.length ? [r.sabs.map(x => x.def.n).join(' + '), r.sabs.map(x => x.def.what(x.p)).join('; ')] : ['none', '']) : []).concat(xp ? [r.sabs.length ? expectedOf(U, r) || '' : 'true answer'] : []))).map(l => l.join('\t')).join('\n'), e.target);
         if (set.xq) { const x0 = rows[0] && rows[0].xq, XU = G.CLP.XU, fc = !!(XU && XU.contact && XU.contactSamples);
           // First Contact answers for each universe (the same engine the student's missions read)
           const fcCells = code => { const p = XU.parse(code); if (p.error) return '<td></td><td></td><td></td><td></td>'; const u = XU.make(p.s), k = XU.contact(u);
-            return `<td>${k.epo} / ${k.magic}</td><td>${XU.contactSamples(u).map(e => esc(e.sym) + ' ' + e.v).join(', ')}</td><td>${k.strongestAcids.length ? k.strongestAcids.map(a => esc(a.formula)).join(' or ') : 'none'}</td><td>${k.best ? esc(k.best.anode.red + ' | ' + k.best.cathode.ox) + ' ' + k.best.E.toFixed(2) + ' V (full marks from ' + (k.best.E * 0.9).toFixed(1) + ' V)' : 'none'}</td>`; };
+            return `<td>${k.epo} / ${k.magic}</td><td>${XU.contactSamples(u).map(e => esc(e.sym) + ' ' + e.v).join(', ')}</td><td>${k.strongestAcids.length ? k.strongestAcids.map(a => esc(a.formula)).join(' or ') : 'none'}</td><td>${k.best ? esc(k.best.anode.red + ' | ' + k.best.cathode.ox) + ' ' + k.best.E.toFixed(2) + ' V (full marks from ' + (k.best.E * 0.9).toFixed(1) + ' V' + (k.top && k.top.E > k.best.E + 0.005 ? '; pairs marked * can read up to ' + k.top.E.toFixed(2) + ' V, count those too' : '') + ')' : 'none'}</td>`; };
           const fcHead = fc ? '<th>e⁻ per orbital / full-shell number</th><th>Mission 2: valence e⁻</th><th>Strongest acid</th><th>Best battery</th>' : '';
           $('cmKeyOut').insertAdjacentHTML('beforeend', set.xq.mode === 1 ? `<h3>Xenochem universe</h3><p>Whole class: <b>${esc(x0 ? x0.name : '')}</b> <code>${x0 ? x0.code : ''}</code></p>${fc && x0 ? `<table><tr>${fcHead}</tr><tr>${fcCells(x0.code)}</tr></table>` : ''}`
             : `<h3>Universe cards</h3><table><tr><th>Name</th><th>Tag</th><th>Universe</th><th>Code</th>${fcHead}</tr>${rows.map(r => `<tr><td>${esc(r.name)}</td><td><code>${r.tag}</code></td><td>${r.xq ? esc(r.xq.name) + xqTier(r.xq.name) : ''}</td><td><code>${r.xq ? r.xq.code : ''}</code></td>${fc ? (r.xq ? fcCells(r.xq.code) : '<td></td><td></td><td></td><td></td>') : ''}</tr>`).join('')}</table>${fc ? '<p class="muted">First Contact answers (Xenochem Lab capstone). Mission 2 samples are the three elements each student places; any acid tied for the lowest pH counts.</p>' : ''}<div class="btns"><button id="cmXQPrint">Print the universe cards</button></div>`);
@@ -3755,7 +3766,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 
   // ---------------------------------------------------------------- toolbar, cards, tabs
   function buildRunBtns() {
-    const btns = (ws().buttons ? ws().buttons(S, exp()) : []).filter(b => b.label !== 'Record' || lvOK('investigate'));
+    const btns = (ws().buttons ? ws().buttons(S, exp()) : []).filter(b => b.label !== 'Record' || lvOK('investigate') || inClass());
     $('runBtns').innerHTML = btns.map((b, i) => `<button data-rb="${i}" class="${b.cls || ''}"${b.disabled ? ' disabled' : ''} title="${esc(b.title || '')}">${b.label}</button>`).join('');
     $('runBtns').querySelectorAll('[data-rb]').forEach(el => el.onclick = () => { btns[+el.dataset.rb].fn(); refreshAll(); });
     $('speedSeg').style.display = ws().anim && !ws().noSpeed ? '' : 'none'; const slb = document.querySelector('.sh-speedlbl'); if (slb) slb.style.display = $('speedSeg').style.display;
@@ -3831,7 +3842,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   // ---------------------------------------------------------------- notebook and lab log
   // column names shown in the notebook (the keys of what each workspace records)
   const HEAD = { bottom: 'bottom', element: 'element', item: 'item', stages: 'stages', top: 'top', universe: 'universe', world: 'world' };
-  function record(entry) { S.nb.push(Object.assign({ n: S.nb.length + 1, exp: exp().t, trial: S.trial }, entry)); S.trial++; if (S.tab === 'nb') renderNotebook(); flash('Saved to the notebook'); logEvent(`Recorded: ${Object.entries(entry).map(([k, v]) => `${HEAD[k] || k} ${v}`).join(', ')}`); }
+  function record(entry) { S.nb.push(Object.assign({ n: S.nb.length + 1, exp: exp().t, trial: S.trial }, entry)); S.trial++; if (S.tab === 'nb') renderNotebook(); flash(lvOK('investigate') ? 'Saved to the notebook' : 'Recorded in your lab log'); logEvent(`Recorded: ${Object.entries(entry).map(([k, v]) => `${HEAD[k] || k} ${v}`).join(', ')}`); }
   function renderNotebook() {
     const keys = []; S.nb.forEach(r => Object.keys(r).forEach(k => { if (!keys.includes(k) && !['n', 'exp', 'trial'].includes(k)) keys.push(k); }));
     const nb = S.nb.length ? `<table class="dt"><tr><th>#</th><th>Experiment</th>${keys.map(k => `<th>${esc(HEAD[k] || k)}</th>`).join('')}</tr>${S.nb.map(r => `<tr><td>${r.n}</td><td>${esc(r.exp)}</td>${keys.map(k => `<td class="n">${r[k] == null ? '' : esc(r[k])}</td>`).join('')}</tr>`).join('')}</table><div class="unitrow" style="margin-top:6px"><button id="nbCsv" class="small">Download CSV</button><button id="nbCopy" class="small">Copy table</button><button id="nbClear" class="small">Clear</button></div>` : '<p class="hint">Results you record appear here. Use the “Record” button in the toolbar.</p>';
@@ -3885,6 +3896,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     storyTimer += dt; if (storyTimer > 0.2) { storyTimer = 0; drawStory(); } resTimer += dt; if (resTimer > 0.5) { resTimer = 0; drawResults(); const e = exp(); if (ws().goal && !starred(e.id)) { let ok = false; try { ok = ws().goal(S, e); } catch (_) { } if (ok) award(e); } }
     requestAnimationFrame(loop);
   }
+  document.addEventListener('clp-predicted', () => { drawPredict(); refreshAll(); });
   function start() {
     const q = new URLSearchParams(location.search); if (q.get('exp') && A.EXP.some(e => e.id === q.get('exp'))) { S.expId = q.get('exp'); const e0 = A.EXP.find(e => e.id === S.expId); if (e0.secret && !isOpen(e0)) { UNL[e0.id] = 'link'; save(UKEY, UNL); } } if (q.get('level') && LV[q.get('level')] != null) S.mode = q.get('level');
     if (!lvOK(exp().lv)) S.mode = exp().lv;
@@ -4039,11 +4051,12 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   const sealed = () => { const u = P().unk && P().unk(); return u && u.def && u.def.id === 'muonSpeed' ? u : null; };
   const beta = S => { const u = sealed(); return u ? A.CLASS_UNK.MUON_B[u.u % A.CLASS_UNK.MUON_B.length] : S.setup.beta; };
   // Survival uses only finished muons (arrived + decayed), so every panel agrees and in-flight muons don't bias it low.
-  const done = m => m.bottom + m.decayed, rate = m => done(m) ? m.bottom / done(m) * 563 : null;
+  // A decayed muon joins this count only when it would have landed; otherwise decays (which finish early) would outrun arrivals and pull the share down.
+  const done = m => m.bottom + m.gone, falling = m => m.top - m.bottom - m.decayed - m.missed, rate = m => done(m) ? m.bottom / done(m) * 563 : null;
   const height = S => S.setup.site === 'custom' ? (S.setup.H || 1907) : site(S).H;
   const W0 = {
     anim: true, live: true, liveText: true, SITES,
-    init(S) { S.m = { mu: [], top: 0, bottom: 0, decayed: 0, acc: 0, pops: [], seed: 1 }; },
+    init(S) { S.m = { mu: [], top: 0, bottom: 0, decayed: 0, missed: 0, gone: 0, acc: 0, pops: [], seed: 1 }; },
     sidebar(S) {
       const ap = P(), st = S.setup;
       return ap.section('Where', ap.sel('Drop', 'site', Object.entries(SITES).map(([k, v]) => [k, v.n]), st.site))
@@ -4063,7 +4076,9 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       m.acc += dt * 26; // ~26 muons per screen second
       while (m.acc >= 1) { m.acc -= 1; const life = -Math.log(1 - Math.random()) * M.K.tauMu * g; m.mu.push({ x: Math.random(), age: 0, die: life / tLab * TFALL, counted: false }); }
       m.mu.forEach(u => { u.age += dt; if (!u.counted && u.age >= 0) { u.counted = true; m.top++; } });
-      const alive = []; m.mu.forEach(u => { if (u.age >= u.die) { m.decayed++; m.pops.push({ x: u.x, y: u.age / TFALL, t: 0 }); } else if (u.age >= TFALL) { const dc = P().sab && P().sab('deadCounter'); if (!dc || Math.random() < (dc.p.eff != null ? dc.p.eff : 0.8)) m.bottom++; } else alive.push(u); });
+      // Each muon's fate depends only on its lifetime, never on how big this screen step is: one that lands during the step is counted even if it would have decayed later in the same step.
+      m.late = (m.late || []).filter(t => { if (t.age + dt >= TFALL) { m.gone++; return false; } t.age += dt; return true; });
+      const alive = []; m.mu.forEach(u => { if (u.die < TFALL && u.age >= u.die) { m.decayed++; m.pops.push({ x: u.x, y: u.die / TFALL, t: 0 }); if (u.age >= TFALL) m.gone++; else m.late.push({ age: u.age }); } else if (u.age >= TFALL) { const dc = P().sab && P().sab('deadCounter'); if (!dc || Math.random() < (dc.p.eff != null ? dc.p.eff : 0.8)) m.bottom++; else { m.missed++; m.gone++; } } else alive.push(u); });
       m.mu = alive; m.pops.forEach(p => p.t += dt); m.pops = m.pops.filter(p => p.t < 0.5);
       if (m.top && m.top % 200 === 0 && !m._said) { m._said = 1; const per = rate(m); P().say(S.mode === 'explore' ? `So far ${m.bottom} of ${done(m)} finished muons made it down.` : `${m.bottom}/${done(m)} finished muons survive → ${per.toFixed(0)} per hour at the bottom for 563 at the top.`, 'μ', 4.5, true); } else if (m.top % 200) m._said = 0;
     },
@@ -4105,7 +4120,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     },
     zooms() { return [['mu', 'The muon’s view']]; },
     zoom(S, e, mode, c, W, H) {
-      if (sealed()) { c.fillStyle = '#0b1636'; c.fillRect(0, 0, W, H); return { head: 'Sealed', sub: 'The muon’s view would give away the speed.' }; }
+      if (sealed()) { c.fillStyle = '#0b1636'; c.fillRect(0, 0, W, H); return { head: 'Sealed', sub: 'The muon’s view would give away the speed.', stats: '' }; }
       const b = beta(S), g = M.gamma(b), Hm = height(S), Hc = Hm / g;
       c.fillStyle = '#0b1636'; c.fillRect(0, 0, W, H);
       const top = 40, full = H - 110, sh = full / g;
@@ -4126,7 +4141,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         legend: [{ label: 'Einstein', color: '#0f766e' }, { label: 'Newton', color: '#64748b', dash: [6, 4] }], labels: S.setup.site === 'fs' ? [{ x: 1907, y: 412, text: '1963 data: 412' }] : [] });
     },
     cards(S) { const m = S.m, ap = P(), b = beta(S), tLab = height(S) / (b * M.K.c), per = rate(m);
-      return (sealed() ? ap.card('Speed', 'sealed', 'find it from the counts') : ap.card('Trip time (lab clock)', ap.U.T(tLab, 3), `${(tLab / M.K.tauMu).toFixed(1)} muon lifetimes`)) + ap.card('Bottom, per 563 at top', per == null ? '—' : per.toFixed(0), S.setup.site === 'fs' ? 'real: 412' : '', per != null && per >= 400) + ap.card('Counted', `${m.top} → ${m.bottom}`, `${m.decayed} decayed, ${m.top - done(m)} still falling`); },
+      return (sealed() ? ap.card('Speed', 'sealed', 'find it from the counts') : ap.card('Trip time (lab clock)', ap.U.T(tLab, 3), `${(tLab / M.K.tauMu).toFixed(1)} muon lifetimes`)) + ap.card('Bottom, per 563 at top', per == null ? '—' : per.toFixed(0), S.setup.site === 'fs' ? 'real: 412' : '', per != null && per >= 400) + ap.card('Counted', `${m.top} → ${m.bottom}`, `${m.decayed + m.missed} decayed, ${falling(m)} still falling`); },
     math(S) { if (sealed()) return '<p class="hint">Sealed: work it out from your counts. γ = t/(τ ln(N₀/N)), and t ≈ h/c because the muons are so close to light speed.</p>'; const ap = P(), b = beta(S), g = M.gamma(b), Hm = height(S), t = Hm / (b * M.K.c);
       return ap.calc('Without slow clocks (Newton)', `t = h / v = ${Hm} m / (${b} × 2.998×10⁸ m/s) = ${ap.U.T(t, 4)}\nN = 563 × e^(−t/τ) = 563 × e^(−${(t / M.K.tauMu).toFixed(3)}) = ${(563 * Math.exp(-t / M.K.tauMu)).toFixed(1)} per hour`)
         + ap.calc('With time dilation (Einstein)', `γ = 1/√(1 − ${b}²) = ${g.toFixed(3)}\nmuon's own time = t/γ = ${ap.U.T(t / g, 4)}\nN = 563 × e^(−${(t / g / M.K.tauMu).toFixed(4)}) = ${(563 * Math.exp(-t / g / M.K.tauMu)).toFixed(1)} per hour`)
@@ -4134,7 +4149,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     why() { return `<h3>Two stories, one answer</h3><p><b>Your view:</b> the muon's clock runs slow, so it lives long enough to reach the ground.</p><p><b>The muon's view:</b> its clock is fine, but the mountain is squashed (length contraction), so the trip is short. Both predict the same number at the bottom, which is the point: the laws work in every frame.</p><p data-min="honors">The 1963 team filtered muons by speed with an iron block, then timed how long each one lived after stopping. That let them compare the same group of muons at the top and bottom. Their dilation factor was 8.8 ± 0.8.</p>`; },
     data(S) { const s = site(S); return `<table class="dt"><tr><th>Experiment</th><th class="n">Top</th><th class="n">Bottom</th></tr><tr class="hl"><td>1963 experiment (per hour)</td><td class="n">563 ± 10</td><td class="n">≈ 412</td></tr><tr><td>Expected with no time dilation</td><td class="n">563</td><td class="n">≈ 27</td></tr></table><p class="hint">${s.ref || ''}</p><p class="hint">CERN muon ring, Nature 1977: muons at γ = 29.3 lived 64.4 µs instead of 2.2 µs.</p>`; },
     story(S) { const m = S.m; if (m.top < 20) return { text: 'Muons are falling. Teal dots that pop orange have decayed before reaching the bottom.', icon: '🌧' }; return { text: S.setup.rel ? 'In the real world, most muons survive the trip. Try Newton’s world to see what we would expect without slow clocks.' : 'In Newton’s world almost none make it. But real counters at sea level catch hundreds an hour.', icon: '💡' }; },
-    results(S) { const m = S.m; if (done(m) < 150) return { wait: `Collect at least 150 muons at the top (${m.top} so far). Press Play if they are not falling.` }; const per = rate(m); return { verdict: `${m.bottom} of ${done(m)} finished muons reached the bottom (${m.top - done(m)} still falling): ${per.toFixed(0)} per hour for 563 at the top.`, meaning: S.setup.rel ? (S.setup.site === 'fs' ? `The 1963 experiment counted about 412. ${per > 380 ? 'Your run matches.' : 'Raise the speed toward 0.995c to match.'}` : 'Slow clocks keep most of them alive.') : 'Newton’s world can’t explain the real counts: the muons would be dead long before sea level.' }; },
+    results(S) { const m = S.m; if (done(m) < 150) return { wait: `Collect at least 150 muons at the top (${m.top} so far). Press Play if they are not falling.` }; const per = rate(m); return { verdict: `${m.bottom} of ${done(m)} finished muons reached the bottom (${falling(m)} still falling): ${per.toFixed(0)} per hour for 563 at the top.`, meaning: S.setup.rel ? (S.setup.site === 'fs' ? `The 1963 experiment counted about 412. ${per > 380 ? 'Your run matches.' : 'Raise the speed toward 0.995c to match.'}` : 'Slow clocks keep most of them alive.') : 'Newton’s world can’t explain the real counts: the muons would be dead long before sea level.' }; },
     goal(S) { const m = S.m; return S.setup.rel && done(m) >= 150 && rate(m) >= 400; }
   };
   A.WS = A.WS || {}; A.WS.muon = W0;
@@ -5999,10 +6014,12 @@ CLP.SHELL.init({
   }
   function refresh() {
     if (!N.bar) return;
-    const { L, i, it } = current();
+    const { L, i, it } = current(), other = window.CLP_NAV.elsewhere; // another part of the page is open (its name): do not name an experiment that is not on screen
+    N.bar.classList.toggle('elsewhere', !!other);
     const groups = [...new Set(L.map(x => x.group).filter(useful))];
     $('.clp-nav-where', N.bar).textContent = (it && useful(it.group) && groups.length > 1 ? it.group + ' · ' : '') + where(L, it);
-    $('.clp-nav-title', N.bar).textContent = it ? it.title : (N.sel.options[N.sel.selectedIndex] || {}).text || '';
+    if (other) $('.clp-nav-where', N.bar).textContent = '';
+    $('.clp-nav-title', N.bar).textContent = other ? other : it ? it.title : (N.sel.options[N.sel.selectedIndex] || {}).text || '';
     $('.clp-nav-prev', N.bar).disabled = i <= 0;
     $('.clp-nav-next', N.bar).disabled = i < 0 || i >= L.length - 1;
     if (N.sel.disabled) { $('.clp-nav-prev', N.bar).disabled = $('.clp-nav-next', N.bar).disabled = true; $('.clp-nav-now', N.bar).title = 'Your teacher chose this experiment'; }
@@ -6083,7 +6100,7 @@ CLP.SHELL.init({
     setInterval(() => { if (N.sel && N.last !== N.sel.value) onChange(); }, 700); // apps that set the menu without a change event
     phoneButton(); setTimeout(phoneButton, 600); setTimeout(phoneButton, 1500);
   }
-  window.CLP_NAV = { open: () => openSheet(), close: closeSheet, step };
+  window.CLP_NAV = { open: () => openSheet(), close: closeSheet, step, elsewhere: '', refresh };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(init, 0)); else setTimeout(init, 0);
 })();
 

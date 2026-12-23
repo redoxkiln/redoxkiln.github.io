@@ -1820,6 +1820,20 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         result: 'Each decay moves the nucleus on the map, toward the band of stable nuclei. Too many neutrons: beta decay. Too many protons: positron decay or capture.',
         next: 'Click a different nucleus on the map and watch it decay.' }
     ],
+    dimensions: [
+      { exp: 'visit', icon: '👻', title: 'A visitor from 4D', hook: 'Something from the fourth dimension is about to pass through your room.', go: '#hkIn',
+        do: 'Press <b>Let it in</b>.', watch: 'Watch the thing in the room. What is it doing?',
+        result: 'It never changed size. You only saw the slice of a 4D ball that was inside your world.',
+        next: 'Press <b>Show both at once</b> to see a flat creature go through the same thing.' },
+      { exp: 'escape', icon: '🔓', title: 'Break out of a locked safe', hook: 'No door, no key, no broken glass. Get the gold ball out.', go: '#esW',
+        do: 'Move <b>Lift into the extra direction</b>, then <b>Slide across</b>, then lower it again.', watch: 'Watch the flat world for a clue.',
+        result: 'You went around the wall in a direction it does not block.',
+        next: 'Try to slide out without lifting first.' },
+      { exp: 'flip', icon: '🧬', title: 'Flip a molecule', hook: 'Can you turn a molecule into its own mirror image?', go: '#fl4',
+        do: 'Press <b>Turn it through 4D</b>.', watch: 'Watch the colored rings: they show how far each atom has left our space.',
+        result: 'It matches. A half turn through 4D does what no 3D turn can.',
+        next: 'Pick <b>Water</b> and predict: does it need 4D at all?' }
+    ],
     scale: [
       { exp: 'fly', icon: '🔬', title: 'Shrink to a proton', hook: 'You are about 1.7 m tall. How many ×10 shrinks to reach a proton?', go: '#btnDive',
         do: 'Press <b>Take the proton dive</b>, then press <b>Dive!</b>', watch: 'Count the shrinks as the window dives through cells, molecules and atoms.',
@@ -1993,6 +2007,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'molecular-orbitals': { wow: 0, ask: { i: 0, q: 'O₂ has two electrons left for two orbitals of the same energy. How do they sit?', o: ['Paired up in one orbital', 'One in each, unpaired'], a: 1 } },
     'molecular-vibrations': { wow: 0, ask: { i: 0, q: 'A water molecule vibrates. Which atoms move the most?', o: ['The oxygen', 'The hydrogens', 'All the same'], a: 1 } },
     nuclear: { wow: 1, ask: { i: 0, q: 'Each shake removes the coins that land heads. How much of what is left goes each shake?', o: ['About half', 'The same number of coins each time', 'All of it at once'], a: 0 } },
+    dimensions: { wow: 0, ask: { i: 0, q: 'A 4D ball passes straight through your room. What would you see?', o: ['A ball that grows, shrinks and vanishes', 'Nothing at all', 'A ball that flies across the room'], a: 0 } },
     scale: { wow: 0, ask: { i: 0, q: 'You are 1.7 m tall. Each shrink makes you 10 times smaller. How many shrinks until you are the size of a proton?', o: ['About 5', 'About 15', 'About 30'], a: 1 } },
     'solid-structures': { wow: 0, ask: { i: 0, q: 'You push the top half of a salt crystal sideways. What happens?', o: ['It bends like a metal', 'It shatters', 'Nothing, it is too strong'], a: 1 } },
     'periodic-trends': { wow: 0, ask: { i: 0, q: 'Add a proton (and an electron in the same shell). The atom gets…', o: ['Bigger', 'Smaller', 'No change'], a: 1 } },
@@ -2670,6 +2685,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   D.TINT = {
     Cu: [1.6, 0.25, 0.02], CuNH34: [9, 2.6, 0.1], CuNH33: [7, 2, 0.1], CuNH32: [4, 1, 0.1], Ni: [1.0, 0.1, 0.9], NiNH36: [1.6, 0.9, 0.2], NiNH34: [1.6, 0.8, 0.3], Co: [0.2, 1.2, 0.6], CoNH36: [0.3, 1.0, 0.8],
     Fe3: [0.05, 0.8, 4.5], FeOH: [0.1, 1.6, 9], FeOH2: [0.1, 1.2, 6], FeCl: [0.1, 1.5, 10], Fe2: [0.25, 0.05, 0.35], Mn: [0.02, 0.08, 0.04],
+    CuSO4: [1.6, 0.25, 0.02], NiSO4: [1.0, 0.1, 0.9], CoSO4: [0.2, 1.2, 0.6], FeSO4: [0.05, 0.8, 4.5], // ion pairs keep the color of their metal ion
     CrO4: [0.0, 0.6, 140], HCrO4: [0.05, 2.0, 110], Cr2O7: [0.1, 12, 200], FeSCN: [0.0, 400, 300], FeSCN2: [0.0, 600, 400], I3: [0, 500, 900]
   };
 
@@ -4185,11 +4201,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         const found = String($('cmProof').value || '').toUpperCase().match(/P-?[0-9A-Z]{4,5}(?:-?[0-9A-Z]{4,5}){3,4}/g) || [];
         if (!found.length) { $('cmProofOut').innerHTML = '<p class="bad">No proof codes found. They start with P- and have 19 more letters and numbers.</p>'; return; }
         const names = rows.map(r => r.name);
-        $('cmProofOut').innerHTML = `<table><tr><th>Code</th><th>Student</th><th>Runs</th><th>Worked</th><th>Date of last run</th><th>Last result</th><th>Slips</th></tr>${found.map((c, i) => { const o = readProof(c, K, names), r = o && o.name ? rows.find(x => x.name === o.name) : null, twice = found.slice(0, i).some(x => clean32(x) === clean32(c));
-          if (!o || !o.app) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">Not a proof code from this playground</td></tr>`;
-          if (!o.name) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">Not valid for anyone on the roster (made up, from another class, or the name was typed differently)</td></tr>`;
-          return `<tr><td><code>${esc(c)}</code></td><td class="ok">✓ ${esc(o.name)} <code>${r ? r.tag : ''}</code>${twice ? ' <span class="bad">(same code pasted again: handed in twice, or copied?)</span>' : ''}</td><td>${o.runs}${o.runs >= 127 ? '+' : ''}</td><td>${o.mins >= 2047 ? 'over 34 h' : o.mins + ' min'}</td><td>${esc(o.date)}</td><td>${o.result == null ? '–' : esc(lastResult(o.result, r))}</td><td>${o.slips}</td></tr>`; }).join('')}</table>
-          <p class="muted">"Worked" is the time from joining to the last run. "Last result" is the main number of the student's last run, or how much of a locked-in answer was right. If the key lists the same quantity, compare them. A valid code means this name ran the lab with this class code.</p>`;
+        $('cmProofOut').innerHTML = `<table><tr><th>Code</th><th>Student</th><th>Runs</th><th>Worked</th><th>Date of last run</th><th>Last result</th><th>Answer key</th><th>Mistakes logged</th></tr>${found.map((c, i) => { const o = readProof(c, K, names), r = o && o.name ? rows.find(x => x.name === o.name) : null, twice = found.slice(0, i).some(x => clean32(x) === clean32(c));
+          if (!o || !o.app) return `<tr><td><code>${esc(c)}</code></td><td colspan="7" class="bad">Not a proof code from this playground</td></tr>`;
+          if (!o.name) return `<tr><td><code>${esc(c)}</code></td><td colspan="7" class="bad">Not valid for anyone on the roster (made up, from another class, or the name was typed differently)</td></tr>`;
+          return `<tr><td><code>${esc(c)}</code></td><td>${esc(o.name)} <code>${r ? r.tag : ''}</code> <span class="muted">(real code)</span>${twice ? ' <span class="bad">(same code pasted again: handed in twice, or copied?)</span>' : ''}</td><td>${o.runs}${o.runs >= 127 ? '+' : ''}</td><td>${o.mins >= 2047 ? 'over 34 h' : o.mins + ' min'}</td><td>${esc(o.date)}</td><td>${o.result == null ? '–' : esc(lastResult(o.result, r))}</td><td>${r && r.unknown ? esc(specUnknown(r).key(r.unknown.u)) : '–'}</td><td>${o.slips}</td></tr>`; }).join('')}</table>
+          <p class="muted">"Worked" is the time from joining to the last run. "Last result" is the main number of the student's last run, or how much of a locked-in answer was right. Compare it with the answer key beside it: “real code” only means this name ran the lab with this class code, not that the answer is right.</p>`;
       };
     }
 
@@ -4247,7 +4263,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         const runs = C.runs.map(r => `<tr><td>${r.trial}</td><td>${esc(r.what || '')}</td><td>${esc(r.result || '')}</td></tr>`).join('');
         modal(`<h2>Teacher view: ${esc(J.name)} <span class="code" style="font-size:1rem;padding:2px 8px">${J.tag}</span></h2>
           ${J.xq ? `<h3>Universe</h3><p>${esc(J.xq.name)} <code>${J.xq.code}</code>${J.xq.mode === 2 ? ' (universe card)' : ' (whole class)'}</p>` : ''}
-          ${J.unknown ? `<h3>Unknown</h3><p>${esc(J.unknown.def.n)}: <b>${esc(specUnknown(J).key(J.unknown.u))}</b></p>` : ''}
+          ${J.unknown ? `<h3>Unknown</h3><p>${esc(J.unknown.def.n)}: <b>${esc(specUnknown(J).key(J.unknown.u)).replace(/\n/g, '<br>')}</b></p>` : ''}
           ${J.set.sabMode ? `<h3>Planted ${J.sabs.length > 1 ? 'errors' : 'fault'}${J.set.tell ? ' (told to the student)' : ''}</h3>${J.sabs.length ? J.sabs.map(x => `<p><b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}<br><span class="muted">What it does to the data: ${esc(x.def.clue)}</span>${x.def.effect ? `<br><span class="muted">Effect on the answer: ${esc(x.def.effect)}</span>` : ''}</p>`).join('') : '<p><b>None</b> (control: this student\'s lab is working properly)</p>'}
             ${J.set.tell ? '' : `<p>Student's report: ${C.fault ? `<b>${esc(C.fault.label)}</b>: “${esc(C.fault.why)}” <span class="${(J.sabs.length ? J.sabs.some(x => x.def.id === C.fault.id) : C.fault.id === 'none') ? 'ok' : 'bad'}">${(J.sabs.length ? J.sabs.some(x => x.def.id === C.fault.id) : C.fault.id === 'none') ? 'correct' : 'not the planted fault'}</span>` : '<span class="muted">not reported yet</span>'}</p>`}` : ''}
           <h3>Runs</h3>${runs ? `<table><tr><th>Trial</th><th>Setup</th><th>Result</th></tr>${runs}</table>` : '<p class="muted">No finished runs yet.</p>'}
@@ -4276,7 +4292,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     }
     if (spec.autoPredict) {
       const guard = e => {
-        if (!C.joined || (typeof spec.autoPredict === 'function' && !spec.autoPredict()) || !needPrediction(nowInfo().key)) return; const t = e.target; if (!t || !t.closest) return;
+        if (!C.joined || (typeof spec.autoPredict === 'function' && !spec.autoPredict()) || !needPrediction(nowInfo().key) || !formFor(nowInfo())) return; const t = e.target; if (!t || !t.closest) return;
         const st = t.closest('.stage'); if (!st || t.closest('#clpModal, .sh-exp, .sh-max-close')) return;
         if (e.type === 'click' ? !t.closest('button, [role="button"], canvas') : t.tagName !== 'CANVAS') return;
         e.preventDefault(); e.stopImmediatePropagation(); if (e.type === 'click' || !document.getElementById('clpModal') || document.getElementById('clpModal').classList.contains('hidden')) openPredict(nowInfo(), null);
@@ -4287,7 +4303,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     CLASS.gate = function (info, proceed) {
       const key = (info && info.key) || 'run';
       // force: the form IS the task (lock in an answer, then the unknown is shown), so it opens even when Predict first is off
-      const forced = !!(info && info.force && C.joined && !C.preds[key]);
+      const forced = !!(info && info.force && C.joined && !(C.preds[key] && C.preds[key].ans));
       if (!forced && !needPrediction(key)) { proceed(); return true; }
       openPredict(info, proceed); return false;
     };
@@ -4326,9 +4342,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         if (!filled && !(sk && sk.pts.length > 3)) { $('clpPmsg').textContent = ans ? 'Fill in your answer first.' : 'Fill in at least one prediction (or sketch the graph) first.'; return; }
         for (const f of P.fields) { const bad = !f.choices && v[f.id] != null && badNumber(f, v[f.id]); if (bad) { $('clpPmsg').textContent = bad; $('clpPf_' + f.id).focus(); return; } }
         if (!$('clpPwhy').value.trim()) { $('clpPmsg').textContent = 'Say why you think so. One sentence is enough.'; $('clpPwhy').focus(); return; }
-        const pr = { key, v, why: $('clpPwhy').value.trim(), sketch: sk && sk.pts.length > 3 ? sk.pts : null, sk: P.sketch, t: clock(), trial: C.trial + 1, fields: P.fields, exp: nowExp(), early: !proceed };
-        C.preds[key] = pr; C.logEvent((ans ? 'Answer locked in: ' : `Prediction locked for trial ${pr.trial}: `) + P.fields.filter(f => v[f.id] != null).map(f => `${f.label} ${v[f.id]}${f.unit ? ' ' + f.unit : ''}`).join('; ') + (pr.sketch ? (filled ? '; ' : '') + 'graph sketched' : ''), 'pred');
+        const pr = { key, v, why: $('clpPwhy').value.trim(), sketch: sk && sk.pts.length > 3 ? sk.pts : null, sk: P.sketch, t: clock(), trial: C.trial + 1, fields: P.fields, exp: nowExp(), early: !proceed, ans };
+        C.preds[key] = pr; C.logEvent((ans ? 'Answer locked in: ' : `Prediction locked for trial ${pr.trial}: `) + P.fields.filter(f => v[f.id] != null).map(f => `${f.label} ${v[f.id]}${f.unit ? ' ' + f.unit : ''}`).join('; ') + (pr.sketch ? (filled ? '; ' : '') + 'graph sketched' : '') + `. Reason: “${pr.why}”`, 'pred');
         close(); toast(ans ? 'Answer locked in.' : 'Prediction locked in. It is in your lab log.'); bar(); if (proceed) proceed();
+        document.dispatchEvent(new CustomEvent('clp-predicted')); // pages that wait for a prediction redraw right away
       };
     }
     // freehand sketch on a grid with the app's axes; stored in data coordinates so the app can plot it with its own scale
@@ -4378,7 +4395,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       if (pr && pr.trial === run.trial) {
         const rows = pr.fields.filter(f => pr.v[f.id] != null && vals[f.id] != null).map(f => {
           const a = vals[f.id], p = pr.v[f.id]; const num = bothNum(a, p);
-          return `<tr><td>${esc(f.label)}</td><td>${esc(p)} ${esc(f.unit || '')}</td><td>${esc(num ? +a.toPrecision(4) : a)} ${esc(f.unit || '')}</td><td>${num ? (near(f, a, p) ? '<span class="ok">close</span>' : `off by ${+(p - a).toPrecision(3)}`) : (right(f, a, p) ? '<span class="ok">right</span>' : '<span class="bad">different</span>')}</td></tr>`;
+          return `<tr><td>${esc(f.label)}</td><td>${esc(p)} ${esc(f.unit || '')}</td><td>${esc(num ? +a.toPrecision(4) : a)} ${esc(f.unit || '')}</td><td>${num ? (+a.toPrecision(4) === +p.toPrecision(4) ? '<span class="ok">right</span>' : near(f, a, p) ? '<span class="ok">close</span>' : `off by ${+(p - a).toPrecision(3)}`) : (right(f, a, p) ? '<span class="ok">right</span>' : '<span class="bad">different</span>')}</td></tr>`;
         });
         if (rows.length) { pr.cmp = `<table><tr><th></th><th>Predicted</th><th>Measured</th><th></th></tr>${rows.join('')}</table>`; C.logEvent(`Trial ${run.trial} vs prediction: ` + pr.fields.filter(f => pr.v[f.id] != null && vals[f.id] != null).map(f => `${f.label}: predicted ${pr.v[f.id]}, got ${typeof vals[f.id] === 'number' ? +vals[f.id].toPrecision(4) : vals[f.id]}`).join('; '), 'pred'); }
       }
@@ -4571,7 +4588,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         $('cmOut').innerHTML = `<div class="note"><p style="margin:0 0 6px">Students type this code (or open the link), then their name:</p><span class="code">${code}</span>
           <div class="btns"><button id="cmCopyCode">Copy code</button><button id="cmCopyLink">Copy link</button><button id="cmPrintSlip">Print a code slip</button><button id="cmTry">Try it as a student</button></div>
           ${freed.length ? `<p class="warnbox"><b>Not locked: ${freed.map(esc).join(', ')}.</b> The unknown sets this for each student, so it stays open.</p>` : ''}
-          <p class="muted" style="margin:4px 0 0">The link opens this same file with the code filled in. It works from your website, an LMS or a USB copy, as long as students open the same playground.</p></div>`;
+          <p class="muted" style="margin:4px 0 0">The link opens this same file with the code filled in. It works from the website, your class website or a USB copy, as long as students open the same playground.</p></div>`;
         $('cmCopyCode').onclick = e => copy(code, e.target); $('cmCopyLink').onclick = e => copy(link, e.target);
         $('cmPrintSlip').onclick = () => printHTML([0, 1, 2, 3].map(() => `<div style="border:1px dashed #999;padding:10px 14px;margin:0 0 12px">${slip}</div>`).join(''));
         $('cmTry').onclick = () => joinDialog(code);
@@ -4606,18 +4623,18 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         const grp = {}; let dupNote = '';
         if (U) { const by = {}; rows.forEach((r, i) => { const id = U.same ? U.same(r.unknown.u) : null, k = id == null ? U.key(r.unknown.u) : id; (by[k] = by[k] || []).push(i); });
           let g = 0; Object.values(by).filter(l => l.length > 1).forEach(l => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[g % 26] + (g >= 26 ? Math.floor(g / 26) : ''); g++; l.forEach(i => grp[i] = L); });
-          if (g) dupNote = `<p class="note">${Object.keys(grp).length} students share an answer with someone else (marked <b>same A</b>, <b>same B</b>, …)${U.same ? ', though their measured numbers still differ' : ''}. Seat them apart, or change the password to reshuffle the whole class.</p>`; }
-        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}${U.tn ? ' ' + esc(U.tn) : ''}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}${set.sabMode && U && U.expected ? '<th>What this student should get with the errors</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(too short to join: needs 2 letters or digits)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'none (working lab)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'same as the true answer'}</td>` : ''}</tr>`).join('')}</table>`;
-        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n + (U.tn ? ' ' + U.tn : '')) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Every student has all of: ' : 'Faults: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'none (working lab)') + (set.tell ? ' (students are told)' : '') + '. ' : ''}Each tag must match the one next to the student's name in the bar at the top of their screen.</p>`;
+          if (g) dupNote = `<p class="note">${Object.keys(grp).length} students share an answer with someone else (marked <b>same A</b>, <b>same B</b>, …)${U.same ? '. Some of their measured numbers may still differ' : ''}. Seat them apart, or change the password to reshuffle the whole class.</p>`; }
+        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}${U.tn ? ' ' + esc(U.tn) : ''}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}${set.sabMode && U && U.expected ? '<th>What this student should get with the errors</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(too short to join: needs 2 letters or digits)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u)).replace(/\n/g, '<br>')}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'none (working lab)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'same as the true answer'}</td>` : ''}</tr>`).join('')}</table>`;
+        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n + (U.tn ? ' ' + U.tn : '')) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Every student has all of: ' : 'Faults: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'none (working lab)') + (set.tell ? ' (students are told)' : '') + '. ' : ''}Each tag must match the one next to the student's name in the bar at the top of their screen.</p>${U ? '<p class="muted"><b>Fair range for measured numbers:</b> within about 5% of the key, or 10% when random error or a planted fault is on, unless the key gives its own range.</p>' : ''}`;
         const tagOnly = !U && !set.sabMode && !set.xq ? '<p class="note">This code gives everyone the same lab, so there is no answer column: the key lists each student\'s sample tag, to check against their screen. Their answers come from their own runs; the check cards (Questions about my run) ask about those. To see what a good answer includes, open a student\'s check card and press Teacher notes.</p>' : '';
         $('cmKeyOut').innerHTML = head + tagOnly + dupNote + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each error does to the data and the answer</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}${s.effect ? '<br><i>Answer: ' + esc(s.effect) + '</i>' : ''}</td></tr>`).join('')}</table></details>` : ''}`;
         $('cmKeyPrint').onclick = () => printHTML(head + dupNote + table);
         const xp = set.sabMode && U && U.expected;
-        $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n + (U.tn ? ' ' + U.tn : '')] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : []).concat(xp ? ['Should get with the errors'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sabs.length ? [r.sabs.map(x => x.def.n).join(' + '), r.sabs.map(x => x.def.what(x.p)).join('; ')] : ['none', '']) : []).concat(xp ? [r.sabs.length ? expectedOf(U, r) || '' : 'true answer'] : []))).map(l => l.join('\t')).join('\n'), e.target);
+        $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n + (U.tn ? ' ' + U.tn : '')] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : []).concat(xp ? ['Should get with the errors'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u).replace(/\n/g, '; ')] : []).concat(set.sabMode ? (r.sabs.length ? [r.sabs.map(x => x.def.n).join(' + '), r.sabs.map(x => x.def.what(x.p)).join('; ')] : ['none', '']) : []).concat(xp ? [r.sabs.length ? expectedOf(U, r) || '' : 'true answer'] : []))).map(l => l.join('\t')).join('\n'), e.target);
         if (set.xq) { const x0 = rows[0] && rows[0].xq, XU = G.CLP.XU, fc = !!(XU && XU.contact && XU.contactSamples);
           // First Contact answers for each universe (the same engine the student's missions read)
           const fcCells = code => { const p = XU.parse(code); if (p.error) return '<td></td><td></td><td></td><td></td>'; const u = XU.make(p.s), k = XU.contact(u);
-            return `<td>${k.epo} / ${k.magic}</td><td>${XU.contactSamples(u).map(e => esc(e.sym) + ' ' + e.v).join(', ')}</td><td>${k.strongestAcids.length ? k.strongestAcids.map(a => esc(a.formula)).join(' or ') : 'none'}</td><td>${k.best ? esc(k.best.anode.red + ' | ' + k.best.cathode.ox) + ' ' + k.best.E.toFixed(2) + ' V (full marks from ' + (k.best.E * 0.9).toFixed(1) + ' V)' : 'none'}</td>`; };
+            return `<td>${k.epo} / ${k.magic}</td><td>${XU.contactSamples(u).map(e => esc(e.sym) + ' ' + e.v).join(', ')}</td><td>${k.strongestAcids.length ? k.strongestAcids.map(a => esc(a.formula)).join(' or ') : 'none'}</td><td>${k.best ? esc(k.best.anode.red + ' | ' + k.best.cathode.ox) + ' ' + k.best.E.toFixed(2) + ' V (full marks from ' + (k.best.E * 0.9).toFixed(1) + ' V' + (k.top && k.top.E > k.best.E + 0.005 ? '; pairs marked * can read up to ' + k.top.E.toFixed(2) + ' V, count those too' : '') + ')' : 'none'}</td>`; };
           const fcHead = fc ? '<th>e⁻ per orbital / full-shell number</th><th>Mission 2: valence e⁻</th><th>Strongest acid</th><th>Best battery</th>' : '';
           $('cmKeyOut').insertAdjacentHTML('beforeend', set.xq.mode === 1 ? `<h3>Xenochem universe</h3><p>Whole class: <b>${esc(x0 ? x0.name : '')}</b> <code>${x0 ? x0.code : ''}</code></p>${fc && x0 ? `<table><tr>${fcHead}</tr><tr>${fcCells(x0.code)}</tr></table>` : ''}`
             : `<h3>Universe cards</h3><table><tr><th>Name</th><th>Tag</th><th>Universe</th><th>Code</th>${fcHead}</tr>${rows.map(r => `<tr><td>${esc(r.name)}</td><td><code>${r.tag}</code></td><td>${r.xq ? esc(r.xq.name) + xqTier(r.xq.name) : ''}</td><td><code>${r.xq ? r.xq.code : ''}</code></td>${fc ? (r.xq ? fcCells(r.xq.code) : '<td></td><td></td><td></td><td></td>') : ''}</tr>`).join('')}</table>${fc ? '<p class="muted">First Contact answers (Xenochem Lab capstone). Mission 2 samples are the three elements each student places; any acid tied for the lowest pH counts.</p>' : ''}<div class="btns"><button id="cmXQPrint">Print the universe cards</button></div>`);
@@ -5845,8 +5862,17 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   const ANL = { Cl: 'NaCl', Br: 'NaBr', I: 'KI', SO4: 'Na₂SO₄', CO3: 'Na₂CO₃', OH: 'NaOH', CrO4: 'K₂CrO₄', PO4: 'Na₃PO₄', F: 'NaF', C2O4: 'Na₂C₂O₄', S: 'Na₂S', SCN: 'KSCN' };
   const catOf = (S, r) => r === 'unk' ? S.R.unk : r;
   const catName = (S, r) => r === 'unk' ? 'Unknown' : D.COMP[r].n;
+  // calcium and magnesium phosphate are slow to settle, but on a plate they cloud the well at once, so they are allowed here
+  // silver phosphate (yellow) is what forms in the well; at equilibrium the basic solution would slowly turn it into brown Ag₂O, which no one sees in class
+  const cand = t => K.candidates(t, null, { allow: ['Ca3PO42', 'Mg3PO42'] }).filter(x => !(t.Ag && t.PO4 && (x.id || x) === 'AgOH'));
+  // wells where the ions trade electrons instead of just pairing up (the Ksp solver cannot know this)
+  const REDOX = {
+    Cu: { seen: 'white solid in a brown liquid', name: 'white solid (CuI) in a brown liquid (I₂)', liq: [178, 112, 48], net: 'Net: 2Cu²⁺ + 4I⁻ → 2CuI(s) + I₂ (redox)', why: 'Cu²⁺ takes electrons from I⁻: 2Cu²⁺ + 4I⁻ → 2CuI(s) + I₂. The solid is white CuI and the I₂ makes the liquid brown. This is a redox reaction, not a simple pairing of ions.' },
+    Fe3: { seen: 'no precipitate, but the liquid turns brown', name: 'no precipitate, but the liquid turns brown (I₂)', liq: [150, 84, 36], net: 'Net: 2Fe³⁺ + 2I⁻ → 2Fe²⁺ + I₂ (redox)', why: 'Fe³⁺ takes electrons from I⁻: 2Fe³⁺ + 2I⁻ → 2Fe²⁺ + I₂. The I₂ makes the liquid brown. This is a redox reaction, so no solid forms.' }
+  };
+  W.redox = w => { const t = w && w.r && w.c > 0 && w.a > 0 && w.tot; return t && t.I > 1e-4 ? (t.Cu > 1e-4 ? REDOX.Cu : t.Fe3 > 1e-4 ? REDOX.Fe3 : null) : null; };
   function solveWell(S, w) { const st = S.setup; const nd = w.c + w.a; if (!nd) { w.r = null; return; } const t = {}; const add = (comp, f) => Object.keys(comp).forEach(k => t[k] = (t[k] || 0) + comp[k] * f);
-    if (w.c) add(CAT[catOf(S, w.row)], st.M * w.c / nd); if (w.a) add(AN[w.col], st.M * w.a / nd); w.tot = t; w.pre = null; w.r = M.equil({ tot: t, solids: K.candidates(t, null, {}) }); }
+    if (w.c) add(CAT[catOf(S, w.row)], st.M * w.c / nd); if (w.a) add(AN[w.col], st.M * w.a / nd); w.tot = t; w.pre = null; w.r = M.equil({ tot: t, solids: cand(t) }); }
   W.zooms = () => [['well', 'Particles in the well']];
   W.init = (S, e) => { const st = S.setup; const unk = S.teacher.unk || ['Ag', 'Pb', 'Ba', 'Ca', 'Cu', 'Ni'][Math.floor(Math.random() * 6)];
     S.R = { unk, wells: [], sel: null, anim: 0, guess: '' };
@@ -5863,22 +5889,23 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   W.buttons = (S, e) => [{ label: '⬚ Fill every well', cls: 'primary', fn: () => { S.R.wells.forEach(w => { w.c = S.setup.drops; w.a = S.setup.drops; w.t0 = S.t; solveWell(S, w); }); } }, { label: '✕ Rinse the plate', fn: () => { S.R.wells.forEach(w => { w.c = 0; w.a = 0; w.r = null; }); S.R.sel = null; } }, { label: '✎ Record row', title: 'Save the selected row to the notebook', fn: () => recordRow(S) }];
   function recordRow(S) { const a = A(); const sel = S.R.sel || { i: 0 }; const row = { metal: catName(S, S.setup.rows[sel.i]) }; const hide = S.setup.unknown && S.setup.rows[sel.i] === 'unk' && S.R.guess !== S.R.unk; S.setup.cols.forEach((col, j) => { const w = wellAt(S, sel.i, j); row[ANL[col]] = w.r ? (hide ? describeSeen(w) : describe(w)) : '—'; }); a.record(row); }
   // what a student can see in an unknown's well: colors only, no formulas
-  function describeSeen(w) { const ids = Object.keys(w.r.solids).filter(id => w.r.solids[id] > 1e-7); return ids.length ? ids.map(id => K.colorPpt(id)).join(' + ') : 'no precipitate'; }
-  function describe(w) { if (!w.r) return 'empty'; const ids = Object.keys(w.r.solids).filter(id => w.r.solids[id] > 1e-7); if (!ids.length) return 'no precipitate'; return ids.map(id => K.colorSolid(id, M.SALT[id].f.replace(/ \(.*\)/, ''))).join(' + '); }
+  function describeSeen(w) { if (W.redox(w)) return W.redox(w).seen; const ids = Object.keys(w.r.solids).filter(id => w.r.solids[id] > 1e-7); return ids.length ? ids.map(id => K.colorPpt(id)).join(' + ') : 'no precipitate'; }
+  function describe(w) { if (!w.r) return 'empty'; if (W.redox(w)) return W.redox(w).name; const ids = Object.keys(w.r.solids).filter(id => w.r.solids[id] > 1e-7); if (!ids.length) return 'no precipitate'; return ids.map(id => K.colorSolid(id, M.SALT[id].f.replace(/ \(.*\)/, ''))).join(' + '); }
   function colorWord(hex) { const [r, g, b] = DR.hexRGB(hex).map(v => v / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1)); if (l < 0.18) return 'black'; if (sat < 0.15 || d < 0.08) return l > 0.85 ? 'white' : l > 0.5 ? 'grey-white' : 'grey'; let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; const pale = l > 0.82 ? 'pale ' : ''; if (h < 15 || h >= 340) return l < 0.45 ? 'red-brown' : pale + 'red'; if (h < 40) return l < 0.5 ? 'brown' : pale + 'orange'; if (h < 70) return pale + 'yellow'; if (h < 165) return pale + 'green'; if (h < 200) return pale + 'blue-green'; if (h < 260) return pale + 'blue'; return pale + 'purple'; }
   const formed = (w, id) => (w.r.solids[id] || 0) > 1e-7;
   // solids worth listing for a well: what formed, then the closest misses; hydroxides only when OH⁻ was added or one formed
   const listed = w => Object.keys(w.r.SI).filter(id => formed(w, id) || w.col === 'OH' || !M.SALT[id].ions.OH).sort((x, y) => formed(w, y) - formed(w, x) || w.r.SI[y] - w.r.SI[x]).slice(0, 3);
-  const noneMsg = w => !w.c || !w.a ? 'Only one solution in this well so far.' : 'These ions make no low-solubility solid.';
+  const noneMsg = w => !w.c || !w.a ? 'Only one solution in this well so far.' : W.redox(w) ? W.redox(w).why : 'These ions make no low-solubility solid.';
   W.step = (S, e, dt) => { };
   W.anim = (S, e, dt) => { S.R.anim += dt; };
   function geom(S, Wd, Hd) { const st = S.setup; const nr = st.rows.length, nc = st.cols.length; const cell = Math.min((Wd - 190) / nc, (Hd - 150) / nr, 66); const pw = nc * cell + 26, ph = nr * cell + 26; const px = 120 + (Wd - 120 - pw) / 2, py = 96 + (Hd - 110 - ph) / 2; return { cell, px, py, pw, ph }; }
   W.bench = (S, e, c, Wd, Hd, L) => { const a = A(), st = S.setup, R = S.R; const g = geom(S, Wd, Hd); const hits = [];
     DR.wallTiles(c, Wd, Hd); DR.benchTop(c, Wd, g.py + g.ph * 0.5, Hd);
     const geo = DR.wellPlate(c, g.px, g.py, st.cols.length, st.rows.length, g.cell, (i, j, cx, cy, r) => { const w = wellAt(S, i, j); if (!w.r) return;
-      const liq = M.solColor(w.r, 1.2); c.beginPath(); c.arc(cx, cy, r * 0.86, 0, Math.PI * 2); c.fillStyle = `rgba(${liq[0]},${liq[1]},${liq[2]},.9)`; c.fill();
+      const liq = W.redox(w) ? W.redox(w).liq : M.solColor(w.r, 1.2); c.beginPath(); c.arc(cx, cy, r * 0.86, 0, Math.PI * 2); c.fillStyle = `rgba(${liq[0]},${liq[1]},${liq[2]},.9)`; c.fill();
       const ids = Object.keys(w.r.solids).filter(id => w.r.solids[id] > 1e-7).sort((p, q) => w.r.solids[p] * M.SALT[p].M - w.r.solids[q] * M.SALT[q].M); /* most solid drawn last, on top */ const age = Math.min(1, (S.t - w.t0) / 1.5 + 0.15);
       ids.forEach((id, k) => { const gL = w.r.solids[id] * M.SALT[id].M; const op = Math.min(0.95, K.cloudOf(gL) * 1.3) * age; const cc = DR.hexRGB(K.colorOf(id)); c.beginPath(); c.arc(cx, cy, r * 0.84, 0, Math.PI * 2); c.fillStyle = `rgba(${cc[0]},${cc[1]},${cc[2]},${op})`; c.fill(); const rnd = DR.seeded(i * 31 + j * 7 + k); c.fillStyle = `rgba(${cc.map(v => v * 0.7).join(',')},.55)`; for (let q = 0; q < 30 * op; q++) { const aa = rnd() * 6.28, rr2 = Math.sqrt(rnd()) * r * 0.8; c.fillRect(cx + rr2 * Math.cos(aa), cy + rr2 * Math.sin(aa), 1.6, 1.6); } });
+      if (W.redox(w) && w.tot.Cu > 1e-4) { const rnd = DR.seeded(i * 31 + j * 7), op = Math.min(1, (S.t - w.t0) / 1.5 + 0.15); c.fillStyle = `rgba(250,246,236,${op * 0.9})`; for (let q = 0; q < 60; q++) { const aa = rnd() * 6.28, rr2 = Math.sqrt(rnd()) * r * 0.75; c.fillRect(cx + rr2 * Math.cos(aa), cy + rr2 * Math.sin(aa), 2.4, 2.4); } }
       c.beginPath(); c.ellipse(cx - r * 0.3, cy - r * 0.35, r * 0.25, r * 0.12, -0.6, 0, Math.PI * 2); c.fillStyle = 'rgba(255,255,255,.55)'; c.fill();
       if (R.sel && R.sel.i === i && R.sel.j === j) { c.beginPath(); c.arc(cx, cy, r + 3, 0, Math.PI * 2); c.strokeStyle = '#0f6e6e'; c.lineWidth = 3; c.stroke(); } });
     L.reserve(g.px, g.py, g.pw, g.ph);
@@ -5889,7 +5916,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     if (R.sel) { const w = wellAt(S, R.sel.i, R.sel.j); if (w && w.r) L.tag(geo.cx(w.j) + g.cell * 0.35, geo.cy(w.i), [describe(w), a.lvOK('investigate') ? netIonic(S, w) : ''].filter(Boolean), { side: 'right', size: 11 }); }
     DR.text(c, 'Drag a dropper onto a well, or press “Fill every well”. Click a well to inspect it.', 12, Hd - 10, { size: 11, color: '#57534e' });
     return hits; };
-  function netIonic(S, w) { const ids = Object.keys(w.r.solids).filter(id => w.r.solids[id] > 1e-7); if (!ids.length) return 'No reaction: all ions stay dissolved'; return 'Net: ' + ids.map(id => { if (id === 'AgOH') return '2Ag⁺ + 2OH⁻ → Ag₂O(s) + H₂O'; const s = M.SALT[id]; return Object.keys(s.ions).map(ion => `${s.ions[ion] > 1 ? s.ions[ion] : ''}${K.ionStyle(ion).label}`).join(' + ') + ` → ${s.f.replace(/ \(.*\)/, '')}(s)`; }).join('; also '); } // one equation per solid; Ksp for silver oxide is written per AgOH, but the solid is Ag₂O
+  function netIonic(S, w) { if (W.redox(w)) return W.redox(w).net; const ids = Object.keys(w.r.solids).filter(id => w.r.solids[id] > 1e-7); if (!ids.length) return 'No reaction: all ions stay dissolved'; return 'Net: ' + ids.map(id => { if (id === 'AgOH') return '2Ag⁺ + 2OH⁻ → Ag₂O(s) + H₂O'; const s = M.SALT[id]; return Object.keys(s.ions).map(ion => `${s.ions[ion] > 1 ? s.ions[ion] : ''}${K.ionStyle(ion).label}`).join(' + ') + ` → ${s.f.replace(/ \(.*\)/, '')}(s)`; }).join('; also '); } // one equation per solid; Ksp for silver oxide is written per AgOH, but the solid is Ag₂O
   W.onDown = (S, e, h, p) => { S.drag.last = p; if (h.kind === 'well') { S.R.sel = { i: h.i, j: h.j }; SOL.CLOSE.reset(); A().refreshAll(); } };
   W.onMove = (S, e, h, p) => { S.drag.last = p; };
   W.onUp = (S, e, h, p) => { if (h.kind !== 'rowb' && h.kind !== 'colb') return; const bs = A().benchSize(); const g = geom(S, bs.W, bs.H); const j = Math.floor((p.x - g.px - 13) / g.cell), i = Math.floor((p.y - g.py - 13) / g.cell); const w = wellAt(S, i, j); if (!w) return;
@@ -5898,22 +5925,22 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
   W.chips = (S) => { const n = S.R.wells.filter(w => w.r && Object.keys(w.r.solids).some(id => w.r.solids[id] > 1e-7)).length, f = S.R.wells.filter(w => w.r).length; return [{ color: '#dc2626', label: 'Precipitates', value: `${n}` }, { color: '#2563eb', label: 'Clear', value: `${f - n}` }, { color: '#64748b', label: 'Empty wells', value: `${S.R.wells.length - f}` }]; };
   W.reading = (S) => `${A().sig(S.setup.M, 2)} M solutions`;
   W.cards = (S) => { const a = A(); const w = S.R.sel && wellAt(S, S.R.sel.i, S.R.sel.j); if (!w || !w.r) return '<div class="card"><div class="t">Select a well</div><div class="meas">Click a filled well to see what formed.</div></div>';
-    const ids = listed(w); if (!ids.length) return `<div class="card"><div class="t">${catName(S, w.row)} + ${ANL[w.col]}</div><div class="nu" style="color:#2563eb">no precipitate</div><div class="meas">${noneMsg(w)}</div></div>`;
+    const ids = listed(w); if (!ids.length) return `<div class="card"><div class="t">${catName(S, w.row)} + ${ANL[w.col]}</div><div class="nu" style="color:${W.redox(w) ? '#b45309' : '#2563eb'}">${W.redox(w) ? 'electrons move' : 'no precipitate'}</div><div class="meas">${noneMsg(w)}</div></div>`;
     return ids.map(id => { const s = M.SALT[id]; const lo = w.r.SI[id]; return `<div class="card"><div class="t"><span>${s.f.replace(/ \(.*\)/, '')}</span><span style="width:12px;height:12px;border-radius:3px;background:${K.colorOf(id)};box-shadow:inset 0 0 0 1px #0003"></span></div><div class="nu" style="color:${formed(w, id) ? '#dc2626' : '#2563eb'}">${formed(w, id) ? 'precipitates' : 'stays dissolved'}</div><div class="meas">${formed(w, id) ? `${K.colorName(id)} solid` : `as a solid: ${K.colorName(id)}`}${a.lvOK('investigate') ? ` · Ksp ${K.fmtKsp(s.Ksp)} · log(Q/Ksp) ${(Math.abs(lo) < 0.01 ? 0 : lo).toFixed(1)}` : ''}</div></div>`; }).join(''); };
   W.zoom = (S, e) => { const w = S.R.sel && wellAt(S, S.R.sel.i, S.R.sel.j); if (!w || !w.r) return null; const r = w.r; const solidIds = Object.keys(r.solids).filter(id => r.solids[id] > 1e-7);
     const cat = catOf(S, w.row); const ions = [cat, w.col].map(i => { const st = K.ionStyle(i); return { id: i, label: st.label, col: st.col, z: st.z, n: 0 }; }); const cmax = Math.max(...Object.values(w.tot || {}).map(Math.abs), 1e-9); const sc = 30 / cmax;
     ions.forEach(x => x.n = K.freeIon(r, x.id) * sc); ['Na', 'K', 'NO3'].forEach(k => { if (r.c[k]) ions.push({ id: k, label: D.COMP[k].n, col: D.COMP[k].col, z: D.COMP[k].z, n: Math.min(24, r.c[k] * sc), spect: true }); });
-    return { mode: 'mixed', head: `${catName(S, w.row)} + ${ANL[w.col]}`, sub: solidIds.length ? 'The ions whose product beats Ksp lock into a solid. The others are spectators.' : 'Q is below Ksp: the ions stay dissolved.', vm: { key: 'w' + w.i + w.j + solidIds.join(), ions, solids: solidIds.map(id => ({ id, col: K.colorOf(id), n: r.solids[id], f: r.solids[id] * sc, ions: Object.keys(M.SALT[id].ions) })) } }; };
+    return { mode: 'mixed', head: `${catName(S, w.row)} + ${ANL[w.col]}`, sub: solidIds.length ? 'The ions whose product beats Ksp lock into a solid. The others are spectators.' : W.redox(w) ? 'Here the ions trade electrons: a redox reaction. The close-up does not show it; the well and the Math tab do.' : 'Q is below Ksp: the ions stay dissolved.', vm: { key: 'w' + w.i + w.j + solidIds.join(), ions, solids: solidIds.map(id => ({ id, col: K.colorOf(id), n: r.solids[id], f: r.solids[id] * sc, ions: Object.keys(M.SALT[id].ions) })) } }; };
   W.plots = () => [['heat', 'Q/Ksp map'], ['dil', 'Dilute the selected well', 'investigate']];
   W.drawPlot = (S, e, which, c, Wd, Hd) => { const a = A(), st = S.setup;
     if (which === 'heat') { c.clearRect(0, 0, Wd, Hd); const nr = st.rows.length, nc = st.cols.length; const m = { l: 92, t: 24, r: 170, b: 10 }; const cw = (Wd - m.l - m.r) / nc, ch = (Hd - m.t - m.b) / nr;
       st.cols.forEach((col, j) => DR.text(c, ANL[col], m.l + j * cw + cw / 2, 16, { size: 11, align: 'center', bold: true }));
-      st.rows.forEach((row, i) => { DR.text(c, catName(S, row), m.l - 8, m.t + i * ch + ch / 2 + 4, { size: 11, align: 'right', bold: true }); st.cols.forEach((col, j) => { const t = {}; const add = (comp) => Object.keys(comp).forEach(k => t[k] = (t[k] || 0) + comp[k] * st.M / 2); add(CAT[catOf(S, row)]); add(AN[col]); const r = M.equil({ tot: t, solids: K.candidates(t, null, {}), siOnly: true }); const ids = Object.keys(r.SI); const lo = ids.length ? Math.max(...ids.map(id => r.SI[id])) : -9; const best = ids.find(id => r.SI[id] === lo);
+      st.rows.forEach((row, i) => { DR.text(c, catName(S, row), m.l - 8, m.t + i * ch + ch / 2 + 4, { size: 11, align: 'right', bold: true }); st.cols.forEach((col, j) => { const t = {}; const add = (comp) => Object.keys(comp).forEach(k => t[k] = (t[k] || 0) + comp[k] * st.M / 2); add(CAT[catOf(S, row)]); add(AN[col]); const r = M.equil({ tot: t, solids: cand(t), siOnly: true }); const ids = Object.keys(r.SI); const lo = ids.length ? Math.max(...ids.map(id => r.SI[id])) : -9; const best = ids.find(id => r.SI[id] === lo);
         const f = Math.max(-1, Math.min(1, lo / 6)); const col2 = f > 0 ? `rgba(220,38,38,${0.15 + 0.7 * f})` : `rgba(37,99,235,${0.12 + 0.6 * -f})`; c.fillStyle = col2; DR.rr(c, m.l + j * cw + 2, m.t + i * ch + 2, cw - 4, ch - 4, 6); c.fill(); DR.text(c, ids.length ? (lo > 0 ? '+' : '') + lo.toFixed(1) : '—', m.l + j * cw + cw / 2, m.t + i * ch + ch / 2 + 1, { size: 11.5, bold: true, align: 'center', color: Math.abs(f) > 0.5 ? '#fff' : '#1d2430' }); if (best && ch > 34) DR.text(c, M.SALT[best].f.replace(/ \(.*\)/, ''), m.l + j * cw + cw / 2, m.t + i * ch + ch / 2 + 14, { size: 9.5, align: 'center', color: Math.abs(f) > 0.5 ? '#fff' : '#475569' }); }); });
       DR.text(c, 'log(Q/Ksp) on mixing', Wd - m.r + 10, m.t + 10, { size: 11, bold: true }); DR.text(c, 'precipitates: red (> 0)', Wd - m.r + 10, m.t + 30, { size: 11, color: '#dc2626' }); DR.text(c, 'stays dissolved: blue (< 0)', Wd - m.r + 10, m.t + 48, { size: 11, color: '#2563eb' }); DR.text(c, `each ion ${a.sig(st.M / 2, 2)} M in the well`, Wd - m.r + 10, m.t + 70, { size: 10.5, color: '#6b7280' });
       return null; }
     if (which === 'dil') { const w = S.R.sel && wellAt(S, S.R.sel.i, S.R.sel.j); const row = w ? w.row : st.rows[0], col = w ? w.col : st.cols[0]; const pts = {}; let ids = null;
-      for (let L = -6; L <= 0; L += 0.1) { const cM = Math.pow(10, L); const t = {}; const add = comp => Object.keys(comp).forEach(k => t[k] = (t[k] || 0) + comp[k] * cM / 2); add(CAT[catOf(S, row)]); add(AN[col]); const r = M.equil({ tot: t, solids: K.candidates(t, null, {}), siOnly: true }); ids = ids || Object.keys(r.SI).slice(0, 3); ids.forEach(id => (pts[id] = pts[id] || []).push([L, r.SI[id]])); }
+      for (let L = -6; L <= 0; L += 0.1) { const cM = Math.pow(10, L); const t = {}; const add = comp => Object.keys(comp).forEach(k => t[k] = (t[k] || 0) + comp[k] * cM / 2); add(CAT[catOf(S, row)]); add(AN[col]); const r = M.equil({ tot: t, solids: cand(t), siOnly: true }); ids = ids || Object.keys(r.SI).slice(0, 3); ids.forEach(id => (pts[id] = pts[id] || []).push([L, r.SI[id]])); }
       const lab = v => '10' + K.supN(Math.abs(Math.round(v))).replace(/^/, v < 0 ? '⁻' : '');
       return PL.plot(c, Wd, Hd, { series: (ids || []).map((id, k) => ({ pts: pts[id], color: ['#0f766e', '#c2410c', '#7c3aed'][k], width: 2.5, label: M.SALT[id].f.replace(/ \(.*\)/, '') })), hlines: [{ y: 0, color: '#16a34a', label: 'Q = Ksp: below this line nothing precipitates' }], vlines: [{ x: Math.log10(st.M), color: '#dc2626', label: 'bottles now' }], x: { label: `Concentration of each bottle (M): ${catName(S, row)} + ${ANL[col]}`, fmt: lab }, y: { label: 'log(Q/Ksp)' }, legendRight: true }); } };
   W.plotTip = (S, e, which, x, y) => which === 'dil' ? `${A().expo(Math.pow(10, x), 1)} M: log(Q/Ksp) ${y.toFixed(1)}` : '';
@@ -6963,7 +6990,8 @@ CLP.SOL.APP.start();
   const plateMask = S => plateGuard(S) || (!!S.setup.unknown && S.R.guess !== S.R.unk);
   const unkSel = S => { const w = selWell(S); return plateMask(S) && w && w.row === 'unk' ? w : null; };
   const solidsOf = w => w && w.r ? Object.keys(w.r.solids).filter(id => w.r.solids[id] > 1e-7) : [];
-  const seen = w => { const ids = solidsOf(w); return !w || !w.r ? 'empty' : ids.length ? ids.map(id => K.colorPpt(id)).join(' + ') : 'no precipitate'; };
+  const redox = w => w && w.r && PLT.redox ? PLT.redox(w) : null; // Cu²⁺ or Fe³⁺ with I⁻: electrons move, which the Ksp solver does not list as a solid
+  const seen = w => { if (redox(w)) return redox(w).seen; const ids = solidsOf(w); return !w || !w.r ? 'empty' : ids.length ? ids.map(id => K.colorPpt(id)).join(' + ') : 'no precipitate'; };
   const scrubDescr = s => String(s).split(' + ').map(p => { const id = Object.keys(M.SALT).find(k => K.colorSolid(k, M.SALT[k].f.replace(/ \(.*\)/, '')) === p); return id ? K.colorPpt(id) : p; }).join(' + '); // hides the formula, whatever the word order
   wrap(PLT, 'init', orig => (S, e) => {
     const u = unkHere('plateCat'); if (u && e.id === u.def.exp) { const rows = S.setup.rows, at = rows.indexOf('unk'); PLATE_CANDS.forEach(c => { if (!rows.includes(c)) rows.splice(at < 0 ? rows.length : rows.indexOf('unk'), 0, c); }); const keep = S.teacher.unk; S.teacher.unk = u.u.c; try { orig(S, e); } finally { S.teacher.unk = keep; } }
@@ -6989,7 +7017,7 @@ CLP.SOL.APP.start();
     return orig(S, e, which, c, Wd, Hd); });
   function plateAnswer(S, e, v) {
     const st = S.setup, ui = st.rows.indexOf('unk'); const uw = S.R.wells.filter(w => w.i === ui);
-    const tested = uw.filter(w => w.r && w.c > 0 && w.a > 0); const nppt = tested.filter(w => solidsOf(w).length).length;
+    const tested = uw.filter(w => w.r && w.c > 0 && w.a > 0); const nppt = tested.filter(w => solidsOf(w).length || (redox(w) && w.tot.Cu > 1e-4)).length;
     if (tested.length < st.cols.length) slip(`Answered after testing the unknown with only ${tested.length} of ${st.cols.length} anions.`);
     const pattern = st.cols.map((col, j) => { const w = uw.find(x => x.j === j); return { col, seen: w && w.c > 0 && w.a > 0 ? seen(w) : 'not tested' }; });
     const run = { key: e.id, kind: 'plate', values: { nppt, guess: D.COMP[v].n }, facts: { guess: v, pattern, nppt, tested: tested.length, ncol: st.cols.length, M: st.M, unkId: S.R.unk } };
@@ -7434,6 +7462,16 @@ CLP.SOL.APP.start();
         honors: { ngss: ['HS-PS4-1', 'HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2'] },
         investigate: { ngss: ['HS-PS1-8', 'HS-ESS1-2'], ap: ['1.5'], ib: ['S1.2', 'S1.3'] },
         research: { college: 'Modern physics and physical chemistry: Lorentz transformations, spacetime diagrams, four-momentum and invariant mass, relativistic Doppler and aberration, relativistic quantum chemistry (6s contraction, inert pair), relativistic thermodynamics' }
+      }
+    },
+    'dimensions': {
+      name: 'Dimensions',
+      uses: 'a first-week or sub-day hook; mirror-image molecules (chirality) students can turn in their hands; telling evidence, theory and speculation apart; a bridge to geometry, relativity and string theory for curious students.',
+      levels: {
+        explore: { ngss: [], ap: [], ib: ['S3.2'] },
+        honors: { ngss: [], ap: [], ib: ['S3.2'] },
+        investigate: { ngss: ['HS-PS2-4', 'HS-ESS1-4'], ap: [], ib: ['S3.2'] },
+        research: { college: 'Introductory physics, mathematics and organic chemistry: rotations and determinants in four dimensions, polytopes and Petrie projections, proper time and the interval, stable orbits and the force law in D dimensions, ball volumes, meso forms and axial chirality, compact extra dimensions' }
       }
     },
     'scale': {
@@ -8926,7 +8964,8 @@ CLP.SOL.APP.start();
     const couples = u.els.filter(e => e.period >= 2 && e.period <= 4).map(e => XU.E0(u, e)).filter(Boolean).sort((a, b) => a.E - b.E);
     const fair = couples.filter(c => !c.beyond), use = fair.length > 1 ? fair : couples; // the best battery inside the fits, if there is one
     const best = use.length > 1 ? { anode: use[0], cathode: use[use.length - 1], E: use[use.length - 1].E - use[0].E, beyond: use !== fair } : null;
-    return (u._fc = { epo: u.epo, magic: u.magic, valenceOrbitals: u.valenceOrbitals, period1: u.periods[0].len, periods: lens, nobles: nobles.slice(0, 4).map(e => e.Z), main, acids, couples, best,
+    const top = couples.length > 1 ? { anode: couples[0], cathode: couples[couples.length - 1], E: couples[couples.length - 1].E - couples[0].E } : null; // any pair at all: students can wire these up too
+    return (u._fc = { top, epo: u.epo, magic: u.magic, valenceOrbitals: u.valenceOrbitals, period1: u.periods[0].len, periods: lens, nobles: nobles.slice(0, 4).map(e => e.Z), main, acids, couples, best,
       strongestAcid: acids.slice().sort((a, b) => a.pKa - b.pKa)[0] || null,
       // every hydride that reads the same lowest pH (to 0.1) counts as the strongest: the pH meter cannot tell them apart
       strongestAcids: (() => { if (!acids.length) return []; const r = a => a.pH >= 6.95 ? 7 : Math.round(a.pH * 10) / 10, lo = Math.min(...acids.map(r)); return lo >= 7 ? [acids.slice().sort((a, b) => a.pKa - b.pKa)[0]] : acids.filter(a => r(a) === lo); })() });
@@ -10646,10 +10685,12 @@ CLP.SHELL.init({
   }
   function refresh() {
     if (!N.bar) return;
-    const { L, i, it } = current();
+    const { L, i, it } = current(), other = window.CLP_NAV.elsewhere; // another part of the page is open (its name): do not name an experiment that is not on screen
+    N.bar.classList.toggle('elsewhere', !!other);
     const groups = [...new Set(L.map(x => x.group).filter(useful))];
     $('.clp-nav-where', N.bar).textContent = (it && useful(it.group) && groups.length > 1 ? it.group + ' · ' : '') + where(L, it);
-    $('.clp-nav-title', N.bar).textContent = it ? it.title : (N.sel.options[N.sel.selectedIndex] || {}).text || '';
+    if (other) $('.clp-nav-where', N.bar).textContent = '';
+    $('.clp-nav-title', N.bar).textContent = other ? other : it ? it.title : (N.sel.options[N.sel.selectedIndex] || {}).text || '';
     $('.clp-nav-prev', N.bar).disabled = i <= 0;
     $('.clp-nav-next', N.bar).disabled = i < 0 || i >= L.length - 1;
     if (N.sel.disabled) { $('.clp-nav-prev', N.bar).disabled = $('.clp-nav-next', N.bar).disabled = true; $('.clp-nav-now', N.bar).title = 'Your teacher chose this experiment'; }
@@ -10730,7 +10771,7 @@ CLP.SHELL.init({
     setInterval(() => { if (N.sel && N.last !== N.sel.value) onChange(); }, 700); // apps that set the menu without a change event
     phoneButton(); setTimeout(phoneButton, 600); setTimeout(phoneButton, 1500);
   }
-  window.CLP_NAV = { open: () => openSheet(), close: closeSheet, step };
+  window.CLP_NAV = { open: () => openSheet(), close: closeSheet, step, elsewhere: '', refresh };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(init, 0)); else setTimeout(init, 0);
 })();
 

@@ -2285,11 +2285,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         const found = String($('cmProof').value || '').toUpperCase().match(/P-?[0-9A-Z]{4,5}(?:-?[0-9A-Z]{4,5}){3,4}/g) || [];
         if (!found.length) { $('cmProofOut').innerHTML = '<p class="bad">No se encontraron códigos de comprobación. Empiezan con P- y tienen 19 letras y números más.</p>'; return; }
         const names = rows.map(r => r.name);
-        $('cmProofOut').innerHTML = `<table><tr><th>Código</th><th>Estudiante</th><th>Corridas</th><th>Tiempo de trabajo</th><th>Fecha de la última corrida</th><th>Último resultado</th><th>Descuidos</th></tr>${found.map((c, i) => { const o = readProof(c, K, names), r = o && o.name ? rows.find(x => x.name === o.name) : null, twice = found.slice(0, i).some(x => clean32(x) === clean32(c));
-          if (!o || !o.app) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">No es un código de comprobación de este playground</td></tr>`;
-          if (!o.name) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">No es válido para nadie de la lista (inventado, de otro grupo, o el nombre se escribió distinto)</td></tr>`;
-          return `<tr><td><code>${esc(c)}</code></td><td class="ok">✓ ${esc(o.name)} <code>${r ? r.tag : ''}</code>${twice ? ' <span class="bad">(el mismo código pegado otra vez: ¿entregado dos veces, o copiado?)</span>' : ''}</td><td>${o.runs}${o.runs >= 127 ? '+' : ''}</td><td>${o.mins >= 2047 ? 'más de 34 h' : o.mins + ' min'}</td><td>${esc(o.date)}</td><td>${o.result == null ? '–' : esc(lastResult(o.result, r))}</td><td>${o.slips}</td></tr>`; }).join('')}</table>
-          <p class="muted">"Tiempo de trabajo" es el tiempo desde que se unió hasta la última corrida. "Último resultado" es el número principal de la última corrida del estudiante, o qué parte de su respuesta fijada fue correcta. Si la clave muestra la misma cantidad, compáralos. Un código válido significa que este nombre hizo la práctica con este código de grupo.</p>`;
+        $('cmProofOut').innerHTML = `<table><tr><th>Código</th><th>Estudiante</th><th>Corridas</th><th>Tiempo de trabajo</th><th>Fecha de la última corrida</th><th>Último resultado</th><th>Clave de respuestas</th><th>Errores registrados</th></tr>${found.map((c, i) => { const o = readProof(c, K, names), r = o && o.name ? rows.find(x => x.name === o.name) : null, twice = found.slice(0, i).some(x => clean32(x) === clean32(c));
+          if (!o || !o.app) return `<tr><td><code>${esc(c)}</code></td><td colspan="7" class="bad">No es un código de comprobación de este playground</td></tr>`;
+          if (!o.name) return `<tr><td><code>${esc(c)}</code></td><td colspan="7" class="bad">No es válido para nadie de la lista (inventado, de otro grupo, o el nombre se escribió distinto)</td></tr>`;
+          return `<tr><td><code>${esc(c)}</code></td><td>${esc(o.name)} <code>${r ? r.tag : ''}</code> <span class="muted">(código auténtico)</span>${twice ? ' <span class="bad">(el mismo código pegado otra vez: ¿entregado dos veces, o copiado?)</span>' : ''}</td><td>${o.runs}${o.runs >= 127 ? '+' : ''}</td><td>${o.mins >= 2047 ? 'más de 34 h' : o.mins + ' min'}</td><td>${esc(o.date)}</td><td>${o.result == null ? '–' : esc(lastResult(o.result, r))}</td><td>${r && r.unknown ? esc(specUnknown(r).key(r.unknown.u)) : '–'}</td><td>${o.slips}</td></tr>`; }).join('')}</table>
+          <p class="muted">"Tiempo de trabajo" es el tiempo desde que se unió hasta la última corrida. "Último resultado" es el número principal de la última corrida del estudiante, o qué parte de su respuesta registrada fue correcta. Compáralo con la clave de respuestas que está al lado: “código auténtico” solo significa que este nombre hizo la práctica con este código de grupo, no que la respuesta sea correcta.</p>`;
       };
     }
 
@@ -2347,7 +2347,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         const runs = C.runs.map(r => `<tr><td>${r.trial}</td><td>${esc(r.what || '')}</td><td>${esc(r.result || '')}</td></tr>`).join('');
         modal(`<h2>Vista del profesor: ${esc(J.name)} <span class="code" style="font-size:1rem;padding:2px 8px">${J.tag}</span></h2>
           ${J.xq ? `<h3>Universo</h3><p>${esc(J.xq.name)} <code>${J.xq.code}</code>${J.xq.mode === 2 ? ' (tarjeta de universo)' : ' (todo el grupo)'}</p>` : ''}
-          ${J.unknown ? `<h3>Muestra desconocida</h3><p>${esc(J.unknown.def.n)}: <b>${esc(specUnknown(J).key(J.unknown.u))}</b></p>` : ''}
+          ${J.unknown ? `<h3>Muestra desconocida</h3><p>${esc(J.unknown.def.n)}: <b>${esc(specUnknown(J).key(J.unknown.u)).replace(/\n/g, '<br>')}</b></p>` : ''}
           ${J.set.sabMode ? `<h3>${J.sabs.length > 1 ? 'Errores plantados' : 'Falla plantada'}${J.set.tell ? ' (se le dijo al estudiante)' : ''}</h3>${J.sabs.length ? J.sabs.map(x => `<p><b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}<br><span class="muted">Qué le hace a los datos: ${esc(x.def.clue)}</span>${x.def.effect ? `<br><span class="muted">Efecto en la respuesta: ${esc(x.def.effect)}</span>` : ''}</p>`).join('') : '<p><b>Ninguna</b> (control: la práctica de este estudiante funciona bien)</p>'}
             ${J.set.tell ? '' : `<p>Reporte del estudiante: ${C.fault ? `<b>${esc(C.fault.label)}</b>: “${esc(C.fault.why)}” <span class="${(J.sabs.length ? J.sabs.some(x => x.def.id === C.fault.id) : C.fault.id === 'none') ? 'ok' : 'bad'}">${(J.sabs.length ? J.sabs.some(x => x.def.id === C.fault.id) : C.fault.id === 'none') ? 'correcto' : 'no es la falla plantada'}</span>` : '<span class="muted">todavía no lo reporta</span>'}</p>`}` : ''}
           <h3>Corridas</h3>${runs ? `<table><tr><th>Prueba</th><th>Preparación</th><th>Resultado</th></tr>${runs}</table>` : '<p class="muted">Todavía no hay corridas terminadas.</p>'}
@@ -2376,7 +2376,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     }
     if (spec.autoPredict) {
       const guard = e => {
-        if (!C.joined || (typeof spec.autoPredict === 'function' && !spec.autoPredict()) || !needPrediction(nowInfo().key)) return; const t = e.target; if (!t || !t.closest) return;
+        if (!C.joined || (typeof spec.autoPredict === 'function' && !spec.autoPredict()) || !needPrediction(nowInfo().key) || !formFor(nowInfo())) return; const t = e.target; if (!t || !t.closest) return;
         const st = t.closest('.stage'); if (!st || t.closest('#clpModal, .sh-exp, .sh-max-close')) return;
         if (e.type === 'click' ? !t.closest('button, [role="button"], canvas') : t.tagName !== 'CANVAS') return;
         e.preventDefault(); e.stopImmediatePropagation(); if (e.type === 'click' || !document.getElementById('clpModal') || document.getElementById('clpModal').classList.contains('hidden')) openPredict(nowInfo(), null);
@@ -2387,7 +2387,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     CLASS.gate = function (info, proceed) {
       const key = (info && info.key) || 'run';
       // force: the form IS the task (lock in an answer, then the unknown is shown), so it opens even when Predict first is off
-      const forced = !!(info && info.force && C.joined && !C.preds[key]);
+      const forced = !!(info && info.force && C.joined && !(C.preds[key] && C.preds[key].ans));
       if (!forced && !needPrediction(key)) { proceed(); return true; }
       openPredict(info, proceed); return false;
     };
@@ -2426,9 +2426,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         if (!filled && !(sk && sk.pts.length > 3)) { $('clpPmsg').textContent = ans ? 'Primero escribe tu respuesta.' : 'Primero escribe al menos una predicción (o dibuja la gráfica).'; return; }
         for (const f of P.fields) { const bad = !f.choices && v[f.id] != null && badNumber(f, v[f.id]); if (bad) { $('clpPmsg').textContent = bad; $('clpPf_' + f.id).focus(); return; } }
         if (!$('clpPwhy').value.trim()) { $('clpPmsg').textContent = 'Explica por qué lo crees. Basta con una oración.'; $('clpPwhy').focus(); return; }
-        const pr = { key, v, why: $('clpPwhy').value.trim(), sketch: sk && sk.pts.length > 3 ? sk.pts : null, sk: P.sketch, t: clock(), trial: C.trial + 1, fields: P.fields, exp: nowExp(), early: !proceed };
-        C.preds[key] = pr; C.logEvent((ans ? 'Respuesta fijada: ' : `Predicción fijada para la prueba ${pr.trial}: `) + P.fields.filter(f => v[f.id] != null).map(f => `${f.label} ${v[f.id]}${f.unit ? ' ' + f.unit : ''}`).join('; ') + (pr.sketch ? (filled ? '; ' : '') + 'gráfica dibujada' : ''), 'pred');
+        const pr = { key, v, why: $('clpPwhy').value.trim(), sketch: sk && sk.pts.length > 3 ? sk.pts : null, sk: P.sketch, t: clock(), trial: C.trial + 1, fields: P.fields, exp: nowExp(), early: !proceed, ans };
+        C.preds[key] = pr; C.logEvent((ans ? 'Respuesta fijada: ' : `Predicción fijada para la prueba ${pr.trial}: `) + P.fields.filter(f => v[f.id] != null).map(f => `${f.label} ${v[f.id]}${f.unit ? ' ' + f.unit : ''}`).join('; ') + (pr.sketch ? (filled ? '; ' : '') + 'gráfica dibujada' : '') + `. Razón: “${pr.why}”`, 'pred');
         close(); toast(ans ? 'Respuesta fijada.' : 'Predicción fijada. Está en tu bitácora.'); bar(); if (proceed) proceed();
+        document.dispatchEvent(new CustomEvent('clp-predicted')); // pages that wait for a prediction redraw right away
       };
     }
     // freehand sketch on a grid with the app's axes; stored in data coordinates so the app can plot it with its own scale
@@ -2478,7 +2479,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       if (pr && pr.trial === run.trial) {
         const rows = pr.fields.filter(f => pr.v[f.id] != null && vals[f.id] != null).map(f => {
           const a = vals[f.id], p = pr.v[f.id]; const num = bothNum(a, p);
-          return `<tr><td>${esc(f.label)}</td><td>${esc(p)} ${esc(f.unit || '')}</td><td>${esc(num ? +a.toPrecision(4) : a)} ${esc(f.unit || '')}</td><td>${num ? (near(f, a, p) ? '<span class="ok">cerca</span>' : `diferencia de ${+(p - a).toPrecision(3)}`) : (right(f, a, p) ? '<span class="ok">correcto</span>' : '<span class="bad">distinto</span>')}</td></tr>`;
+          return `<tr><td>${esc(f.label)}</td><td>${esc(p)} ${esc(f.unit || '')}</td><td>${esc(num ? +a.toPrecision(4) : a)} ${esc(f.unit || '')}</td><td>${num ? (+a.toPrecision(4) === +p.toPrecision(4) ? '<span class="ok">correcto</span>' : near(f, a, p) ? '<span class="ok">cerca</span>' : `diferencia de ${+(p - a).toPrecision(3)}`) : (right(f, a, p) ? '<span class="ok">correcto</span>' : '<span class="bad">distinto</span>')}</td></tr>`;
         });
         if (rows.length) { pr.cmp = `<table><tr><th></th><th>Predicción</th><th>Medido</th><th></th></tr>${rows.join('')}</table>`; C.logEvent(`Prueba ${run.trial} contra la predicción: ` + pr.fields.filter(f => pr.v[f.id] != null && vals[f.id] != null).map(f => `${f.label}: predijiste ${pr.v[f.id]}, resultado ${typeof vals[f.id] === 'number' ? +vals[f.id].toPrecision(4) : vals[f.id]}`).join('; '), 'pred'); }
       }
@@ -2671,7 +2672,7 @@ ${aboutHTML()}`;
         $('cmOut').innerHTML = `<div class="note"><p style="margin:0 0 6px">Los estudiantes escriben este código (o abren el enlace) y luego su nombre:</p><span class="code">${code}</span>
           <div class="btns"><button id="cmCopyCode">Copiar código</button><button id="cmCopyLink">Copiar enlace</button><button id="cmPrintSlip">Imprimir un papelito con el código</button><button id="cmTry">Probarlo como estudiante</button></div>
           ${freed.length ? `<p class="warnbox"><b>Sin bloquear: ${freed.map(esc).join(', ')}.</b> La muestra desconocida fija esto para cada estudiante, así que queda libre.</p>` : ''}
-          <p class="muted" style="margin:4px 0 0">El enlace abre este mismo archivo con el código ya escrito. Funciona desde tu sitio web, una plataforma escolar o una copia en USB, siempre que los estudiantes abran el mismo playground.</p></div>`;
+          <p class="muted" style="margin:4px 0 0">El enlace abre este mismo archivo con el código ya escrito. Funciona desde el sitio web, la página de tu grupo o una copia en USB, siempre que los estudiantes abran el mismo playground.</p></div>`;
         $('cmCopyCode').onclick = e => copy(code, e.target); $('cmCopyLink').onclick = e => copy(link, e.target);
         $('cmPrintSlip').onclick = () => printHTML([0, 1, 2, 3].map(() => `<div style="border:1px dashed #999;padding:10px 14px;margin:0 0 12px">${slip}</div>`).join(''));
         $('cmTry').onclick = () => joinDialog(code);
@@ -2706,18 +2707,18 @@ ${aboutHTML()}`;
         const grp = {}; let dupNote = '';
         if (U) { const by = {}; rows.forEach((r, i) => { const id = U.same ? U.same(r.unknown.u) : null, k = id == null ? U.key(r.unknown.u) : id; (by[k] = by[k] || []).push(i); });
           let g = 0; Object.values(by).filter(l => l.length > 1).forEach(l => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[g % 26] + (g >= 26 ? Math.floor(g / 26) : ''); g++; l.forEach(i => grp[i] = L); });
-          if (g) dupNote = `<p class="note">${Object.keys(grp).length} estudiantes comparten una respuesta con alguien más (marcados <b>igual A</b>, <b>igual B</b>, …)${U.same ? ', aunque sus números medidos siguen siendo distintos' : ''}. Siéntalos separados, o cambia la contraseña para revolver a todo el grupo.</p>`; }
-        const table = `<table><tr><th>Nombre</th><th>Etiqueta</th>${U ? `<th>${esc(U.n)}${U.tn ? ' ' + esc(U.tn) : ''}</th>` : ''}${set.sabMode ? '<th>Falla plantada</th>' : ''}${set.sabMode && U && U.expected ? '<th>Lo que este estudiante debería obtener con los errores</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(muy corto para unirse: necesita 2 letras o dígitos)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(igual a otra línea)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(igual ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'ninguna (práctica sin falla)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'igual a la respuesta verdadera'}</td>` : ''}</tr>`).join('')}</table>`;
-        const head = `<h2>Clave de respuestas: ${esc(spec.title)} · ${esc(T.cls)}</h2><p class="muted">Código ${code}. ${U ? esc(U.n + (U.tn ? ' ' + U.tn : '')) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Cada estudiante tiene todos estos: ' : 'Fallas: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'ninguna (práctica sin falla)') + (set.tell ? ' (se les dice a los estudiantes)' : '') + '. ' : ''}Cada etiqueta debe coincidir con la que aparece junto al nombre del estudiante, en la barra de arriba de su pantalla.</p>`;
+          if (g) dupNote = `<p class="note">${Object.keys(grp).length} estudiantes comparten una respuesta con alguien más (marcados <b>igual A</b>, <b>igual B</b>, …)${U.same ? '. Algunos de sus números medidos pueden ser distintos' : ''}. Siéntalos separados, o cambia la contraseña para revolver a todo el grupo.</p>`; }
+        const table = `<table><tr><th>Nombre</th><th>Etiqueta</th>${U ? `<th>${esc(U.n)}${U.tn ? ' ' + esc(U.tn) : ''}</th>` : ''}${set.sabMode ? '<th>Falla plantada</th>' : ''}${set.sabMode && U && U.expected ? '<th>Lo que este estudiante debería obtener con los errores</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(muy corto para unirse: necesita 2 letras o dígitos)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(igual a otra línea)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u)).replace(/\n/g, '<br>')}${grp[i] ? ` <span class="bad">(igual ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'ninguna (práctica sin falla)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'igual a la respuesta verdadera'}</td>` : ''}</tr>`).join('')}</table>`;
+        const head = `<h2>Clave de respuestas: ${esc(spec.title)} · ${esc(T.cls)}</h2><p class="muted">Código ${code}. ${U ? esc(U.n + (U.tn ? ' ' + U.tn : '')) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Cada estudiante tiene todos estos: ' : 'Fallas: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'ninguna (práctica sin falla)') + (set.tell ? ' (se les dice a los estudiantes)' : '') + '. ' : ''}Cada etiqueta debe coincidir con la que aparece junto al nombre del estudiante, en la barra de arriba de su pantalla.</p>${U ? '<p class="muted"><b>Rango justo para los números medidos:</b> dentro de cerca de 5% de la clave, o 10% cuando el error aleatorio o una falla plantada están activados, a menos que la clave dé su propio rango.</p>' : ''}`;
         const tagOnly = !U && !set.sabMode && !set.xq ? '<p class="note">Este código les da a todos la misma práctica, así que no hay columna de respuestas: la clave muestra la etiqueta de muestra de cada estudiante, para compararla con su pantalla. Sus respuestas salen de sus propias corridas; las tarjetas de revisión (Preguntas sobre mi corrida) preguntan sobre ellas. Para ver qué incluye una buena respuesta, abre la tarjeta de revisión de un estudiante y presiona Notas del profesor.</p>' : '';
         $('cmKeyOut').innerHTML = head + tagOnly + dupNote + table + `<div class="btns"><button id="cmKeyPrint">Imprimir la clave</button><button id="cmKeyCSV">Copiar como hoja de cálculo</button></div>${set.sabMode ? `<details><summary>Qué le hace cada error a los datos y a la respuesta</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}${s.effect ? '<br><i>Respuesta: ' + esc(s.effect) + '</i>' : ''}</td></tr>`).join('')}</table></details>` : ''}`;
         $('cmKeyPrint').onclick = () => printHTML(head + dupNote + table);
         const xp = set.sabMode && U && U.expected;
-        $('cmKeyCSV').onclick = e => copy([['Nombre', 'Etiqueta'].concat(U ? [U.n + (U.tn ? ' ' + U.tn : '')] : []).concat(set.sabMode ? ['Falla plantada', 'Detalles'] : []).concat(xp ? ['Debería obtener con los errores'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sabs.length ? [r.sabs.map(x => x.def.n).join(' + '), r.sabs.map(x => x.def.what(x.p)).join('; ')] : ['none', '']) : []).concat(xp ? [r.sabs.length ? expectedOf(U, r) || '' : 'respuesta verdadera'] : []))).map(l => l.join('\t')).join('\n'), e.target);
+        $('cmKeyCSV').onclick = e => copy([['Nombre', 'Etiqueta'].concat(U ? [U.n + (U.tn ? ' ' + U.tn : '')] : []).concat(set.sabMode ? ['Falla plantada', 'Detalles'] : []).concat(xp ? ['Debería obtener con los errores'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u).replace(/\n/g, '; ')] : []).concat(set.sabMode ? (r.sabs.length ? [r.sabs.map(x => x.def.n).join(' + '), r.sabs.map(x => x.def.what(x.p)).join('; ')] : ['none', '']) : []).concat(xp ? [r.sabs.length ? expectedOf(U, r) || '' : 'respuesta verdadera'] : []))).map(l => l.join('\t')).join('\n'), e.target);
         if (set.xq) { const x0 = rows[0] && rows[0].xq, XU = G.CLP.XU, fc = !!(XU && XU.contact && XU.contactSamples);
           // First Contact answers for each universe (the same engine the student's missions read)
           const fcCells = code => { const p = XU.parse(code); if (p.error) return '<td></td><td></td><td></td><td></td>'; const u = XU.make(p.s), k = XU.contact(u);
-            return `<td>${k.epo} / ${k.magic}</td><td>${XU.contactSamples(u).map(e => esc(e.sym) + ' ' + e.v).join(', ')}</td><td>${k.strongestAcids.length ? k.strongestAcids.map(a => esc(a.formula)).join(' o ') : 'none'}</td><td>${k.best ? esc(k.best.anode.red + ' | ' + k.best.cathode.ox) + ' ' + k.best.E.toFixed(2) + ' V (calificación completa desde ' + (k.best.E * 0.9).toFixed(1) + ' V)' : 'none'}</td>`; };
+            return `<td>${k.epo} / ${k.magic}</td><td>${XU.contactSamples(u).map(e => esc(e.sym) + ' ' + e.v).join(', ')}</td><td>${k.strongestAcids.length ? k.strongestAcids.map(a => esc(a.formula)).join(' o ') : 'none'}</td><td>${k.best ? esc(k.best.anode.red + ' | ' + k.best.cathode.ox) + ' ' + k.best.E.toFixed(2) + ' V (calificación completa desde ' + (k.best.E * 0.9).toFixed(1) + ' V' + (k.top && k.top.E > k.best.E + 0.005 ? '; los pares marcados con * pueden leer hasta ' + k.top.E.toFixed(2) + ' V, cuenta esos también' : '') + ')' : 'none'}</td>`; };
           const fcHead = fc ? '<th>e⁻ por orbital / número de capa llena</th><th>Misión 2: e⁻ de valencia</th><th>Ácido más fuerte</th><th>Mejor batería</th>' : '';
           $('cmKeyOut').insertAdjacentHTML('beforeend', set.xq.mode === 1 ? `<h3>Universo Xenochem</h3><p>Todo el grupo: <b>${esc(x0 ? x0.name : '')}</b> <code>${x0 ? x0.code : ''}</code></p>${fc && x0 ? `<table><tr>${fcHead}</tr><tr>${fcCells(x0.code)}</tr></table>` : ''}`
             : `<h3>Tarjetas de universo</h3><table><tr><th>Nombre</th><th>Etiqueta</th><th>Universo</th><th>Código</th>${fcHead}</tr>${rows.map(r => `<tr><td>${esc(r.name)}</td><td><code>${r.tag}</code></td><td>${r.xq ? esc(r.xq.name) + xqTier(r.xq.name) : ''}</td><td><code>${r.xq ? r.xq.code : ''}</code></td>${fc ? (r.xq ? fcCells(r.xq.code) : '<td></td><td></td><td></td><td></td>') : ''}</tr>`).join('')}</table>${fc ? '<p class="muted">Respuestas de Primer contacto (proyecto final del Xenochem Lab). Las muestras de la Misión 2 son los tres elementos que coloca cada estudiante; cualquier ácido empatado con el pH más bajo cuenta.</p>' : ''}<div class="btns"><button id="cmXQPrint">Imprimir las tarjetas de universo</button></div>`);
@@ -4237,21 +4238,25 @@ const LIB=[
   if(mat==='salt'){const nx=16,ny=12;box={lx:nx,ion:1};for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const q=(i+j)%2?1:-1;P.push({mk:i===8,x:i+.5,y:j+.5,vx:0,vy:0,q,s:q>0?.72:1.28,el:q>0?'Na':'Cl',lab:q>0?'Na⁺':'Cl⁻',g:j<6?'fix':'top'})}
    // Born repulsion strength so the lattice sits at spacing 1 (zero pressure)
    let sc=0,sr=0;for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++){if(!i&&!j)continue;const r=Math.hypot(i,j);if(r>5)continue;const qq=((i+j)%2?-1:1);sc+=-qq/r;sr+=Math.pow(r,-9)}box.A=sc/(9*sr);box.ny=ny}
-  else if(mat==='graphite'){const r0=Math.pow(2,1/6),nx=18,ny=7,dy=1.45*r0;box={lx:nx*r0,ny};for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)P.push({mk:i===9,x:(i+(j%2)*.5+.25)*r0,y:j*dy+.6,vx:0,vy:0,s:.9,ly:j,el:'C',lab:'C',g:j<1?'fix':j>=ny-1?'top':'m'})}
+  else if(mat==='graphite'){const r0=Math.pow(2,1/6),nx=18,ny=7,dy=1.45*r0;box={lx:nx*r0,ny};for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)P.push({mk:i===9,x:(i+(j%2)*.5+.25)*r0,y:j*dy+.6,vx:0,vy:0,s:.9,ly:j,el:'C',row:i,lab:'C',g:j<1?'fix':j>=ny-1?'top':'m'})}
   else if(mat==='mglass'){const nx=18;box={lx:nx*1.12,ny:12};const H=12*.97+.6;let tries=0;while(P.length<205&&tries<40000){tries++;const big=rnd()<.45,s=big?1.25:1,x=rnd()*box.lx,y=.5+rnd()*(H-1);if(P.some(q=>{let dx=q.x-x;dx-=Math.round(dx/box.lx)*box.lx;return Math.hypot(dx,q.y-y)<(q.s+s)/2*.95}))continue;P.push({x,y,vx:0,vy:0,s,el:big?'Zr':'Cu',lab:big?'Zr':'Cu',g:y<2?'fix':y>H-2.1?'top':'m'})}
    P.filter(p=>Math.abs(p.x-box.lx/2)<.6).forEach(p=>p.mk=1);box.quench=1}
   else{const r0=Math.pow(2,1/6),nx=18,ny=12,dy=r0*Math.sqrt(3)/2;box={lx:nx*r0,ny};for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const z=mat==='brass'&&rnd()<.3;P.push({mk:i===9,x:(i+(j%2)*.5+.25)*r0,y:j*dy+.6,vx:0,vy:0,s:z?1.05:1,el:z?'Zn':mat==='steel'?'Fe':'Cu',lab:z?'Zn':mat==='steel'?'Fe':'Cu',g:j<2?'fix':j>=ny-2?'top':'m'})}
    if(mat==='steel'){const holes=[];for(let j=2;j<ny-2;j++)for(let i=0;i<nx;i++)holes.push({x:(i+(j%2)*.5+.75)*r0,y:j*dy+.6+dy/3});holes.sort(()=>rnd()-.5).slice(0,30).forEach(h=>P.push({x:h.x,y:h.y,vx:0,vy:0,s:.3,el:'C',lab:'C',g:'m',c:1}))}}
-  box.cb=[];if(mat==='steel')P.forEach((c,ci)=>{if(c.c)bondC(ci)});
+  box.cb=[];box.cc=[];if(mat==='graphite')P.forEach((p,i)=>{const k=P.findIndex(q=>q.ly===p.ly&&q.row===(p.row+1)%18);box.cc.push([i,k])}); // C–C bonds inside a layer: springs that never break, so whole sheets slide
+  if(mat==='steel')P.forEach((c,ci)=>{if(c.c)bondC(ci)});
   box.sp=box.ion?1:Math.pow(2,1/6); // one row step
   box.top=P.filter(p=>p.g==='top');box.y0=box.top[0].y;box.vy=0;box.dy=0;ref=null;if(box.quench){for(let k=0;k<40;k++)step(true);acc=0;tp=0}draw();info()}
  function bondC(ci){const c=P[ci];const nb=P.map((p,i)=>{let dx=p.x-c.x;dx-=Math.round(dx/box.lx)*box.lx;return [i,Math.hypot(dx,p.y-c.y)]}).filter(([i,d])=>!P[i].c&&d<1.0).sort((a,b)=>a[1]-b[1]).slice(0,3);nb.forEach(([i,d])=>box.cb.push([ci,i,Math.max(.6,d)]))}
  function forces(){const n=P.length,L=box.lx;P.forEach(p=>{p.fx=0;p.fy=0});let fxTop=0,fyTop=0;
   for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const a=P[i],b=P[j];let dx=b.x-a.x;dx-=Math.round(dx/L)*L;const dy=b.y-a.y,r2=dx*dx+dy*dy;let f;
    if(box.ion){if(r2>20)continue;const r=Math.sqrt(r2),qq=a.q*b.q;f=(qq/r2+9*box.A/Math.pow(r,10)-qq/20)/r}
-   else{const s=a.ly!==undefined&&a.ly!==b.ly?1.45:(a.s+b.s)/2,e=(a.c||b.c)?(a.c&&b.c?.2:1):(a.ly!==undefined?(a.ly===b.ly?8:.12):(a.el==='Zr'||b.el==='Zr')?(a.el!==b.el?4.5:2.2):1),rc=(a.c||b.c)?1.12*s:2.5*s;if(r2>rc*rc)continue;const sr2=s*s/r2,sr6=sr2*sr2*sr2;f=24*e*sr6*(2*sr6-1)/r2}
+   else{if(a.ly!==undefined&&a.ly===b.ly)continue;const s=a.ly!==undefined&&a.ly!==b.ly?1.45:(a.s+b.s)/2,e=(a.c||b.c)?(a.c&&b.c?.2:1):(a.ly!==undefined?(a.ly===b.ly?8:.12):(a.el==='Zr'||b.el==='Zr')?(a.el!==b.el?4.5:2.2):1),rc=(a.c||b.c)?1.12*s:2.5*s;if(r2>rc*rc)continue;const sr2=s*s/r2,sr6=sr2*sr2*sr2;f=24*e*sr6*(2*sr6-1)/r2}
    f=Math.max(-300,Math.min(300,f));a.fx-=f*dx;a.fy-=f*dy;b.fx+=f*dx;b.fy+=f*dy;
    const at=a.g==='top',bt=b.g==='top';if(at&&!bt){fxTop-=f*dx;fyTop-=f*dy}if(bt&&!at){fxTop+=f*dx;fyTop+=f*dy}}
+  if(box.cc&&box.cc.length){const r0=L/18,ym=[],nl=[];P.forEach(p=>{ym[p.ly]=(ym[p.ly]||0)+p.y;nl[p.ly]=(nl[p.ly]||0)+1});
+   for(const [i,k] of box.cc){const a=P[i],b=P[k];let dx=b.x-a.x;dx-=Math.round(dx/L)*L;const f=-300*(dx-r0);a.fx-=f;b.fx+=f}
+   P.forEach(p=>{p.fy-=60*(p.y-ym[p.ly]/nl[p.ly])})} // a sheet is stiff: it stays nearly flat
   if(box.cb){const L2=box.lx;box.cb=box.cb.filter(([ci,i,r0])=>{const a=P[ci],b=P[i];let dx=b.x-a.x;dx-=Math.round(dx/L2)*L2;const dy=b.y-a.y,r=Math.hypot(dx,dy);if(r>r0+.45)return false;const f=-80*(r-r0)/r;a.fx-=f*dx;a.fy-=f*dy;b.fx+=f*dx;b.fy+=f*dy;const bt=b.g==='top',at=a.g==='top';if(bt&&!at){fxTop+=f*dx;fyTop+=f*dy}if(at&&!bt){fxTop-=f*dx;fyTop-=f*dy}return true});
    if(Math.random()<.05)P.forEach((c,ci)=>{if(c.c&&box.cb.filter(q=>q[0]===ci).length<2){box.cb=box.cb.filter(q=>q[0]!==ci);bondC(ci)}})}
   return [fxTop,fyTop]}
@@ -4279,7 +4284,7 @@ const LIB=[
   <div class="small muted">Fuerza para mantener deslizándose la parte de arriba (unidades del modelo)</div><div class="meter"><i style="width:${clamp((av||0)/max*100,0,100)}%"></i></div><div class="small">${avg!=null?(cleaved?'promedio mientras se desliza (hasta que se partió)':'promedio mientras se desliza (primeros 3 espacios)'):'promedio mientras se desliza, hasta ahora'} <b>${av!=null?fmt(av,1):'–'}</b> · se movió ${fmt(shift/box.sp,1)} espacios${avg==null&&shift>0?' · aún midiendo (necesita 3)':''}</div>
   ${Object.keys(RES).length>1?`<div class="kicker" style="margin-top:10px">Tus pruebas (empuje promedio)</div>${Object.entries(RES).sort((a,b)=>a[1]-b[1]).map(([k,v])=>`<div class="small" style="display:grid;grid-template-columns:150px 1fr 44px;gap:6px;align-items:center"><span>${MAT[k].n}</span><div class="meter"><i style="width:${clamp(v/max*100,0,100)}%"></i></div><b>${fmt(v,1)}</b></div>`).join('')}${RES.salt!=null?'<p class="small muted" style="margin:6px 0 0">La sal de roca se empuja como dos mitades rígidas y se rompe pronto, así que compara lo que hace (se dobla o se parte), no su número.</p>':''}`:''}
   <dl class="facts small" style="margin-top:10px">${m.real.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
-  <p class="small muted" style="margin:0">Modelo: átomos de Lennard-Jones con proporciones de tamaño reales (Zn/Cu 1.05, C mucho más pequeño y fuertemente unido); la sal usa cargas ±1 con repulsión de Born. Corte 2D, así que los números son relativos.</p>`}
+  <p class="small muted" style="margin:0">Modelo: átomos de Lennard-Jones con proporciones de tamaño reales (Zn/Cu 1.05, C mucho más pequeño y fuertemente unido); la sal usa cargas ±1 con repulsión de Born. Los enlaces C–C dentro de una capa de grafito no se pueden romper en este modelo (los reales casi nunca se rompen cuando las capas se deslizan). Corte 2D, así que los números son relativos.</p>`}
  $('#pushGo').onclick=()=>{if(cleaved)return;pushing=!pushing;$('#pushGo').textContent=pushing?'Pausa ❚❚':'Empujar ▶'};$('#pushReset').onclick=init;
  let vis=false,last=0;onScreen(cv,v=>vis=v);function loop(ts){if(vis){step();draw();if(ts-last>250){info();last=ts}}requestAnimationFrame(loop)}
  init();new ResizeObserver(draw).observe(cv);requestAnimationFrame(loop)}
@@ -5724,7 +5729,9 @@ window.__cer={KL,TL,ZR,V,frame,info,set:m=>{mode=m;ui()}}}
   if(g===u.t){u.solved=true;note(`${u.lab}: dijiste ${g} después de ${u.done.size} prueba${u.done.size===1?'':'s'} ✓`);draw()}
   else{note(`${u.lab}: dijiste ${g} ✗ (después de ${u.done.size} prueba${u.done.size===1?'':'s'})`,true);u.no=g;draw()}};
  const HINT={Molecular:'Los sólidos moleculares se funden a baja temperatura y nunca conducen.','Iónico':'Los sólidos iónicos conducen solo una vez fundidos o disueltos, y se rompen en pedazos.','Metálico':'Los metales conducen como sólidos y se aplanan con un martillo.','Covalente de red':'Los sólidos de red no se funden en un horno escolar y casi siempre son muy duros.'};
- draw();window.__mystery={U,seed}}
+ draw();const opened=()=>{try{return sessionStorage.getItem('ss-mystery-key')===String(seed)}catch(e){return false}};
+ const mark=()=>{const h=$('#myLog');if(h&&opened()&&!$('#myKeyNote'))h.insertAdjacentHTML('beforebegin','<p id="myKeyNote" class="badc"><b>Se abrió la clave de respuestas en esta pestaña.</b></p>')};
+ mark();window.__mystery={U,seed,keyOpened(){if(opened())return;try{sessionStorage.setItem('ss-mystery-key',seed)}catch(e){}note('Se abrió la clave de respuestas en esta pestaña',true);save();mark()}}}
 
 /* ---- 96-questions.js ---- */
 /* ===== Questions students ask, each with the structure that answers it ===== */
@@ -5910,14 +5917,15 @@ window.__SS=Object.freeze({touching:typeof touching!=='undefined'?touching:null,
     const link = location.href.split(/[?#]/)[0] + (level() === 'explore' ? '' : '?level=' + level()) + '#' + sel.value;
     open(`<h2>Profesor</h2>
       <h3>Compartir este espacio de trabajo</h3><p class="hint">Los estudiantes abren el mismo espacio de trabajo en el mismo nivel con este enlace.</p><p><input readonly value="${link}" style="width:100%" onclick="this.select()"></p>
-      <h3>Práctica de sólidos misteriosos: qué sólido es cuál (esta pestaña del navegador)</h3><p class="hint">La pestaña de cada estudiante elige sus propias cuatro muestras desconocidas; esta es la clave de la pestaña que está abierta aquí.</p>
-      <details><summary>Mostrar qué sólido es cuál</summary><table><tr><th>Muestra</th><th>Sólido</th><th>Tipo</th></tr>${u.map(x => `<tr><td>${x.lab}</td><td>${x.n}</td><td>${x.t}</td></tr>`).join('')}</table></details>
+      <h3>Práctica de sólidos misteriosos: qué sólido es cuál (esta pestaña del navegador)</h3><p class="hint">La pestaña de cada estudiante elige sus propias cuatro muestras desconocidas; esta es la clave de la pestaña que está abierta aquí. Abrirla queda escrito en la bitácora de esa pestaña, así que puedes ver si un estudiante la miró. Para calificar, usa mejor la lista completa de sólidos y resultados del paquete para el profesor.</p>
+      <details id="myKey"><summary>Mostrar qué sólido es cuál (escribe "se abrió la clave de respuestas" en la bitácora)</summary><table><tr><th>Muestra</th><th>Sólido</th><th>Tipo</th></tr>${u.map(x => `<tr><td>${x.lab}</td><td>${x.n}</td><td>${x.t}</td></tr>`).join('')}</table></details>
       <h3>Qué nivel usar</h3><table><tr><th>Nivel</th><th>Qué agrega</th><th>Se usa a menudo en (para profesores)</th></tr>
       <tr><td>1 Explorar</td><td>Ver las partículas, clasificar sólidos cotidianos, puntos de fusión en palabras, pruebas del martillo y de flotación.</td><td>Secundaria, ciencias físicas, NGSS HS-PS1-3</td></tr>
       <tr><td>2 Construir</td><td>Los cuatro tipos de sólido, redes iónicas, el mar de electrones, aleaciones, red vs molecular, la práctica de propiedades.</td><td>AP 2.1–2.4, 3.1, 3.2 · IB S2.1–S2.4</td></tr>
       <tr><td>3 Investigar</td><td>Celdas unitarias, empaquetamiento, densidad a partir de la arista de la celda, modelo de bandas, silicatos, transición vítrea, comportamiento de polímeros.</td><td>AP y más allá · química general</td></tr>
       <tr><td>4 Investigación</td><td>Modelo de banda d, relatividad en metales pesados, fases de alta presión, estadística de defectos, materiales topológicos.</td><td>Química inorgánica y de materiales</td></tr></table>`);
   };
+  MB.addEventListener('toggle', e => { if (e.target.id === 'myKey' && e.target.open && window.__mystery && window.__mystery.keyOpened) window.__mystery.keyOpened(); }, true);
   $('#btnAccuracy').onclick = () => {
     const A = (window.CLP && CLP.SOLIDS_ACC) || { checks: [] };
     const pass = A.checks.filter(c => c.ok).length;
@@ -6985,10 +6993,12 @@ CLP.SHELL.init({ app: 'solid-structures' });
   }
   function refresh() {
     if (!N.bar) return;
-    const { L, i, it } = current();
+    const { L, i, it } = current(), other = window.CLP_NAV.elsewhere; // another part of the page is open (its name): do not name an experiment that is not on screen
+    N.bar.classList.toggle('elsewhere', !!other);
     const groups = [...new Set(L.map(x => x.group).filter(useful))];
     $('.clp-nav-where', N.bar).textContent = (it && useful(it.group) && groups.length > 1 ? it.group + ' · ' : '') + where(L, it);
-    $('.clp-nav-title', N.bar).textContent = it ? it.title : (N.sel.options[N.sel.selectedIndex] || {}).text || '';
+    if (other) $('.clp-nav-where', N.bar).textContent = '';
+    $('.clp-nav-title', N.bar).textContent = other ? other : it ? it.title : (N.sel.options[N.sel.selectedIndex] || {}).text || '';
     $('.clp-nav-prev', N.bar).disabled = i <= 0;
     $('.clp-nav-next', N.bar).disabled = i < 0 || i >= L.length - 1;
     if (N.sel.disabled) { $('.clp-nav-prev', N.bar).disabled = $('.clp-nav-next', N.bar).disabled = true; $('.clp-nav-now', N.bar).title = 'Tu profesor eligió este experimento'; }
@@ -7069,7 +7079,7 @@ CLP.SHELL.init({ app: 'solid-structures' });
     setInterval(() => { if (N.sel && N.last !== N.sel.value) onChange(); }, 700); // apps that set the menu without a change event
     phoneButton(); setTimeout(phoneButton, 600); setTimeout(phoneButton, 1500);
   }
-  window.CLP_NAV = { open: () => openSheet(), close: closeSheet, step };
+  window.CLP_NAV = { open: () => openSheet(), close: closeSheet, step, elsewhere: '', refresh };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(init, 0)); else setTimeout(init, 0);
 })();
 

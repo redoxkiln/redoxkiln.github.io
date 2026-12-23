@@ -1827,6 +1827,20 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         result: 'Each decay moves the nucleus on the map, toward the band of stable nuclei. Too many neutrons: beta decay. Too many protons: positron decay or capture.',
         next: 'Click a different nucleus on the map and watch it decay.' }
     ],
+    dimensions: [
+      { exp: 'visit', icon: '👻', title: 'A visitor from 4D', hook: 'Something from the fourth dimension is about to pass through your room.', go: '#hkIn',
+        do: 'Press <b>Let it in</b>.', watch: 'Watch the thing in the room. What is it doing?',
+        result: 'It never changed size. You only saw the slice of a 4D ball that was inside your world.',
+        next: 'Press <b>Show both at once</b> to see a flat creature go through the same thing.' },
+      { exp: 'escape', icon: '🔓', title: 'Break out of a locked safe', hook: 'No door, no key, no broken glass. Get the gold ball out.', go: '#esW',
+        do: 'Move <b>Lift into the extra direction</b>, then <b>Slide across</b>, then lower it again.', watch: 'Watch the flat world for a clue.',
+        result: 'You went around the wall in a direction it does not block.',
+        next: 'Try to slide out without lifting first.' },
+      { exp: 'flip', icon: '🧬', title: 'Flip a molecule', hook: 'Can you turn a molecule into its own mirror image?', go: '#fl4',
+        do: 'Press <b>Turn it through 4D</b>.', watch: 'Watch the colored rings: they show how far each atom has left our space.',
+        result: 'It matches. A half turn through 4D does what no 3D turn can.',
+        next: 'Pick <b>Water</b> and predict: does it need 4D at all?' }
+    ],
     scale: [
       { exp: 'fly', icon: '🔬', title: 'Shrink to a proton', hook: 'You are about 1.7 m tall. How many ×10 shrinks to reach a proton?', go: '#btnDive',
         do: 'Press <b>Take the proton dive</b>, then press <b>Dive!</b>', watch: 'Count the shrinks as the window dives through cells, molecules and atoms.',
@@ -2000,6 +2014,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     'molecular-orbitals': { wow: 0, ask: { i: 0, q: 'O₂ has two electrons left for two orbitals of the same energy. How do they sit?', o: ['Paired up in one orbital', 'One in each, unpaired'], a: 1 } },
     'molecular-vibrations': { wow: 0, ask: { i: 0, q: 'A water molecule vibrates. Which atoms move the most?', o: ['The oxygen', 'The hydrogens', 'All the same'], a: 1 } },
     nuclear: { wow: 1, ask: { i: 0, q: 'Each shake removes the coins that land heads. How much of what is left goes each shake?', o: ['About half', 'The same number of coins each time', 'All of it at once'], a: 0 } },
+    dimensions: { wow: 0, ask: { i: 0, q: 'A 4D ball passes straight through your room. What would you see?', o: ['A ball that grows, shrinks and vanishes', 'Nothing at all', 'A ball that flies across the room'], a: 0 } },
     scale: { wow: 0, ask: { i: 0, q: 'You are 1.7 m tall. Each shrink makes you 10 times smaller. How many shrinks until you are the size of a proton?', o: ['About 5', 'About 15', 'About 30'], a: 1 } },
     'solid-structures': { wow: 0, ask: { i: 0, q: 'You push the top half of a salt crystal sideways. What happens?', o: ['It bends like a metal', 'It shatters', 'Nothing, it is too strong'], a: 1 } },
     'periodic-trends': { wow: 0, ask: { i: 0, q: 'Add a proton (and an electron in the same shell). The atom gets…', o: ['Bigger', 'Smaller', 'No change'], a: 1 } },
@@ -5060,11 +5075,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         const found = String($('cmProof').value || '').toUpperCase().match(/P-?[0-9A-Z]{4,5}(?:-?[0-9A-Z]{4,5}){3,4}/g) || [];
         if (!found.length) { $('cmProofOut').innerHTML = '<p class="bad">No proof codes found. They start with P- and have 19 more letters and numbers.</p>'; return; }
         const names = rows.map(r => r.name);
-        $('cmProofOut').innerHTML = `<table><tr><th>Code</th><th>Student</th><th>Runs</th><th>Worked</th><th>Date of last run</th><th>Last result</th><th>Slips</th></tr>${found.map((c, i) => { const o = readProof(c, K, names), r = o && o.name ? rows.find(x => x.name === o.name) : null, twice = found.slice(0, i).some(x => clean32(x) === clean32(c));
-          if (!o || !o.app) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">Not a proof code from this playground</td></tr>`;
-          if (!o.name) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">Not valid for anyone on the roster (made up, from another class, or the name was typed differently)</td></tr>`;
-          return `<tr><td><code>${esc(c)}</code></td><td class="ok">✓ ${esc(o.name)} <code>${r ? r.tag : ''}</code>${twice ? ' <span class="bad">(same code pasted again: handed in twice, or copied?)</span>' : ''}</td><td>${o.runs}${o.runs >= 127 ? '+' : ''}</td><td>${o.mins >= 2047 ? 'over 34 h' : o.mins + ' min'}</td><td>${esc(o.date)}</td><td>${o.result == null ? '–' : esc(lastResult(o.result, r))}</td><td>${o.slips}</td></tr>`; }).join('')}</table>
-          <p class="muted">"Worked" is the time from joining to the last run. "Last result" is the main number of the student's last run, or how much of a locked-in answer was right. If the key lists the same quantity, compare them. A valid code means this name ran the lab with this class code.</p>`;
+        $('cmProofOut').innerHTML = `<table><tr><th>Code</th><th>Student</th><th>Runs</th><th>Worked</th><th>Date of last run</th><th>Last result</th><th>Answer key</th><th>Mistakes logged</th></tr>${found.map((c, i) => { const o = readProof(c, K, names), r = o && o.name ? rows.find(x => x.name === o.name) : null, twice = found.slice(0, i).some(x => clean32(x) === clean32(c));
+          if (!o || !o.app) return `<tr><td><code>${esc(c)}</code></td><td colspan="7" class="bad">Not a proof code from this playground</td></tr>`;
+          if (!o.name) return `<tr><td><code>${esc(c)}</code></td><td colspan="7" class="bad">Not valid for anyone on the roster (made up, from another class, or the name was typed differently)</td></tr>`;
+          return `<tr><td><code>${esc(c)}</code></td><td>${esc(o.name)} <code>${r ? r.tag : ''}</code> <span class="muted">(real code)</span>${twice ? ' <span class="bad">(same code pasted again: handed in twice, or copied?)</span>' : ''}</td><td>${o.runs}${o.runs >= 127 ? '+' : ''}</td><td>${o.mins >= 2047 ? 'over 34 h' : o.mins + ' min'}</td><td>${esc(o.date)}</td><td>${o.result == null ? '–' : esc(lastResult(o.result, r))}</td><td>${r && r.unknown ? esc(specUnknown(r).key(r.unknown.u)) : '–'}</td><td>${o.slips}</td></tr>`; }).join('')}</table>
+          <p class="muted">"Worked" is the time from joining to the last run. "Last result" is the main number of the student's last run, or how much of a locked-in answer was right. Compare it with the answer key beside it: “real code” only means this name ran the lab with this class code, not that the answer is right.</p>`;
       };
     }
 
@@ -5122,7 +5137,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         const runs = C.runs.map(r => `<tr><td>${r.trial}</td><td>${esc(r.what || '')}</td><td>${esc(r.result || '')}</td></tr>`).join('');
         modal(`<h2>Teacher view: ${esc(J.name)} <span class="code" style="font-size:1rem;padding:2px 8px">${J.tag}</span></h2>
           ${J.xq ? `<h3>Universe</h3><p>${esc(J.xq.name)} <code>${J.xq.code}</code>${J.xq.mode === 2 ? ' (universe card)' : ' (whole class)'}</p>` : ''}
-          ${J.unknown ? `<h3>Unknown</h3><p>${esc(J.unknown.def.n)}: <b>${esc(specUnknown(J).key(J.unknown.u))}</b></p>` : ''}
+          ${J.unknown ? `<h3>Unknown</h3><p>${esc(J.unknown.def.n)}: <b>${esc(specUnknown(J).key(J.unknown.u)).replace(/\n/g, '<br>')}</b></p>` : ''}
           ${J.set.sabMode ? `<h3>Planted ${J.sabs.length > 1 ? 'errors' : 'fault'}${J.set.tell ? ' (told to the student)' : ''}</h3>${J.sabs.length ? J.sabs.map(x => `<p><b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}<br><span class="muted">What it does to the data: ${esc(x.def.clue)}</span>${x.def.effect ? `<br><span class="muted">Effect on the answer: ${esc(x.def.effect)}</span>` : ''}</p>`).join('') : '<p><b>None</b> (control: this student\'s lab is working properly)</p>'}
             ${J.set.tell ? '' : `<p>Student's report: ${C.fault ? `<b>${esc(C.fault.label)}</b>: “${esc(C.fault.why)}” <span class="${(J.sabs.length ? J.sabs.some(x => x.def.id === C.fault.id) : C.fault.id === 'none') ? 'ok' : 'bad'}">${(J.sabs.length ? J.sabs.some(x => x.def.id === C.fault.id) : C.fault.id === 'none') ? 'correct' : 'not the planted fault'}</span>` : '<span class="muted">not reported yet</span>'}</p>`}` : ''}
           <h3>Runs</h3>${runs ? `<table><tr><th>Trial</th><th>Setup</th><th>Result</th></tr>${runs}</table>` : '<p class="muted">No finished runs yet.</p>'}
@@ -5151,7 +5166,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     }
     if (spec.autoPredict) {
       const guard = e => {
-        if (!C.joined || (typeof spec.autoPredict === 'function' && !spec.autoPredict()) || !needPrediction(nowInfo().key)) return; const t = e.target; if (!t || !t.closest) return;
+        if (!C.joined || (typeof spec.autoPredict === 'function' && !spec.autoPredict()) || !needPrediction(nowInfo().key) || !formFor(nowInfo())) return; const t = e.target; if (!t || !t.closest) return;
         const st = t.closest('.stage'); if (!st || t.closest('#clpModal, .sh-exp, .sh-max-close')) return;
         if (e.type === 'click' ? !t.closest('button, [role="button"], canvas') : t.tagName !== 'CANVAS') return;
         e.preventDefault(); e.stopImmediatePropagation(); if (e.type === 'click' || !document.getElementById('clpModal') || document.getElementById('clpModal').classList.contains('hidden')) openPredict(nowInfo(), null);
@@ -5162,7 +5177,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     CLASS.gate = function (info, proceed) {
       const key = (info && info.key) || 'run';
       // force: the form IS the task (lock in an answer, then the unknown is shown), so it opens even when Predict first is off
-      const forced = !!(info && info.force && C.joined && !C.preds[key]);
+      const forced = !!(info && info.force && C.joined && !(C.preds[key] && C.preds[key].ans));
       if (!forced && !needPrediction(key)) { proceed(); return true; }
       openPredict(info, proceed); return false;
     };
@@ -5201,9 +5216,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         if (!filled && !(sk && sk.pts.length > 3)) { $('clpPmsg').textContent = ans ? 'Fill in your answer first.' : 'Fill in at least one prediction (or sketch the graph) first.'; return; }
         for (const f of P.fields) { const bad = !f.choices && v[f.id] != null && badNumber(f, v[f.id]); if (bad) { $('clpPmsg').textContent = bad; $('clpPf_' + f.id).focus(); return; } }
         if (!$('clpPwhy').value.trim()) { $('clpPmsg').textContent = 'Say why you think so. One sentence is enough.'; $('clpPwhy').focus(); return; }
-        const pr = { key, v, why: $('clpPwhy').value.trim(), sketch: sk && sk.pts.length > 3 ? sk.pts : null, sk: P.sketch, t: clock(), trial: C.trial + 1, fields: P.fields, exp: nowExp(), early: !proceed };
-        C.preds[key] = pr; C.logEvent((ans ? 'Answer locked in: ' : `Prediction locked for trial ${pr.trial}: `) + P.fields.filter(f => v[f.id] != null).map(f => `${f.label} ${v[f.id]}${f.unit ? ' ' + f.unit : ''}`).join('; ') + (pr.sketch ? (filled ? '; ' : '') + 'graph sketched' : ''), 'pred');
+        const pr = { key, v, why: $('clpPwhy').value.trim(), sketch: sk && sk.pts.length > 3 ? sk.pts : null, sk: P.sketch, t: clock(), trial: C.trial + 1, fields: P.fields, exp: nowExp(), early: !proceed, ans };
+        C.preds[key] = pr; C.logEvent((ans ? 'Answer locked in: ' : `Prediction locked for trial ${pr.trial}: `) + P.fields.filter(f => v[f.id] != null).map(f => `${f.label} ${v[f.id]}${f.unit ? ' ' + f.unit : ''}`).join('; ') + (pr.sketch ? (filled ? '; ' : '') + 'graph sketched' : '') + `. Reason: “${pr.why}”`, 'pred');
         close(); toast(ans ? 'Answer locked in.' : 'Prediction locked in. It is in your lab log.'); bar(); if (proceed) proceed();
+        document.dispatchEvent(new CustomEvent('clp-predicted')); // pages that wait for a prediction redraw right away
       };
     }
     // freehand sketch on a grid with the app's axes; stored in data coordinates so the app can plot it with its own scale
@@ -5253,7 +5269,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       if (pr && pr.trial === run.trial) {
         const rows = pr.fields.filter(f => pr.v[f.id] != null && vals[f.id] != null).map(f => {
           const a = vals[f.id], p = pr.v[f.id]; const num = bothNum(a, p);
-          return `<tr><td>${esc(f.label)}</td><td>${esc(p)} ${esc(f.unit || '')}</td><td>${esc(num ? +a.toPrecision(4) : a)} ${esc(f.unit || '')}</td><td>${num ? (near(f, a, p) ? '<span class="ok">close</span>' : `off by ${+(p - a).toPrecision(3)}`) : (right(f, a, p) ? '<span class="ok">right</span>' : '<span class="bad">different</span>')}</td></tr>`;
+          return `<tr><td>${esc(f.label)}</td><td>${esc(p)} ${esc(f.unit || '')}</td><td>${esc(num ? +a.toPrecision(4) : a)} ${esc(f.unit || '')}</td><td>${num ? (+a.toPrecision(4) === +p.toPrecision(4) ? '<span class="ok">right</span>' : near(f, a, p) ? '<span class="ok">close</span>' : `off by ${+(p - a).toPrecision(3)}`) : (right(f, a, p) ? '<span class="ok">right</span>' : '<span class="bad">different</span>')}</td></tr>`;
         });
         if (rows.length) { pr.cmp = `<table><tr><th></th><th>Predicted</th><th>Measured</th><th></th></tr>${rows.join('')}</table>`; C.logEvent(`Trial ${run.trial} vs prediction: ` + pr.fields.filter(f => pr.v[f.id] != null && vals[f.id] != null).map(f => `${f.label}: predicted ${pr.v[f.id]}, got ${typeof vals[f.id] === 'number' ? +vals[f.id].toPrecision(4) : vals[f.id]}`).join('; '), 'pred'); }
       }
@@ -5446,7 +5462,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         $('cmOut').innerHTML = `<div class="note"><p style="margin:0 0 6px">Students type this code (or open the link), then their name:</p><span class="code">${code}</span>
           <div class="btns"><button id="cmCopyCode">Copy code</button><button id="cmCopyLink">Copy link</button><button id="cmPrintSlip">Print a code slip</button><button id="cmTry">Try it as a student</button></div>
           ${freed.length ? `<p class="warnbox"><b>Not locked: ${freed.map(esc).join(', ')}.</b> The unknown sets this for each student, so it stays open.</p>` : ''}
-          <p class="muted" style="margin:4px 0 0">The link opens this same file with the code filled in. It works from your website, an LMS or a USB copy, as long as students open the same playground.</p></div>`;
+          <p class="muted" style="margin:4px 0 0">The link opens this same file with the code filled in. It works from the website, your class website or a USB copy, as long as students open the same playground.</p></div>`;
         $('cmCopyCode').onclick = e => copy(code, e.target); $('cmCopyLink').onclick = e => copy(link, e.target);
         $('cmPrintSlip').onclick = () => printHTML([0, 1, 2, 3].map(() => `<div style="border:1px dashed #999;padding:10px 14px;margin:0 0 12px">${slip}</div>`).join(''));
         $('cmTry').onclick = () => joinDialog(code);
@@ -5481,18 +5497,18 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         const grp = {}; let dupNote = '';
         if (U) { const by = {}; rows.forEach((r, i) => { const id = U.same ? U.same(r.unknown.u) : null, k = id == null ? U.key(r.unknown.u) : id; (by[k] = by[k] || []).push(i); });
           let g = 0; Object.values(by).filter(l => l.length > 1).forEach(l => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[g % 26] + (g >= 26 ? Math.floor(g / 26) : ''); g++; l.forEach(i => grp[i] = L); });
-          if (g) dupNote = `<p class="note">${Object.keys(grp).length} students share an answer with someone else (marked <b>same A</b>, <b>same B</b>, …)${U.same ? ', though their measured numbers still differ' : ''}. Seat them apart, or change the password to reshuffle the whole class.</p>`; }
-        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}${U.tn ? ' ' + esc(U.tn) : ''}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}${set.sabMode && U && U.expected ? '<th>What this student should get with the errors</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(too short to join: needs 2 letters or digits)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'none (working lab)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'same as the true answer'}</td>` : ''}</tr>`).join('')}</table>`;
-        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n + (U.tn ? ' ' + U.tn : '')) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Every student has all of: ' : 'Faults: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'none (working lab)') + (set.tell ? ' (students are told)' : '') + '. ' : ''}Each tag must match the one next to the student's name in the bar at the top of their screen.</p>`;
+          if (g) dupNote = `<p class="note">${Object.keys(grp).length} students share an answer with someone else (marked <b>same A</b>, <b>same B</b>, …)${U.same ? '. Some of their measured numbers may still differ' : ''}. Seat them apart, or change the password to reshuffle the whole class.</p>`; }
+        const table = `<table><tr><th>Name</th><th>Tag</th>${U ? `<th>${esc(U.n)}${U.tn ? ' ' + esc(U.tn) : ''}</th>` : ''}${set.sabMode ? '<th>Planted fault</th>' : ''}${set.sabMode && U && U.expected ? '<th>What this student should get with the errors</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(too short to join: needs 2 letters or digits)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(same as another line)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u)).replace(/\n/g, '<br>')}${grp[i] ? ` <span class="bad">(same ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'none (working lab)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'same as the true answer'}</td>` : ''}</tr>`).join('')}</table>`;
+        const head = `<h2>${esc(spec.title)} answer key · ${esc(T.cls)}</h2><p class="muted">Code ${code}. ${U ? esc(U.n + (U.tn ? ' ' + U.tn : '')) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Every student has all of: ' : 'Faults: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'none (working lab)') + (set.tell ? ' (students are told)' : '') + '. ' : ''}Each tag must match the one next to the student's name in the bar at the top of their screen.</p>${U ? '<p class="muted"><b>Fair range for measured numbers:</b> within about 5% of the key, or 10% when random error or a planted fault is on, unless the key gives its own range.</p>' : ''}`;
         const tagOnly = !U && !set.sabMode && !set.xq ? '<p class="note">This code gives everyone the same lab, so there is no answer column: the key lists each student\'s sample tag, to check against their screen. Their answers come from their own runs; the check cards (Questions about my run) ask about those. To see what a good answer includes, open a student\'s check card and press Teacher notes.</p>' : '';
         $('cmKeyOut').innerHTML = head + tagOnly + dupNote + table + `<div class="btns"><button id="cmKeyPrint">Print the key</button><button id="cmKeyCSV">Copy as a spreadsheet</button></div>${set.sabMode ? `<details><summary>What each error does to the data and the answer</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}${s.effect ? '<br><i>Answer: ' + esc(s.effect) + '</i>' : ''}</td></tr>`).join('')}</table></details>` : ''}`;
         $('cmKeyPrint').onclick = () => printHTML(head + dupNote + table);
         const xp = set.sabMode && U && U.expected;
-        $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n + (U.tn ? ' ' + U.tn : '')] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : []).concat(xp ? ['Should get with the errors'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sabs.length ? [r.sabs.map(x => x.def.n).join(' + '), r.sabs.map(x => x.def.what(x.p)).join('; ')] : ['none', '']) : []).concat(xp ? [r.sabs.length ? expectedOf(U, r) || '' : 'true answer'] : []))).map(l => l.join('\t')).join('\n'), e.target);
+        $('cmKeyCSV').onclick = e => copy([['Name', 'Tag'].concat(U ? [U.n + (U.tn ? ' ' + U.tn : '')] : []).concat(set.sabMode ? ['Planted fault', 'Details'] : []).concat(xp ? ['Should get with the errors'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u).replace(/\n/g, '; ')] : []).concat(set.sabMode ? (r.sabs.length ? [r.sabs.map(x => x.def.n).join(' + '), r.sabs.map(x => x.def.what(x.p)).join('; ')] : ['none', '']) : []).concat(xp ? [r.sabs.length ? expectedOf(U, r) || '' : 'true answer'] : []))).map(l => l.join('\t')).join('\n'), e.target);
         if (set.xq) { const x0 = rows[0] && rows[0].xq, XU = G.CLP.XU, fc = !!(XU && XU.contact && XU.contactSamples);
           // First Contact answers for each universe (the same engine the student's missions read)
           const fcCells = code => { const p = XU.parse(code); if (p.error) return '<td></td><td></td><td></td><td></td>'; const u = XU.make(p.s), k = XU.contact(u);
-            return `<td>${k.epo} / ${k.magic}</td><td>${XU.contactSamples(u).map(e => esc(e.sym) + ' ' + e.v).join(', ')}</td><td>${k.strongestAcids.length ? k.strongestAcids.map(a => esc(a.formula)).join(' or ') : 'none'}</td><td>${k.best ? esc(k.best.anode.red + ' | ' + k.best.cathode.ox) + ' ' + k.best.E.toFixed(2) + ' V (full marks from ' + (k.best.E * 0.9).toFixed(1) + ' V)' : 'none'}</td>`; };
+            return `<td>${k.epo} / ${k.magic}</td><td>${XU.contactSamples(u).map(e => esc(e.sym) + ' ' + e.v).join(', ')}</td><td>${k.strongestAcids.length ? k.strongestAcids.map(a => esc(a.formula)).join(' or ') : 'none'}</td><td>${k.best ? esc(k.best.anode.red + ' | ' + k.best.cathode.ox) + ' ' + k.best.E.toFixed(2) + ' V (full marks from ' + (k.best.E * 0.9).toFixed(1) + ' V' + (k.top && k.top.E > k.best.E + 0.005 ? '; pairs marked * can read up to ' + k.top.E.toFixed(2) + ' V, count those too' : '') + ')' : 'none'}</td>`; };
           const fcHead = fc ? '<th>e⁻ per orbital / full-shell number</th><th>Mission 2: valence e⁻</th><th>Strongest acid</th><th>Best battery</th>' : '';
           $('cmKeyOut').insertAdjacentHTML('beforeend', set.xq.mode === 1 ? `<h3>Xenochem universe</h3><p>Whole class: <b>${esc(x0 ? x0.name : '')}</b> <code>${x0 ? x0.code : ''}</code></p>${fc && x0 ? `<table><tr>${fcHead}</tr><tr>${fcCells(x0.code)}</tr></table>` : ''}`
             : `<h3>Universe cards</h3><table><tr><th>Name</th><th>Tag</th><th>Universe</th><th>Code</th>${fcHead}</tr>${rows.map(r => `<tr><td>${esc(r.name)}</td><td><code>${r.tag}</code></td><td>${r.xq ? esc(r.xq.name) + xqTier(r.xq.name) : ''}</td><td><code>${r.xq ? r.xq.code : ''}</code></td>${fc ? (r.xq ? fcCells(r.xq.code) : '<td></td><td></td><td></td><td></td>') : ''}</tr>`).join('')}</table>${fc ? '<p class="muted">First Contact answers (Xenochem Lab capstone). Mission 2 samples are the three elements each student places; any acid tied for the lowest pH counts.</p>' : ''}<div class="btns"><button id="cmXQPrint">Print the universe cards</button></div>`);
@@ -7023,6 +7039,16 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         research: { college: 'Modern physics and physical chemistry: Lorentz transformations, spacetime diagrams, four-momentum and invariant mass, relativistic Doppler and aberration, relativistic quantum chemistry (6s contraction, inert pair), relativistic thermodynamics' }
       }
     },
+    'dimensions': {
+      name: 'Dimensions',
+      uses: 'a first-week or sub-day hook; mirror-image molecules (chirality) students can turn in their hands; telling evidence, theory and speculation apart; a bridge to geometry, relativity and string theory for curious students.',
+      levels: {
+        explore: { ngss: [], ap: [], ib: ['S3.2'] },
+        honors: { ngss: [], ap: [], ib: ['S3.2'] },
+        investigate: { ngss: ['HS-PS2-4', 'HS-ESS1-4'], ap: [], ib: ['S3.2'] },
+        research: { college: 'Introductory physics, mathematics and organic chemistry: rotations and determinants in four dimensions, polytopes and Petrie projections, proper time and the interval, stable orbits and the force law in D dimensions, ball volumes, meso forms and axial chirality, compact extra dimensions' }
+      }
+    },
     'scale': {
       name: 'Quarks to Cosmos',
       uses: 'the first week (measurement, scientific notation and metric prefixes); the mole as a number you can picture; why we need microscopes, X-rays and colliders; an astronomy or earth-science tie-in; sub days and curious students.',
@@ -7599,7 +7625,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     if (run.kind === 'fp') {
       const T2 = f.T2 || (v => `${v.toFixed(2)} °C`);
       if (f.ur && f.uid === 'fpMM') { const m = f.ur.dT / f.Kf, Mc = f.ur.g / (m * f.ur.gSolv / 1000);
-        q.push({ q: `Your unknown (tube ${f.ur.i + 1}) froze ${f.ur.dT.toFixed(3)} K below your pure solvent. Walk me through how you turned that into a molar mass, and which candidate it points to.`, look: `m = ΔTf ÷ Kf = ${f.ur.dT.toFixed(3)} ÷ ${f.Kf.toFixed(2)} = ${m.toFixed(4)} mol/kg; moles = m × ${(f.ur.gSolv / 1000).toFixed(3)} kg; M = ${f.ur.g} g ÷ moles ≈ ${Mc.toFixed(0)} g/mol; closest candidate, with the % difference.` }); }
+        q.push({ q: `Your unknown (tube ${f.ur.i + 1}) froze ${f.ur.dT.toFixed(3)} K below your pure solvent. Walk me through how you turned that into a molar mass, and which candidate it points to.`, look: `m = ΔTf ÷ Kf = ${f.ur.dT.toFixed(3)} ÷ ${f.Kf.toFixed(2)} = ${m.toFixed(4)} mol/kg; moles = m × ${(f.ur.gSolv / 1000).toFixed(4)} kg; M = ${f.ur.g} g ÷ moles ≈ ${Mc.toFixed(0)} g/mol; closest candidate, with the % difference.` }); }
       else if (f.ur && f.uid === 'salt') { const per = f.ur.dT * (f.ur.gSolv / 1000) / (1.86 * f.ur.g);
         q.push({ q: `Your unknown salt lowered the freezing point by ${f.ur.dT.toFixed(3)} K. Pick one candidate and show me how you worked out the i it would need. Why did you reject the others?`, look: `i = ΔTf·kg·M ÷ (Kf·g) = ${per.toFixed(4)} × M: ${SALT_CANDS.map(id => `${M.SOLU[id].f} ${(per * M.SOLU[id].M).toFixed(2)}`).join(', ')}. Only the salt whose i sits a little below its number of ions fits.` }); }
       else if (f.n > 1) q.push({ q: `${f.low.name} froze lowest, at ${T2(f.low.Tf)}. Why that tube and not the others?`, look: 'It has the most dissolved particles per kilogram of solvent (i × m). What the particles are, or how heavy, does not matter.' });
@@ -7615,7 +7641,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     } else if (run.kind === 'bp') {
       const T2 = f.T2, fP = f.fP;
       if (f.solu) { const m = f.dTb / f.Kb, Mc = f.g / (m * f.gSolv / 1000);
-        q.push({ q: `Your solution read ${T2(f.T)} while boiling, ${f.dTb.toFixed(3)} K above ${f.refFrom}. ${f.unknown ? 'How did you get the molar mass of your unknown from that, and which candidate is it?' : 'How would you get the molar mass of the solute from that?'}`, look: `m = ΔTb ÷ Kb = ${f.dTb.toFixed(3)} ÷ ${f.Kb.toFixed(2)} = ${m.toFixed(4)} mol/kg; M = ${f.g} g ÷ (m × ${(f.gSolv / 1000).toFixed(3)} kg) ≈ ${isFinite(Mc) && Mc > 0 ? Mc.toFixed(0) : '—'} g/mol.` }); }
+        q.push({ q: `Your solution read ${T2(f.T)} while boiling, ${f.dTb.toFixed(3)} K above ${f.refFrom}. ${f.unknown ? 'How did you get the molar mass of your unknown from that, and which candidate is it?' : 'How would you get the molar mass of the solute from that?'}`, look: `m = ΔTb ÷ Kb = ${f.dTb.toFixed(3)} ÷ ${f.Kb.toFixed(2)} = ${m.toFixed(4)} mol/kg; M = ${f.g} g ÷ (m × ${(f.gSolv / 1000).toFixed(4)} kg) ≈ ${isFinite(Mc) && Mc > 0 ? Mc.toFixed(0) : '—'} g/mol.` }); }
       else q.push({ q: `Your pure ${f.solv.toLowerCase()} read ${T2(f.T)} while boiling at ${fP(f.P)}. Why isn't that exactly the book boiling point?`, look: 'The book value is at exactly 1 atm; the boiling point moves with air pressure. Thermometer calibration also matters.' });
       q.push({ q: 'Once it boiled, the reading stopped rising although the heater stayed on. Where does the heater’s energy go?', look: 'Into vaporizing the liquid (ΔvapH). The vapor condenses in the condenser and drips back.' });
       q.push({ q: `Air pressure can change by 1 kPa in a few hours. Roughly how much would that move your boiling point, compared with ${f.solu ? 'your ΔTb' : 'the rise a solute gives'}?`, look: 'About 0.3 K per kPa near 1 atm: as big as a typical ΔTb. Measure the pure solvent and the solution close together, with the same thermometer.' });
@@ -8989,7 +9015,8 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     const couples = u.els.filter(e => e.period >= 2 && e.period <= 4).map(e => XU.E0(u, e)).filter(Boolean).sort((a, b) => a.E - b.E);
     const fair = couples.filter(c => !c.beyond), use = fair.length > 1 ? fair : couples; // the best battery inside the fits, if there is one
     const best = use.length > 1 ? { anode: use[0], cathode: use[use.length - 1], E: use[use.length - 1].E - use[0].E, beyond: use !== fair } : null;
-    return (u._fc = { epo: u.epo, magic: u.magic, valenceOrbitals: u.valenceOrbitals, period1: u.periods[0].len, periods: lens, nobles: nobles.slice(0, 4).map(e => e.Z), main, acids, couples, best,
+    const top = couples.length > 1 ? { anode: couples[0], cathode: couples[couples.length - 1], E: couples[couples.length - 1].E - couples[0].E } : null; // any pair at all: students can wire these up too
+    return (u._fc = { top, epo: u.epo, magic: u.magic, valenceOrbitals: u.valenceOrbitals, period1: u.periods[0].len, periods: lens, nobles: nobles.slice(0, 4).map(e => e.Z), main, acids, couples, best,
       strongestAcid: acids.slice().sort((a, b) => a.pKa - b.pKa)[0] || null,
       // every hydride that reads the same lowest pH (to 0.1) counts as the strongest: the pH meter cannot tell them apart
       strongestAcids: (() => { if (!acids.length) return []; const r = a => a.pH >= 6.95 ? 7 : Math.round(a.pH * 10) / 10, lo = Math.min(...acids.map(r)); return lo >= 7 ? [acids.slice().sort((a, b) => a.pKa - b.pKa)[0]] : acids.filter(a => r(a) === lo); })() });
@@ -10736,10 +10763,12 @@ CLP.SHELL.init({
   }
   function refresh() {
     if (!N.bar) return;
-    const { L, i, it } = current();
+    const { L, i, it } = current(), other = window.CLP_NAV.elsewhere; // another part of the page is open (its name): do not name an experiment that is not on screen
+    N.bar.classList.toggle('elsewhere', !!other);
     const groups = [...new Set(L.map(x => x.group).filter(useful))];
     $('.clp-nav-where', N.bar).textContent = (it && useful(it.group) && groups.length > 1 ? it.group + ' · ' : '') + where(L, it);
-    $('.clp-nav-title', N.bar).textContent = it ? it.title : (N.sel.options[N.sel.selectedIndex] || {}).text || '';
+    if (other) $('.clp-nav-where', N.bar).textContent = '';
+    $('.clp-nav-title', N.bar).textContent = other ? other : it ? it.title : (N.sel.options[N.sel.selectedIndex] || {}).text || '';
     $('.clp-nav-prev', N.bar).disabled = i <= 0;
     $('.clp-nav-next', N.bar).disabled = i < 0 || i >= L.length - 1;
     if (N.sel.disabled) { $('.clp-nav-prev', N.bar).disabled = $('.clp-nav-next', N.bar).disabled = true; $('.clp-nav-now', N.bar).title = 'Your teacher chose this experiment'; }
@@ -10820,7 +10849,7 @@ CLP.SHELL.init({
     setInterval(() => { if (N.sel && N.last !== N.sel.value) onChange(); }, 700); // apps that set the menu without a change event
     phoneButton(); setTimeout(phoneButton, 600); setTimeout(phoneButton, 1500);
   }
-  window.CLP_NAV = { open: () => openSheet(), close: closeSheet, step };
+  window.CLP_NAV = { open: () => openSheet(), close: closeSheet, step, elsewhere: '', refresh };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(init, 0)); else setTimeout(init, 0);
 })();
 

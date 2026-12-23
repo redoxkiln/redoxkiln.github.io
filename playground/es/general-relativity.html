@@ -1239,6 +1239,16 @@ body:has(.clp-nav-sheet) .clpT-hint{display:none!important}
         research: { college: 'Física moderna y fisicoquímica: transformaciones de Lorentz, diagramas de espacio-tiempo, cuadrimomento y masa invariante, Doppler y aberración relativistas, química cuántica relativista (contracción del 6s, par inerte), termodinámica relativista' }
       }
     },
+    'dimensions': {
+      name: 'Dimensiones',
+      uses: 'una actividad gancho para la primera semana o un día con suplente; moléculas espejo (quiralidad) que los estudiantes pueden girar; distinguir evidencia, teoría y especulación; un puente a la geometría, la relatividad y la teoría de cuerdas para estudiantes curiosos.',
+      levels: {
+        explore: { ngss: [], ap: [], ib: ['S3.2'] },
+        honors: { ngss: [], ap: [], ib: ['S3.2'] },
+        investigate: { ngss: ['HS-PS2-4', 'HS-ESS1-4'], ap: [], ib: ['S3.2'] },
+        research: { college: 'Física introductoria, matemáticas y química orgánica: rotaciones y determinantes en cuatro dimensiones, politopos y proyecciones de Petrie, tiempo propio e intervalo, órbitas estables y la ley de la fuerza en D dimensiones, volumen de bolas, formas meso y quiralidad axial, dimensiones extra compactas' }
+      }
+    },
     'scale': {
       name: 'De los quarks al cosmos',
       uses: 'la primera semana (medición, notación científica y prefijos métricos); el mol como un número que puedes imaginar; por qué necesitamos microscopios, rayos X y colisionadores; un vínculo con astronomía o ciencias de la Tierra; días con suplente y estudiantes curiosos.',
@@ -2023,11 +2033,11 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         const found = String($('cmProof').value || '').toUpperCase().match(/P-?[0-9A-Z]{4,5}(?:-?[0-9A-Z]{4,5}){3,4}/g) || [];
         if (!found.length) { $('cmProofOut').innerHTML = '<p class="bad">No se encontraron códigos de comprobación. Empiezan con P- y tienen 19 letras y números más.</p>'; return; }
         const names = rows.map(r => r.name);
-        $('cmProofOut').innerHTML = `<table><tr><th>Código</th><th>Estudiante</th><th>Corridas</th><th>Tiempo de trabajo</th><th>Fecha de la última corrida</th><th>Último resultado</th><th>Descuidos</th></tr>${found.map((c, i) => { const o = readProof(c, K, names), r = o && o.name ? rows.find(x => x.name === o.name) : null, twice = found.slice(0, i).some(x => clean32(x) === clean32(c));
-          if (!o || !o.app) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">No es un código de comprobación de este playground</td></tr>`;
-          if (!o.name) return `<tr><td><code>${esc(c)}</code></td><td colspan="6" class="bad">No es válido para nadie de la lista (inventado, de otro grupo, o el nombre se escribió distinto)</td></tr>`;
-          return `<tr><td><code>${esc(c)}</code></td><td class="ok">✓ ${esc(o.name)} <code>${r ? r.tag : ''}</code>${twice ? ' <span class="bad">(el mismo código pegado otra vez: ¿entregado dos veces, o copiado?)</span>' : ''}</td><td>${o.runs}${o.runs >= 127 ? '+' : ''}</td><td>${o.mins >= 2047 ? 'más de 34 h' : o.mins + ' min'}</td><td>${esc(o.date)}</td><td>${o.result == null ? '–' : esc(lastResult(o.result, r))}</td><td>${o.slips}</td></tr>`; }).join('')}</table>
-          <p class="muted">"Tiempo de trabajo" es el tiempo desde que se unió hasta la última corrida. "Último resultado" es el número principal de la última corrida del estudiante, o qué parte de su respuesta fijada fue correcta. Si la clave muestra la misma cantidad, compáralos. Un código válido significa que este nombre hizo la práctica con este código de grupo.</p>`;
+        $('cmProofOut').innerHTML = `<table><tr><th>Código</th><th>Estudiante</th><th>Corridas</th><th>Tiempo de trabajo</th><th>Fecha de la última corrida</th><th>Último resultado</th><th>Clave de respuestas</th><th>Errores registrados</th></tr>${found.map((c, i) => { const o = readProof(c, K, names), r = o && o.name ? rows.find(x => x.name === o.name) : null, twice = found.slice(0, i).some(x => clean32(x) === clean32(c));
+          if (!o || !o.app) return `<tr><td><code>${esc(c)}</code></td><td colspan="7" class="bad">No es un código de comprobación de este playground</td></tr>`;
+          if (!o.name) return `<tr><td><code>${esc(c)}</code></td><td colspan="7" class="bad">No es válido para nadie de la lista (inventado, de otro grupo, o el nombre se escribió distinto)</td></tr>`;
+          return `<tr><td><code>${esc(c)}</code></td><td>${esc(o.name)} <code>${r ? r.tag : ''}</code> <span class="muted">(código auténtico)</span>${twice ? ' <span class="bad">(el mismo código pegado otra vez: ¿entregado dos veces, o copiado?)</span>' : ''}</td><td>${o.runs}${o.runs >= 127 ? '+' : ''}</td><td>${o.mins >= 2047 ? 'más de 34 h' : o.mins + ' min'}</td><td>${esc(o.date)}</td><td>${o.result == null ? '–' : esc(lastResult(o.result, r))}</td><td>${r && r.unknown ? esc(specUnknown(r).key(r.unknown.u)) : '–'}</td><td>${o.slips}</td></tr>`; }).join('')}</table>
+          <p class="muted">"Tiempo de trabajo" es el tiempo desde que se unió hasta la última corrida. "Último resultado" es el número principal de la última corrida del estudiante, o qué parte de su respuesta registrada fue correcta. Compáralo con la clave de respuestas que está al lado: “código auténtico” solo significa que este nombre hizo la práctica con este código de grupo, no que la respuesta sea correcta.</p>`;
       };
     }
 
@@ -2085,7 +2095,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         const runs = C.runs.map(r => `<tr><td>${r.trial}</td><td>${esc(r.what || '')}</td><td>${esc(r.result || '')}</td></tr>`).join('');
         modal(`<h2>Vista del profesor: ${esc(J.name)} <span class="code" style="font-size:1rem;padding:2px 8px">${J.tag}</span></h2>
           ${J.xq ? `<h3>Universo</h3><p>${esc(J.xq.name)} <code>${J.xq.code}</code>${J.xq.mode === 2 ? ' (tarjeta de universo)' : ' (todo el grupo)'}</p>` : ''}
-          ${J.unknown ? `<h3>Muestra desconocida</h3><p>${esc(J.unknown.def.n)}: <b>${esc(specUnknown(J).key(J.unknown.u))}</b></p>` : ''}
+          ${J.unknown ? `<h3>Muestra desconocida</h3><p>${esc(J.unknown.def.n)}: <b>${esc(specUnknown(J).key(J.unknown.u)).replace(/\n/g, '<br>')}</b></p>` : ''}
           ${J.set.sabMode ? `<h3>${J.sabs.length > 1 ? 'Errores plantados' : 'Falla plantada'}${J.set.tell ? ' (se le dijo al estudiante)' : ''}</h3>${J.sabs.length ? J.sabs.map(x => `<p><b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}<br><span class="muted">Qué le hace a los datos: ${esc(x.def.clue)}</span>${x.def.effect ? `<br><span class="muted">Efecto en la respuesta: ${esc(x.def.effect)}</span>` : ''}</p>`).join('') : '<p><b>Ninguna</b> (control: la práctica de este estudiante funciona bien)</p>'}
             ${J.set.tell ? '' : `<p>Reporte del estudiante: ${C.fault ? `<b>${esc(C.fault.label)}</b>: “${esc(C.fault.why)}” <span class="${(J.sabs.length ? J.sabs.some(x => x.def.id === C.fault.id) : C.fault.id === 'none') ? 'ok' : 'bad'}">${(J.sabs.length ? J.sabs.some(x => x.def.id === C.fault.id) : C.fault.id === 'none') ? 'correcto' : 'no es la falla plantada'}</span>` : '<span class="muted">todavía no lo reporta</span>'}</p>`}` : ''}
           <h3>Corridas</h3>${runs ? `<table><tr><th>Prueba</th><th>Preparación</th><th>Resultado</th></tr>${runs}</table>` : '<p class="muted">Todavía no hay corridas terminadas.</p>'}
@@ -2114,7 +2124,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     }
     if (spec.autoPredict) {
       const guard = e => {
-        if (!C.joined || (typeof spec.autoPredict === 'function' && !spec.autoPredict()) || !needPrediction(nowInfo().key)) return; const t = e.target; if (!t || !t.closest) return;
+        if (!C.joined || (typeof spec.autoPredict === 'function' && !spec.autoPredict()) || !needPrediction(nowInfo().key) || !formFor(nowInfo())) return; const t = e.target; if (!t || !t.closest) return;
         const st = t.closest('.stage'); if (!st || t.closest('#clpModal, .sh-exp, .sh-max-close')) return;
         if (e.type === 'click' ? !t.closest('button, [role="button"], canvas') : t.tagName !== 'CANVAS') return;
         e.preventDefault(); e.stopImmediatePropagation(); if (e.type === 'click' || !document.getElementById('clpModal') || document.getElementById('clpModal').classList.contains('hidden')) openPredict(nowInfo(), null);
@@ -2125,7 +2135,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
     CLASS.gate = function (info, proceed) {
       const key = (info && info.key) || 'run';
       // force: the form IS the task (lock in an answer, then the unknown is shown), so it opens even when Predict first is off
-      const forced = !!(info && info.force && C.joined && !C.preds[key]);
+      const forced = !!(info && info.force && C.joined && !(C.preds[key] && C.preds[key].ans));
       if (!forced && !needPrediction(key)) { proceed(); return true; }
       openPredict(info, proceed); return false;
     };
@@ -2164,9 +2174,10 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
         if (!filled && !(sk && sk.pts.length > 3)) { $('clpPmsg').textContent = ans ? 'Primero escribe tu respuesta.' : 'Primero escribe al menos una predicción (o dibuja la gráfica).'; return; }
         for (const f of P.fields) { const bad = !f.choices && v[f.id] != null && badNumber(f, v[f.id]); if (bad) { $('clpPmsg').textContent = bad; $('clpPf_' + f.id).focus(); return; } }
         if (!$('clpPwhy').value.trim()) { $('clpPmsg').textContent = 'Explica por qué lo crees. Basta con una oración.'; $('clpPwhy').focus(); return; }
-        const pr = { key, v, why: $('clpPwhy').value.trim(), sketch: sk && sk.pts.length > 3 ? sk.pts : null, sk: P.sketch, t: clock(), trial: C.trial + 1, fields: P.fields, exp: nowExp(), early: !proceed };
-        C.preds[key] = pr; C.logEvent((ans ? 'Respuesta fijada: ' : `Predicción fijada para la prueba ${pr.trial}: `) + P.fields.filter(f => v[f.id] != null).map(f => `${f.label} ${v[f.id]}${f.unit ? ' ' + f.unit : ''}`).join('; ') + (pr.sketch ? (filled ? '; ' : '') + 'gráfica dibujada' : ''), 'pred');
+        const pr = { key, v, why: $('clpPwhy').value.trim(), sketch: sk && sk.pts.length > 3 ? sk.pts : null, sk: P.sketch, t: clock(), trial: C.trial + 1, fields: P.fields, exp: nowExp(), early: !proceed, ans };
+        C.preds[key] = pr; C.logEvent((ans ? 'Respuesta fijada: ' : `Predicción fijada para la prueba ${pr.trial}: `) + P.fields.filter(f => v[f.id] != null).map(f => `${f.label} ${v[f.id]}${f.unit ? ' ' + f.unit : ''}`).join('; ') + (pr.sketch ? (filled ? '; ' : '') + 'gráfica dibujada' : '') + `. Razón: “${pr.why}”`, 'pred');
         close(); toast(ans ? 'Respuesta fijada.' : 'Predicción fijada. Está en tu bitácora.'); bar(); if (proceed) proceed();
+        document.dispatchEvent(new CustomEvent('clp-predicted')); // pages that wait for a prediction redraw right away
       };
     }
     // freehand sketch on a grid with the app's axes; stored in data coordinates so the app can plot it with its own scale
@@ -2216,7 +2227,7 @@ body.clp-exp-locked .clp-nav-prev,body.clp-exp-locked .clp-nav-next,body.clp-exp
       if (pr && pr.trial === run.trial) {
         const rows = pr.fields.filter(f => pr.v[f.id] != null && vals[f.id] != null).map(f => {
           const a = vals[f.id], p = pr.v[f.id]; const num = bothNum(a, p);
-          return `<tr><td>${esc(f.label)}</td><td>${esc(p)} ${esc(f.unit || '')}</td><td>${esc(num ? +a.toPrecision(4) : a)} ${esc(f.unit || '')}</td><td>${num ? (near(f, a, p) ? '<span class="ok">cerca</span>' : `diferencia de ${+(p - a).toPrecision(3)}`) : (right(f, a, p) ? '<span class="ok">correcto</span>' : '<span class="bad">distinto</span>')}</td></tr>`;
+          return `<tr><td>${esc(f.label)}</td><td>${esc(p)} ${esc(f.unit || '')}</td><td>${esc(num ? +a.toPrecision(4) : a)} ${esc(f.unit || '')}</td><td>${num ? (+a.toPrecision(4) === +p.toPrecision(4) ? '<span class="ok">correcto</span>' : near(f, a, p) ? '<span class="ok">cerca</span>' : `diferencia de ${+(p - a).toPrecision(3)}`) : (right(f, a, p) ? '<span class="ok">correcto</span>' : '<span class="bad">distinto</span>')}</td></tr>`;
         });
         if (rows.length) { pr.cmp = `<table><tr><th></th><th>Predicción</th><th>Medido</th><th></th></tr>${rows.join('')}</table>`; C.logEvent(`Prueba ${run.trial} contra la predicción: ` + pr.fields.filter(f => pr.v[f.id] != null && vals[f.id] != null).map(f => `${f.label}: predijiste ${pr.v[f.id]}, resultado ${typeof vals[f.id] === 'number' ? +vals[f.id].toPrecision(4) : vals[f.id]}`).join('; '), 'pred'); }
       }
@@ -2409,7 +2420,7 @@ ${aboutHTML()}`;
         $('cmOut').innerHTML = `<div class="note"><p style="margin:0 0 6px">Los estudiantes escriben este código (o abren el enlace) y luego su nombre:</p><span class="code">${code}</span>
           <div class="btns"><button id="cmCopyCode">Copiar código</button><button id="cmCopyLink">Copiar enlace</button><button id="cmPrintSlip">Imprimir un papelito con el código</button><button id="cmTry">Probarlo como estudiante</button></div>
           ${freed.length ? `<p class="warnbox"><b>Sin bloquear: ${freed.map(esc).join(', ')}.</b> La muestra desconocida fija esto para cada estudiante, así que queda libre.</p>` : ''}
-          <p class="muted" style="margin:4px 0 0">El enlace abre este mismo archivo con el código ya escrito. Funciona desde tu sitio web, una plataforma escolar o una copia en USB, siempre que los estudiantes abran el mismo playground.</p></div>`;
+          <p class="muted" style="margin:4px 0 0">El enlace abre este mismo archivo con el código ya escrito. Funciona desde el sitio web, la página de tu grupo o una copia en USB, siempre que los estudiantes abran el mismo playground.</p></div>`;
         $('cmCopyCode').onclick = e => copy(code, e.target); $('cmCopyLink').onclick = e => copy(link, e.target);
         $('cmPrintSlip').onclick = () => printHTML([0, 1, 2, 3].map(() => `<div style="border:1px dashed #999;padding:10px 14px;margin:0 0 12px">${slip}</div>`).join(''));
         $('cmTry').onclick = () => joinDialog(code);
@@ -2444,18 +2455,18 @@ ${aboutHTML()}`;
         const grp = {}; let dupNote = '';
         if (U) { const by = {}; rows.forEach((r, i) => { const id = U.same ? U.same(r.unknown.u) : null, k = id == null ? U.key(r.unknown.u) : id; (by[k] = by[k] || []).push(i); });
           let g = 0; Object.values(by).filter(l => l.length > 1).forEach(l => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[g % 26] + (g >= 26 ? Math.floor(g / 26) : ''); g++; l.forEach(i => grp[i] = L); });
-          if (g) dupNote = `<p class="note">${Object.keys(grp).length} estudiantes comparten una respuesta con alguien más (marcados <b>igual A</b>, <b>igual B</b>, …)${U.same ? ', aunque sus números medidos siguen siendo distintos' : ''}. Siéntalos separados, o cambia la contraseña para revolver a todo el grupo.</p>`; }
-        const table = `<table><tr><th>Nombre</th><th>Etiqueta</th>${U ? `<th>${esc(U.n)}${U.tn ? ' ' + esc(U.tn) : ''}</th>` : ''}${set.sabMode ? '<th>Falla plantada</th>' : ''}${set.sabMode && U && U.expected ? '<th>Lo que este estudiante debería obtener con los errores</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(muy corto para unirse: necesita 2 letras o dígitos)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(igual a otra línea)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u))}${grp[i] ? ` <span class="bad">(igual ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'ninguna (práctica sin falla)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'igual a la respuesta verdadera'}</td>` : ''}</tr>`).join('')}</table>`;
-        const head = `<h2>Clave de respuestas: ${esc(spec.title)} · ${esc(T.cls)}</h2><p class="muted">Código ${code}. ${U ? esc(U.n + (U.tn ? ' ' + U.tn : '')) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Cada estudiante tiene todos estos: ' : 'Fallas: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'ninguna (práctica sin falla)') + (set.tell ? ' (se les dice a los estudiantes)' : '') + '. ' : ''}Cada etiqueta debe coincidir con la que aparece junto al nombre del estudiante, en la barra de arriba de su pantalla.</p>`;
+          if (g) dupNote = `<p class="note">${Object.keys(grp).length} estudiantes comparten una respuesta con alguien más (marcados <b>igual A</b>, <b>igual B</b>, …)${U.same ? '. Algunos de sus números medidos pueden ser distintos' : ''}. Siéntalos separados, o cambia la contraseña para revolver a todo el grupo.</p>`; }
+        const table = `<table><tr><th>Nombre</th><th>Etiqueta</th>${U ? `<th>${esc(U.n)}${U.tn ? ' ' + esc(U.tn) : ''}</th>` : ''}${set.sabMode ? '<th>Falla plantada</th>' : ''}${set.sabMode && U && U.expected ? '<th>Lo que este estudiante debería obtener con los errores</th>' : ''}</tr>${rows.map((r, i) => `<tr><td>${esc(r.name)}${norm(r.name).length < 2 ? ' <span class="bad">(muy corto para unirse: necesita 2 letras o dígitos)</span>' : seen[norm(r.name)] > 1 ? ' <span class="bad">(igual a otra línea)</span>' : ''}</td><td><code>${r.tag}</code></td>${U ? `<td>${esc(U.key(r.unknown.u)).replace(/\n/g, '<br>')}${grp[i] ? ` <span class="bad">(igual ${grp[i]})</span>` : ''}</td>` : ''}${set.sabMode ? `<td>${r.sabs.length ? r.sabs.map(x => `<b>${esc(x.def.n)}</b>: ${esc(x.def.what(x.p))}${!U && onlyIn(x.def) ? ` <span class="muted">(${esc(onlyIn(x.def))})</span>` : ''}`).join('<br>') : 'ninguna (práctica sin falla)'}</td>` : ''}${set.sabMode && U && U.expected ? `<td>${r.sabs.length ? esc(expectedOf(U, r) || '') : 'igual a la respuesta verdadera'}</td>` : ''}</tr>`).join('')}</table>`;
+        const head = `<h2>Clave de respuestas: ${esc(spec.title)} · ${esc(T.cls)}</h2><p class="muted">Código ${code}. ${U ? esc(U.n + (U.tn ? ' ' + U.tn : '')) + '. ' : ''}${set.sabMode ? (set.sabMode === 3 ? 'Cada estudiante tiene todos estos: ' : 'Fallas: ') + ((set.sabMode === 1 ? [sab[set.sab]] : sab.filter((s, i) => set.sab & (1 << i))).filter(s => s && canHappen(s, U)).map(s => esc(s.n)).join(', ') || 'ninguna (práctica sin falla)') + (set.tell ? ' (se les dice a los estudiantes)' : '') + '. ' : ''}Cada etiqueta debe coincidir con la que aparece junto al nombre del estudiante, en la barra de arriba de su pantalla.</p>${U ? '<p class="muted"><b>Rango justo para los números medidos:</b> dentro de cerca de 5% de la clave, o 10% cuando el error aleatorio o una falla plantada están activados, a menos que la clave dé su propio rango.</p>' : ''}`;
         const tagOnly = !U && !set.sabMode && !set.xq ? '<p class="note">Este código les da a todos la misma práctica, así que no hay columna de respuestas: la clave muestra la etiqueta de muestra de cada estudiante, para compararla con su pantalla. Sus respuestas salen de sus propias corridas; las tarjetas de revisión (Preguntas sobre mi corrida) preguntan sobre ellas. Para ver qué incluye una buena respuesta, abre la tarjeta de revisión de un estudiante y presiona Notas del profesor.</p>' : '';
         $('cmKeyOut').innerHTML = head + tagOnly + dupNote + table + `<div class="btns"><button id="cmKeyPrint">Imprimir la clave</button><button id="cmKeyCSV">Copiar como hoja de cálculo</button></div>${set.sabMode ? `<details><summary>Qué le hace cada error a los datos y a la respuesta</summary><table>${sab.map(s => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.clue)}${s.effect ? '<br><i>Respuesta: ' + esc(s.effect) + '</i>' : ''}</td></tr>`).join('')}</table></details>` : ''}`;
         $('cmKeyPrint').onclick = () => printHTML(head + dupNote + table);
         const xp = set.sabMode && U && U.expected;
-        $('cmKeyCSV').onclick = e => copy([['Nombre', 'Etiqueta'].concat(U ? [U.n + (U.tn ? ' ' + U.tn : '')] : []).concat(set.sabMode ? ['Falla plantada', 'Detalles'] : []).concat(xp ? ['Debería obtener con los errores'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u)] : []).concat(set.sabMode ? (r.sabs.length ? [r.sabs.map(x => x.def.n).join(' + '), r.sabs.map(x => x.def.what(x.p)).join('; ')] : ['none', '']) : []).concat(xp ? [r.sabs.length ? expectedOf(U, r) || '' : 'respuesta verdadera'] : []))).map(l => l.join('\t')).join('\n'), e.target);
+        $('cmKeyCSV').onclick = e => copy([['Nombre', 'Etiqueta'].concat(U ? [U.n + (U.tn ? ' ' + U.tn : '')] : []).concat(set.sabMode ? ['Falla plantada', 'Detalles'] : []).concat(xp ? ['Debería obtener con los errores'] : [])].concat(rows.map(r => [r.name, r.tag].concat(U ? [U.key(r.unknown.u).replace(/\n/g, '; ')] : []).concat(set.sabMode ? (r.sabs.length ? [r.sabs.map(x => x.def.n).join(' + '), r.sabs.map(x => x.def.what(x.p)).join('; ')] : ['none', '']) : []).concat(xp ? [r.sabs.length ? expectedOf(U, r) || '' : 'respuesta verdadera'] : []))).map(l => l.join('\t')).join('\n'), e.target);
         if (set.xq) { const x0 = rows[0] && rows[0].xq, XU = G.CLP.XU, fc = !!(XU && XU.contact && XU.contactSamples);
           // First Contact answers for each universe (the same engine the student's missions read)
           const fcCells = code => { const p = XU.parse(code); if (p.error) return '<td></td><td></td><td></td><td></td>'; const u = XU.make(p.s), k = XU.contact(u);
-            return `<td>${k.epo} / ${k.magic}</td><td>${XU.contactSamples(u).map(e => esc(e.sym) + ' ' + e.v).join(', ')}</td><td>${k.strongestAcids.length ? k.strongestAcids.map(a => esc(a.formula)).join(' o ') : 'none'}</td><td>${k.best ? esc(k.best.anode.red + ' | ' + k.best.cathode.ox) + ' ' + k.best.E.toFixed(2) + ' V (calificación completa desde ' + (k.best.E * 0.9).toFixed(1) + ' V)' : 'none'}</td>`; };
+            return `<td>${k.epo} / ${k.magic}</td><td>${XU.contactSamples(u).map(e => esc(e.sym) + ' ' + e.v).join(', ')}</td><td>${k.strongestAcids.length ? k.strongestAcids.map(a => esc(a.formula)).join(' o ') : 'none'}</td><td>${k.best ? esc(k.best.anode.red + ' | ' + k.best.cathode.ox) + ' ' + k.best.E.toFixed(2) + ' V (calificación completa desde ' + (k.best.E * 0.9).toFixed(1) + ' V' + (k.top && k.top.E > k.best.E + 0.005 ? '; los pares marcados con * pueden leer hasta ' + k.top.E.toFixed(2) + ' V, cuenta esos también' : '') + ')' : 'none'}</td>`; };
           const fcHead = fc ? '<th>e⁻ por orbital / número de capa llena</th><th>Misión 2: e⁻ de valencia</th><th>Ácido más fuerte</th><th>Mejor batería</th>' : '';
           $('cmKeyOut').insertAdjacentHTML('beforeend', set.xq.mode === 1 ? `<h3>Universo Xenochem</h3><p>Todo el grupo: <b>${esc(x0 ? x0.name : '')}</b> <code>${x0 ? x0.code : ''}</code></p>${fc && x0 ? `<table><tr>${fcHead}</tr><tr>${fcCells(x0.code)}</tr></table>` : ''}`
             : `<h3>Tarjetas de universo</h3><table><tr><th>Nombre</th><th>Etiqueta</th><th>Universo</th><th>Código</th>${fcHead}</tr>${rows.map(r => `<tr><td>${esc(r.name)}</td><td><code>${r.tag}</code></td><td>${r.xq ? esc(r.xq.name) + xqTier(r.xq.name) : ''}</td><td><code>${r.xq ? r.xq.code : ''}</code></td>${fc ? (r.xq ? fcCells(r.xq.code) : '<td></td><td></td><td></td><td></td>') : ''}</tr>`).join('')}</table>${fc ? '<p class="muted">Respuestas de Primer contacto (proyecto final del Xenochem Lab). Las muestras de la Misión 2 son los tres elementos que coloca cada estudiante; cualquier ácido empatado con el pH más bajo cuenta.</p>' : ''}<div class="btns"><button id="cmXQPrint">Imprimir las tarjetas de universo</button></div>`);
@@ -3802,8 +3813,8 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       goal: 'Haz que la pelota flote en el aire y luego averigua dónde está de verdad el cuarto.',
       predict: { q: 'En el cohete, un rayo láser cruza el cuarto de pared a pared. Su trayectoria es…', opts: ['recta de lado a lado', 'un poco curvada hacia abajo', 'un poco curvada hacia arriba'], ans: 1,
         why: 'El piso acelera hacia el rayo mientras cruza, así que dentro del cuarto el rayo se curva hacia abajo. Si la gravedad es lo mismo que acelerar, la luz también debe curvarse con la gravedad. Ese fue el “pensamiento más feliz” de Einstein en 1907.' } },
-    { id: 'tower', ws: 'tower', grp: 'Gravedad y tiempo', t: '2 · Los relojes van más lento abajo', lv: 'explore', tags: ['real'], setup: { world: 'earth', h: 22.5 },
-      intro: 'Pon un reloj en el suelo y otro en lo alto de una torre. La gravedad es más fuerte abajo. Deja que los dos corran y compáralos. En 1960 unos físicos lo hicieron en una torre de 22.5 m; en 2010 lo hicieron subiendo un reloj 33 cm.',
+    { id: 'tower', ws: 'tower', grp: 'Gravedad y tiempo', t: '2 · Relojes en una torre', lv: 'explore', tags: ['real'], setup: { world: 'earth', h: 22.5 },
+      intro: 'Pon un reloj en el suelo y otro en lo alto de una torre. Deja que los dos corran y compáralos. En 1960 unos físicos lo hicieron en una torre de 22.5 m; en 2010 lo hicieron subiendo un reloj 33 cm.',
       goal: 'Haz que el reloj de arriba le gane un segundo completo al de abajo.',
       predict: { q: 'Comparado con el reloj en el suelo, el reloj en lo alto de la torre va…', opts: ['más rápido', 'más lento', 'igual'], ans: 0,
         why: 'El tiempo corre más lento en lo más hondo de la gravedad. En la Tierra la diferencia es g·h/c²: como 1 parte en 10¹⁶ por metro, tan pequeña que solo los mejores relojes pueden detectarla.' } },
@@ -4069,11 +4080,11 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 
   // ---------------------------------------------------------------- toolbar, cards, tabs
   function buildRunBtns() {
-    const btns = (ws().buttons ? ws().buttons(S, exp()) : []).filter(b => b.label !== 'Registrar' || lvOK('investigate'));
+    const btns = (ws().buttons ? ws().buttons(S, exp()) : []).filter(b => b.label !== 'Registrar' || lvOK('investigate') || inClass());
     const ae = document.activeElement, keep = ae && ae.closest && ae.closest('#runBtns') ? ae.dataset.rb : null;
     $('runBtns').innerHTML = btns.map((b, i) => `<button data-rb="${i}" class="${b.cls || ''}"${b.disabled ? ' disabled' : ''} title="${esc(b.title || '')}">${b.label}</button>`).join('');
     $('runBtns').querySelectorAll('[data-rb]').forEach(el => el.onclick = () => { const b = btns[+el.dataset.rb];
-      if (S.hold && b.label !== 'Registrar') { say('En pausa para tu predicción. Elige una respuesta o presiona “Solo muéstramelo”.', '🤔', 5); const pc = $('predict'); if (pc) { pc.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); const f = pc.querySelector('[data-g]'); if (f) f.focus({ preventScroll: true }); pc.classList.remove('flash'); void pc.offsetWidth; pc.classList.add('flash'); } return; }
+      if (S.hold && !b.rec && b.label !== 'Registrar') { say('En pausa para tu predicción. Elige una respuesta o presiona “Solo muéstramelo”.', '🤔', 5); const pc = $('predict'); if (pc) { pc.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); const f = pc.querySelector('[data-g]'); if (f) f.focus({ preventScroll: true }); pc.classList.remove('flash'); void pc.offsetWidth; pc.classList.add('flash'); } return; }
       b.fn(); refreshAll(); });
     if (keep != null) { const k = $('runBtns').querySelector(`[data-rb="${keep}"]`); if (k) k.focus({ preventScroll: true }); }
     $('speedSeg').style.display = ws().anim && !ws().noSpeed ? '' : 'none'; const slb = document.querySelector('.sh-speedlbl'); if (slb) slb.style.display = $('speedSeg').style.display;
@@ -4149,7 +4160,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   // ---------------------------------------------------------------- notebook and lab log
   // column names shown in the notebook (the keys of what each workspace records)
   const HEAD = { brightening: 'aumento de brillo', fate: 'destino', glows: 'brilla', height: 'altura', light: 'luz', middle: 'centro', pendulums: 'péndulos', place: 'lugar', result: 'resultado', shape: 'forma', side: 'lado', target: 'objetivo', temperature: 'temperatura', vacuum: 'vacío', world: 'mundo', you: 'tú' };
-  function record(entry) { S.nb.push(Object.assign({ n: S.nb.length + 1, exp: exp().t, trial: S.trial }, entry)); S.trial++; if (S.tab === 'nb') renderNotebook(); flash('Guardado en el cuaderno'); logEvent(`Registrado: ${Object.entries(entry).map(([k, v]) => `${HEAD[k] || k} ${v}`).join(', ')}`); }
+  function record(entry) { S.nb.push(Object.assign({ n: S.nb.length + 1, exp: exp().t, trial: S.trial }, entry)); S.trial++; if (S.tab === 'nb') renderNotebook(); flash(lvOK('investigate') ? 'Guardado en el cuaderno' : 'Registrado en tu bitácora de laboratorio'); logEvent(`Registrado: ${Object.entries(entry).map(([k, v]) => `${HEAD[k] || k} ${v}`).join(', ')}`); }
   function renderNotebook() {
     const keys = []; S.nb.forEach(r => Object.keys(r).forEach(k => { if (!keys.includes(k) && !['n', 'exp', 'trial'].includes(k)) keys.push(k); }));
     const nb = S.nb.length ? `<table class="dt"><tr><th>#</th><th>Experimento</th>${keys.map(k => `<th>${esc(HEAD[k] || k)}</th>`).join('')}</tr>${S.nb.map(r => `<tr><td>${r.n}</td><td>${esc(r.exp)}</td>${keys.map(k => `<td class="n">${r[k] == null ? '' : esc(r[k])}</td>`).join('')}</tr>`).join('')}</table><div class="unitrow" style="margin-top:6px"><button id="nbCsv" class="small">Descargar CSV</button><button id="nbCopy" class="small">Copiar tabla</button><button id="nbClear" class="small">Borrar</button></div>` : '<p class="hint">Aquí aparecen los resultados que registras. Usa el botón “Registrar” de la barra de herramientas.</p>';
@@ -4182,6 +4193,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
 
   // ---------------------------------------------------------------- class mode bridge (classmode.js fills in the details)
   const CLX = () => G.CLP.CLASS && G.CLP.CLASS.init ? G.CLP.CLASS : null;
+  const guessing = () => !!(exp().predict && !S.teacher.noPredict && S.guess[exp().id] == null && !S.guess[exp().id + ':show']); // no guess yet: keep the answer off the picture and the cards
   const inClass = () => !!(CLX() && CLX().active && CLX().active());
   const unk = () => (inClass() ? CLX().unknown() : null);
   const sabMode = () => (window.CLP.ERRORS ? window.CLP.ERRORS.hiding() : inClass() && !!(CLX().state() && CLX().state().set.sabMode));
@@ -4203,6 +4215,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     storyTimer += dt; if (storyTimer > 0.2) { storyTimer = 0; drawStory(); } resTimer += dt; if (resTimer > 0.5) { resTimer = 0; drawResults(); const e = exp(); if (ws().goal && !starred(e.id)) { let ok = false; try { ok = ws().goal(S, e); } catch (_) { } if (ok) award(e); } }
     requestAnimationFrame(loop);
   }
+  document.addEventListener('clp-predicted', () => { drawPredict(); refreshAll(); });
   function start() {
     const q = new URLSearchParams(location.search); if (q.get('exp') && A.EXP.some(e => e.id === q.get('exp'))) { S.expId = q.get('exp'); const e0 = A.EXP.find(e => e.id === S.expId); if (e0.secret && !isOpen(e0)) { UNL[e0.id] = 'link'; save(UKEY, UNL); } } if (q.get('level') && LV[q.get('level')] != null) S.mode = q.get('level');
     if (!lvOK(exp().lv)) S.mode = exp().lv;
@@ -4226,7 +4239,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
   function updateURL() { try { history.replaceState(null, '', `?exp=${S.expId}&level=${S.mode}${location.hash}`); } catch (e) { /* file:// may refuse */ } }
 
   A.APP = { unlock, award, isOpen, starred, drawPredict, drawMission, S, U, $, errTag, card, esc, chem, calc, row, sel, chk, section, segBtns, bindRange, bindSel, bindChk, bindSeg, elementOptions, lvOK, lvl, LV, exp, ws, record, refreshAll, refreshText, buildSidebar, buildRunBtns, buildZoomSeg, buildPlotSeg, buildExpSelect, loadExp, applyLevel,
-    drawMain, drawPlot, start, say, drawStory, flash, modal, closeModal, logEvent, copyText, CLX, inClass, unk, sab, sabMode, hideTrue, updateURL };
+    drawMain, drawPlot, start, say, drawStory, flash, modal, closeModal, logEvent, copyText, CLX, inClass, unk, sab, sabMode, hideTrue, guessing, updateURL };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -4369,7 +4382,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       // the two big dials, linked to the tower clocks
       const sm = show(S), ph = W < 600, dr = Math.max(34, ph ? Math.min(H * 0.15, W * 0.17) : Math.min(H * 0.18, W * 0.085));
       const xT = ph ? dr + 10 : dr + 28, xB = ph ? xT : xT + dr * 2 + 44, yT = ph ? H * 0.08 + dr + 4 : H * 0.42, yB = ph ? Math.min(base - dr - 46, yT + dr * 2 + 70) : yT;
-      const fast = sm.mag > 1 ? `aumentada 10${sup(sm.n)}× para verla` : `va a ${(1 + g).toFixed(2)}× el ritmo del de abajo`;
+      const fast = P().guessing() ? '' : sm.mag > 1 ? `aumentada 10${sup(sm.n)}× para verla` : `va a ${(1 + g).toFixed(2)}× el ritmo del de abajo`;
       D.analogClock(c, xT, yT, dr, tw.st, { ring: '#fbbf24', label: 'Reloj de arriba', sub: fast });
       D.analogClock(c, xB, yB, dr, tw.sb, { ring: '#38bdf8', label: 'Reloj de abajo', sub: 'cámara lenta: 1 vuelta = 6 s' });
       L.reserve(xT - dr - 6, yT - dr - 6, dr * 2 + 12, dr * 2 + 52); L.reserve(xB - dr - 6, yB - dr - 6, dr * 2 + 12, dr * 2 + 52);
@@ -4377,7 +4390,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       L.tag(cx + 30, top - 6, [`Reloj de arriba (${fmtH(S.setup.h)} de altura)`, ahead > 0 ? `adelantado por ${fmtT(ahead)}` : 'recién igualado'], { dark: true, side: 'right', color: '#fde68a' });
       L.tag(cx + 30, base - 18, ['Reloj de abajo', `en ${w.n}`], { dark: true, side: 'right', color: '#bae6fd' });
       // the big readout
-      const bx = W < 600 ? W * 0.62 : W * 0.72; D.text(c, ex ? (W < 600 ? 'El de arriba se adelanta' : 'El reloj de arriba se adelanta') : 'Diferencia de ritmo', bx, 44, { color: '#e2e8f0', size: 14, bold: true });
+      const bx = W < 600 ? W * 0.62 : W * 0.72; if (P().guessing()) { D.wrap(c, '¿Qué reloj corre más rápido? Primero haz tu estimación.', bx, 44, W - bx - 12, { color: '#fde68a', size: 14, bold: true }); return []; } D.text(c, ex ? (W < 600 ? 'El de arriba se adelanta' : 'El reloj de arriba se adelanta') : 'Diferencia de ritmo', bx, 44, { color: '#e2e8f0', size: 14, bold: true });
       D.wrap(c, ex ? `1 s cada ${fmtLong(1 / g)}` : `${D.expo(g, 2)}`, bx, 74, W - bx - 12, { color: '#fde68a', size: ex ? 18 : 24, bold: true });
       D.wrap(c, `Tiempo transcurrido (abajo): ${fmtLong(tw.t)}`, bx, W < 600 && ex ? 132 : 104, W - bx - 12, { color: '#cbd5e1', size: 14 });
       void at; return [];
@@ -4388,7 +4401,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       return D.plot(c, W, H, { x: { label: 'altura de la torre (log₁₀ m)', min: -0.5, max: 7.3 }, y: { label: 'ventaja del reloj de arriba (fracción)', log: true, min: Math.max(1e-18, pts[0][1] / 2) }, series: [{ pts, color: '#0f766e', width: 2.5 }], marks,
         labels: S.setup.world === 'earth' ? [{ x: Math.log10(0.33), y: 3.6e-17, text: '2010: 33 cm' }, { x: Math.log10(22.5), y: 2.46e-15, text: '1960: 22.5 m' }] : [] }); },
     plotTip(S, e, pl, x, y) { return `${fmtH(Math.pow(10, x))}: ${D.expo(y, 2)}`; },
-    cards(S) { const ap = P(), g = gain(S); return ap.card('Ventaja de arriba por día', fmtT(g * 86400)) + ap.card('Fracción', D.expo(g, 2), S.setup.world === 'earth' && S.setup.h < 1e4 ? '≈ g·h/c²' : S.setup.world === 'earth' && S.setup.h > 1e7 ? 'solo gravedad; la misión 3 agrega el efecto de la rapidez' : '') + ap.card('Reloj de arriba adelantado', fmtT(S.tw.ahead), '', S.tw.ahead >= 1); },
+    cards(S) { const ap = P(), g = gain(S); if (P().guessing()) return ap.card('Reloj de arriba', '?', 'primero haz tu estimación'); return ap.card('Ventaja de arriba por día', fmtT(g * 86400)) + ap.card('Fracción', D.expo(g, 2), S.setup.world === 'earth' && S.setup.h < 1e4 ? '≈ g·h/c²' : S.setup.world === 'earth' && S.setup.h > 1e7 ? 'solo gravedad; la misión 3 agrega el efecto de la rapidez' : '') + ap.card('Reloj de arriba adelantado', fmtT(S.tw.ahead), '', S.tw.ahead >= 1); },
     math(S) { const w = world(S), rs = M.rs(w.GM), ap = P(); const small = S.setup.h < 0.01 * w.R && rs / w.R < 1e-3;
       return ap.calc('Ritmo de un reloj en la gravedad (exacto)', `dτ/dt = √(1 − rs/r)  (reloj quieto en el radio r, contra uno muy lejos),  rs = 2GM/c² = ${D.expo(rs, 3)} m\nabajo: r = ${D.expo(w.R, 4)} m → ${(Math.sqrt(1 - rs / w.R)).toPrecision(rs / w.R < 1e-6 ? 15 : 6)}\narriba:  r = R + h = ${D.expo(w.R, 4)} m + ${S.setup.h.toPrecision(4)} m → ${(Math.sqrt(1 - rs / (w.R + S.setup.h))).toPrecision(rs / w.R < 1e-6 ? 15 : 6)}\narriba ÷ abajo − 1 = ${D.expo(gain(S), 3)}`)
         + (small ? ap.calc('Atajo para torres cortas', `Δf/f ≈ g h / c² = (GM/R²) h / c² = ${D.expo(w.GM / (w.R * w.R), 4)} × ${S.setup.h.toPrecision(3)} / (2.998×10⁸)² = ${D.expo(M.heightShift(S.setup.h, w.GM / (w.R * w.R)), 3)}`) : ''); },
@@ -4848,7 +4861,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
       if (pl === 'z') { const pts = f.pts.filter((p, i) => i % 5 === 0 && p.tobs < tmax).map(p => [p.tobs * u, p.z1]); return D.plot(c, W, H, { x: { label: 'tiempo visto desde lejos (s)', min: 0, max: tmax * u }, y: { label: 'factor de corrimiento al rojo 1 + z', log: true, min: 1 }, series: [{ pts, color: '#c2410c', width: 2.5 }] }); }
       const a = f.pts.filter((p, i) => i % 5 === 0).map(p => [p.tau * u, p.r / 2]), b = f.pts.filter((p, i) => i % 5 === 0 && p.tobs < tmax).map(p => [p.tobs * u, p.r / 2]); a.push([f.tauEnd * u, 0]);
       return D.plot(c, W, H, { x: { label: 'tiempo (s)', min: 0, max: tmax * u }, y: { label: 'distancia (radios del horizonte)', min: 0 }, series: [{ pts: a, color: '#0f766e', width: 2.5 }, { pts: b, color: '#c2410c', width: 2.5, dash: [6, 4] }], hlines: [{ y: 1, color: '#111827' }], legend: [{ label: 'reloj del amigo', color: '#0f766e' }, { label: 'visto desde lejos', color: '#c2410c', dash: [6, 4] }] }); },
-    cards(S) { const f = fall(S), u = TU * S.setup.mass, ap = P(); return ap.card('Amigo: hasta el borde', fmtS(f.tauH * u)) + ap.card('Amigo: hasta el centro', fmtS(f.tauEnd * u)) + ap.card('Visto desde lejos', 'nunca cruza', 'se congela y se apaga', S.fl.T > f.tauEnd * 1.5); },
+    cards(S) { const f = fall(S), u = TU * S.setup.mass, ap = P(); return ap.card('Amigo: hasta el borde', fmtS(f.tauH * u)) + ap.card('Amigo: hasta el centro', fmtS(f.tauEnd * u)) + ap.card('Visto desde lejos', P().guessing() ? '?' : 'nunca cruza', P().guessing() ? 'primero haz tu estimación' : 'se congela y se apaga', S.fl.T > f.tauEnd * 1.5); },
     math(S) { const f = fall(S), u = TU * S.setup.mass, ap = P(); return ap.calc('Tiempo del amigo (exacto)', `unidad de tiempo GM/c³ = ${fmtS(u)} para ${D.sig(S.setup.mass, 3)} soles\nr = r₀(1 + cos η)/2, τ = √(r₀³/8GM)(η + sin η)\nr₀ = ${f.r0.toFixed(1)} GM/c² → hasta el horizonte τ = ${(f.tauH).toFixed(2)} GM/c³ = ${fmtS(f.tauH * u)}\nhasta el centro τ = (π/2)√(r₀³/2GM) = ${fmtS(f.tauEnd * u)}`)
       + ap.calc('Por qué la imagen se congela', 'La luz de cada tic sale desde más hondo, donde tarda más en subir para salir.\nTiempo visto desde lejos hasta el horizonte: t → ∞ (crece como −2GM/c³ × ln(r − 2GM/c²)).\nLa imagen se atenúa por un factor e cada ~4GM/c³ cerca del final.'); },
     why() { return `<h3>Por qué nunca lo ves caer adentro</h3><p>Cada tic del reloj que cae manda luz hacia afuera. Cerca del borde, esa luz sale de donde el tiempo corre muy lento, y tarda cada vez más en subir para salir. Desde lejos el reloj parece ir más lento, ponerse rojo, apagarse y congelarse justo encima del borde.</p><p>Tu amigo, que viaja con él, no ve nada de eso. Su reloj marca normal. Cruza el borde (el horizonte de sucesos) en un momento definido de su propio reloj y llega al centro poco después. Las dos historias son ciertas: tratan de relojes distintos.</p><p data-min="investigate">En la práctica, “congelarse” no es para siempre: la imagen se atenúa por un factor e más o menos cada 4GM/c³ (20 µs para 1 sol), así que desaparece casi de inmediato.</p>`; },
@@ -4949,26 +4962,25 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
         + ap.section('Vista', ap.row('Inclinación del disco', 'tilt', 0.05, 0.9, 0.01, s.tilt, v => v < 0.2 ? 'de canto' : v > 0.7 ? 'de frente' : 'inclinado', ''))
         + `<div class="box" data-min="honors">Diámetro de la sombra θ = 2√27 GM/(c²D). La luz que pasa a menos de √27 GM/c² (2.6 radios del horizonte) cae en espiral.</div>`; },
     bind(S) { const ap = P(); ap.bindSel('target', v => { S.setup.target = v; S.setup.lm = v === 'm87' ? 9.5 : 6.3; ap.buildSidebar(); }); ap.bindRange('lm', v => { S.setup.lm = v; }, fmtM); ap.bindRange('tilt', v => { S.setup.tilt = v; }, v => v < 0.2 ? 'de canto' : v > 0.7 ? 'de frente' : 'inclinado'); },
-    buttons(S) { return [{ label: 'Registrar', fn: () => P().record({ target: tg(S).n, 'masa estimada (soles)': D.expo(Math.pow(10, S.setup.lm), 3), 'sombra (µas)': theta(S).toFixed(1), 'anillo medido (µas)': `${tg(S).ring} ± ${tg(S).err}` }) }]; },
+    buttons(S) { return [{ rec: true, label: sealed() ? 'Registrar mi masa' : 'Registrar', fn: () => P().record({ target: sealed() ? 'agujero negro sellado' : tg(S).n, 'masa estimada (soles)': D.expo(Math.pow(10, S.setup.lm), 3), 'sombra (µas)': theta(S).toFixed(1), 'anillo medido (µas)': sealed() ? 'sellado' : `${tg(S).ring} ± ${tg(S).err}` }) }]; },
     anim() { },
     bench(S, e, c, W, H, L) {
       const t = tg(S), th = theta(S), ex = S.mode === 'explore', hideTrue = P().hideTrue(); D.space(c, W, H, 87, 100);
-      // left: up close (art)
-      const split = W > 640, lw = split ? W * 0.56 : W, cx = lw * 0.5, cy = H * 0.5, Rb = Math.min(lw, H) * 0.16;
+      // left (or top, on an upright phone): up close (art)
+      const split = W > 640, uh = split ? H : H * 0.44, lw = split ? W * 0.56 : W, cx = lw * 0.5, cy = uh * (split ? 0.5 : 0.62), Rb = Math.min(lw, uh * (split ? 1 : 1.3)) * 0.16;
       R.blackHole(c, cx, cy, Rb, { t: S.t, tilt: S.setup.tilt, outer: 3.6, spinDir: 1 });
       D.text(c, ex ? 'De cerca (vista artística a partir de las ecuaciones)' : 'De cerca: disco desviado por la lente alrededor de la sombra', 16, 30, { color: '#e2e8f0', size: 14, bold: true });
       L.reserve(cx - Rb * 3.6, cy - Rb * 1.2, Rb * 7.2, Rb * 2.4);
       L.tag(cx, cy - Rb, [ex ? 'la sombra: luz que cae adentro' : `sombra: radio √27 GM/c²`], { dark: true, side: 'above', color: '#fde68a', size: 13 });
-      if (!split) return [];
-      // right: telescope view at fixed scale (px per µas), ring blurred to ~20 µas
-      const px = lw + 4, pw = W - lw - 16, py = 16, ph = H - 32, tx = px + pw / 2, ty = py + ph * 0.46, k = Math.min(pw, ph) * 0.62 / 80; // 80 µas across
+      // right (or below, on an upright phone): telescope view at fixed scale (px per µas), ring blurred to ~20 µas
+      const px = split ? lw + 4 : 8, pw = split ? W - lw - 16 : W - 16, py = split ? 16 : uh + 4, ph = H - py - (split ? 16 : 8), tx = px + pw / 2, ty = py + ph * (split ? 0.46 : 0.56), k = Math.min(pw, ph) * (split ? 0.62 : 0.72) / 80; // 80 µas across
       c.save(); D.rr(c, px, py, pw, ph, 14); c.fillStyle = '#05050a'; c.fill(); c.clip();
       const thImg = sealed() ? thetaOf(sealedLm()) : th, rr = thImg / 2 * k; c.save(); c.filter = `blur(${Math.max(2, 4 * k)}px)`; c.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 64; i++) { const a = i / 64 * Math.PI * 2, b = 0.45 + 0.55 * Math.max(0, Math.cos(a - t.bright)); c.strokeStyle = `rgba(255,${120 + 80 * b | 0},40,${0.25 + 0.6 * b})`; c.lineWidth = 6 * k; c.beginPath(); c.arc(tx, ty, rr, a, a + Math.PI * 2 / 64 + 0.02); c.stroke(); }
       c.restore();
       // measured ring (dashed) and a µas ruler
       if (!hideTrue || sealed()) { c.setLineDash([5, 5]); c.strokeStyle = 'rgba(94,234,212,.9)'; c.lineWidth = 1.5; c.beginPath(); c.arc(tx, ty, (sealed() ? th : t.ring) / 2 * k, 0, 7); c.stroke(); c.setLineDash([]); }
-      const ry = py + ph - 40; c.strokeStyle = '#e2e8f0'; c.lineWidth = 2; c.beginPath(); c.moveTo(tx - 25 * k, ry); c.lineTo(tx + 25 * k, ry); c.stroke(); [-25, 25].forEach(v => { c.beginPath(); c.moveTo(tx + v * k, ry - 5); c.lineTo(tx + v * k, ry + 5); c.stroke(); });
+      const ry = split ? py + ph - 40 : py + ph - 26; c.strokeStyle = '#e2e8f0'; c.lineWidth = 2; c.beginPath(); c.moveTo(tx - 25 * k, ry); c.lineTo(tx + 25 * k, ry); c.stroke(); [-25, 25].forEach(v => { c.beginPath(); c.moveTo(tx + v * k, ry - 5); c.lineTo(tx + v * k, ry + 5); c.stroke(); });
       D.text(c, '50 µas', tx, ry + 18, { color: '#e2e8f0', size: 12, align: 'center' });
       D.text(c, ex ? 'Lo que verían los telescopios' : 'Vista del telescopio, borrosa a ~20 µas', px + 14, py + 26, { color: '#e2e8f0', size: 14, bold: true });
       D.text(c, `Tu sombra: ${th.toFixed(1)} µas`, px + 14, py + 48, { color: '#fdba74', size: 14, bold: true });
@@ -4979,7 +4991,7 @@ var CLP_PHONE = null; // phone mode helpers (setTab, zoneOf, raise), set below i
     plots() { return [['m', 'Tamaño de la sombra contra masa']]; },
     drawPlot(S, e, pl, c, W, H) { const t = tg(S), pts = []; for (let i = 0; i <= 100; i++) { const lm = 5.5 + i * 5 / 100; pts.push([lm, M.shadowAngle(Math.pow(10, lm) * K.GMsun, t.D * K.pc) * M.RAD2AS * 1e6]); }
       return D.plot(c, W, H, { x: { label: 'log₁₀(M / M☉)', min: 5.5, max: 10.5 }, y: { label: `diámetro de la sombra (µas) a D = ${t.D >= 1e6 ? (t.D / 1e6).toFixed(1) + ' Mpc' : (t.D / 1e3).toFixed(2) + ' kpc'}`, log: true, min: 0.01 }, series: [{ pts, color: '#0f766e', width: 2.5 }], hlines: P().hideTrue() ? [] : [{ y: t.ring, color: '#c2410c' }], labels: P().hideTrue() ? [] : [{ x: 6, y: t.ring, text: `anillo medido ${t.ring} µas`, color: '#c2410c' }], marks: [{ x: S.setup.lm, y: theta(S), color: '#b45309' }] }); },
-    cards(S) { const t = tg(S), th = theta(S), ap = P(), GM = Math.pow(10, S.setup.lm) * K.GMsun; const ok = Math.abs(th - t.ring) <= t.err;
+    cards(S) { const t = tg(S), th = theta(S), ap = P(), GM = Math.pow(10, S.setup.lm) * K.GMsun; const ok = !sealed() && Math.abs(th - t.ring) <= t.err;
       return ap.card('La sombra que predices', `${th.toFixed(1)} µas`, '', ok) + ap.card('Radio del horizonte', M.rs(GM) > 1.5e11 ? `${(M.rs(GM) / K.AU).toPrecision(3)} AU` : `${D.sig(M.rs(GM) / 1e9, 3)} millones de km`) + (P().hideTrue() ? '' : ap.card('Anillo medido', `${t.ring} ± ${t.err} µas`)); },
     math(S) { const t = tg(S), GM = Math.pow(10, S.setup.lm) * K.GMsun, ap = P(); return ap.calc('Tamaño de la sombra', `GM/c² = ${D.expo(GM / (K.c * K.c), 3)} m\nradio de la sombra = √27 GM/c² = ${D.expo(Math.sqrt(27) * GM / (K.c * K.c), 3)} m\nD = ${D.expo(t.D * K.pc, 3)} m\nθ = 2√27 GM/(c²D) = ${D.expo(theta(S) / 1e6 / M.RAD2AS, 3)} rad = ${theta(S).toFixed(1)} µas`); },
     why() { return `<h3>Por qué un agujero negro proyecta una sombra</h3><p>La luz que pasa junto a un agujero negro a menos de 2.6 veces el radio de su horizonte se desvía tanto que cae en espiral. Así que, frente al gas brillante que lo rodea, un agujero negro muestra un disco oscuro 2.6 veces más grande que el horizonte: la sombra.</p><p>Aun así, la sombra de M87*, vista desde la Tierra, es tan pequeña como una naranja en la Luna. Para verla, ocho radiotelescopios en todo el planeta trabajaron como una sola antena del tamaño de la Tierra. El anillo midió 42 millonésimas de segundo de arco de ancho, justo lo que predicen las ecuaciones de Einstein para su masa (medida por separado con las estrellas que orbitan en su galaxia).</p><p data-min="investigate">La parte brillante del anillo es donde el gas caliente se mueve hacia nosotros (realce Doppler). El giro aplasta la sombra a lo mucho un 4%, así que el tamaño pone a prueba la masa, y la forma pone a prueba la relatividad general.</p>`; },
@@ -6902,10 +6914,12 @@ CLP.SHELL.init({
   }
   function refresh() {
     if (!N.bar) return;
-    const { L, i, it } = current();
+    const { L, i, it } = current(), other = window.CLP_NAV.elsewhere; // another part of the page is open (its name): do not name an experiment that is not on screen
+    N.bar.classList.toggle('elsewhere', !!other);
     const groups = [...new Set(L.map(x => x.group).filter(useful))];
     $('.clp-nav-where', N.bar).textContent = (it && useful(it.group) && groups.length > 1 ? it.group + ' · ' : '') + where(L, it);
-    $('.clp-nav-title', N.bar).textContent = it ? it.title : (N.sel.options[N.sel.selectedIndex] || {}).text || '';
+    if (other) $('.clp-nav-where', N.bar).textContent = '';
+    $('.clp-nav-title', N.bar).textContent = other ? other : it ? it.title : (N.sel.options[N.sel.selectedIndex] || {}).text || '';
     $('.clp-nav-prev', N.bar).disabled = i <= 0;
     $('.clp-nav-next', N.bar).disabled = i < 0 || i >= L.length - 1;
     if (N.sel.disabled) { $('.clp-nav-prev', N.bar).disabled = $('.clp-nav-next', N.bar).disabled = true; $('.clp-nav-now', N.bar).title = 'Tu profesor eligió este experimento'; }
@@ -6986,7 +7000,7 @@ CLP.SHELL.init({
     setInterval(() => { if (N.sel && N.last !== N.sel.value) onChange(); }, 700); // apps that set the menu without a change event
     phoneButton(); setTimeout(phoneButton, 600); setTimeout(phoneButton, 1500);
   }
-  window.CLP_NAV = { open: () => openSheet(), close: closeSheet, step };
+  window.CLP_NAV = { open: () => openSheet(), close: closeSheet, step, elsewhere: '', refresh };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(init, 0)); else setTimeout(init, 0);
 })();
 
