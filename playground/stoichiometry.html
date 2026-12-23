@@ -12732,7 +12732,7 @@ CLP.STO.APP.start();
     { id: 'practice', n: 'Practice set (everyone gets different numbers)', exp: 'pr-practice', level: 'honors',
       intro: 'Work through the practice problems. Your numbers are different from everyone else’s.',
       gen: r => ({ seed: 'c' + Math.floor(r() * 1e9).toString(36) }),
-      brief: () => 'Work <b>problems 1 to 10</b> in order. Everyone has the same kinds of problems with different numbers. Solutions stay hidden until you get each one right; hints are logged.',
+      brief: () => 'Work <b>problems 1 to 10</b> in order. Everyone has the same kinds of problems with different numbers. Solutions stay hidden until you get each one right; hints are logged. Your proof code is ready after the first problem you solve, and it changes with each one: paste the newest one.',
       key: u => { const Q = STO.PRACTICE; if (!Q) return u.seed; const out = []; for (let k = 0; k < 10; k++) { const q = Q.make(u.seed, k, 'mix', 'honors'); out.push(`${k + 1}. ${q.title}: ${q.parts.map(p => p.kind === 'choice' || p.kind === 'formula' ? T(String(p.ans)) : Q.keyText(p, q)).join(', ')}`); } return out.join('\n'); } },
     { id: 'organic', n: 'Molecular formula of an unknown organic solid', exp: 'mf-unknown', level: 'honors',
       intro: 'Burn your unknown, weigh the water and CO₂ absorbers, and find its empirical and molecular formula.',
@@ -12958,8 +12958,26 @@ CLP.STO.APP.start();
   }
 
   // ---------------------------------------------------------------- a run ends when the student records
+  // Practice set: each of the 10 problems counts once, the first time it is solved. The list is kept in this tab (like the
+  // rest of the student's record), so going back to a problem or reloading does not count it again.
+  const SETN = 10;
+  function solvedInSet(k) {
+    const J = CLX().state(), who = J.code + '|' + J.name; let w = null;
+    try { w = JSON.parse(sessionStorage.getItem('clp-sto-set') || 'null'); } catch (e) { w = null; }
+    const L = w && w.who === who ? w.list : solvedInSet.who === who ? solvedInSet.list : [];
+    if (L.includes(k)) return null;
+    L.push(k); solvedInSet.who = who; solvedInSet.list = L;
+    try { sessionStorage.setItem('clp-sto-set', JSON.stringify({ who, list: L })); } catch (e) { /* private mode */ }
+    return L.length;
+  }
   function runFromRecord() {
     const S = A().S, e = A().exp();
+    if (e.ws === 'practice') {
+      const k = S.setup.k; if (e.setup.kind !== 'mix' || !STO.classPracticeSeed() || k >= SETN) return null;
+      const n = solvedInSet(k); if (!n) return null;
+      const q = S.q, ans = q.parts.map(p => p.kind === 'choice' || p.kind === 'formula' ? T(String(p.ans)) : STO.PRACTICE.keyText(p, q)).join(', ');
+      return { key: 'set', kind: 'set', num: n, values: {}, facts: { k: k + 1, text: q.text, ans, hints: S.qa.hints }, what: `Problem ${k + 1}, ${q.title}`, result: `${n} of ${SETN} solved` };
+    }
     if (e.ws === 'bench' && STO.WS.bench.results) {
       const R = STO.WS.bench.results(S), all = STO.WS.bench.fullResults(S), mystery = !!STO.classUnknown(e.id), card = k => (R.cards.find(c => new RegExp(k).test(c[0])) || [])[1];
       const L = STO.LABS[e.setup.lab];
@@ -13020,6 +13038,11 @@ CLP.STO.APP.start();
       q.push({ q: 'Why does zinc not interfere with the copper reading?', look: 'Zn(NH₃)₄²⁺ is colorless: it absorbs no visible light at 610 nm.' });
       q.push({ q: `Why measure at ${f.wl || 610} nm and not 450 nm?`, look: 'The complex absorbs most near 610 nm (orange light, so it looks blue). At 450 nm it barely absorbs: small slope, big relative error.' });
       if (!f.blank) q.push({ q: 'You never blanked the meter. Which way does that push your readings, and does it change your % copper?', look: 'Every reading is a little high; with a least-squares line it mostly moves the intercept, so % Cu hardly changes.' });
+    } else if (run.kind === 'set') {
+      q.push({ q: `Problem ${f.k}: ${f.text} Walk me through how you got your answer.`, look: `Answer: ${esc(f.ans)}. They should start from what the problem gives and keep the unit and substance on every number.` });
+      q.push({ q: `In problem ${f.k}, which number did you use first, and why that one?`, look: 'They should name what the problem gives and what it asks for, then the step that connects them.' });
+      q.push({ q: `How could you tell that your answer to problem ${f.k} is a sensible size without the Check button?`, look: 'Any good reason: an estimate with rounded numbers, the units that cancel, or a comparison with the amount they started with.' });
+      if (f.hints) q.push({ q: `You used a hint on problem ${f.k}. What did it show you?`, look: 'They should be able to say the step in their own words and do it on a new problem.' });
     } else if (run.kind === 'mix') {
       const R = f.R; if (R) {
         const lim = R.am[R.lim]; q.push({ q: `You had ${R.am.map(a => `${+a.mol.toPrecision(3)} mol ${T(a.f)}`).join(' and ')}. Show me why ${T(lim.f)} runs out first.`, look: `Divide each amount by its coefficient (${R.am.map(a => `${T(a.f)}: ${+(a.mol / a.coef).toPrecision(3)}`).join(', ')}); the smallest runs out first. Reaction extent = ${+R.xi.toPrecision(3)} mol.` });
