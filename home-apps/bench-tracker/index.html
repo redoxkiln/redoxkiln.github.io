@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bench tracker</title>
+<meta name="description" content="Track a big cactus and succulent collection by bench, tray or care group. Works with no signal; everything stays on this device.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' blob:; manifest-src data: blob:; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Benches">
+<meta name="theme-color" content="#123d27">
+<style>
+/* Companion to the houseplant tracker: same green band, tags, water blue and terracotta. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1511);--card:light-dark(#ffffff,#16201a);--soft:light-dark(#f1f6f1,#1a2620);
+--ink:light-dark(#13201a,#e8f0ea);--mut:light-dark(#55655b,#9db0a4);--line:light-dark(#d3dfd6,#2f4136);
+--leaf:light-dark(#1d6a42,#62c78f);--deep:light-dark(#123d27,#0a2416);--pot:light-dark(#a94a26,#e48c63);
+--water:light-dark(#1d6cc2,#66abf2);--wsoft:light-dark(#e3eefb,#16273a);--late:light-dark(#b42318,#f28b80);
+--warn:light-dark(#855500,#e9bb52);--good:light-dark(#1d6a42,#62c78f)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:120px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--leaf)}
+img{max-width:100%;display:block}
+.top{position:sticky;top:0;z-index:20;background:var(--deep);color:#eef6f0;padding:calc(10px + env(safe-area-inset-top)) max(4vw,16px) 0}
+.top::after{content:"";display:block;height:5px;margin:0 calc(-1*max(4vw,16px));background:repeating-linear-gradient(90deg,#b4532d 0 46px,#123d27 46px 50px,#c9703f 50px 82px,#123d27 82px 86px)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
+.brand svg{width:26px;height:26px;flex:none}
+#sync{margin-inline-start:auto;font-size:13px;color:#c7dacd;text-align:end;line-height:1.25}
+#sync.ok::before{content:"● ";color:#7fd6a0}#sync.bad{color:#f7aaa0}
+.tabs{display:flex;gap:4px;margin-top:8px}
+.tabs a{flex:1;max-width:170px;text-align:center;padding:10px 6px 11px;border-radius:10px 10px 0 0;color:#cfe0d4;text-decoration:none;font-weight:600;font-size:15px}
+.tabs a[aria-current=page]{background:var(--bg);color:var(--ink)}
+main{max-width:1000px;margin:0 auto;padding:18px max(4vw,16px) 40px}
+h2{font-size:30px;line-height:1.08;letter-spacing:-.02em;margin:0;font-weight:800;text-wrap:balance}
+h3{font-size:19px;margin:28px 0 10px;font-weight:800}
+p{margin:8px 0}
+.mut{color:var(--mut)}.small{font-size:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;text-decoration:none;color:var(--ink)}
+.btn svg{width:18px;height:18px;flex:none}
+.btn:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,.chip:focus-visible,.pin:focus-visible{outline:3px solid var(--water);outline-offset:2px}
+.btn.pri{background:var(--leaf);border-color:var(--leaf);color:light-dark(#fff,#08140d)}
+.btn.wat{background:var(--water);border-color:var(--water);color:light-dark(#fff,#06121f)}
+.btn.ghost{background:transparent}.btn.sm{min-height:44px;padding:6px 11px;font-size:14px}
+.btn.danger{color:var(--late)}.btn.huge{width:100%;min-height:72px;font-size:20px;border-radius:16px}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.big{font-size:clamp(56px,16vw,88px);line-height:.9;font-weight:800;color:var(--water);letter-spacing:-.03em}
+.note{background:var(--soft);border-radius:12px;padding:12px 14px;margin:12px 0}
+.note.warn{background:color-mix(in srgb,var(--warn) 14%,var(--bg))}
+.note p:first-child{margin-top:0}.note p:last-child{margin-bottom:0}
+.list{display:grid;gap:8px}
+.wr{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px 12px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.wr.nt{grid-template-columns:minmax(0,1fr)}
+.th{width:64px;height:64px;border-radius:12px;overflow:hidden;background:var(--soft);cursor:pointer;border:0;padding:0}
+.th img{width:100%;height:100%;object-fit:cover}
+.nm{font-weight:700;cursor:pointer;background:none;border:0;padding:0;text-align:start;font-size:17px;min-height:28px}
+.sub{font-size:14px;color:var(--mut);overflow-wrap:anywhere}
+.acts{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+.acts .btn{flex:1 1 auto}
+.st{font-size:14px;font-weight:600}
+.st.due{color:var(--water)}.st.late{color:var(--late)}.st.hold{color:var(--pot)}.st.none{color:var(--warn)}
+input,select,textarea{font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);min-height:48px;width:100%}
+input[type=checkbox]{width:24px;min-height:24px;height:24px;flex:none;margin:0;accent-color:var(--leaf)}
+textarea{min-height:76px;resize:vertical}
+label,.lab{display:block;font-weight:600;font-size:14px;margin:14px 0 4px}
+label.ck{display:flex;gap:10px;align-items:center;font-weight:500;font-size:16px;min-height:44px;margin:0}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 13px;min-height:44px;font-size:14px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--leaf);border-color:var(--leaf);color:light-dark(#fff,#08140d)}
+.chip.out[aria-pressed=true]{background:var(--pot);border-color:var(--pot)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.tag{border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden;cursor:pointer;text-align:start;padding:0;display:flex;flex-direction:column}
+.tag .ph{aspect-ratio:4/3;background:var(--soft)}.tag .ph img{width:100%;height:100%;object-fit:cover}
+.tag .tx{padding:9px 11px 11px}.tag b{display:block;font-size:17px;line-height:1.2}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0}
+.quick .btn{flex-direction:column;gap:2px;font-size:14px;min-height:64px;padding:8px 4px}
+.quick svg{width:24px;height:24px}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+@media(min-width:640px){.facts{grid-template-columns:repeat(4,1fr)}}
+.fact{background:var(--soft);border-radius:12px;padding:9px 12px}
+.fact span{display:block;font-size:13px;color:var(--mut)}.fact b{font-size:16px}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px}
+.strip button{flex:none;width:92px;border:0;padding:0;background:none;cursor:pointer;text-align:start;font-size:13px;color:var(--mut)}
+.strip img,.strip .ph{width:92px;height:74px;border-radius:10px;object-fit:cover;background:var(--soft)}
+.strip button[aria-pressed=true] img{outline:3px solid var(--leaf);outline-offset:-1px}
+.zm{position:relative;overflow:hidden;border-radius:14px;background:var(--soft);touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.zm.in{touch-action:none;cursor:grab}
+.zm img{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;pointer-events:none}
+.pin{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:2px solid #fff;background:#123d27;color:#fff;font-weight:800;font-size:14px;display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:0 1px 5px rgb(0 0 0/.5)}
+.pin::after{content:"";position:absolute;inset:-7px;border-radius:50%}
+.pin.guess{border-style:dashed}.pin.bad{background:#a5281c}
+.zc{display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cmp.stack{grid-template-columns:1fr}
+.cmp .zm{aspect-ratio:3/4}.cmp.stack .zm{aspect-ratio:3/2}
+.cmp select{font-size:14px;padding:6px 8px;margin-bottom:6px}
+.year{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;margin:10px 0 4px}
+.year i{display:block;height:26px;border-radius:4px;background:var(--water);font-style:normal}
+.year i.dry{background:repeating-linear-gradient(135deg,var(--line) 0 3px,transparent 3px 7px);border:1px solid var(--line)}
+.year span{font-size:11px;text-align:center;color:var(--mut)}.year .now{color:var(--ink);font-weight:800;text-decoration:underline}
+.log{list-style:none;margin:0;padding:0}
+.log li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;padding:10px 0;border-top:1px solid var(--line);align-items:start}
+.ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--leaf)}
+.ic svg{width:18px;height:18px}.ic.water{background:var(--wsoft);color:var(--water)}.ic.repot{color:var(--pot)}.ic.treat{color:var(--warn)}
+.log .tx{overflow-wrap:anywhere;font-size:14px;white-space:pre-wrap}
+.card{border:1px solid var(--line);border-radius:16px;padding:12px 14px;background:var(--card)}
+.months{display:grid;grid-template-columns:repeat(3,1fr);gap:0 8px}
+details>summary::before{content:"▸";width:20px;color:var(--mut)}details[open]>summary::before{content:"▾"}details>summary{cursor:pointer;list-style:none;min-height:44px;display:flex;align-items:center;font-weight:600}
+.back{display:inline-flex;min-height:44px;align-items:center;font-weight:600;text-decoration:none}
+#sheet{position:fixed;inset:0;z-index:50;background:rgb(0 0 0/.45);display:flex;align-items:flex-end;justify-content:center}
+#sheet .panel{background:var(--bg);width:min(620px,100%);max-height:92vh;max-height:92dvh;overflow:auto;border-radius:18px 18px 0 0;padding:6px max(4vw,16px) calc(22px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+@media(min-width:700px){#sheet{align-items:center}#sheet .panel{border-radius:18px;max-height:88vh}}
+.sh{position:sticky;top:0;background:var(--bg);display:flex;align-items:center;gap:8px;padding:10px 0;z-index:3}
+.sh h4{margin:0;font-size:20px;flex:1}
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 14px;display:flex;flex-wrap:wrap;gap:0 14px;align-items:center;width:max-content;max-width:calc(100% - 24px);box-shadow:0 6px 24px rgb(0 0 0/.25)}
+body.insheet #toast{bottom:auto;top:calc(10px + env(safe-area-inset-top))}
+#toast button{background:none;border:0;color:inherit;font-weight:800;text-decoration:underline;min-height:44px;cursor:pointer;padding:0 4px}
+footer{max-width:1000px;margin:0 auto;padding:10px max(4vw,16px) calc(170px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--mut)}
+progress{width:100%;height:14px;accent-color:var(--leaf)}
+</style>
+</head>
+<body data-app="bench-tracker-app">
+<header class="top">
+  <div class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M18 40V13a6 6 0 0 1 12 0v27z" fill="#7fd6a0"/><path d="M18 30h-4a5 5 0 0 1-5-5v-5M30 26h4a5 5 0 0 0 5-5v-5" fill="none" stroke="#7fd6a0" stroke-width="6" stroke-linecap="round"/><path d="M12 38h24l-3 9H15z" fill="#d9794b"/></svg><h1>Bench tracker</h1><span id="sync" role="status">Loading…</span></div>
+  <nav class="tabs"><a href="#today" data-t="today">Today</a><a href="#benches" data-t="benches">Benches</a><a href="#seasons" data-t="seasons">Seasons</a></nav>
+</header>
+<main id="view"><p class="mut">Loading your benches…</p></main>
+<footer><button class="btn sm ghost" type="button" id="bBackup">Backup and restore</button><button class="btn sm ghost" type="button" id="bSettings">Settings and storage</button></footer>
+<div id="sheet" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="sh"><h4 id="shT"></h4><button class="btn sm ghost" type="button" id="shX">Close</button></div><div id="shB"></div></div></div>
+<div id="toast" hidden role="status"></div>
+<script>
+'use strict';
+/* ---------- small helpers (same names as the houseplant tracker) ---------- */
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>iso(new Date());
+const pd=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s||'');return m?new Date(+m[1],m[2]-1,+m[3]):null};
+const okDate=s=>{const d=pd(s);return !!d&&iso(d)===s};
+const addD=(s,n)=>{const d=pd(s)||new Date();d.setDate(d.getDate()+n);return iso(d)};
+const diff=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
+const fmtS=s=>{const d=pd(s);if(!d)return '';const y=d.getFullYear()===new Date().getFullYear();return d.toLocaleDateString('en-US',y?{month:'short',day:'numeric'}:{month:'short',day:'numeric',year:'numeric'})};
+const ago=s=>{const n=diff(s,today());return n===0?'today':n===1?'yesterday':n<0?'in '+(-n)+' days':n<60?n+' days ago':Math.round(n/30.4)+' months ago'};
+const plural=(n,w,p)=>n+' '+(n===1?w:(p||w+'s'));
+const uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,12));
+const clone=o=>JSON.parse(JSON.stringify(o));
+const mb=n=>n<1048576?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(n<10485760?1:0)+' MB';
+const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const P={water:'<path d="M12 3c3 4.5 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 3-6.5 6-11z"/>',repot:'<path d="M4 8h16l-2 12H6zM3 4h18v4H3z"/>',photo:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',feed:'<path d="M12 21v-9M12 12c0-4 3-6 7-6 0 4-3 6-7 6zM12 15c0-3-2-5-6-5 0 3 2 5 6 5z"/>',note:'<path d="M5 4h14v16H5zM8 9h8M8 13h8M8 17h5"/>',check:'<path d="M12 3v10M8 9l4 4 4-4M4 20h16"/>',treat:'<path d="M9 9h6v12H9zM10 9V6h4v3M14 6h4M18 4v4"/>',plus:'<path d="M12 5v14M5 12h14"/>'};
+const ico=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(P[k]||P.note)+'</svg>';
+const TYPES={water:['Water','Watered'],feed:['Feed','Fed'],repot:['Repot','Repotted'],treat:['Treat','Treated for pests'],note:['Note','Note'],check:['Not dry yet','Checked, not dry yet']};
+const KIND={bench:'Bench',tray:'Tray',group:'Group'};
+const SIGNS={shrivel:['Shrivel','Wrinkled but firm. Normal in a dry rest; while growing it means thirsty, or roots that have died back.'],
+rot:['Rot','Soft, dark, wet-looking or leaning, often at the base. Stop watering, lift it out and cut back to clean tissue.'],
+stretch:['Stretching','Narrow, pale new growth at the tip. Too little light, or watered while warm and dim.'],
+burn:['Sunburn','Pale, tan or corky patches on the sunny side. The scar stays; add shade and move into sun slowly.'],
+pests:['Pests','White fluff, fine webbing, or rusty skin. Check the crown and the roots, and keep it apart from the others.']};
+
+/* ---------- care groups: days between waterings for each month, 0 = keep dry ---------- */
+const GROUPS=[
+{id:'g-winter',name:'Winter growers',months:[21,21,14,14,21,35,0,0,21,14,21,21],eg:'Aeonium, Dudleya, Conophytum, Tylecodon, Othonna',note:'Grow through the cool, wet months and rest in summer. Water on a dry, sunny morning so crowns dry before night.'},
+{id:'g-summer',name:'Summer growers',months:[35,35,21,14,10,10,10,10,14,21,35,35],eg:'Agave, Echeveria, Gasteria, Crassula, most Euphorbia',note:'Grow spring to fall. In winter, a light drink about once a month in a sunny dry spell.'},
+{id:'g-dry',name:'Keep dry in winter',months:[0,0,0,21,14,12,10,12,14,28,0,0],eg:'Most cacti, Adenium, Pachypodium',note:'No water from November through March. Dry roots handle cold far better than wet ones, and the rest sets flower buds.'},
+{id:'g-stone',name:'Living stones',months:[0,0,0,28,21,28,0,28,14,21,0,0],eg:'Lithops, Pleiospilos',note:'Dry in winter while new leaves drink the old pair, and dry again in midsummer. Main drinks are in fall.'},
+{id:'g-jungle',name:'Jungle cacti',months:[14,14,10,8,7,6,6,6,8,10,12,14],eg:'Schlumbergera, Epiphyllum, Rhipsalis',note:'Forest plants: some shade, and never bone dry for long.'}];
+/* reminders: [id, month 1-12, care group or '', text], written for mild wet winters, foggy early summers and clear hot falls */
+const REM=[
+['jan1',1,'','On clear nights, check the greenhouse low. Move Adenium, Pachypodium and Melocactus somewhere above 50°F.'],
+['jan2',1,'','Open the vents on any dry, sunny day. Still, damp air brings gray mold.'],
+['jan3',1,'g-winter','Winter growers: water on a dry, sunny morning, not before a run of rain.'],
+['feb1',2,'','Look for mealybugs at crowns and roots before growth starts.'],
+['feb2',2,'g-summer','Summer growers: a good time to repot, while they are still dry and slow.'],
+['mar1',3,'g-dry','Dry-winter cacti: wait to water until nights stay above about 45°F. Repot them now, still dry.'],
+['mar2',3,'','Sunburn season: the first strong sun after a dim winter marks plants. Put up light shade, and turn or move plants slowly.'],
+['apr1',4,'g-dry','Dry-winter cacti: a light first drink on a warm morning, then a full soak a week or two later. Shrivel should plump up within about three weeks.'],
+['apr2',4,'','Start half-strength cactus feed once you see new growth.'],
+['apr3',4,'','Take a photo of every bench now. It is the "before" picture for the growing season.'],
+['may1',5,'','Fog season is starting. Go by a dry mix, not the date.'],
+['may2',5,'g-winter','Winter growers: they are slowing down, so stretch out watering.'],
+['jun1',6,'','In a foggy week, skip watering. Pots can take twice as long to dry.'],
+['jun2',6,'g-winter','Winter growers: closing up for summer. Repot nothing now; give only a small sip about once a month.'],
+['jul1',7,'','Vent early on clear days. Add shade if the greenhouse goes over about 95°F.'],
+['jul2',7,'','Check for spider mites: fine webbing, or rusty, gray skin near the growing tip.'],
+['aug1',8,'g-stone','Living stones: small drinks can start again late this month as nights cool.'],
+['aug2',8,'g-dry','Cacti: last month for regular feeding.'],
+['sep1',9,'','The hottest clear days often come now, after the fog leaves. Check afternoon highs and keep the shade up.'],
+['sep2',9,'g-winter','Winter growers: waking up. Repot now, then give the first good watering.'],
+['oct1',10,'g-dry','Dry-winter cacti: last drink early this month, so pots are dry before the cold.'],
+['oct2',10,'','Take down shade cloth, wash the glazing, and clear gutters before the rain.'],
+['oct3',10,'','Take a photo of every bench now. It is the "after" picture for the growing season.'],
+['nov1',11,'g-dry','Dry-winter cacti: stop watering until spring.'],
+['nov2',11,'','Test the heater and the low-temperature alarm, and plan for a power cut in a storm.'],
+['nov3',11,'','After the first big rain, look for roof drips over the benches.'],
+['dec1',12,'','A little shrivel is normal in a dry rest. Soft, dark or leaning is not: check those for rot.'],
+['dec2',12,'','Look for drips and wet corners, and run a fan if the glazing is wet every morning.'],
+['dec3',12,'g-winter','Winter growers: water lightly in a dry, sunny spell.']];
+
+/* ---------- storage: one record per item; photo bytes kept apart from everything else ---------- */
+const COLS=['benches','plants','log','photos','climate','meta'],BIN=['thumbs','full'];
+const S=Object.fromEntries(COLS.map(c=>[c,{}]));
+let db=null,dbErr='';
+const DBNAME='benchtracker';
+const openDB=()=>new Promise((ok,no)=>{const r=indexedDB.open(DBNAME,1);
+  r.onupgradeneeded=()=>{for(const c of [...COLS,...BIN])r.result.createObjectStore(c,{keyPath:'id'})};
+  r.onsuccess=()=>{const d=r.result;d.onversionchange=()=>d.close();d.onclose=()=>{db=null};ok(d)};r.onerror=()=>no(r.error);r.onblocked=()=>no(new Error('Another tab is using an older version. Close it and reload.'))});
+/* iPhones can drop the connection while the page sleeps, so reopen once before giving up */
+async function tx(stores,mode,fn){
+  for(let i=0;;i++){try{if(!db)db=await openDB();
+    return await new Promise((ok,no)=>{let out,t;t=db.transaction(stores,mode,mode==='readwrite'?{durability:'strict'}:undefined);
+      t.oncomplete=()=>ok(out&&out.result!==undefined?out.result:undefined);t.onabort=()=>no(t.error||new Error('The save was interrupted.'));t.onerror=()=>{};
+      try{out=fn(t)}catch(e){try{t.abort()}catch(_){}no(e)}})}
+    catch(e){if(i===0&&e&&(e.name==='InvalidStateError'||e.name==='UnknownError')){try{db&&db.close()}catch(_){}db=null;continue}
+      if(e&&e.name==='QuotaExceededError')e=new Error('This device is out of space for photos. Nothing already saved was lost. Save a backup, then free some space.');throw e}}}
+const get=(st,id)=>tx([st],'readonly',t=>t.objectStore(st).get(id));
+const all=st=>tx([st],'readonly',t=>t.objectStore(st).getAll());
+const bc='BroadcastChannel' in self?new BroadcastChannel('benchtracker'):null;
+/* put: [[store,record],...] all saved together or not at all. The screen only changes after the save has finished. */
+async function put(items,keep,quiet){const now=Date.now();
+  const recs=items.map(([c,o])=>[c,keep||BIN.includes(c)?o:{...o,updated:now}]);
+  await tx([...new Set(recs.map(r=>r[0]))],'readwrite',t=>{for(const [c,o] of recs){if(BIN.includes(c)&&o.del)t.objectStore(c).delete(o.id);else t.objectStore(c).put(o)}});
+  for(const [c,o] of recs)if(!BIN.includes(c))S[c][o.id]=o;
+  if(!quiet){bc&&bc.postMessage('changed');render()}}
+async function loadAll(){for(const c of COLS){const m={};for(const o of await all(c))m[o.id]=o;S[c]=m}}
+if(bc)bc.onmessage=()=>loadAll().then(render).catch(()=>{});
+const liveOf=c=>Object.values(S[c]).filter(o=>o&&!o.removed);
+const gone=o=>({id:o.id,removed:true,created:o.created,...(o.bench?{bench:o.bench}:{})});
+async function act(fn,ok){try{const r=await fn();if(ok)toast(ok);return r===undefined?true:r}catch(e){console.error(e);toast('Not saved: '+(e&&(e.message||e.name)||'unknown error'));return false}}
+let tt;function toast(msg,acts){const t=$('#toast');t.innerHTML='<span></span>';t.firstChild.textContent=msg;
+  for(const [l,f] of acts||[]){const b=document.createElement('button');b.type='button';b.textContent=l;b.onclick=()=>{t.hidden=true;f()};t.append(b)}
+  t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,acts?12000:4000)}
+const settings=()=>({feedWater:true,photoDays:30,treatDays:10,lastBackup:'',lastBackupAt:0,...(S.meta.settings||{})});
+const saveSettings=(o,quiet)=>put([['meta',{...settings(),...o,id:'settings'}]],false,quiet);
+
+/* ---------- photos ---------- */
+function pick(opt={}){return new Promise(res=>{const i=document.createElement('input');i.type='file';i.accept=opt.accept??'image/*';if(opt.multi)i.multiple=true;if(opt.camera)i.capture='environment';
+  i.style.cssText='position:fixed;left:-999px;opacity:0';i.className='picker';document.body.append(i);const done=f=>{i.remove();res(f)};i.onchange=()=>done([...i.files]);i.oncancel=()=>done([]);i.click()})}
+async function exifDate(file){try{const v=new DataView(await file.slice(0,131072).arrayBuffer());if(v.getUint16(0)!==0xFFD8)return '';let o=2;
+  while(o<v.byteLength-10){const mk=v.getUint16(o),len=v.getUint16(o+2);if(mk===0xFFE1&&v.getUint32(o+4)===0x45786966){const b=o+10,le=v.getUint16(b)===0x4949,u2=x=>v.getUint16(b+x,le),u4=x=>v.getUint32(b+x,le);
+      const find=(ifd,tag)=>{for(let k=0,n=u2(ifd);k<n;k++){const e=ifd+2+k*12;if(u2(e)===tag)return u4(e+8)}return 0};
+      const sub=find(u4(4),0x8769),at=sub&&find(sub,0x9003);if(!at)return '';let s='';for(let k=0;k<10;k++)s+=String.fromCharCode(v.getUint8(b+at+k));s=s.replace(/:/g,'-');return okDate(s)&&s<=today()?s:''}
+    if((mk&0xFF00)!==0xFF00)break;o+=2+len}}catch(e){}return ''}
+async function decode(file){const url=URL.createObjectURL(file);try{return await new Promise((ok,no)=>{const x=new Image();x.onload=()=>ok(x);x.onerror=()=>no(new Error('That photo can’t be read here. Try a JPEG or PNG.'));x.src=url})}finally{setTimeout(()=>URL.revokeObjectURL(url),1000)}}
+async function scaled(im,max,q){const s=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*s));c.height=Math.max(1,Math.round(im.naturalHeight*s));
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',q));const r={w:c.width,h:c.height};c.width=c.height=0;if(!b)throw new Error('The photo couldn’t be prepared. Try again.');r.buf=await b.arrayBuffer();return r}
+/* returns records ready for put(): details, thumbnail and full photo */
+async function photoRecs(file,o){const date=o.date||(o.camera?today():await exifDate(file)||(file.lastModified&&iso(new Date(file.lastModified))<=today()?iso(new Date(file.lastModified)):today()));
+  const im=await decode(file),full=await scaled(im,1800,.82),th=await scaled(im,420,.72),id=o.id||uid();
+  return {id,items:[['photos',{id,bench:o.bench||'',plant:o.plant||'',date,at:o.at||Date.now(),w:full.w,h:full.h,bytes:full.buf.byteLength,created:Date.now()}],['thumbs',{id,buf:th.buf}],['full',{id,buf:full.buf}]]}}
+let askedPersist=false;
+async function askPersist(){if(askedPersist)return;askedPersist=true;try{if(navigator.storage&&navigator.storage.persist&&!(await navigator.storage.persisted()))await navigator.storage.persist()}catch(e){}}
+const urls={thumbs:new Map(),full:new Map()};
+async function urlOf(st,id){const m=urls[st];if(m.has(id))return m.get(id);const r=await get(st,id);if(!r)return '';if(m.has(id))return m.get(id);const u=URL.createObjectURL(new Blob([r.buf],{type:'image/jpeg'}));m.set(id,u);
+  if(st==='full'&&m.size>6){const [k,v]=m.entries().next().value;m.delete(k);setTimeout(()=>URL.revokeObjectURL(v),15000)}return u}
+function dropUrl(id){for(const m of Object.values(urls))if(m.has(id)){URL.revokeObjectURL(m.get(id));m.delete(id)}}
+const thumb=(ph,alt)=>ph?`<img data-th="${esc(ph.id)}" alt="${esc(alt||'')}">`:'';
+function fill(root){$$('img[data-th]',root).forEach(i=>{const id=i.dataset.th;i.removeAttribute('data-th');urlOf('thumbs',id).then(u=>{if(u)i.src=u}).catch(()=>{})})}
+
+/* ---------- derived data ---------- */
+const nameSort=(a,b)=>(a.name||'').localeCompare(b.name||'',undefined,{numeric:true});
+const benches=()=>liveOf('benches').sort(nameSort);
+const photosOf=b=>liveOf('photos').filter(p=>p.bench===b&&!p.plant).sort((x,y)=>x.date.localeCompare(y.date)||x.at-y.at);
+const closeups=pl=>liveOf('photos').filter(p=>p.plant===pl).sort((x,y)=>x.date.localeCompare(y.date)||x.at-y.at);
+const cover=b=>photosOf(b).at(-1);
+const plantsOf=(b,withGone)=>liveOf('plants').filter(p=>p.bench===b&&(withGone||!p.gone)).sort((x,y)=>(x.no||0)-(y.no||0));
+const groups=()=>{const m=Object.fromEntries(GROUPS.map(g=>[g.id,g]));for(const g of Object.values((S.meta.groups||{}).items||{}))m[g.id]=g;return Object.values(m)};
+const gById=id=>groups().find(g=>g.id===id)||null;
+const groupIdOf=b=>b.group||(b.parent&&S.benches[b.parent]&&!S.benches[b.parent].removed?S.benches[b.parent].group||'':'');
+const traysOn=id=>benches().filter(b=>b.parent===id);
+let IDX={b:{},p:{}};
+function index(){IDX={b:{},p:{}};for(const e of liveOf('log')){for(const b of e.benches||[])(IDX.b[b]=IDX.b[b]||[]).push(e);for(const p of e.plants||[])(IDX.p[p]=IDX.p[p]||[]).push(e)}
+  for(const m of [IDX.b,IDX.p])for(const k in m)m[k].sort(byNew)}
+const byNew=(a,b)=>(b.date||'').localeCompare(a.date||'')||(b.at||0)-(a.at||0);
+const evB=id=>IDX.b[id]||[];
+/* a plant's own entries, plus its bench's entries that did not leave it out, for the dates it stood there */
+function evP(p){const st=p.stays&&p.stays.length?p.stays:[{bench:p.bench,from:''}];const out=[...(IDX.p[p.id]||[])];
+  st.forEach((s,i)=>{const to=st[i+1]&&st[i+1].from;for(const e of evB(s.bench))if(!(e.skip||[]).includes(p.id)&&!out.includes(e)&&(i===0||e.date>=s.from)&&(!to||e.date<to))out.push(e)});return out.sort(byNew)}
+const isWater=e=>e.type==='water'||(e.type==='feed'&&e.wet);
+const lastOf=(ev,f)=>{const e=ev.find(typeof f==='string'?x=>x.type===f:f);return e?e.date:''};
+/* the watering answer for a bench, or for a plant with its own care group */
+function sched(g,ev,every){const last=lastOf(ev,isWater),t=today(),m=pd(t).getMonth();
+  if(!g)return {c:'',t:last?'Watered '+ago(last):'No care group yet',last,due:null,now:false};
+  if(!g.months[m]){let k=1;while(k<12&&!g.months[(m+k)%12])k++;return {c:'hold',t:k<12?'Keep dry until '+MON[(m+k)%12]:'Keep dry',last,due:null,now:false,hold:true}}
+  let ws='';for(let k=1;k<12;k++)if(!g.months[(m-k+12)%12]){const d=pd(t);ws=iso(new Date(d.getFullYear(),d.getMonth()-k+1,1));break}
+  const n=every>0?+every:g.months[m];
+  if(!last)return {c:'none',t:'No watering logged yet',last,due:t,now:true,first:true};
+  let due=addD(last,n);const wake=ws&&last<ws;if(wake&&due<ws)due=ws;
+  const chk=ev.find(e=>e.type==='check'&&e.date>=last);if(chk){const s=addD(chk.date,Math.max(2,Math.round(n*.25)));if(s>due)due=s}
+  const left=diff(t,due);
+  return {last,due,left,every:n,now:left<=0,c:left<=0?'due':'',t:left<=0?(wake?'First water of the season':left===0?'Check today':'Check it: '+plural(-left,'day')+' past due'):left===1?'Check tomorrow':'Check in '+left+' days'}}
+const schedB=b=>sched(gById(groupIdOf(b)),evB(b.id),b.every);
+/* where a plant sits on a given photo: its own mark there, or the mark from the nearest earlier photo */
+function spot(p,ph){if(!ph)return null;const m=p.marks||{};if(m[ph.id])return {...m[ph.id],guess:false};
+  const c=Object.keys(m).map(id=>S.photos[id]).filter(x=>x&&!x.removed&&x.bench===ph.bench).sort((a,b)=>Math.abs(diff(a.date,ph.date))-Math.abs(diff(b.date,ph.date))||b.at-a.at)[0];
+  return c?{...m[c.id],guess:true}:null}
+const followUps=()=>liveOf('log').filter(e=>e.follow&&!e.followDone&&e.follow<=addD(today(),1)).sort((a,b)=>a.follow.localeCompare(b.follow));
+const needPhoto=()=>benches().filter(b=>{const c=cover(b.id);return !c||diff(c.date,today())>=settings().photoDays}).sort((a,b)=>((cover(a.id)||{}).date||'').localeCompare((cover(b.id)||{}).date||'')||nameSort(a,b));
+const names=ids=>{const n=ids.map(i=>S.benches[i]).filter(b=>b&&!b.removed).map(b=>b.name);return n.length?n.length<=3?n.join(', '):n.slice(0,2).join(', ')+' and '+(n.length-2)+' more':'a removed bench'};
+const whereOf=e=>(e.benches||[]).length?names(e.benches):(e.plants||[]).map(i=>S.plants[i]&&!S.plants[i].removed?S.plants[i].name:'a removed plant').join(', ');
+const latestClimate=()=>liveOf('climate').sort((a,b)=>b.date.localeCompare(a.date))[0];
+const isPhoneApple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isInstalled=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const homeNotice=()=>isPhoneApple&&!isInstalled()&&location.protocol!=='file:'?`<div class="note warn"><p><b>iPhone and iPad: do this first.</b> Tap Share, then <b>Add to Home Screen</b>, and open Bench tracker from that icon. Safari can erase a page you leave for a week, and the icon keeps its own separate copy, so photos you take here will not show up there.</p></div>`:'';
+
+/* ---------- logging ---------- */
+function covers(ids,type){const out=[...ids],left=[];if(type==='water'||type==='feed'||type==='check'||type==='treat'||type==='repot')for(const id of ids)for(const t of traysOn(id)){if(out.includes(t.id))continue;
+    if((type==='treat'||type==='repot')||groupIdOf(t)===groupIdOf(S.benches[id]))out.push(t.id);else left.push(t.name)}return {ids:out,left}}
+/* marked plants with their own care group are left out of a bench watering on their own */
+const autoSkip=(ids,type)=>type==='water'||type==='feed'||type==='check'?ids.flatMap(id=>plantsOf(id)).filter(p=>p.group&&p.group!==groupIdOf(S.benches[p.bench])).map(p=>p.id):[];
+function newEvent(type,ids,plants){const c=plants?{ids:[],left:[]}:covers(ids,type),st=settings();
+  const e={id:uid(),type,date:today(),at:Date.now(),benches:c.ids,plants:plants||[],skip:autoSkip(c.ids,type),others:'',note:'',created:Date.now()};
+  if(type==='feed')e.wet=st.feedWater;if(type==='treat'&&st.treatDays>0)e.follow=addD(today(),st.treatDays);return {e,left:c.left}}
+async function quick(type,ids,plants){const {e,left}=newEvent(type,ids,plants);if(!e.benches.length&&!e.plants.length)return;
+  if(!(await act(()=>put([['log',e]]))))return;
+  const out=[...left,...e.skip.map(i=>S.plants[i].name)];
+  const msg=type==='check'?'Checked '+whereOf(e)+'. It will come up again in a few days.':TYPES[type][1]+': '+whereOf(e)+'.'+(e.benches.length>3?' ('+plural(e.benches.length,'place')+')':'')+(out.length?' Left out: '+out.slice(0,3).join(', ')+(out.length>3?' and '+(out.length-3)+' more':'')+'.':'')+(type==='water'&&!plants&&e.benches.some(i=>schedB(S.benches[i]).hold)?' This is their dry rest.':'')+(e.follow?' Repeat reminder '+fmtS(e.follow)+'.':'');
+  toast(msg,[['Undo',()=>act(()=>put([['log',gone(e)]]),'Undone')],[plants?'Add details':'Exceptions, details',()=>logSheet(S.log[e.id])]])}
+function chipsHTML(items,on,cls){return '<div class="chips">'+items.map(([v,l])=>`<button type="button" class="chip ${cls||''}" data-v="${esc(v)}" aria-pressed="${on.includes(v)}">${esc(l)}</button>`).join('')+'</div>'}
+const oneChip=(root,fn)=>$$('.chip',root).forEach(c=>c.onclick=()=>{$$('.chip',root).forEach(x=>x.setAttribute('aria-pressed',x===c));fn&&fn(c.dataset.v)});
+const manyChip=(root,fn)=>$$('.chip',root).forEach(c=>c.onclick=()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')!=='true');fn&&fn(c.dataset.v,c.getAttribute('aria-pressed')==='true')});
+const pressed=root=>$$('.chip[aria-pressed=true]',root).map(c=>c.dataset.v);
+
+function logSheet(ev,isNew){let e=clone(ev);const forPlant=!(e.benches||[]).length&&(e.plants||[]).length;
+  openSheet(isNew?'Log care':'Edit entry',`<div id="l-type">${chipsHTML(Object.entries(TYPES).map(([k,v])=>[k,v[0]]),[e.type])}</div>
+  <label for="l-date">Date</label><input type="date" id="l-date" value="${esc(e.date)}" max="${today()}">
+  ${forPlant?`<p><b>${esc(whereOf(e))}</b></p>`:`<div class="lab">Benches and trays</div><div id="l-g"></div><div id="l-b"></div>
+  <div id="l-skw"></div><label for="l-oth">Anything else left out</label><input id="l-oth" placeholder="e.g. the two new grafts at the back" value="${esc(e.others)}">`}
+  <div id="l-x"></div><label for="l-note">Note</label><textarea id="l-note">${esc(e.note)}</textarea>
+  <div class="row" style="margin-top:14px"><button type="button" class="btn pri" id="l-ok" style="flex:1">Save</button>${isNew?'':'<button type="button" class="btn danger" id="l-del">Delete entry</button>'}</div>`,r=>{
+   const readX=()=>{if($('#l-prod',r))e.detail=$('#l-prod',r).value.trim();if($('#l-wet',r))e.wet=$('#l-wet',r).checked;if($('#l-sg',r))e.signs=pressed($('#l-sg',r));if($('#l-fol',r)){const v=$('#l-fol',r).value;if(v!==(e.follow||''))e.followDone=false;e.follow=v}};
+   const drawX=()=>{const t=e.type;$('#l-x',r).innerHTML=(t==='feed'?`<label class="ck" style="margin-top:12px"><input type="checkbox" id="l-wet" ${e.wet!==false?'checked':''}> Mixed in water, so it counts as a watering too</label>`:'')
+     +(t==='note'?`<div class="lab">What do you see?</div><div id="l-sg">${chipsHTML(Object.entries(SIGNS).map(([k,v])=>[k,v[0]]),e.signs||[])}</div><div id="l-hint" class="small mut"></div>`:'')
+     +(['treat','feed','repot'].includes(t)?`<label for="l-prod">${t==='treat'?'What you used, and for what':t==='feed'?'Feed and strength':'Pot and mix'}</label><input id="l-prod" value="${esc(e.detail||'')}">`:'')
+     +(t==='treat'||t==='note'?`<label for="l-fol">Remind me to ${t==='treat'?'repeat':'look again'} on</label><input type="date" id="l-fol" value="${esc(e.follow||'')}">`:'');
+     const h=()=>{$('#l-hint',r).innerHTML=pressed($('#l-sg',r)).map(k=>`<p><b>${SIGNS[k][0]}:</b> ${SIGNS[k][1]}</p>`).join('')};if(t==='note'){manyChip($('#l-sg',r),h);h()}};
+   const drawSkip=()=>{const ps=e.benches.flatMap(i=>plantsOf(i));e.skip=e.skip.filter(i=>ps.some(p=>p.id===i));
+     $('#l-skw',r).innerHTML=ps.length?`<div class="lab">Marked plants: tap any you left out</div>${chipsHTML(ps.map(p=>[p.id,p.name]),e.skip,'out')}`:'';manyChip($('#l-skw',r),(v,on)=>{e.skip=on?[...e.skip,v]:e.skip.filter(x=>x!==v)})};
+   const drawB=()=>{const gs=groups().filter(g=>benches().some(b=>groupIdOf(b)===g.id));
+     $('#l-g',r).innerHTML=gs.length?'<div class="chips" style="margin-bottom:6px">'+gs.map(g=>{const ids=benches().filter(b=>groupIdOf(b)===g.id).map(b=>b.id);return `<button type="button" class="chip" data-v="${esc(g.id)}" aria-pressed="${ids.every(i=>e.benches.includes(i))}">All ${esc(g.name.toLowerCase())}</button>`}).join('')+'</div>':'';
+     $('#l-b',r).innerHTML=benches().map(b=>`<label class="ck"><input type="checkbox" value="${esc(b.id)}" ${e.benches.includes(b.id)?'checked':''}> ${esc(b.name)}</label>`).join('');
+     const set=(ids,on)=>{const add=ids.filter(i=>!e.benches.includes(i));e.benches=on?[...e.benches,...add]:e.benches.filter(i=>!ids.includes(i));if(on)e.skip=[...new Set([...e.skip,...autoSkip(add,e.type)])];drawSkip()};
+     manyChip($('#l-g',r),(v,on)=>{set(benches().filter(b=>groupIdOf(b)===v).map(b=>b.id),on);drawB()});
+     $$('#l-b input',r).forEach(c=>c.onchange=()=>set([c.value],c.checked))};
+   oneChip($('#l-type',r),v=>{readX();e.type=v;if(v==='treat'&&!e.follow&&settings().treatDays>0)e.follow=addD(e.date,settings().treatDays);drawX()});drawX();if(!forPlant){drawB();drawSkip()}
+   $('#l-ok',r).onclick=()=>{readX();e.date=$('#l-date',r).value;e.note=$('#l-note',r).value.trim();if($('#l-oth',r))e.others=$('#l-oth',r).value.trim();
+     if(!okDate(e.date))return toast('Pick a date.');if(e.date>today())return toast('That date is in the future.');if(!e.benches.length&&!e.plants.length)return toast('Tick at least one bench.');
+     if(e.type!=='note')delete e.signs;if(e.type!=='feed')delete e.wet;if(e.type!=='treat'&&e.type!=='note')delete e.follow;if(!['treat','feed','repot'].includes(e.type))delete e.detail;
+     act(async()=>{await put([['log',e]]);closeSheet()},'Saved')};
+   if($('#l-del',r))$('#l-del',r).onclick=()=>act(async()=>{const old=S.log[e.id];await put([['log',gone(old)]]);closeSheet();toast('Entry deleted.',[['Undo',()=>act(()=>put([['log',old]]),'Restored')]])})})}
+const blank=(type,ids,plants,extra)=>({...newEvent(type,ids,plants).e,...extra});
+function logHTML(evs,max){if(!evs.length)return '<p class="mut">Nothing logged yet.</p>';
+  return '<ul class="log">'+evs.slice(0,max||60).map(e=>{const sk=(e.skip||[]).map(i=>S.plants[i]).filter(p=>p&&!p.removed).map(p=>p.name);if(e.others)sk.push(e.others);
+    return `<li><span class="ic ${esc(e.type)}">${ico(e.type)}</span><div><b>${esc((TYPES[e.type]||['','Entry'])[1])}</b>${(e.signs||[]).map(s=>SIGNS[s]?' · '+SIGNS[s][0]:'').join('')}<div class="sub">${esc(fmtS(e.date))} · ${esc(whereOf(e))}</div>${e.detail?`<div class="tx">${esc(e.detail)}</div>`:''}${sk.length?`<div class="tx">Left out: ${esc(sk.join(', '))}</div>`:''}${e.note?`<div class="tx">${esc(e.note)}</div>`:''}</div><button type="button" class="btn sm ghost" data-edit="${esc(e.id)}">Edit</button></li>`}).join('')+'</ul>'}
+
+/* ---------- sheet ---------- */
+let sheetFrom=null;
+function openSheet(t,html,fn){if($('#sheet').hidden){sheetFrom=document.activeElement;$('#toast').hidden=true}document.body.classList.add('insheet');$('#shT').textContent=t;$('#shB').innerHTML=html;$('#sheet').hidden=false;$('#sheet .panel').scrollTop=0;document.body.style.overflow='hidden';fn&&fn($('#shB'));fill($('#shB'));$('#shX').focus({preventScroll:true})}
+function closeSheet(){if($('#sheet').hidden)return;$('#sheet').hidden=true;document.body.classList.remove('insheet');$('#shB').innerHTML='';document.body.style.overflow='';sheetFrom&&sheetFrom.isConnected&&sheetFrom.focus({preventScroll:true})}
+$('#shX').onclick=closeSheet;$('#sheet').onclick=e=>{if(e.target.id==='sheet'&&!busy)closeSheet()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!busy)closeSheet()});
+let busy=false;
+function confirmSheet(t,body,label,fn){openSheet(t,`${body}<div class="row" style="margin-top:14px"><button type="button" class="btn danger" id="c-y" style="flex:1">${esc(label)}</button><button type="button" class="btn" id="c-n" style="flex:1">Keep it</button></div>`,r=>{$('#c-n',r).onclick=closeSheet;$('#c-y',r).onclick=fn})}
+
+/* ---------- zoomable photo ---------- */
+function zoomer(box,{ph,pins=[],onTap,onView,view,cover:cv}){
+  const img=new Image();img.alt=ph.alt||'';let W=1,H=1,v={x:.5,y:.5,s:1,...view};const ar=ph.w/ph.h;
+  box.innerHTML='';box.append(img);if(!cv)box.style.aspectRatio=ph.w+'/'+ph.h;
+  urlOf('thumbs',ph.id).then(u=>{if(u&&!img.src)img.src=u}).catch(()=>{});
+  urlOf('full',ph.id).then(async u=>{if(!u){box.insertAdjacentHTML('beforeend','<p class="small" style="position:absolute;inset:auto 8px 8px;background:var(--bg);padding:6px;border-radius:8px">The full photo is missing on this device.</p>');return}const f=new Image();f.src=u;try{await f.decode()}catch(e){}img.src=u}).catch(()=>{});
+  const els=pins.map(p=>{const b=document.createElement('button');b.type='button';b.className='pin'+(p.guess?' guess':'')+(p.bad?' bad':'');b.textContent=p.no;b.setAttribute('aria-label',p.label);b.onpointerdown=e=>e.stopPropagation();b.onclick=p.open;box.append(b);return [b,p]});
+  const size=()=>{const bw=Math.max(W,H*ar)*v.s;return [bw,bw/ar]};
+  function draw(tell){W=box.clientWidth||1;H=box.clientHeight||1;v.s=Math.min(8,Math.max(1,v.s));const [bw,bh]=size();
+    const hx=Math.min(.5,W/2/bw),hy=Math.min(.5,H/2/bh);v.x=Math.min(1-hx,Math.max(hx,v.x));v.y=Math.min(1-hy,Math.max(hy,v.y));
+    const l=W/2-v.x*bw,t=H/2-v.y*bh;img.style.width=bw/v.s+'px';img.style.height=bh/v.s+'px';img.style.transform=`translate(${l}px,${t}px) scale(${v.s})`;
+    for(const [b,p] of els){b.style.left=l+p.x*bw+'px';b.style.top=t+p.y*bh+'px'}
+    box.classList.toggle('in',v.s>1.01||!!cv);if(tell&&onView)onView({...v})}
+  const at=e=>{const r=box.getBoundingClientRect(),[bw,bh]=size();return [(e.clientX-r.left-W/2)/bw+v.x,(e.clientY-r.top-H/2)/bh+v.y]};
+  const pt=new Map();let moved=false,t0=0,pd0=0;
+  box.onpointerdown=e=>{pt.set(e.pointerId,[e.clientX,e.clientY]);if(pt.size===1){moved=false;t0=Date.now()}else moved=true;pd0=0;if(v.s>1.01||cv||pt.size>1)try{box.setPointerCapture(e.pointerId)}catch(_){}};
+  box.onpointermove=e=>{const o=pt.get(e.pointerId);if(!o)return;const [bw,bh]=size();
+    if(pt.size===1){if(!moved&&Math.hypot(e.clientX-o[0],e.clientY-o[1])<8)return;moved=true;if(v.s>1.01||cv){v.x-=(e.clientX-o[0])/bw;v.y-=(e.clientY-o[1])/bh;draw(true)}pt.set(e.pointerId,[e.clientX,e.clientY]);return}
+    pt.set(e.pointerId,[e.clientX,e.clientY]);const [a,b]=[...pt.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pd0&&d){const m={clientX:(a[0]+b[0])/2,clientY:(a[1]+b[1])/2},f=at(m);v.s=Math.min(8,Math.max(1,v.s*d/pd0));const g=at(m);v.x+=f[0]-g[0];v.y+=f[1]-g[1];draw(true)}pd0=d};
+  const up=e=>{const had=pt.delete(e.pointerId);pd0=0;if(had&&e.type==='pointerup'&&!pt.size&&!moved&&Date.now()-t0<700&&onTap){const [x,y]=at(e);if(x>=0&&x<=1&&y>=0&&y<=1)onTap(x,y)}};
+  box.onpointerup=up;box.onpointercancel=up;
+  new ResizeObserver(()=>draw()).observe(box);draw();
+  return {zoom(f){v.s*=f;draw(true)},reset(){v={x:.5,y:.5,s:1};draw(true)},set(n){v={...v,...n};draw()},get:()=>({...v})}}
+
+/* ---------- routing ---------- */
+const view=$('#view');let ready=false,rT=0;const ui={setup:null,round:null,cmp:null,placing:null,sel:{}};
+const route=()=>location.hash.slice(1)||'today';
+function render(){cancelAnimationFrame(rT);rT=requestAnimationFrame(draw);setTimeout(()=>{if(document.hidden)draw()},0)}
+window.addEventListener('hashchange',()=>{closeSheet();ui.placing=null;window.scrollTo(0,0);render()});
+function draw(){if(!ready)return;index();const r=route(),t=/^(bench-|compare-|setup|round)/.test(r)?'benches':r;
+  $$('.tabs a').forEach(a=>a.dataset.t===t?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  if(dbErr){view.innerHTML=`<div class="note warn"><p><b>This browser won’t let the page save anything.</b></p><p>${esc(dbErr)}</p><p>Leave private browsing, or open the page in another browser. Don’t take bench photos here: they would be lost.</p></div>`;return}
+  if(r.startsWith('bench-'))drawBench(r.slice(6));else if(r.startsWith('compare-'))drawCompare(r.slice(8));else if(r==='benches')drawBenches();else if(r==='seasons')drawSeasons();else if(r==='setup')drawSetup();else if(r==='round')drawRound();else drawToday();
+  fill(view);$$('[data-open]',view).forEach(b=>b.onclick=()=>location.hash='bench-'+b.dataset.open);$$('[data-edit]',view).forEach(b=>b.onclick=()=>logSheet(S.log[b.dataset.edit]));
+  $$('[data-q]',view).forEach(b=>b.onclick=()=>quick(b.dataset.q,b.dataset.ids.split(' ')));$$('[data-plant]',view).forEach(b=>b.onclick=()=>plantSheet(b.dataset.plant));
+  $$('[data-pq]',view).forEach(b=>b.onclick=()=>quick(b.dataset.pq,[],[b.dataset.id]))}
+const hasSamples=()=>liveOf('benches').some(b=>b.id.startsWith('s-'));
+const sampleBar=()=>hasSamples()?`<div class="note"><p>These are made-up sample benches with drawn pictures.</p><button type="button" class="btn sm" id="sm-x">Remove the samples</button></div>`:'';
+const bindSample=()=>{if($('#sm-x'))$('#sm-x').onclick=()=>act(removeSamples,'Samples removed')};
+const benchRow=(b,w,extra)=>`<div class="wr"><button type="button" class="th" data-open="${esc(b.id)}" aria-label="Open ${esc(b.name)}">${thumb(cover(b.id))}</button><div><button type="button" class="nm" data-open="${esc(b.id)}">${esc(b.name)}</button><div class="sub">${esc((gById(groupIdOf(b))||{name:'No care group'}).name)}${w.last?' · watered '+esc(ago(w.last)):''}</div><span class="st ${w.c}">${esc(w.t)}</span></div>${extra||''}</div>`;
+
+function emptyHTML(){return `<h2>Set up your benches</h2><p>Walk along with your phone and take one photo of each bench. Each photo becomes a bench right away. Names and care groups can wait.</p>${homeNotice()}
+  <p><a class="btn pri huge" href="#setup">${ico('photo')}Start with the first bench</a></p>
+  <div class="row"><button type="button" class="btn" id="e-smp">Look around with sample benches</button><button type="button" class="btn" id="e-res">Restore a backup</button></div>`}
+function bindEmpty(){$('#e-smp').onclick=()=>act(addSamples,'Sample benches added');$('#e-res').onclick=backupSheet}
+
+/* ---------- today ---------- */
+function drawToday(){const bs=benches();if(!bs.length){view.innerHTML=emptyHTML();return bindEmpty()}
+  const m=new Date().getMonth(),W=bs.map(b=>[b,schedB(b)]),due=W.filter(([,w])=>w.now).sort((a,b)=>(a[1].left??-999)-(b[1].left??-999)),hold=W.filter(([,w])=>w.hold).length;
+  const solo=liveOf('plants').filter(p=>!p.gone&&p.group&&S.benches[p.bench]&&!S.benches[p.bench].removed).map(p=>[p,sched(gById(p.group),evP(p))]).filter(([,w])=>w.now);
+  const gs=groups().map(g=>[g,W.filter(([b])=>groupIdOf(b)===g.id)]).filter(([,x])=>x.length),fol=followUps(),np=needPhoto(),cl=latestClimate(),st=settings();
+  const have=new Set(gs.map(([g])=>g.id)),yr=new Date().getFullYear(),done=(S.meta.done||{}).items||{},rem=REM.filter(r=>r[1]===m+1&&(!r[2]||have.has(r[2])));
+  const changed=Math.max(0,...['benches','plants','log','photos'].flatMap(c=>Object.values(S[c]).map(o=>o.updated||0)));
+  const oldest=Math.min(...bs.map(b=>b.created||Date.now())),bAge=st.lastBackup?diff(st.lastBackup,today()):null,needB=!hasSamples()&&changed>st.lastBackupAt&&(bAge===null?Date.now()-oldest>864e5||liveOf('photos').length>=5:bAge>=14);
+  view.innerHTML=`${sampleBar()}<div class="big">${due.length}</div><h2>${due.length===1?'bench':'benches'} to check for water</h2>
+  <p class="mut">${esc(new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}))}${hold?' · '+hold+' in a dry rest':''}</p>
+  ${cl?`<p>${climateLine(cl)}</p>`:''}
+  ${needB?`<div class="note warn"><p>${bAge===null?'No backup yet.':'Last backup was '+esc(ago(st.lastBackup))+'.'} Your photos are only on this device.</p><button type="button" class="btn sm" id="t-bk">Save a backup</button></div>`:''}
+  <h3>Whole group, one tap</h3><div class="list">${gs.map(([g,x])=>{const ids=x.map(([b])=>b.id),n=x.filter(([,w])=>w.now).length,h=!g.months[m];
+    return `<div class="card"><b>${esc(g.name)}</b><div class="sub">${plural(x.length,'place')} · ${h?`<span class="st hold">${esc(x[0][1].t)}</span>`:n?`<span class="st due">${n} to check</span>`:'nothing due'}</div>
+    <div class="acts" style="margin-top:8px"><button type="button" class="btn sm ${n?'wat':''}" data-q="water" data-ids="${esc(ids.join(' '))}">${ico('water')}Water all ${x.length}</button><button type="button" class="btn sm" data-q="feed" data-ids="${esc(ids.join(' '))}">${ico('feed')}Feed all</button><button type="button" class="btn sm" data-q="treat" data-ids="${esc(ids.join(' '))}">${ico('treat')}Treat all</button><button type="button" class="btn sm" data-q="repot" data-ids="${esc(ids.join(' '))}">${ico('repot')}Repot all</button></div></div>`}).join('')||'<p class="mut">Put benches in a care group to water them together. Open a bench and tap Edit.</p>'}</div>
+  <p><button type="button" class="btn" id="t-pick" style="width:100%">${ico('plus')}Choose benches to log</button></p>
+  ${due.length?`<h3>Check for water</h3><div class="list">${due.map(([b,w])=>benchRow(b,w,`<div class="acts"><button type="button" class="btn sm wat" data-q="water" data-ids="${esc(b.id)}">${ico('water')}Watered</button><button type="button" class="btn sm" data-q="check" data-ids="${esc(b.id)}">Not dry yet</button></div>`)).join('')}</div>`:''}
+  ${solo.length?`<h3>Plants on their own schedule</h3><div class="list">${solo.map(([p,w])=>`<div class="wr nt"><div><button type="button" class="nm" data-plant="${esc(p.id)}">${esc(p.name)}</button><div class="sub">${esc(S.benches[p.bench].name)} · <span class="st ${w.c}">${esc(w.t)}</span></div></div><div class="acts"><button type="button" class="btn sm wat" data-pq="water" data-id="${esc(p.id)}">Watered</button><button type="button" class="btn sm" data-pq="check" data-id="${esc(p.id)}">Not dry yet</button></div></div>`).join('')}</div>`:''}
+  ${fol.length?`<h3>Follow-ups</h3><div class="list">${fol.map(e=>`<div class="wr nt"><div><b>${e.type==='treat'?'Repeat the treatment':'Look again'}: ${esc(whereOf(e))}</b><div class="sub">${esc([(e.signs||[]).map(s=>(SIGNS[s]||[''])[0]).join(', '),e.detail,e.note,'set for '+fmtS(e.follow)].filter(Boolean).join(' · '))}</div></div><div class="acts">${e.type==='treat'?`<button type="button" class="btn sm" data-again="${esc(e.id)}">Treated again</button>`:''}<button type="button" class="btn sm" data-fd="${esc(e.id)}">Done, no more</button></div></div>`).join('')}</div>`:''}
+  ${np.length?`<h3>Photos</h3><div class="note"><p>${np.length===1?'One bench has':np.length+' benches have'} no photo from the last ${st.photoDays} days.</p><a class="btn sm" href="#round">${ico('photo')}Start a photo round</a></div>`:''}
+  <h3>${MON[m]} in the greenhouse</h3>${rem.map(r=>{const k=yr+'-'+r[0];return `<label class="ck" style="align-items:start;padding:6px 0"><input type="checkbox" data-rem="${k}" ${done[k]?'checked':''}><span class="${done[k]?'mut':''}">${esc(r[3])}</span></label>`}).join('')}
+  <h3>Latest entries</h3>${logHTML(liveOf('log').sort(byNew),5)}`;
+  bindSample();if($('#t-bk'))$('#t-bk').onclick=backupSheet;$('#t-pick').onclick=()=>logSheet(blank('water',[]),true);
+  $$('[data-rem]',view).forEach(c=>c.onchange=()=>act(()=>put([['meta',{id:'done',items:{...done,[c.dataset.rem]:c.checked?today():''}}]])));
+  $$('[data-fd]',view).forEach(b=>b.onclick=()=>{const e=S.log[b.dataset.fd];act(()=>put([['log',{...e,followDone:true}]])).then(ok=>ok&&toast('Cleared.',[['Undo',()=>act(()=>put([['log',e]]))]]))});
+  $$('[data-again]',view).forEach(b=>b.onclick=()=>{const e=S.log[b.dataset.again],n={...e,id:uid(),date:today(),at:Date.now(),created:Date.now(),follow:addD(today(),Math.max(1,settings().treatDays||10)),followDone:false,note:''};
+    act(()=>put([['log',{...e,followDone:true}],['log',n]])).then(ok=>ok&&toast('Logged. Next reminder '+fmtS(n.follow)+'.',[['Undo',()=>act(()=>put([['log',e],['log',gone(n)]]))],['Stop reminders',()=>act(()=>put([['log',{...n,follow:''}]]),'No more reminders')]]))})}
+const climateLine=c=>{const a=diff(c.date,today());return `Greenhouse ${a===0?'today':esc(ago(c.date))}${c.place&&c.place!=='Greenhouse'?' ('+esc(c.place)+')':''}: ${c.tMin!=null?`<b${c.tMin<36&&a<=1?' class="st late"':''}>${Math.round(c.tMin)} to ${Math.round(c.tMax)}°F</b>`:''}${c.hMin!=null?`${c.tMin!=null?', ':''}${Math.round(c.hMin)} to ${Math.round(c.hMax)}% humidity`:''}${c.tMin!=null&&c.tMin<36&&a<=1?' · near freezing':''}`};
+
+/* ---------- benches ---------- */
+function drawBenches(){const bs=benches();if(!bs.length){view.innerHTML=emptyHTML();return bindEmpty()}
+  const top=bs.filter(b=>!b.parent||!S.benches[b.parent]||S.benches[b.parent].removed),tag=b=>{const w=schedB(b),n=plantsOf(b.id).length,bad=evB(b.id).some(e=>e.type==='note'&&(e.signs||[]).length&&!e.followDone&&diff(e.date,today())<=30);
+    return `<button type="button" class="tag" data-open="${esc(b.id)}"><span class="ph">${thumb(cover(b.id))}</span><span class="tx"><b>${esc(b.name)}</b><span class="sub">${esc((gById(groupIdOf(b))||{name:'No care group'}).name)}${n?' · '+n+' marked':''}</span><br><span class="st ${w.c}">${esc(w.t)}</span>${bad?'<br><span class="st late">Problem noted</span>':''}</span></button>`};
+  const by=groups().map(g=>[g.name,top.filter(b=>groupIdOf(b)===g.id)]).concat([['No care group yet',top.filter(b=>!gById(groupIdOf(b)))]]).filter(x=>x[1].length);
+  view.innerHTML=`${sampleBar()}<h2>${plural(bs.length,'bench and tray','benches and trays')}</h2><div class="row" style="margin-top:12px"><a class="btn pri" href="#setup">${ico('plus')}Add benches</a><a class="btn" href="#round">${ico('photo')}Photo round</a></div>
+  ${by.map(([n,x])=>`<h3>${esc(n)}</h3><div class="grid">${x.flatMap(b=>[b,...traysOn(b.id)]).map(tag).join('')}</div>`).join('')}`;bindSample()}
+const groupOpts=(sel,none)=>`<option value="">${esc(none)}</option>`+groups().map(g=>`<option value="${esc(g.id)}" ${g.id===sel?'selected':''}>${esc(g.name)}</option>`).join('');
+function benchSheet(b){openSheet('Edit '+b.name,`<label for="b-n">Name</label><input id="b-n" value="${esc(b.name)}">
+  <div class="lab">What is it?</div><div id="b-k">${chipsHTML(Object.entries(KIND),[b.kind||'bench'])}</div>
+  <label for="b-g">Care group</label><select id="b-g">${groupOpts(b.group,'None yet (a tray follows its bench)')}</select>
+  <label for="b-p">Sits on</label><select id="b-p"><option value="">Nothing, it stands alone</option>${benches().filter(x=>x.id!==b.id&&!x.parent&&!traysOn(b.id).length).map(x=>`<option value="${esc(x.id)}" ${x.id===b.parent?'selected':''}>${esc(x.name)}</option>`).join('')}</select><p class="small mut">Watering a bench also covers the trays on it, unless a tray is in a different care group.</p>
+  <label for="b-c">About how many plants</label><input id="b-c" inputmode="numeric" value="${esc(b.count||'')}">
+  <label for="b-e">Days between waterings, if different from its group</label><input id="b-e" inputmode="numeric" value="${esc(b.every||'')}" placeholder="Follow the group">
+  <label for="b-t">Notes</label><textarea id="b-t">${esc(b.notes||'')}</textarea>
+  <div class="row" style="margin-top:14px"><button type="button" class="btn pri" id="b-ok" style="flex:1">Save</button><button type="button" class="btn danger" id="b-x">Delete</button></div>`,r=>{oneChip($('#b-k',r));
+   $('#b-ok',r).onclick=()=>{const name=$('#b-n',r).value.trim();if(!name)return toast('Give it a name.');act(async()=>{await put([['benches',{...b,name,kind:pressed($('#b-k',r))[0]||'bench',group:$('#b-g',r).value,parent:$('#b-p',r).value,count:parseInt($('#b-c',r).value)||0,every:Math.min(365,Math.max(0,parseInt($('#b-e',r).value)||0)),notes:$('#b-t',r).value.trim()}]]);closeSheet()},'Saved')};
+   $('#b-x',r).onclick=()=>{const ph=liveOf('photos').filter(p=>p.bench===b.id),pl=plantsOf(b.id,true);confirmSheet('Delete '+b.name+'?',`<p>This erases ${plural(ph.length,'photo')} and ${plural(pl.length,'marked plant')} for good. Only a backup file can bring them back.</p>`,'Delete it',()=>act(async()=>{
+     await put([['benches',gone(b)],...pl.map(p=>['plants',gone(p)]),...ph.flatMap(p=>[['photos',gone(p)],['thumbs',{id:p.id,del:1}],['full',{id:p.id,del:1}]])]);ph.forEach(p=>dropUrl(p.id));closeSheet();location.hash='benches'},'Deleted'))}})}
+async function addPhoto(bench,opt={}){const f=await pick({camera:opt.camera,multi:!opt.camera});if(!f.length)return null;let last=null,n=0;toast(f.length>1?'Saving '+f.length+' photos…':'Saving the photo…');
+  for(const file of f){const ok=await act(async()=>{const r=await photoRecs(file,{bench:opt.plant?'':bench,plant:opt.plant||'',camera:opt.camera});await put(r.items);last=r.id;n++});if(!ok)break}
+  if(n)askPersist();if(n===f.length)toast(n>1?n+' photos saved.':'Photo saved.');return last}
+function drawBench(id){const b=S.benches[id];if(!b||b.removed){view.innerHTML='<p>That bench isn’t here any more.</p><a class="btn" href="#benches">All benches</a>';return}
+  const phs=photosOf(id),ph=phs.find(p=>p.id===ui.sel[id])||phs.at(-1),pls=plantsOf(id),ev=evB(id),w=schedB(b),g=gById(groupIdOf(b)),trays=traysOn(id),off=ph?pls.filter(p=>!spot(p,ph)):pls,pl=ui.placing&&S.plants[ui.placing];
+  const old=lastOf(ev,'repot'),fed=lastOf(ev,'feed'),tr=lastOf(ev,'treat'),q=(t)=>`<button type="button" class="btn ${t==='water'&&w.now?'wat':''}" data-q="${t}" data-ids="${esc(id)}">${ico(t)}${TYPES[t][0]}</button>`;
+  view.innerHTML=`<a class="back" href="#benches">‹ All benches</a><div class="row"><h2 style="flex:1">${esc(b.name)}</h2><button type="button" class="btn sm" id="x-ed">Edit</button></div>
+  <p><span class="st ${w.c}">${esc(w.t)}</span> <span class="mut">· ${esc(g?g.name:'no care group')}${b.count?' · about '+esc(b.count)+' plants':''}</span></p>
+  <div class="quick">${['water','feed','repot','treat'].map(q).join('')}</div>
+  ${pl?`<div class="note warn"><p>Tap the photo where <b>${esc(pl.name)}</b> is.</p><button type="button" class="btn sm" id="x-np">Cancel</button></div>`:''}
+  ${ph?`<div class="zm" id="x-z"></div><div class="zc"><button type="button" class="btn sm" id="x-in" aria-label="Zoom in">+</button><button type="button" class="btn sm" id="x-out" aria-label="Zoom out">−</button><span class="small mut" style="flex:1">${esc(fmtS(ph.date))}. Tap a plant to mark it.</span><button type="button" class="btn sm ghost" id="x-ph">Photo details</button></div>
+  ${phs.length>1?`<div class="strip">${phs.map(p=>`<button type="button" data-sel="${esc(p.id)}" aria-pressed="${p===ph}">${thumb(p)}${esc(fmtS(p.date))}</button>`).reverse().join('')}</div>`:''}`:'<div class="note">No photo yet.</div>'}
+  <div class="row" style="margin-top:8px"><button type="button" class="btn pri" id="x-cam" style="flex:1">${ico('photo')}New photo</button><button type="button" class="btn" id="x-lib" style="flex:1">Library</button>${phs.length>1?`<a class="btn" href="#compare-${esc(id)}" style="flex:1">Compare</a>`:''}</div>
+  ${b.notes?`<div class="note" style="white-space:pre-wrap">${esc(b.notes)}</div>`:''}
+  <div class="facts"><div class="fact"><span>Watered</span><b>${w.last?esc(ago(w.last)):'Not logged'}</b></div><div class="fact"><span>Fed</span><b>${fed?esc(ago(fed)):'Not logged'}</b></div><div class="fact"><span>Repotted</span><b>${old?esc(ago(old)):'Not logged'}</b></div><div class="fact"><span>Pest treatment</span><b>${tr?esc(ago(tr)):'Not logged'}</b></div></div>
+  ${trays.length?`<h3>Trays on it</h3><div class="list">${trays.map(t=>benchRow(t,schedB(t))).join('')}</div>`:''}
+  <h3>Marked plants</h3>${pls.length?`<div class="list">${pls.map(p=>`<div class="wr nt"><div><button type="button" class="nm" data-plant="${esc(p.id)}">${esc(p.no)}. ${esc(p.name)}</button><div class="sub">${esc([p.group&&gById(p.group)?gById(p.group).name+', own schedule':'',off.includes(p)&&ph?'not placed on this photo':'',(p.notes||'').slice(0,80)].filter(Boolean).join(' · '))}</div></div></div>`).join('')}</div>`:'<p class="mut">Only mark the ones that deserve it: a favorite, a graft, or a plant in trouble.</p>'}
+  <p><button type="button" class="btn sm" id="x-ap">Add a plant without a spot</button></p>
+  <h3>Log</h3><button type="button" class="btn sm" id="x-note">${ico('note')}Add a note or a problem</button>${logHTML(ev)}`;
+  $('#x-ed').onclick=()=>benchSheet(b);$('#x-note').onclick=()=>logSheet(blank('note',[id]),true);$('#x-ap').onclick=()=>plantEdit({bench:id});
+  const add=async camera=>{const n=await addPhoto(id,{camera});if(n){delete ui.sel[id];render()}};$('#x-cam').onclick=()=>add(true);$('#x-lib').onclick=()=>add(false);if($('#x-np'))$('#x-np').onclick=()=>{ui.placing=null;render()};
+  $$('[data-sel]',view).forEach(x=>x.onclick=()=>{ui.sel[id]=x.dataset.sel;const y=$('.strip').scrollLeft;draw();$('.strip').scrollLeft=y});
+  if(ph){const z=zoomer($('#x-z'),{ph:{...ph,alt:b.name+', '+fmtS(ph.date)},view:ui.keep&&ui.keep.id===ph.id?ui.keep.v:{},onView:v=>ui.keep={id:ph.id,v},pins:pls.map(p=>{const s=spot(p,ph);return s&&{...s,no:p.no,bad:trouble(p),label:p.name+(s.guess?' (spot carried over from another photo)':''),open:()=>plantSheet(p.id)}}).filter(Boolean),
+     onTap:(x,y)=>{const at={x:+x.toFixed(4),y:+y.toFixed(4)};if(ui.placing){const p=S.plants[ui.placing];ui.placing=null;act(()=>put([['plants',{...p,marks:{...(p.marks||{}),[ph.id]:at}}]]),'Spot saved');return}plantEdit({bench:id,marks:{[ph.id]:at}})}});
+    $('#x-in').onclick=()=>z.zoom(1.6);$('#x-out').onclick=()=>z.zoom(1/1.6);$('#x-ph').onclick=()=>photoSheet(ph)}}
+const trouble=p=>(IDX.p[p.id]||[]).some(e=>e.type==='note'&&(e.signs||[]).length&&!e.followDone&&diff(e.date,today())<=60);
+function photoSheet(ph){openSheet('Photo details',`<label for="p-d">Date taken</label><input type="date" id="p-d" max="${today()}" value="${esc(ph.date)}"><p class="small mut">${ph.w} by ${ph.h}, ${mb(ph.bytes)}</p><div class="row"><button type="button" class="btn pri" id="p-ok">Save</button><button type="button" class="btn danger" id="p-x">Delete photo</button></div>`,r=>{
+  $('#p-ok',r).onclick=()=>{const d=$('#p-d',r).value;if(!okDate(d)||d>today())return toast('Pick a date that isn’t in the future.');act(async()=>{await put([['photos',{...ph,date:d}]]);closeSheet()},'Saved')};
+  $('#p-x',r).onclick=()=>confirmSheet('Delete this photo?','<p>It is erased for good. Only a backup file can bring it back.</p>','Delete it',()=>act(async()=>{
+    /* keep marks that live only on this photo by carrying them to the nearest one */
+    const next=ph.bench?photosOf(ph.bench).filter(p=>p.id!==ph.id).sort((a,b)=>Math.abs(diff(a.date,ph.date))-Math.abs(diff(b.date,ph.date)))[0]:null;
+    const moved=next?liveOf('plants').filter(p=>(p.marks||{})[ph.id]).map(p=>{const m={...p.marks};if(!m[next.id])m[next.id]=m[ph.id];delete m[ph.id];return ['plants',{...p,marks:m}]}):[];
+    await put([['photos',gone(ph)],['thumbs',{id:ph.id,del:1}],['full',{id:ph.id,del:1}],...moved]);dropUrl(ph.id);closeSheet()},'Photo deleted'))})}
+
+/* ---------- marked plants ---------- */
+function plantEdit(p){const nw=!p.id;openSheet(nw?'Mark this plant':'Edit '+p.name,`<label for="q-n">Name or label</label><input id="q-n" value="${esc(p.name||'')}" placeholder="e.g. Copiapoa cinerea">
+  <label for="q-g">Watering</label><select id="q-g">${groupOpts(p.group,'With its bench')}</select><p class="small mut">Pick a care group only if it needs a different schedule. It is then left out when you water the bench.</p>
+  ${nw?'':`<label for="q-b">Bench</label><select id="q-b">${benches().map(b=>`<option value="${esc(b.id)}" ${b.id===p.bench?'selected':''}>${esc(b.name)}</option>`).join('')}</select>`}
+  <label for="q-t">Notes</label><textarea id="q-t">${esc(p.notes||'')}</textarea>
+  <div class="row" style="margin-top:14px"><button type="button" class="btn pri" id="q-ok" style="flex:1">Save</button>${nw?'':'<button type="button" class="btn danger" id="q-x">Delete</button>'}</div>`,r=>{
+   if(nw)$('#q-n',r).focus();
+   $('#q-ok',r).onclick=()=>{const name=$('#q-n',r).value.trim();if(!name)return toast('Give it a name.');const o={...p,id:p.id||uid(),name,group:$('#q-g',r).value,notes:$('#q-t',r).value.trim()};
+     if(nw){o.created=Date.now();o.no=Math.max(0,...plantsOf(p.bench,true).map(x=>x.no||0))+1;o.stays=[{bench:p.bench,from:''}]}
+     else{const nb=$('#q-b',r).value;if(nb&&nb!==p.bench){o.stays=[...(p.stays||[{bench:p.bench,from:''}]),{bench:nb,from:today()}];o.bench=nb;o.no=Math.max(0,...plantsOf(nb,true).map(x=>x.no||0))+1}}
+     act(async()=>{await put([['plants',o]]);closeSheet()},nw?'Marked '+name:'Saved')};
+   if(!nw)$('#q-x',r).onclick=()=>{const ph=closeups(p.id);confirmSheet('Delete '+p.name+'?',`<p>This erases its mark, notes${ph.length?' and '+plural(ph.length,'close-up photo'):''}. Bench photos stay. If the plant died or was given away, use “Moved on” instead to keep its history.</p>`,'Delete it',()=>act(async()=>{await put([['plants',gone(p)],...ph.flatMap(x=>[['photos',gone(x)],['thumbs',{id:x.id,del:1}],['full',{id:x.id,del:1}]])]);closeSheet()},'Deleted'))}})}
+function plantSheet(id){const p=S.plants[id];if(!p||p.removed)return;const b=S.benches[p.bench],phs=photosOf(p.bench),cur=phs.find(x=>x.id===ui.sel[p.bench])||phs.at(-1),ev=evP(p),cu=closeups(id),s=cur&&spot(p,cur),w=p.group?sched(gById(p.group),ev):null;
+  openSheet(p.name,`<p class="mut">${esc(b?b.name:'')}${w?' · '+esc(gById(p.group)?gById(p.group).name:'')+': '+esc(w.t):' · watered with its bench'}</p>${p.notes?`<p style="white-space:pre-wrap">${esc(p.notes)}</p>`:''}
+  ${s?'<div class="zm" id="v-z"></div>':''}${s&&s.guess?'<p class="small mut">This spot was carried over from another photo. Move it if it looks off.</p>':''}
+  <div class="row" style="margin-top:8px">${cur?`<button type="button" class="btn sm" id="v-mv">${s?'Move its spot':'Place on photo'}</button>`:''}${s&&phs.length>1?'<button type="button" class="btn sm" id="v-cp">See it over time</button>':''}<button type="button" class="btn sm" id="v-ph">${ico('photo')}Close-up</button></div>
+  ${cu.length?`<div class="strip">${cu.map(x=>`<button type="button" data-cu="${esc(x.id)}">${thumb(x,p.name)}${esc(fmtS(x.date))}</button>`).reverse().join('')}</div>`:''}
+  <div class="lab">Log for this plant only</div><div class="quick">${['water','feed','repot','treat'].map(t=>`<button type="button" class="btn" data-one="${t}">${ico(t)}${TYPES[t][0]}</button>`).join('')}</div>
+  <div class="row"><button type="button" class="btn sm" id="v-nt">${ico('note')}Note a problem</button><button type="button" class="btn sm" id="v-ed">Edit</button><button type="button" class="btn sm" id="v-go">Moved on</button></div><h3>History</h3>${logHTML(ev,30)}`,r=>{
+   if(s)requestAnimationFrame(()=>{const bx=$('#v-z',r);if(bx){bx.style.aspectRatio='3/2';zoomer(bx,{ph:{...cur,alt:p.name},view:{x:s.x,y:s.y,s:3.5},cover:true})}});
+   if($('#v-mv',r))$('#v-mv',r).onclick=()=>{ui.placing=id;closeSheet();if(route()!=='bench-'+p.bench){location.hash='bench-'+p.bench;setTimeout(()=>{ui.placing=id;render()},60)}else render();setTimeout(()=>{const z=$('#x-z');z&&z.scrollIntoView({block:'center'})},150)};
+   if($('#v-cp',r))$('#v-cp',r).onclick=()=>{ui.cmp={bench:p.bench,plant:id};closeSheet();location.hash='compare-'+p.bench};
+   $('#v-ph',r).onclick=async()=>{if(await addPhoto(p.bench,{plant:id,camera:true}))plantSheet(id)};$$('[data-cu]',r).forEach(c=>c.onclick=()=>bigPhoto(S.photos[c.dataset.cu],p.name));
+   $$('[data-one]',r).forEach(x=>x.onclick=()=>{closeSheet();quick(x.dataset.one,[],[id])});$('#v-nt',r).onclick=()=>logSheet(blank('note',[],[id]),true);$('#v-ed',r).onclick=()=>plantEdit(p);
+   $('#v-go',r).onclick=()=>act(async()=>{await put([['plants',{...p,gone:today()}]]);closeSheet();toast(p.name+' moved on. Its history is kept in backups.',[['Undo',()=>act(()=>put([['plants',p]]),'Back on the bench')]])});
+   $$('[data-edit]',r).forEach(x=>x.onclick=()=>logSheet(S.log[x.dataset.edit]))})}
+function bigPhoto(ph,alt){openSheet(fmtS(ph.date),`<div class="zm" id="w-z"></div><p><button type="button" class="btn sm" id="w-d">Photo details</button></p>`,r=>{zoomer($('#w-z',r),{ph:{...ph,alt}});$('#w-d',r).onclick=()=>photoSheet(ph)})}
+
+/* ---------- compare: two dates, zoomed and moved together ---------- */
+function drawCompare(id){const b=S.benches[id],phs=photosOf(id);if(!b||b.removed||phs.length<2){view.innerHTML='<p>Take a second photo of this bench to compare.</p><a class="btn" href="#benches">All benches</a>';return}
+  const c=ui.cmp=ui.cmp&&ui.cmp.bench===id?ui.cmp:{bench:id};if(!phs.some(p=>p.id===c.a))c.a=(phs.length>2&&c.near?phs.at(-2):phs[0]).id;if(!phs.some(p=>p.id===c.b))c.b=phs.at(-1).id;
+  const p=c.plant&&S.plants[c.plant]&&!S.plants[c.plant].removed?S.plants[c.plant]:null,opt=s=>phs.map(x=>`<option value="${esc(x.id)}" ${x.id===s?'selected':''}>${esc(fmtS(x.date))}</option>`).join(''),A=S.photos[c.a],B=S.photos[c.b],n=Math.abs(diff(A.date,B.date));
+  view.innerHTML=`<a class="back" href="#bench-${esc(id)}">‹ ${esc(b.name)}</a><h2>${p?esc(p.name)+' over time':'Then and now'}</h2><p class="mut">${n?plural(n,'day')+' apart. ':''}Pinch or drag one photo and the other follows.</p>
+  <div class="cmp ${c.stack?'stack':''}"><div><select id="k-a" aria-label="First photo">${opt(c.a)}</select><div class="zm" id="k-za"></div></div><div><select id="k-b" aria-label="Second photo">${opt(c.b)}</select><div class="zm" id="k-zb"></div></div></div>
+  <div class="zc"><button type="button" class="btn sm" id="k-in" aria-label="Zoom in">+</button><button type="button" class="btn sm" id="k-out" aria-label="Zoom out">−</button><button type="button" class="btn sm" id="k-r">Whole bench</button><button type="button" class="btn sm" id="k-l" aria-pressed="${!c.free}">${c.free?'Move together':'Line them up'}</button><button type="button" class="btn sm" id="k-s">${c.stack?'Side by side':'Stack them'}</button></div>
+  ${c.free?'<div class="note">Drag each photo until the same plant is in the middle of both, then tap <b>Move together</b>.</div>':''}
+  <h3>What to look for</h3><p class="mut small">Tap one if you see it. It is logged with today’s date.</p><div class="list">${Object.entries(SIGNS).map(([k,v])=>`<button type="button" class="btn" data-sg="${k}" style="display:block;text-align:start;font-weight:400"><b>${v[0]}</b><br><span class="small">${v[1]}</span></button>`).join('')}</div>`;
+  const sA=p&&spot(p,A),sB=p&&spot(p,B);if(!c.va){c.va={x:.5,y:.5,s:1};c.vb={...c.va};if(sA&&sB){c.va={x:sA.x,y:sA.y,s:4};c.vb={x:sB.x,y:sB.y,s:4}}}
+  let off=[c.vb.x-c.va.x,c.vb.y-c.va.y],zs=c.vb.s/c.va.s,za,zb;
+  const mk=(el,ph,k,o)=>zoomer($(el),{ph:{...ph,alt:b.name+', '+fmtS(ph.date)},view:c[k],cover:true,onView:v=>{c[k]=v;if(c.free)return;const sg=k==='va'?1:-1,w={x:v.x+sg*off[0],y:v.y+sg*off[1],s:k==='va'?v.s*zs:v.s/zs},z=o();z.set(w);c[k==='va'?'vb':'va']=w}});
+  za=mk('#k-za',A,'va',()=>zb);zb=mk('#k-zb',B,'vb',()=>za);
+  $('#k-a').onchange=e=>{c.a=e.target.value;if(p)c.va=null;draw()};$('#k-b').onchange=e=>{c.b=e.target.value;if(p)c.va=null;draw()};
+  $('#k-in').onclick=()=>{za.zoom(1.6);if(c.free)zb.zoom(1.6)};$('#k-out').onclick=()=>{za.zoom(1/1.6);if(c.free)zb.zoom(1/1.6)};$('#k-r').onclick=()=>{off=[0,0];zs=1;za.reset();zb.reset()};
+  $('#k-l').onclick=()=>{if(c.free){c.va=za.get();c.vb=zb.get()}c.free=!c.free;draw()};$('#k-s').onclick=()=>{c.stack=!c.stack;draw()};
+  $$('[data-sg]',view).forEach(x=>x.onclick=()=>logSheet(p?blank('note',[],[p.id],{signs:[x.dataset.sg],follow:addD(today(),7)}):blank('note',[id],null,{signs:[x.dataset.sg],follow:addD(today(),7)}),true))}
+
+/* ---------- first setup and photo rounds ---------- */
+const nextNo=()=>{let n=benches().length;for(const b of benches()){const m=/^Bench (\d+)$/.exec(b.name);if(m)n=Math.max(n,+m[1])}return n+1};
+function drawSetup(){const s=ui.setup=ui.setup||{n:0,last:''},b=s.last&&S.benches[s.last]&&!S.benches[s.last].removed?S.benches[s.last]:null;
+  view.innerHTML=b?`<p class="mut">${plural(s.n,'bench','benches')} added this time. All saved.</p><div class="wr"><span class="th">${thumb(cover(b.id))}</span><div><b>${esc(b.name)} is saved</b><div class="sub">Name it now, or just move on.</div></div></div>
+    <label for="s-n">Name</label><input id="s-n" value="${esc(b.name)}" autocomplete="off">
+    <div class="lab">Care group</div><div id="s-g">${chipsHTML(groups().map(g=>[g.id,g.name]),[b.group])}</div><p class="small mut" id="s-eg">${esc((gById(b.group)||{eg:'The next bench starts with the same group.'}).eg||'')}</p>
+    <div class="lab">What is it?</div><div id="s-k">${chipsHTML(Object.entries(KIND),[b.kind])}</div>
+    <p style="margin-top:18px"><button type="button" class="btn pri huge" id="s-next">${ico('photo')}Next bench</button></p>
+    <div class="row"><button type="button" class="btn" id="s-re" style="flex:1">Retake this photo</button><a class="btn" href="#benches" style="flex:1">Done</a></div>`
+   :`<a class="back" href="#benches">‹ All benches</a><h2>One photo per bench</h2><p>Stand back far enough to get the whole bench in. Take each one from a spot you can find again, so later photos line up.</p>${homeNotice()}
+    <p><button type="button" class="btn pri huge" id="s-next">${ico('photo')}Take a bench photo</button></p><p><button type="button" class="btn" id="s-lib" style="width:100%">Use photos I already have (one bench each)</button></p><p><button type="button" class="btn ghost" id="s-no" style="width:100%">Add a bench without a photo</button></p>`;
+  const flush=async()=>{if(!b||!$('#s-n'))return;const v=$('#s-n').value.trim();if(v&&v!==S.benches[b.id].name)await put([['benches',{...S.benches[b.id],name:v}]],false,true)};
+  const add=async(files,camera)=>{let k=0;for(const f of files){toast(files.length>1?`Saving ${k+1} of ${files.length}…`:'Saving…');const ok=await act(async()=>{const id=uid(),r=f?await photoRecs(f,{bench:id,camera}):{items:[]},prev=S.benches[s.last];
+      await put([['benches',{id,name:'Bench '+nextNo(),kind:prev?prev.kind:'bench',group:prev?prev.group:'',parent:'',count:0,every:0,notes:'',created:Date.now()}],...r.items],false,true);s.last=id;s.n++;k++});if(!ok)break}
+    if(k){askPersist();if(k===files.length)toast(k>1?k+' benches saved.':'Saved.');bc&&bc.postMessage('changed');window.scrollTo(0,0)}render()};
+  $('#s-next').onclick=async()=>{const fl=act(flush);const f=await pick({camera:true});await fl;if(f.length)add(f.slice(0,1),true);else render()};
+  if($('#s-lib'))$('#s-lib').onclick=async()=>add(await pick({multi:true}),false);if($('#s-no'))$('#s-no').onclick=()=>add([null]);
+  if(b){$('#s-n').onchange=()=>act(flush);$('#s-n').onfocus=e=>e.target.select();oneChip($('#s-g'),v=>act(async()=>{await flush();await put([['benches',{...S.benches[b.id],group:v}]],false,true);$('#s-eg').textContent=gById(v).eg||''}));oneChip($('#s-k'),v=>act(async()=>{await flush();await put([['benches',{...S.benches[b.id],kind:v}]],false,true)}));
+    $('#s-re').onclick=async()=>{const f=await pick({camera:true});if(!f.length)return;act(async()=>{const old=photosOf(b.id),r=await photoRecs(f[0],{bench:b.id,camera:true});await put([...r.items,...old.flatMap(p=>[['photos',gone(p)],['thumbs',{id:p.id,del:1}],['full',{id:p.id,del:1}]])])},'Photo replaced')}}}
+function drawRound(){const r=ui.round=ui.round||{ids:(needPhoto().length?needPhoto():benches()).map(b=>b.id),i:0},ids=r.ids.filter(i=>S.benches[i]&&!S.benches[i].removed),b=S.benches[ids[r.i]];
+  if(!b){view.innerHTML=`<h2>Photo round finished</h2><p>Open a bench and tap Compare to see what changed.</p><a class="btn pri" href="#benches">All benches</a>`;ui.round=null;return}
+  const c=cover(b.id);view.innerHTML=`<a class="back" href="#today">‹ Stop for now</a><p class="mut">${r.i+1} of ${ids.length}</p><h2>${esc(b.name)}</h2>${c?`<p>Match this view from ${esc(fmtS(c.date))}:</p><div class="zm" id="r-z"></div>`:'<p>No photo yet.</p>'}
+  <p><button type="button" class="btn pri huge" id="r-go">${ico('photo')}Take the photo</button></p><button type="button" class="btn" id="r-sk" style="width:100%">Skip this bench</button>`;
+  if(c)zoomer($('#r-z'),{ph:{...c,alt:b.name}});$('#r-sk').onclick=()=>{r.i++;window.scrollTo(0,0);draw()};$('#r-go').onclick=async()=>{if(await addPhoto(b.id,{camera:true})){r.i++;window.scrollTo(0,0);render()}}}
+
+/* ---------- seasons ---------- */
+function yearHTML(g){const m=new Date().getMonth();return `<div class="year" role="img" aria-label="${esc(g.months.map((d,i)=>MON[i]+': '+(d?'every '+d+' days':'keep dry')).join(', '))}">${g.months.map(d=>`<i class="${d?'':'dry'}" style="${d?'opacity:'+Math.min(1,Math.max(.25,10/d+.1)).toFixed(2):''}"></i>`).join('')}${MON.map((n,i)=>`<span class="${i===m?'now':''}">${n[0]}</span>`).join('')}</div>`}
+function drawSeasons(){const m=new Date().getMonth(),bs=benches();
+  view.innerHTML=`<h2>Care groups</h2><p class="mut">Blue months get water, and darker means more often. Striped months stay dry. These are starting points for a mild, wet winter and foggy early summer; change them to fit your greenhouse.</p>
+  <div class="list">${groups().map(g=>{const x=bs.filter(b=>groupIdOf(b)===g.id);return `<div class="card"><div class="row"><b style="flex:1;font-size:18px">${esc(g.name)}</b><button type="button" class="btn sm" data-g="${esc(g.id)}">Edit</button></div><div class="sub">${esc(g.eg||'')}</div>${yearHTML(g)}<p><b>${MON[m]}:</b> ${g.months[m]?'about every '+g.months[m]+' days, once the mix is dry':'keep dry'}</p><p class="small">${esc(g.note)}</p><p class="small mut">${x.length?esc(x.map(b=>b.name).join(', ')):'No benches in this group.'}</p></div>`}).join('')}</div>
+  <p><button type="button" class="btn" id="g-new">${ico('plus')}New care group</button></p>
+  <h3>The year in the greenhouse</h3>${MON.map((n,i)=>`<details ${i===m?'open':''}><summary>${n}</summary><ul>${REM.filter(r=>r[1]===i+1).map(r=>`<li>${esc(r[3])}</li>`).join('')}</ul></details>`).join('')}
+  <h3>Temperature and humidity</h3><div id="cl">${climateHTML()}</div>`;
+  $$('[data-g]',view).forEach(b=>b.onclick=()=>groupSheet(gById(b.dataset.g)));$('#g-new').onclick=()=>groupSheet({id:'g-'+uid(),name:'',eg:'',note:'',months:[21,21,14,14,14,14,14,14,14,14,21,21]},true);
+  $('#cl-in').onclick=async()=>{const f=(await pick({accept:'.csv,.json,text/csv,application/json,text/plain'}))[0];if(f)act(async()=>{const n=await importClimate(await f.text());toast('Added '+plural(n,'day')+' of readings.')})};
+  $('#cl-add').onclick=()=>openSheet('Add a reading',`<label for="k-d">Date</label><input type="date" id="k-d" value="${today()}" max="${today()}"><label for="k-lo">Low, °F</label><input id="k-lo" inputmode="decimal"><label for="k-hi">High, °F</label><input id="k-hi" inputmode="decimal"><label for="k-h">Humidity, %</label><input id="k-h" inputmode="decimal"><p><button type="button" class="btn pri" id="k-ok">Save</button></p>`,r=>{$('#k-ok',r).onclick=()=>{
+    const f=s=>{const v=$(s,r).value.trim();return v===''?null:Number(v)},d=$('#k-d',r).value,lo=f('#k-lo'),hi=f('#k-hi'),h=f('#k-h');if(!okDate(d)||[lo,hi,h].some(x=>Number.isNaN(x)))return toast('Use plain numbers.');if(lo===null&&hi===null&&h===null)return toast('Enter at least one number.');
+    const a=lo??hi,z=hi??lo;act(async()=>{await put([['climate',{id:d+'|Greenhouse',date:d,place:'Greenhouse',tMin:a===null?null:Math.min(a,z),tMax:a===null?null:Math.max(a,z),hMin:h,hMax:h,n:1,source:'typed'}]]);closeSheet()},'Saved')}})}
+function groupSheet(g,nw){openSheet(nw?'New care group':'Edit '+g.name,`<label for="g-n">Name</label><input id="g-n" value="${esc(g.name)}"><label for="g-e">Plants like</label><input id="g-e" value="${esc(g.eg)}"><label for="g-t">How to treat them</label><textarea id="g-t">${esc(g.note)}</textarea>
+  <div class="lab">Days between waterings each month (0 = keep dry)</div><div class="months">${MON.map((n,i)=>`<div><label for="g-m${i}">${n}</label><input id="g-m${i}" inputmode="numeric" value="${g.months[i]}"></div>`).join('')}</div>
+  <p><button type="button" class="btn pri" id="g-ok" style="width:100%">Save</button></p>`,r=>{$('#g-ok',r).onclick=()=>{const name=$('#g-n',r).value.trim(),months=MON.map((_,i)=>Number($('#g-m'+i,r).value));if(!name)return toast('Give it a name.');if(months.some(x=>!Number.isInteger(x)||x<0||x>365))return toast('Each month needs a whole number from 0 to 365.');
+    act(async()=>{await put([['meta',{id:'groups',items:{...((S.meta.groups||{}).items||{}),[g.id]:{id:g.id,name,eg:$('#g-e',r).value.trim(),note:$('#g-t',r).value.trim(),months}}}]]);closeSheet()},'Saved')}})}
+function climateHTML(){const d=liveOf('climate').sort((a,b)=>b.date.localeCompare(a.date)).slice(0,14);
+  return `${d.length?`<div class="list">${d.map(c=>`<div>${esc(fmtS(c.date))}: ${climateLine(c).replace(/^[^:]*: /,'')}</div>`).join('')}</div>`:'<p class="mut">No readings yet. Type one in, or load a file from your greenhouse sensors when they are running.</p>'}<div class="row" style="margin-top:8px"><button type="button" class="btn sm" id="cl-add">Add a reading</button><button type="button" class="btn sm" id="cl-in">Load a sensor file</button></div>`}
+/* Sensor file. JSON: [{"at":"2026-12-24T06:00:00-08:00","tempF":41.2,"rh":88,"place":"Greenhouse"}]
+   CSV: time,temp_f,humidity,place   or a Home Assistant history export: entity_id,state,last_changed (°F).
+   Raw readings are rolled up to one low/high record per day and place. */
+async function importClimate(text){let rows=[];const num=v=>v===''||v===null||v===undefined||!Number.isFinite(Number(v))?null:Number(v);
+  if(/^\s*[\[{]/.test(text)){const o=JSON.parse(text);rows=(Array.isArray(o)?o:o.readings||[]).map(r=>({at:r.at,t:num(r.tempF),h:num(r.rh),p:r.place}))}
+  else{const L=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(Boolean).map(l=>l.split(',').map(c=>c.trim().replace(/^"|"$/g,''))),H=(L.shift()||[]).map(c=>c.toLowerCase()),ix=n=>H.indexOf(n);
+    if(ix('entity_id')>=0&&ix('state')>=0)rows=L.map(c=>{const e=c[ix('entity_id')],v=num(c[ix('state')]);return {at:c[ix('last_changed')],t:/temp/i.test(e)?v:null,h:/humid/i.test(e)?v:null}});
+    else if(ix('time')>=0)rows=L.map(c=>({at:c[ix('time')],t:ix('temp_f')>=0?num(c[ix('temp_f')]):null,h:ix('humidity')>=0?num(c[ix('humidity')]):null,p:ix('place')>=0?c[ix('place')]:''}));else throw new Error('That file needs a first line of: time,temp_f,humidity')}
+  const day={};for(const r of rows){const d=new Date(r.at);if(isNaN(d)||(r.t===null&&r.h===null))continue;const date=iso(d),place=String(r.p||'Greenhouse').slice(0,60),id=date+'|'+place,o=day[id]=day[id]||{id,date,place,tMin:null,tMax:null,hMin:null,hMax:null,n:0,source:'file'};o.n++;
+    if(r.t!==null){o.tMin=o.tMin===null?r.t:Math.min(o.tMin,r.t);o.tMax=o.tMax===null?r.t:Math.max(o.tMax,r.t)}if(r.h!==null){o.hMin=o.hMin===null?r.h:Math.min(o.hMin,r.h);o.hMax=o.hMax===null?r.h:Math.max(o.hMax,r.h)}}
+  const lo=(a,b)=>a==null?b:b==null?a:Math.min(a,b),hi=(a,b)=>a==null?b:b==null?a:Math.max(a,b);
+  const out=Object.values(day).map(o=>{const c=S.climate[o.id];return ['climate',c&&!c.removed?{...o,tMin:lo(c.tMin,o.tMin),tMax:hi(c.tMax,o.tMax),hMin:lo(c.hMin,o.hMin),hMax:hi(c.hMax,o.hMax),n:Math.max(c.n||0,o.n)}:o]});if(!out.length)throw new Error('No readings found in that file.');await put(out);return out.length}
+
+/* ---------- backup: same shape as the houseplant tracker's file (app, v, saved, one list per kind, photos as "d" data URLs),
+   written with one photo per line so a phone never has to hold the whole file in memory ---------- */
+const APP='bench-tracker';
+const b64=buf=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(new Blob([buf],{type:'image/jpeg'}))});
+function unb64(d){const i=d.indexOf(',');if(!d.startsWith('data:image/')||i<0)throw new Error('bad photo');const s=d.slice(i+1);if(Uint8Array.fromBase64)return Uint8Array.fromBase64(s).buffer;const b=atob(s),u=new Uint8Array(b.length);for(let k=0;k<b.length;k++)u[k]=b.charCodeAt(k);return u.buffer}
+async function buildBackup(tick){await loadAll();const lists=COLS.filter(c=>c!=='photos'),ph=Object.values(S.photos),at=Date.now(),live=ph.filter(p=>!p.removed).length,parts=[];let missing=0,n=0;
+  parts.push(new Blob([`{"app":"${APP}","v":1,"saved":${JSON.stringify(new Date().toISOString())},"photoCount":${ph.length},\n`+lists.map(c=>JSON.stringify(c)+':'+JSON.stringify(Object.values(S[c]))+',\n').join('')+'"photos":[\n']));
+  for(let i=0;i<ph.length;i++){const p=ph[i],o={...p};if(!p.removed){const f=await get('full',p.id),t=await get('thumbs',p.id);if(f){o.d=await b64(f.buf);if(t)o.t=await b64(t.buf);n++}else missing++}
+    parts.push(new Blob([JSON.stringify(o)+(i<ph.length-1?',\n':'\n')]));tick&&tick(i+1,ph.length)}
+  parts.push('],"end":true}\n');return {file:new File(parts,'bench-backup-'+today()+'.json',{type:'application/json'}),n,live,missing,at}}
+async function* lines(file){const rd=file.stream().getReader(),td=new TextDecoder();let buf=[];for(;;){const {done,value}=await rd.read();if(done)break;let s=td.decode(value,{stream:true}),i;while((i=s.indexOf('\n'))>=0){buf.push(s.slice(0,i));yield buf.join('');buf=[];s=s.slice(i+1)}if(s)buf.push(s)}const r=buf.join('')+td.decode();if(r)yield r}
+/* Restore. Photo bytes go in first; the records that point at them are swapped in one step at the end,
+   so a damaged file, a full device or a closed page leaves what you had as it was. */
+async function restore(file,replace,tick){const bad=m=>new Error(m+' Nothing on this device was changed.');let head='',o=null,done=false,cnt=0;const photos=[],added=[];const had=new Set(await tx(['full'],'readonly',t=>t.objectStore('full').getAllKeys()));
+  try{for await(const ln of lines(file)){
+      if(!o){head+=ln+'\n';if(head.length<4000&&/"app"\s*:\s*"houseplant-tracker"/.test(head))throw bad('That is a houseplant tracker backup. Load it in the houseplant tracker.');
+        if(ln.startsWith('"photos":[')){try{o=JSON.parse(head+']}')}catch(e){throw bad('That file is damaged.')}if(o.app!==APP)throw bad('That isn’t a bench tracker backup.');if(o.v>1)throw bad('That backup is from a newer version of this page.')}else if(head.length>5e7)throw bad('That isn’t a bench tracker backup.');continue}
+      if(ln.startsWith('],"end":true}')){done=true;break}
+      let p;try{p=JSON.parse(ln.replace(/,\s*$/,''))}catch(e){throw bad('That file is damaged or was cut short.')}if(!p||!p.id)throw bad('That file is damaged.');
+      const {d,t,...rec}=p;photos.push(rec);if(d&&!rec.removed&&!had.has(p.id)){let f,th;try{f=unb64(d);th=t?unb64(t):f}catch(e){throw bad('A photo in that file is damaged.')}if(rec.bytes&&f.byteLength!==rec.bytes)throw bad('A photo in that file is damaged.');
+        added.push(p.id);await tx(['full','thumbs'],'readwrite',x=>{x.objectStore('full').put({id:p.id,buf:f});x.objectStore('thumbs').put({id:p.id,buf:th})})}
+      tick&&tick(++cnt,o.photoCount||0)}
+    if(!o)throw bad('That isn’t a bench tracker backup.');if(!done||photos.length!==o.photoCount)throw bad('That backup is cut short, so it isn’t complete.');
+    o.photos=photos;await loadAll();const wr=[];let changed=0;
+    for(const c of COLS)for(const r of o[c]||[]){if(!r||typeof r.id!=='string')continue;const cur=S[c][r.id];if(!replace&&cur&&(cur.updated||0)>=(r.updated||0))continue;wr.push([c,r]);if(!r.removed)changed++}
+    await tx(COLS,'readwrite',x=>{if(replace)for(const c of COLS)x.objectStore(c).clear();for(const [c,r] of wr)x.objectStore(c).put(r)});
+  }catch(e){if(added.length)await tx(['full','thumbs'],'readwrite',x=>{for(const i of added){x.objectStore('full').delete(i);x.objectStore('thumbs').delete(i)}}).catch(()=>{});throw e}
+  await loadAll();const keep=new Set(liveOf('photos').map(p=>p.id)),keys=await tx(['full'],'readonly',t=>t.objectStore('full').getAllKeys()),orphan=keys.filter(k=>!keep.has(k));
+  if(orphan.length)await tx(['full','thumbs'],'readwrite',x=>{for(const i of orphan){x.objectStore('full').delete(i);x.objectStore('thumbs').delete(i)}});
+  const ks=new Set(keys);bc&&bc.postMessage('changed');render();return {benches:benches().length,photos:keep.size,missing:[...keep].filter(i=>!ks.has(i)).length}}
+function backupSheet(){const st=settings(),n=liveOf('photos').length,sz=liveOf('photos').reduce((a,p)=>a+(p.bytes||0),0);
+  openSheet('Backup and restore',`<p>A backup is one file with every bench, mark, log entry and photo in it. Keep it somewhere other than this device, such as your cloud drive or computer.</p><p class="mut">${st.lastBackup?'Last backup: '+esc(ago(st.lastBackup))+'.':'No backup saved from this device yet.'} ${n?plural(n,'photo')+', so expect about '+mb(sz*1.4)+'.':''}</p>
+  <button type="button" class="btn pri" id="k-mk" style="width:100%">Make a backup</button><div id="k-out"></div>
+  <h3>Restore</h3><div class="chips" id="k-md">${chipsHTML([['add','Add to what’s here'],['swap','Replace what’s here']],['add'])}</div><p class="small mut" id="k-ex"></p><button type="button" class="btn" id="k-rs" style="width:100%">Choose a backup file</button><div id="k-ro"></div>`,r=>{
+   let mode='add';const ex=()=>$('#k-ex',r).textContent=mode==='add'?'Keeps both. If something is in both places, the one changed last wins.':'Makes this device match the file exactly. Anything newer here is erased.';ex();oneChip($('#k-md',r),v=>{mode=v;ex()});
+   const run=async(box,fn)=>{busy=true;$$('button',r).forEach(b=>b.disabled=true);$('#shX').disabled=true;box.innerHTML='<p id="k-p" role="status">Working…</p><progress id="k-b" max="1" value="0"></progress>';try{await fn((i,n)=>{$('#k-p',r).textContent=`Photo ${i} of ${n||'?'}`;$('#k-b',r).value=n?i/n:0})}catch(e){console.error(e);box.innerHTML='<div class="note warn"></div>';box.firstChild.textContent=e.message||String(e)}finally{busy=false;$$('button',r).forEach(b=>b.disabled=false);$('#shX').disabled=false}};
+   $('#k-mk',r).onclick=()=>run($('#k-out',r),async tick=>{const k=await buildBackup(tick),share=isPhoneApple&&navigator.canShare&&navigator.canShare({files:[k.file]});
+     $('#k-out',r).innerHTML=`<div class="note"><p><b>Ready: ${plural(k.n,'photo')}, ${mb(k.file.size)}.</b>${k.missing?' '+plural(k.missing,'photo')+' could not be read and '+(k.missing===1?'is':'are')+' not in the file.':''}</p><button type="button" class="btn pri" id="k-sv" style="width:100%">${share?'Save or send the file':'Save the file'}</button></div>`;
+     $('#k-sv',r).onclick=()=>act(async()=>{if(share){try{await navigator.share({files:[k.file]})}catch(e){if(e.name==='AbortError'){toast('Not saved yet.');return}throw e}}else{const a=document.createElement('a'),u=URL.createObjectURL(k.file);a.href=u;a.download=k.file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e5)}
+       await saveSettings({lastBackup:today(),lastBackupAt:k.at},false);$('#k-out',r).insertAdjacentHTML('beforeend','<p class="small">Check that the file is where you expect before you rely on it.</p>')})});
+   $('#k-rs',r).onclick=async()=>{const f=(await pick({accept:''}))[0];if(!f)return;const go=()=>run($('#k-ro',r),async tick=>{const k=await restore(f,mode==='swap',tick);$('#k-ro',r).innerHTML=`<div class="note"><b>Restored.</b> This device now has ${plural(k.benches,'bench and tray','benches and trays')} and ${plural(k.photos,'photo')}.${k.missing?' '+plural(k.missing,'photo')+' had no picture in the file.':''}</div>`});
+     if(mode==='swap'&&benches().length){$('#k-ro',r).innerHTML=`<div class="note warn"><p>This erases the ${plural(benches().length,'bench and tray','benches and trays')} and ${plural(liveOf('photos').length,'photo')} here now and puts the file’s in their place.</p><button type="button" class="btn danger" id="k-y">Yes, replace everything</button></div>`;$('#k-y',r).onclick=go}else go()}})}
+$('#bBackup').onclick=()=>ready&&!dbErr&&backupSheet();
+$('#bSettings').onclick=async()=>{if(!ready||dbErr)return;const st=settings();let per=null,est=null;try{per=await navigator.storage.persisted();est=await navigator.storage.estimate()}catch(e){}const off=location.protocol==='file:'||await offlineReady();
+  openSheet('Settings and storage',`<div class="facts" style="grid-template-columns:1fr"><div class="fact"><span>Works with no signal</span><b>${off?'Yes, ready':'Not yet. Open it once with signal and wait a few seconds.'}</b></div>
+   <div class="fact"><span>Photos on this device</span><b>${liveOf('photos').length}, ${mb(liveOf('photos').reduce((a,p)=>a+(p.bytes||0),0))}</b>${est&&est.quota?`<br><small class="mut">This browser allows about ${mb(est.quota)}.</small>`:''}</div>
+   <div class="fact"><span>Protected from automatic cleanup</span><b>${per?'Yes':'No'}</b>${per?'':`<br><small class="mut">The browser may clear this page if the device runs low on space. ${isInstalled()?'':'Adding the page to your home screen helps. '}Keep backups.</small><br><button type="button" class="btn sm" id="o-p">Ask the browser to protect it</button>`}</div></div>
+   <label for="o-d">Suggest a new bench photo every (days)</label><input id="o-d" inputmode="numeric" value="${esc(st.photoDays)}"><label for="o-t">Remind me to repeat a pest treatment after (days, 0 = never)</label><input id="o-t" inputmode="numeric" value="${esc(st.treatDays)}">
+   <label class="ck" style="margin-top:12px"><input type="checkbox" id="o-f" ${st.feedWater?'checked':''}> Feeding counts as a watering</label><p><button type="button" class="btn pri" id="o-ok">Save</button></p><p class="small mut">Everything stays on this device. The page sends nothing anywhere. If you clear this browser’s site data, your benches go with it.</p>`,r=>{
+   if($('#o-p',r))$('#o-p',r).onclick=async()=>{let ok=false;try{ok=await navigator.storage.persist()}catch(e){}toast(ok?'Protected.':'The browser said no for now. Keep backups.');if(ok)$('#bSettings').click()};
+   $('#o-ok',r).onclick=()=>{const d=parseInt($('#o-d',r).value),t=parseInt($('#o-t',r).value);if(!(d>=1&&d<=365)||!(t>=0&&t<=90))return toast('Use 1 to 365 days for photos and 0 to 90 for treatments.');act(async()=>{await saveSettings({photoDays:d,treatDays:t,feedWater:$('#o-f',r).checked});closeSheet()},'Saved')}})};
+
+/* ---------- sample benches with drawn pictures ---------- */
+function drawSample(seed,o={}){let x=seed*9301+7;const R=()=>(x=(x*16807+11)%2147483647)/2147483647;const W=o.w||1600,H=o.h||1200,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.scale(W/1600,H/1200);
+  g.fillStyle='#b9c7bd';g.fillRect(0,0,1600,260);g.fillStyle='#8d6b49';g.fillRect(0,240,1600,960);g.strokeStyle='#6f5238';g.lineWidth=8;for(let i=0;i<8;i++){g.beginPath();g.moveTo(0,300+i*130);g.lineTo(1600,300+i*130);g.stroke()}
+  const sx=o.shift||0;let k=0;for(let r=0;r<3;r++)for(let i=0;i<6;i++,k++){const cx=150+i*260+sx+R()*24,cy=420+r*310,rad=74+R()*30,hue=95+R()*55,odd=o.bad===k,f=odd&&o.sign==='shrivel'?.74:1;
+    g.fillStyle='#b4532d';g.beginPath();g.moveTo(cx-88,cy+40);g.lineTo(cx+88,cy+40);g.lineTo(cx+66,cy+165);g.lineTo(cx-66,cy+165);g.fill();g.fillStyle='#d9794b';g.fillRect(cx-96,cy+24,192,30);
+    const tall=R()>.62,h=(tall?rad*1.7:rad)*(odd&&o.sign==='stretch'?1.7:1);g.fillStyle=odd&&o.sign==='rot'?'#5a4326':`hsl(${hue} ${odd&&o.sign==='shrivel'?18:34}% ${odd&&o.sign==='shrivel'?48:36}%)`;g.beginPath();g.ellipse(cx,cy+30-h*.62,rad*f,h,0,0,7);g.fill();
+    g.strokeStyle='rgba(255,255,235,.55)';g.lineWidth=3;for(let a=-3;a<=3;a++){g.beginPath();g.ellipse(cx,cy+30-h*.62,Math.abs(a)*rad*f/3.4+.5,h*.97,0,a<0?1.6:-1.55,a<0?4.7:1.55);g.stroke()}
+    if(odd&&o.sign==='burn'){g.fillStyle='#d8c39a';g.beginPath();g.ellipse(cx+rad*.4,cy-h*.5,rad*.35,h*.4,.3,0,7);g.fill()}
+    if(R()>.7){g.fillStyle=`hsl(${330+R()*50} 80% 62%)`;g.beginPath();g.arc(cx,cy+30-h*1.6,20,0,7);g.fill()}}
+  if(o.noise){const d=g.getImageData(0,0,W,H),p=d.data;for(let i=0;i<p.length;i+=4){const n=(R()-.5)*o.noise;p[i]+=n;p[i+1]+=n;p[i+2]+=n}g.putImageData(d,0,0)}
+  return new Promise(ok=>c.toBlob(ok,'image/jpeg',.9))}
+async function addSamples(){const t=today(),now=Date.now(),mk=(id,name,kind,group,parent,count)=>['benches',{id,name,kind,group,parent:parent||'',count,every:0,notes:'',created:now}],it=[mk('s-b1','South bench','bench','g-dry','',40),mk('s-b2','Shade bench','bench','g-winter','',24),mk('s-b3','Agave corner','group','g-summer','',12),mk('s-t1','Seedling tray','tray','g-stone','s-b1',60)];
+  const ph=[['s-p1','s-b1',1,96,{}],['s-p2','s-b1',1,34,{shift:14}],['s-p3','s-b1',1,1,{shift:-10,bad:8,sign:'shrivel'}],['s-p4','s-b2',2,60,{}],['s-p5','s-b2',2,2,{bad:4,sign:'rot'}],['s-p6','s-b3',3,45,{}],['s-p7','s-t1',4,20,{}]];
+  for(const [id,bench,seed,d,o] of ph){const r=await photoRecs(await drawSample(seed,o),{id,bench,date:addD(t,-d),at:now-d*864e5});it.push(...r.items)}
+  const pl=(id,bench,no,name,group,marks)=>['plants',{id,bench,no,name,group,notes:'',marks,stays:[{bench,from:''}],created:now}];
+  it.push(pl('s-m1','s-b1',1,'Copiapoa','',{'s-p1':{x:.44,y:.56}}),pl('s-m2','s-b1',2,'Big golden barrel','',{'s-p1':{x:.1,y:.31}}),pl('s-m3','s-b2',1,'Holiday cactus','g-jungle',{'s-p4':{x:.26,y:.31}}));
+  const lg=(id,type,d,bs,x)=>['log',{id,type,date:addD(t,-d),at:now-d*864e5,benches:bs,plants:[],skip:[],others:'',note:'',created:now,...x}];
+  it.push(lg('s-l1','water',58,['s-b1']),lg('s-l2','water',23,['s-b2'],{skip:['s-m3']}),lg('s-l3','water',38,['s-b3']),lg('s-l4','treat',10,['s-b2'],{detail:'Soap spray for mealybugs',follow:t}),lg('s-l5','repot',210,['s-b3'],{detail:'Extra pumice'}));
+  await put(it)}
+const removeSamples=()=>{const it=[];for(const c of ['benches','plants','log','photos'])for(const o of liveOf(c))if(o.id.startsWith('s-')){it.push([c,gone(o)]);if(c==='photos'){it.push(['thumbs',{id:o.id,del:1}],['full',{id:o.id,del:1}]);dropUrl(o.id)}}return put(it)};
+
+/* ---------- start, and keep a copy of the page for when there is no signal ---------- */
+const offlineReady=async()=>{try{return !!(navigator.serviceWorker&&navigator.serviceWorker.controller&&await caches.match(location.href.split('#')[0],{ignoreSearch:true}))}catch(e){return false}};
+function setSync(t,c){$('#sync').textContent=t;$('#sync').className=c}
+async function syncLine(){if(dbErr)return setSync('Can’t save here','bad');const off=location.protocol==='file:'||await offlineReady();setSync(off?'Saved · works offline':'Saved here','ok')}
+(async()=>{try{const ic='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" fill="#123d27"/><g transform="translate(6 5) scale(.75)">'+$('.brand svg').innerHTML+'</g></svg>');
+    if(location.protocol.startsWith('http')){const u=location.href.split('#')[0],l=document.createElement('link');l.rel='manifest';l.href='data:application/manifest+json,'+encodeURIComponent(JSON.stringify({id:u,name:'Bench tracker',short_name:'Benches',start_url:u,scope:new URL('./',u).href,display:'standalone',background_color:'#123d27',theme_color:'#123d27',icons:[{src:ic,sizes:'any',type:'image/svg+xml',purpose:'any'}]}));document.head.append(l)}
+    const l=document.createElement('link');l.rel='icon';l.href=ic;document.head.append(l);
+    const c=document.createElement('canvas');c.width=c.height=180;const im=new Image();im.onload=()=>{c.getContext('2d').drawImage(im,0,0,180,180);const a=document.createElement('link');a.rel='apple-touch-icon';a.href=c.toDataURL('image/png');document.head.append(a)};im.src=ic}catch(e){}
+  try{await loadAll()}catch(e){dbErr=(e&&(e.message||e.name))||'Storage is blocked.'}
+  ready=true;draw();syncLine();
+  if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.addEventListener('controllerchange',syncLine);navigator.serviceWorker.register('sw.js?page='+encodeURIComponent(location.pathname)).then(()=>setTimeout(syncLine,2500)).catch(()=>{})}
+  let day=today();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&day!==today()){day=today();if(!busy&&$('#sheet').hidden)render()}})})();
+</script>
+</body>
+</html>
