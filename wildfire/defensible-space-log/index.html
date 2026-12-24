@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob: data:; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Defensible Space Log">
+<meta name="wildfire-tool" content="defensible-space-log">
+<title>Defensible Space Log</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🌿%3C/text%3E%3C/svg%3E">
+<style>
+:root{--ink:#1d2421;--muted:#4f5a54;--line:#c9d1cc;--bg:#f6f7f4;--accent:#245c42;--warn:#8a2a12;--warnbg:#fdf0ea;color-scheme:light}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-wrap:break-word}
+main{max-width:720px;margin:0 auto;padding:12px 16px 72px}
+h1{font-size:1.5rem;line-height:1.25;margin:.5rem 0}
+h2{font-size:1.2rem;line-height:1.3;margin:1.6rem 0 .5rem}
+h3{font-size:1.05rem;margin:1rem 0 .3rem}
+h1:focus{outline:none}
+p{margin:.5rem 0}
+ul,ol{padding-left:1.4rem;margin:.5rem 0}
+li{margin:.35rem 0}
+a{color:#1b5e86}
+:focus-visible{outline:4px solid #f5a623;outline-offset:2px}
+.small{font-size:.92rem;color:var(--muted)}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}
+.card>:first-child{margin-top:0}.card>:last-child{margin-bottom:0}
+.warn{background:var(--warnbg);border:2px solid var(--warn)}
+.official{font-size:.95rem;border-left:5px solid var(--warn);padding:.3rem 0 .3rem .8rem;margin:.6rem 0 1rem}
+button,.btn{font:inherit;font-weight:600;min-height:52px;padding:10px 18px;border-radius:12px;border:2px solid var(--accent);background:#fff;color:var(--accent);cursor:pointer;text-align:center}
+button.main{background:var(--accent);color:#fff}
+button.wide{display:block;width:100%;margin:12px 0}
+button.big{font-size:1.25rem;min-height:68px}
+button.alarm{background:var(--warn);border-color:var(--warn);color:#fff}
+button.del{border-color:var(--warn);color:var(--warn)}
+button.plain{border-color:transparent;background:transparent;text-decoration:underline;padding:10px 6px}
+button.menu{display:block;width:100%;text-align:left;margin:10px 0;border-color:var(--line);color:var(--ink)}
+button.menu .small{display:block;font-weight:400}
+button:disabled{opacity:.5}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.row>*{flex:1 1 140px}
+label.f,.f{display:block;margin:14px 0}
+.f>span:first-child,legend{display:block;font-weight:600;margin-bottom:4px;padding:0}
+.f .small{display:block;font-weight:400}
+input[type=text],input[type=tel],input[type=date],input:not([type]),textarea,select{font:inherit;color:inherit;width:100%;min-height:52px;padding:10px 12px;border:2px solid #7b8780;border-radius:10px;background:#fff}
+textarea{min-height:96px;resize:vertical}
+.bad{border-color:var(--warn)!important}
+.err{color:var(--warn);font-weight:600}
+fieldset{border:0;margin:14px 0;padding:0;min-width:0}
+label.tick{display:flex;gap:12px;align-items:flex-start;padding:10px 4px;min-height:48px;border-bottom:1px solid #e6eae7;cursor:pointer}
+label.tick:last-child{border-bottom:0}
+label.tick input{flex:none;width:28px;height:28px;margin:0;accent-color:var(--accent)}
+label.tick b{font-weight:600}
+details{border:1px solid var(--line);border-radius:12px;background:#fff;margin:10px 0;padding:0 14px}
+summary{font-weight:600;padding:14px 0;cursor:pointer;min-height:52px}
+details[open]{padding-bottom:10px}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin:10px 0}
+.photos figure{margin:0}.photos img{width:100%;height:130px;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block}
+.photos button{width:100%;min-height:44px;padding:4px}
+label.pick{display:flex;align-items:center;justify-content:center;position:relative;font-weight:600;min-height:52px;padding:10px 14px;border-radius:12px;border:2px solid var(--accent);color:var(--accent);background:#fff;cursor:pointer;text-align:center}
+label.pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+label.pick:focus-within{outline:4px solid #f5a623;outline-offset:2px}
+.top{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.saved{font-size:.95rem;color:var(--accent);font-weight:600}
+.tag{display:inline-block;font-size:.88rem;border:1px solid var(--line);border-radius:99px;padding:1px 10px;margin:3px 6px 3px 0;background:#fff}
+#toast{position:fixed;left:12px;right:12px;bottom:14px;max-width:560px;margin:0 auto;background:#1d2421;color:#fff;border-radius:12px;padding:14px 16px;font-weight:600;z-index:9}
+#toast:empty{display:none}
+dialog{border:0;border-radius:16px;padding:20px;max-width:440px;width:calc(100% - 28px);color:inherit}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog button{display:block;width:100%;margin:10px 0 0}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;vertical-align:top;padding:6px 8px;border:1px solid #9aa59f;font-size:.92rem}
+.scroll{overflow-x:auto;padding:1px}
+.sheet{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0}
+@media print{
+ @page{margin:14mm}
+ body{background:#fff;font-size:11pt;line-height:1.35}
+ main{max-width:none;padding:0}
+ .noprint,#toast{display:none!important}
+ .sheet{border:0;padding:0;margin:0}
+ .scroll{overflow:visible}
+ .keep,tr,figure{break-inside:avoid}
+ h1,h2,h3{break-after:avoid}
+ h1{font-size:18pt}h2{font-size:13pt;margin:12pt 0 4pt}h3{font-size:11.5pt}
+ th,td{font-size:10pt;padding:3pt 5pt}
+ a{color:inherit;text-decoration:none}
+ .small{font-size:9.5pt;color:#222}
+}
+.pics{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 16px}
+.pic{margin:0}.pic img{width:100%;max-height:320px;object-fit:contain;object-position:left top;display:block}
+@media print{.pics{display:block}.pic{display:inline-block;width:48%;margin:0 1% 6pt 0;vertical-align:top}.pic img{max-height:75mm;width:auto;max-width:100%}}
+.boxes{list-style:none;padding-left:0}.boxes li{padding-left:1.7em;text-indent:-1.7em}.boxes li::before{content:"☐";display:inline-block;width:1.7em;text-indent:0;font-size:1.05em}
+.boxed{border:2px solid currentColor;border-radius:8px;padding:8px 12px}
+@media print{.plan li{margin:1.5pt 0}.plan h1{margin-top:0}}
+</style>
+</head>
+<body>
+<main><p>Opening…</p><noscript><p>This tool needs JavaScript turned on in your browser.</p></noscript></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+const APP={id:"defensible-space-log",db:"wildfire-defensible-space-log",name:"Defensible Space Log"};
+/* Shared by every tool: words, page building, saving, photos, backup, offline copy. */
+const CHECKED='2026-12-24';
+const ES={};
+const LANG='en';
+/* t('English words {n}', {n:3}). The English text is the key; a translation goes in src/es.json. */
+function t(s,v){let r=(LANG==='es'&&ES[s])||s;if(v)for(const k in v)r=r.split('{'+k+'}').join(v[k]);return r}
+const tn=(n,one,many)=>t(n===1?one:many,{n});
+const $=q=>document.querySelector(q);
+function el(tag,a,...kids){
+  const e=document.createElement(tag);
+  for(const k in a||{}){const v=a[k];if(v==null||v===false)continue;
+    if(k.startsWith('on'))e.addEventListener(k.slice(2),v);
+    else if(k==='cls')e.className=v;
+    else if(k==='value'||k==='checked'||k==='disabled'||k==='open')e[k]=v;
+    else e.setAttribute(k,v===true?'':v)}
+  e.append(...kids.flat(9).filter(k=>k!=null&&k!==false));return e}
+const uid=()=>Date.now().toString(36)+Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>b.toString(36).padStart(2,'0')).join('');
+const pad=n=>String(n).padStart(2,'0');
+const isoDay=(d=new Date())=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const isDay=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&!isNaN(new Date(s+'T12:00'));
+const niceDay=s=>isDay(s)?new Date(s+'T12:00').toLocaleDateString(LANG==='es'?'es-US':'en-US',{year:'numeric',month:'short',day:'numeric'}):t('no date');
+const link=(url,words)=>el('a',{href:url,target:'_blank',rel:'noopener noreferrer'},words);
+function toast(m){const b=$('#toast');b.textContent=m;clearTimeout(toast.h);toast.h=setTimeout(()=>b.textContent='',6000)}
+/* ask('Question', body, [['Label',value,'cls']]) gives back the value picked, or null */
+function ask(title,body,buttons){return new Promise(done=>{
+  const d=el('dialog',{'aria-label':title},el('h2',{style:'margin-top:0'},title),[].concat(body||[]).map(b=>typeof b==='string'?el('p',{},b):b));
+  let r=null;for(const [w,v,c] of buttons)d.append(el('button',{type:'button',cls:c,onclick:()=>{r=v;d.close()}},w));
+  d.addEventListener('close',()=>{d.remove();done(r)});document.body.append(d);d.showModal()})}
+const tell=(title,body)=>ask(title,body,[[t('OK'),true,'main']]);
+
+/* ---------- saving on this device ---------- */
+let db=null,canSave=true;
+const wrap=r=>new Promise((y,n)=>{r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)});
+const txDone=x=>new Promise((y,n)=>{x.oncomplete=()=>y();x.onabort=x.onerror=()=>n(x.error||new Error('save failed'))});
+async function openDb(){
+  try{const r=indexedDB.open(APP.db,1);
+    r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('recs',{keyPath:'id'});d.createObjectStore('photos',{keyPath:'id'}).createIndex('owner','owner');d.createObjectStore('meta')};
+    db=await wrap(r);db.onversionchange=()=>db.close();
+  }catch(e){canSave=false}}
+const store=(n,m)=>db.transaction(n,m||'readonly').objectStore(n);
+const getAll=async n=>db?wrap(store(n).getAll()):[];
+const getMeta=async k=>db?wrap(store('meta').get(k)):undefined;
+const chan='BroadcastChannel'in window?new BroadcastChannel(APP.db):null;
+let stale=false;
+if(chan)chan.onmessage=()=>{stale=true;if(document.visibilityState==='visible'&&document.hasFocus())location.reload()};
+document.addEventListener('visibilitychange',()=>{if(stale&&document.visibilityState==='visible')location.reload()});
+window.addEventListener('focus',()=>{if(stale)location.reload()});
+let saveBad=false;
+/* change(fn): one all-or-nothing save. Also notes that a new backup is due. */
+async function change(stores,fn,opts){
+  if(!db){saveFailed();return false}
+  try{const x=db.transaction([...new Set([...stores,'meta'])],'readwrite'),p=txDone(x);
+    fn(n=>x.objectStore(n));
+    if(!(opts&&opts.quiet)){x.objectStore('meta').put(Date.now(),'changed');M.changed=Date.now()}
+    await p;saveBad=false;if(chan)chan.postMessage(1);
+    if(!change.asked&&navigator.storage&&navigator.storage.persist){change.asked=1;navigator.storage.persist().catch(()=>{})}
+    const s=$('.saved');if(s)s.textContent=t('✓ Saved');return true;
+  }catch(e){saveFailed(e);return false}}
+function saveFailed(e){const s=$('.saved');if(s)s.textContent=t('NOT saved');if(saveBad)return;saveBad=true;
+  tell(t('That was not saved'),e&&e.name==='QuotaExceededError'?t('This device is out of space. Free some space, then try again.'):t('This browser is not letting the tool save. Try your normal browser window, not a private one.'))}
+const M={changed:0,backup:0};
+
+/* ---------- photos: made smaller, location data removed ---------- */
+async function shrink(file){
+  const url=URL.createObjectURL(file);
+  try{const im=new Image();im.src=url;await im.decode();
+    const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight));
+    const c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));
+    const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+    const b=await new Promise(y=>c.toBlob(y,'image/jpeg',.8));if(!b)throw new Error('no picture');
+    c.width=c.height=0;return await b.arrayBuffer();
+  }finally{URL.revokeObjectURL(url)}}
+const photosOf=async owner=>db?(await wrap(store('photos').index('owner').getAll(owner))).sort((a,b)=>a.added-b.added):[];
+async function addPhotos(files,owner,kind){let bad=0,ok=0;
+  for(const f of files){let buf;
+    try{buf=await shrink(f)}catch(e){bad++;continue}
+    if(!await change(['photos'],s=>s('photos').put({id:uid(),owner,kind,buf,added:Date.now()+ok})))break;ok++}
+  if(bad)await tell(t('A picture could not be opened'),t('Use a normal photo (JPG or PNG). For an emailed receipt or a PDF, take a screenshot and add that.'));
+  return ok}
+let urls=[];
+const picUrl=p=>{const u=URL.createObjectURL(new Blob([p.buf],{type:'image/jpeg'}));urls.push(u);return u};
+function pickPhoto(words,onFiles,many=true){
+  const i=el('input',{type:'file',accept:'image/*',multiple:many,onchange:async()=>{const f=[...i.files];if(!f.length)return;w.firstChild.data=t('Adding…');await onFiles(f);w.firstChild.data=words;i.value=''}});
+  const w=el('label',{cls:'pick'},words,i);return w}
+function photoGrid(ps,alt,redraw){return ps.length?el('div',{cls:'photos'},ps.map((p,i)=>el('figure',{},el('img',{src:picUrl(p),alt:alt+' '+(i+1)}),
+  el('button',{type:'button',cls:'plain','aria-label':t('Remove')+' '+alt+' '+(i+1),onclick:async()=>{if(await ask(t('Remove this photo?'),t('It cannot be brought back unless it is in a backup.'),[[t('Keep it'),0,'main'],[t('Remove it'),1,'del']])){await change(['photos'],s=>s('photos').delete(p.id));redraw()}}},t('Remove'))))):null}
+
+/* ---------- backup: one file, one line per record, photos inside ---------- */
+const b64=buf=>new Promise((y,n)=>{const r=new FileReader();r.onload=()=>y(r.result.slice(r.result.indexOf(',')+1));r.onerror=()=>n(r.error);r.readAsDataURL(new Blob([buf]))});
+async function makeBackup(){
+  const recs=await getAll('recs'),set=await getMeta('settings'),keys=await wrap(store('photos').getAllKeys()),at=Date.now();
+  const line=o=>JSON.stringify(o)+'\n';
+  const parts=[line({app:APP.id,v:1,made:new Date().toISOString(),about:APP.name+' backup. Open the tool and choose Restore to use this file.'})];
+  if(set)parts.push(line({t:'set',d:set}));
+  for(const r of recs)parts.push(line({t:'rec',d:r}));
+  let n=0;for(const k of keys){const p=await wrap(store('photos').get(k));if(!p)continue;const {buf,...o}=p;parts.push(new Blob([line({t:'photo',d:o,b:await b64(buf)})]));n++}
+  parts.push(line({t:'end',recs:recs.length,photos:n}));
+  return {blob:new Blob(parts,{type:'application/json'}),recs:recs.length,photos:n,at}}
+async function readBackup(file){
+  const out={recs:[],photos:[],set:null};let head=null,end=null,rest='';const dec=new TextDecoder();
+  const take=s=>{if(!s.trim())return;const o=JSON.parse(s);
+    if(!head){if(o.app!==APP.id)throw new Error('other');if(o.v!==1)throw new Error('newer');head=o;return}
+    if(o.t==='rec'){const r=APP.clean(o.d);if(r)out.recs.push(r)}
+    else if(o.t==='set')out.set=APP.cleanSet(o.d);
+    else if(o.t==='photo'){const s=atob(o.b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);
+      if(u[0]!==255||u[1]!==216)throw new Error('photo');out.photos.push({id:str(o.d.id,60),owner:str(o.d.owner,60),kind:str(o.d.kind,20),added:+o.d.added||0,buf:u.buffer})}
+    else if(o.t==='end')end=o};
+  for(let i=0;i<file.size;i+=4194304){rest+=dec.decode(await file.slice(i,i+4194304).arrayBuffer(),{stream:true});
+    const l=rest.split('\n');rest=l.pop();l.forEach(take)}
+  take(rest);
+  if(!end||end.recs!==out.recs.length||end.photos!==out.photos.length)throw new Error('cut');
+  out.made=head.made;return out}
+const str=(v,n=4000)=>typeof v==='string'?v.slice(0,n):'';
+const num=v=>typeof v==='number'&&isFinite(v)&&v>=0?v:null;
+const arr=v=>Array.isArray(v)?v:[];
+const mb=n=>n<1e6?t('less than 1 MB'):t('{n} MB',{n:Math.round(n/1e6)});
+async function backupNow(){
+  let b;try{b=await makeBackup()}catch(e){return tell(t('The backup did not work'),t('Nothing was lost. Close other apps and try again.'))}
+  const name=APP.id+'-backup-'+isoDay(),json=new File([b.blob],name+'.json',{type:'application/json'}),txt=new File([b.blob],name+'.txt',{type:'text/plain'});
+  const can=f=>{try{return navigator.canShare&&navigator.canShare({files:[f]})}catch(e){return false}};
+  const share=can(json)?json:can(txt)?txt:null;
+  const got=await ask(t('Your backup is ready'),[APP.count(b)+' '+t('Size: {s}.',{s:mb(b.blob.size)}),t('Keep it somewhere other than this device, such as email or a USB stick. It holds private information.')],
+    [[t('Save the file'),'save','main'],...(share?[[t('Send it (email, files, cloud)'),'send','']]:[]),[t('Cancel'),null,'plain']]);
+  if(got==='save'){const u=URL.createObjectURL(json);const a=el('a',{href:u,download:json.name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),120000)}
+  else if(got==='send'){try{await navigator.share({files:[share],title:name})}catch(e){if(e.name!=='AbortError')tell(t('Sending did not work'),t('Choose “Save the file” instead.'));return}}
+  else return;
+  M.backup=b.at;await change([],s=>s('meta').put(b.at,'backup'),{quiet:true});
+  toast(got==='save'?t('Check your Downloads for {f}',{f:json.name}):t('Backup sent'));render()}
+async function restoreFrom(file){
+  let r;try{r=await readBackup(file)}catch(e){
+    return tell(t('That file was not used'),[{other:t('It is not a backup from this tool.'),newer:t('It was made by a newer version of this tool.'),cut:t('The file is incomplete. Try another copy.')}[e.message]||t('It is damaged, or it is not a backup from this tool.'),t('Nothing on this device was changed.')])}
+  const have=(await getAll('recs')).length;let how='replace';
+  const info=t('Made {d}.',{d:niceDay(str(r.made,10))})+' '+APP.count({recs:r.recs.length,photos:r.photos.length});
+  if(have&&!APP.blank())how=await ask(t('You already have information here'),[t('The backup:')+' '+info,...(APP.merge?[t('“Add to it” keeps what is here and brings in the rest. If a job is in both, the newer one is kept.')]:[]),t('“Replace” erases what is on this device first.')],
+    [...(APP.merge?[[t('Add to it'),'merge','main']]:[]),[t('Replace everything'),'replace','del'],[t('Cancel'),null,'plain']]);
+  else how=await ask(t('Restore this backup?'),info,[[t('Restore it'),'replace','main'],[t('Cancel'),null,'plain']]);
+  if(!how)return;
+  const hadSet=await getMeta('settings');const mine=new Map((await getAll('recs')).map(x=>[x.id,x])),skip=new Set();
+  if(how==='merge')for(const x of r.recs)if(mine.has(x.id)&&mine.get(x.id).updated>x.updated)skip.add(x.id);
+  const ok=await change(['recs','photos'],s=>{
+    if(how==='replace'){s('recs').clear();s('photos').clear()}if(r.set&&(how==='replace'||!hadSet))s('meta').put(r.set,'settings');
+    r.recs.forEach(x=>{if(!skip.has(x.id))s('recs').put(x)});
+    r.photos.forEach(x=>s('photos').put(x))});
+  if(ok){await APP.load();toast(t('Backup restored'));go('home')}}
+function backupBox(){
+  const d=M.changed>M.backup;
+  return el('div',{cls:'card'},el('h2',{},t('Backup')),
+    el('p',{},!M.changed?t('Nothing to back up yet.'):M.backup?t('Last backup: {d}.',{d:niceDay(isoDay(new Date(M.backup)))})+' '+(d?t('You have made changes since then.'):t('It is up to date.')):t('Not backed up yet. Everything is only on this device.')),
+    d&&el('button',{type:'button',cls:'main wide',onclick:backupNow},t('Make a backup')))}
+function backupScreen(){return [
+  el('p',{},t('Everything you type stays on this device. Nobody else can see it, and nobody can get it back for you if the device is lost or the browser is cleared.')),
+  backupBox(),
+  M.changed&&M.changed<=M.backup&&el('button',{type:'button',cls:'wide',onclick:backupNow},t('Make another backup')),
+  el('div',{cls:'card'},el('h2',{},t('Restore')),el('p',{},t('Got a new phone, or lost your information? Choose your backup file.')),
+    (()=>{const i=el('input',{type:'file',onchange:async()=>{const f=i.files[0];i.value='';if(f)await restoreFrom(f)}});return el('label',{cls:'pick'},t('Choose a backup file'),i)})()),
+  offlineHelp(),
+  el('div',{cls:'card'},el('h2',{},t('Erase')),el('p',{},t('Removes everything in this tool from this device. Backup files you saved are not touched.')),
+    el('button',{type:'button',cls:'del wide',onclick:async()=>{if(await ask(t('Erase everything in this tool?'),t('This cannot be undone. Without a backup, it is gone for good.'),[[t('Keep it'),0,'main'],[t('Erase it all'),1,'del']])){
+      await change(['recs','photos'],s=>{s('recs').clear();s('photos').clear();s('meta').clear()},{quiet:true});location.hash='';location.reload()}}},t('Erase everything')))]}
+
+/* ---------- working with no internet ---------- */
+let offline=false;
+async function setupOffline(){
+  if(!('serviceWorker'in navigator)||!/^https?:$/.test(location.protocol))return;
+  try{await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;offline=true;const o=$('#offline');if(o)o.textContent=offlineWords()}catch(e){}}
+const offlineWords=()=>location.protocol==='file:'?t('You are using a saved copy. It works with no internet.'):offline?t('✓ Ready to use with no internet on this device.'):t('Not ready for use with no internet yet. Keep this page open for a moment while online.');
+const offlineHelp=()=>el('div',{cls:'card'},el('h2',{},t('No internet')),el('p',{id:'offline'},offlineWords()),
+  el('p',{},el('b',{},t('iPhone or iPad:')+' '),t('In Safari, tap Share, then “Add to Home Screen”. Do this before you type anything in, and always open the tool from that icon. Otherwise Safari may erase what you typed after about a week of not using it.')),
+  el('p',{},el('b',{},t('Android:')+' '),t('In Chrome, open the menu and tap “Add to Home screen”.')),
+  el('p',{},t('Try it once in airplane mode, so you know it works.')));
+
+/* ---------- screens ---------- */
+const go=s=>{if(location.hash.slice(1)===s||(s==='home'&&!location.hash))render();else location.hash=s==='home'?'':s};
+const official=()=>el('p',{cls:'official noprint'},el('b',{},t('Evacuation orders come from the authorities, not this tool. If you feel unsafe, leave. In danger, call 911.')),' ',t('This is not legal or insurance advice.'));
+const oldNote=()=>Date.now()-new Date(CHECKED)>366*864e5?el('p',{cls:'card warn'},t('The rules in this tool were checked on {d}. That is over a year ago. Use the links to check for changes.',{d:niceDay(CHECKED)})):null;
+let seq=0,lastScreen=null;
+async function render(){
+  const my=++seq,[name,arg]=(location.hash.slice(1)||'home').split('/'),sc=SCREENS[name]||SCREENS.home,home=sc===SCREENS.home;
+  const old=urls;urls=[];const y=scrollY,same=lastScreen===location.hash;
+  const body=await sc.draw(arg);if(my!==seq)return;
+  const h=el('h1',{tabindex:'-1'},home?APP.name:typeof sc.title==='function'?sc.title(arg):sc.title);
+  $('main').replaceChildren(...[
+    home?null:el('div',{cls:'top noprint'},el('button',{type:'button',cls:'plain',onclick:()=>go(sc.back||'home')},'‹ '+(sc.back?t('Back'):t('Home'))),el('span',{cls:'saved',role:'status'})),
+    el('div',{cls:sc.sheet?'noprint':''},h),
+    home&&!canSave?el('p',{cls:'card warn'},el('b',{},t('This browser cannot save here.')),' ',t('Anything you type will be lost. Open the tool in your normal browser window, not a private one or a file preview.')):null,
+    ...[].concat(body)].filter(Boolean));
+  document.title=home?APP.name:h.textContent+' – '+APP.name;
+  old.forEach(u=>URL.revokeObjectURL(u));
+  if(same)scrollTo(0,y);else{scrollTo(0,0);if(lastScreen!==null)h.focus({preventScroll:true})}
+  lastScreen=location.hash}
+/* a labelled box that calls save(value) as you type */
+function field(words,value,save,o={}){
+  const i=el(o.area?'textarea':'input',{type:o.area?null:o.type||'text',inputmode:o.mode,value:value??'',autocomplete:'off',maxlength:o.area?4000:200,placeholder:o.ph,max:o.max,
+    oninput:()=>{const m=save(i.value);const bad=typeof m==='string';i.classList.toggle('bad',bad);i.setAttribute('aria-invalid',bad);e.textContent=bad?m:''}});
+  const e=el('span',{cls:'err',role:'alert'});
+  return el('label',{cls:'f'},el('span',{},words,o.hint&&el('span',{cls:'small'},o.hint)),i,e)}
+const tick=(on,save,...words)=>{const i=el('input',{type:'checkbox',checked:!!on,onchange:()=>save(i.checked)});return el('label',{cls:'tick'},i,el('span',{},words))};
+const menu=(words,sub,to)=>el('button',{type:'button',cls:'menu',onclick:()=>go(to)},words+' ›',sub&&el('span',{cls:'small'},sub));
+async function printNow(){await Promise.all([...document.querySelectorAll('.sheet img')].map(i=>i.decode().catch(()=>{})));window.print()}
+const printHelp=()=>el('p',{cls:'small noprint'},t('To send it by email, pick “Save as PDF” as the printer. On an iPhone, tap Share on the print screen. If nothing happens, open the tool in Safari or Chrome and try there.'));
+async function start(){
+  await openDb();M.changed=await getMeta('changed')||0;M.backup=await getMeta('backup')||0;
+  await APP.load();window.addEventListener('hashchange',render);await render();setupOffline()}
+/* ---------- Defensible Space Log ---------- */
+const URLS={rule:'https://34c031f8-c9fd-4018-8c5a-4159cdff6b0d-cdn-endpoint.azureedge.net/-/media/bof-website/regulations/current-approved-regulations/defensible-space-zone-0/notice-of-approval-and-final-rule-text.pdf?rev=d09195fec81e4827a4635c379718fb8f&hash=655D9388027C34CCC2C29F7EEE68045B',
+ form:'https://cdnverify.bof.fire.ca.gov/media/3izdfb2j/calfire_le100a_sample.pdf',dspace:'https://www.fire.ca.gov/dspace',hiz:'https://www.firesafesantacruz.org/hiz',chip:'https://www.rcdsantacruz.org/chipping-programs',burn:'https://www.mbard.org/burn-permits',
+ fair:'https://www.cfpnet.com/wp-content/uploads/2025/11/Discounts-for-Dwelling-Fire-Commercial-Policies-2025.11.15.pdf',sb1301:'https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202520260SB1301'};
+/* id: [short name of the work, what the rule or form asks, letter on the state inspection form, when] */
+const ZONES=()=>[
+ ['0',t('Zone 0: the house and first 5 feet'),t('The first 5 feet around the house and attached decks.'),{
+  roof:[t('Cleared roof and gutters'),t('No leaves, needles or debris on the roof or in the gutters.'),'B','now'],
+  dead0:[t('Removed dead branches by the house'),t('No dead branches over the roof or next to walls and windows.'),'C','now'],
+  chim:[t('Trimmed around the chimney'),t('Live branches at least 10 feet from a chimney or stovepipe.'),'A','now'],
+  fence0:[t('Put in a new fence or gate that does not burn'),t('Any new fence or gate within 5 feet of the house must not be able to burn. Repairs to an old one are allowed.'),'','now'],
+  mulch:[t('Took out bark, wood chips and other things that burn'),t('Nothing that can burn on the ground, including bark and wood-chip mulch.'),'','2029'],
+  under:[t('Cleared under decks and stairs'),t('Nothing stored or growing under decks, balconies, pergolas or stairs.'),'F','2029'],
+  wood0:[t('Moved firewood away'),t('No firewood within 5 feet.'),'G','2029'],
+  limb0:[t('Trimmed trees by the house'),t('Branches 5 feet above the roof, 5 feet from attached decks and stairs, 2 feet from windows, doors and vents, and not under the eaves. Low branches removed.'),'','2029'],
+  bare:[t('Made a bare strip along the walls'),t('Nothing growing within 1 foot of the wall (or out to the edge of the eave, if farther), 2 feet from windows, doors and vents, and 5 feet from attached decks and stairs.'),'','2031'],
+  plants:[t('Removed or thinned plants'),t('Outside the bare strip: only small, spaced-out plants no taller than 18 inches. Pots that do not burn, 5 gallons or less.'),'','2031'],
+  fence5:[t('Changed the fence where it meets the house'),t('The 5 feet of fence or gate closest to the house must not be able to burn.'),'','2031'],
+  shed0:[t('Moved a shed'),t('No small shed that can burn within 5 feet of the house.'),'','2031'],
+  other0:[t('Other work here')]}],
+ ['1',t('Zone 1: 5 to 30 feet'),t('Or to your property line, if that is closer.'),{
+  leaves:[t('Raked leaves and needles; cleared decks and stairs'),t('No leaves, needles or debris on decks, porches and stairs.'),'B'],
+  dead1:[t('Removed dead or dying plants'),t('No dead or dying grass, plants, shrubs or trees.'),'D'],
+  space1:[t('Spaced out plants; pruned low branches'),t('Trees, shrubs and other things that burn are apart from each other. Low branches removed.'),'E'],
+  deck1:[t('Cleared around decks'),t('No plants or items that burn easily next to or under wooden decks, balconies and stairs.'),'F'],
+  wood1:[t('Moved or covered the wood pile'),t('Wood piles moved to Zone 2, or completely covered in fire-resistant material.'),'G'],
+  other1:[t('Other work here')]}],
+ ['2',t('Zone 2: 30 to 100 feet'),t('Or to your property line, if that is closer.'),{
+  grass:[t('Mowed or weed-whacked'),t('Dry grass cut to 4 inches or shorter.'),'H'],
+  space2:[t('Spaced out trees and shrubs; pruned low branches'),t('Space between shrubs and trees. Low branches removed.'),'I'],
+  wood2:[t('Cleared around the wood pile'),t('10 feet of bare soil around exposed wood piles.'),'J'],
+  dead2:[t('Removed dead trees, brush and litter'),t('Dead trees and debris gone. Fallen leaves, needles and twigs no deeper than 3 inches.'),'K'],
+  other2:[t('Other work here')]}],
+ ['a',t('Anywhere within 100 feet'),t('Sheds, propane tanks, house numbers and the chimney.'),{
+  logs:[t('Removed logs or stumps'),t('Logs and stumps removed, or set apart from other things that burn.'),'L'],
+  tank:[t('Cleared around a shed or propane tank'),t('10 feet of bare soil around sheds and propane tanks, and nothing that burns easily for 10 feet more.'),'M'],
+  number:[t('Put up house numbers'),t('Numbers at least 4 inches tall, easy to see from the road.'),'N'],
+  spark:[t('Fixed the chimney screen'),t('Metal screen on the chimney or stovepipe, with openings between 3/8 and 1/2 inch.'),'O'],
+  othera:[t('Other work, or farther out')]}]];
+const DUE=()=>({now:t('Required now'),2029:t('By Nov 30, 2029'),2031:t('By Nov 30, 2029, or a later date set by the state or your county (Nov 30, 2031 at the latest)')});
+let JOBS=[],MARKS={},SET={};
+const ITEM=id=>{for(const z of ZONES())if(Object.hasOwn(z[3],id))return {zone:z[0],zname:z[1],d:z[3][id]};return null};
+const zonesOf=j=>[...new Set(j.tasks.map(x=>ITEM(x)?.zone).filter(Boolean))].sort().map(z=>z==='a'?t('Other'):t('Zone {n}',{n:z})).join(', ');
+const workOf=j=>j.tasks.map(x=>{const i=ITEM(x);return i?(x.startsWith('other')?i.d[0]+' ('+(i.zone==='a'?t('Other'):t('Zone {n}',{n:i.zone}))+')':i.d[0]):null}).filter(Boolean).join('; ')||t('Yard work');
+const cash=n=>'$'+(Math.round(n*100)/100).toLocaleString('en-US',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
+const add=(js,k)=>Math.round(js.reduce((s,j)=>s+(j[k]||0)*100,0))/100;
+const hrs=n=>tn(n,'{n} hour','{n} hours');
+const WHO=()=>({self:t('Me or my household'),paid:t('Someone I paid'),free:t('Volunteer or free program')});
+const byLine=j=>[{self:t('Done by the household'),paid:t('Done by a paid contractor'),free:t('Done by a volunteer or free program')}[j.who],j.name].filter(Boolean).join(': ');
+const whoOf=j=>(j.who?WHO()[j.who]:'')+(j.name?(j.who?': ':'')+j.name:'');
+Object.assign(APP,{merge:true,
+ clean(o){if(!o||typeof o.id!=='string')return null;const b={id:str(o.id,60),type:o.type,updated:num(o.updated)||0};
+  if(o.type==='mark')return {...b,status:['ok','todo','na'].includes(o.status)?o.status:'',day:isDay(o.day)?o.day:isoDay()};
+  if(o.type!=='job')return null;
+  return {...b,date:isDay(o.date)?o.date:isoDay(),tasks:arr(o.tasks).filter(x=>typeof x==='string'&&ITEM(x)),who:Object.hasOwn(WHO(),o.who)?o.who:'',name:str(o.name,200),hours:num(o.hours),cost:num(o.cost),note:str(o.note),created:num(o.created)||Date.now()}},
+ cleanSet:o=>({name:str(o&&o.name,200),address:str(o&&o.address,200),policy:str(o&&o.policy,200)}),
+ count:b=>tn(b.recs,'{n} entry (jobs and checklist marks)','{n} entries (jobs and checklist marks)')+', '+tn(b.photos,'{n} photo.','{n} photos.'),
+ blank:()=>!JOBS.length&&!Object.keys(MARKS).length,
+ async load(){const r=await getAll('recs');JOBS=r.filter(x=>x.type==='job').sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created);MARKS=Object.fromEntries(r.filter(x=>x.type==='mark').map(x=>[x.id.slice(5),x]));SET=APP.cleanSet(await getMeta('settings'))}});
+
+const jobCard=j=>menu(niceDay(j.date),[zonesOf(j),workOf(j),j.cost?cash(j.cost):'',j.hours?hrs(j.hours):''].filter(Boolean).join(' · '),'job/'+j.id);
+const radios=(name,legend,opts,val,save)=>el('fieldset',{},el('legend',{},legend),Object.entries(opts).map(([k,w])=>el('label',{cls:'tick'},el('input',{type:'radio',name,checked:val===k,onchange:()=>save(k)}),el('span',{},w))));
+let draft=null;
+const SCREENS={
+home:{draw(){
+  const y=isoDay().slice(0,4),now=JOBS.filter(j=>j.date.startsWith(y));
+  return [official(),oldNote(),
+   !JOBS.length&&el('p',{},t('Keep a record of the work you do to protect your home from wildfire. Print it for an insurance company or an inspector.')),
+   el('button',{type:'button',cls:'main wide big',onclick:()=>{draft=null;go('job/new')}},t('+ Add a job')),
+   JOBS.length>0&&el('div',{cls:'card'},el('h2',{},t('{y} so far',{y})),el('p',{},[tn(now.length,'{n} job','{n} jobs'),hrs(add(now,'hours')),t('{m} spent',{m:cash(add(now,'cost'))})].join(' · '))),
+   JOBS.length>0&&M.changed>M.backup&&(JOBS.length>2||M.backup)&&el('div',{cls:'card'},el('p',{},t('You have work here that is not backed up. If this device is lost, so is your record.')),el('button',{type:'button',cls:'wide',onclick:backupNow},t('Make a backup'))),
+   JOBS.length>0&&[el('h2',{},t('Latest jobs')),JOBS.slice(0,4).map(jobCard),JOBS.length>4&&el('button',{type:'button',cls:'wide',onclick:()=>go('jobs')},t('See all {n} jobs',{n:JOBS.length}))],
+   el('h2',{},t('More')),
+   menu(t('Make my packet'),t('Print or save your record as a PDF'),'packet'),
+   menu(t('Checklist'),t('What the rules ask for, and what you have done'),'check'),
+   menu(t('Yard-work calendar'),t('What to do in each season'),'calendar'),
+   menu(t('Backup and help'),t('Keep a copy, move to a new phone, use with no internet'),'backup'),
+   menu(t('Where the rules come from'),t('Links and dates'),'sources')].flat(9)}},
+jobs:{get title(){return t('All jobs')},draw(){const ys=[...new Set(JOBS.map(j=>j.date.slice(0,4)))];
+  return ys.flatMap(y=>{const js=JOBS.filter(j=>j.date.startsWith(y));return [el('h2',{},y+': '+hrs(add(js,'hours'))+', '+cash(add(js,'cost'))),...js.map(jobCard)]})}},
+job:{title:a=>a==='new'?t('Add a job'):t('Job'),async draw(id){
+  let j;
+  if(id==='new')j=draft=draft||{id:uid(),type:'job',date:isoDay(),tasks:[],who:'self',name:'',hours:null,cost:null,note:'',created:Date.now(),updated:0};
+  else j=JOBS.find(x=>x.id===id);
+  if(!j)return [el('p',{},t('That job is not here any more.'))];
+  const save=async()=>{j.updated=Date.now();if(!JOBS.includes(j))JOBS.unshift(j);const c={...j,tasks:[...j.tasks]};const ok=await change(['recs'],s=>s('recs').put(c));JOBS.sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created);return ok};
+  const n=(words,key,o)=>field(words,j[key]??'',v=>{const s=v.replace(/[$,\s]/g,'');if(s&&!/^\d*\.?\d*$/.test(s)||s==='.'||+s>9999999)return t('Please use numbers only, like 150 or 2.5');j[key]=s?Math.round(+s*100)/100:null;save()},{mode:'decimal',...o});
+  const ps=await photosOf(j.id);
+  const pics=(kind,words,alt,btn)=>el('div',{},el('h3',{},words),photoGrid(ps.filter(p=>p.kind===kind),alt,render),pickPhoto(btn,async f=>{if(await save()){await addPhotos(f,j.id,kind);render()}}));
+  return [
+   el('p',{cls:'small'},t('It saves by itself as you go. Fill in only what you want.')),
+   field(t('Date the work was done'),j.date,v=>{if(!isDay(v))return t('Please pick a date');if(v>isoDay())return t('That date has not happened yet');j.date=v;save()},{type:'date',max:isoDay()}),
+   el('fieldset',{},el('legend',{},t('What was done?')),el('p',{cls:'small'},t('Tap an area, then tick what fits.')),
+     ZONES().map(([z,name,sub,items])=>{const cnt=()=>{const k=j.tasks.filter(x=>items[x]).length;return k?' ('+k+')':''},c=el('span',{},cnt());
+      return el('details',{open:j.tasks.some(x=>items[x])},el('summary',{},name,c),el('p',{cls:'small'},sub),Object.entries(items).map(([k,d])=>tick(j.tasks.includes(k),on=>{j.tasks=j.tasks.filter(x=>x!==k);if(on)j.tasks.push(k);c.textContent=cnt();save()},d[0])))})),
+   pics('before',t('Photos before the work'),t('Before photo'),t('+ Add a “before” photo')),pics('after',t('Photos after the work'),t('After photo'),t('+ Add an “after” photo')),
+   el('p',{cls:'small'},t('Tip: stand in the same spot for both. Photos are made smaller, and the hidden location is removed.')),
+   radios('who',t('Who did it?'),WHO(),j.who,k=>{j.who=k;save()}),
+   field(t('Name of the person or company'),j.name,v=>{j.name=v;save()},{hint:t('If you like')}),
+   el('div',{cls:'row'},n(t('Hours'),'hours'),n(t('Cost in dollars'),'cost')),
+   pics('receipt',t('Receipts'),t('Receipt'),t('+ Add a receipt photo')),
+   field(t('Notes'),j.note,v=>{j.note=v;save()},{area:true}),
+   el('button',{type:'button',cls:'main wide big',onclick:async()=>{if(!JOBS.includes(j)&&!await save())return;draft=null;go('home')}},t('Done')),
+   el('button',{type:'button',cls:'del wide',onclick:async()=>{if(!JOBS.includes(j)){draft=null;return go('home')}
+     if(await ask(t('Delete this job and its photos?'),t('It cannot be brought back unless it is in a backup.'),[[t('Keep it'),0,'main'],[t('Delete it'),1,'del']])){
+      const keys=ps.map(p=>p.id);if(await change(['recs','photos'],s=>{s('recs').delete(j.id);keys.forEach(k=>s('photos').delete(k))})){JOBS=JOBS.filter(x=>x!==j);draft=null;go('home')}}}},t('Delete this job'))]}},
+check:{get title(){return t('Checklist')},draw(){
+  const last=k=>JOBS.find(j=>j.tasks.includes(k)),due=DUE(),ST={ok:t('Looks good'),todo:t('Needs work'),na:t('Not at my home')};
+  const mark=async(k,s)=>{const m={id:'mark:'+k,type:'mark',status:s,day:isoDay(),updated:Date.now()};if(await change(['recs'],q=>q('recs').put(m)))MARKS[k]=m};
+  return [official(),oldNote(),
+   el('p',{},t('Walk around your home and mark each one. The words follow the state inspection form and the Zone 0 rule, in plain language.')),
+   ZONES().map(([z,name,sub,items])=>[el('h2',{},name),el('p',{cls:'small'},sub),
+    z==='0'&&el('p',{},t('The Zone 0 rule became law on November 30, 2026. It covers areas where the state fights wildfires, and “very high” fire hazard zones elsewhere. The dates below are for homes that already exist. New homes must meet all of it now.'),' ',link(URLS.rule,t('Read the rule (needs internet)'))),
+    Object.entries(items).filter(([k,d])=>d[1]).map(([k,d])=>{const l=last(k),m=MARKS[k];const s=el('select',{'aria-label':d[1],onchange:()=>mark(k,s.value)},el('option',{value:''},t('Not checked yet')),Object.entries(ST).map(([v,w])=>el('option',{value:v},w)));s.value=m?.status||'';
+     return el('div',{cls:'card'},el('p',{},d[1]),el('p',{cls:'small'},[d[3]&&due[d[3]],l&&t('Last done: {d}',{d:niceDay(l.date)})].filter(Boolean).join(' · ')),s)})]),
+   el('p',{},t('A trained volunteer can walk your property with you for free.')+' ',link(URLS.hiz,t('Fire Safe Council of Santa Cruz County (needs internet)'))),
+   el('p',{cls:'small'},t('This checklist is a memory aid. Only an inspector can say whether a home passes.'))].flat(9)}},
+calendar:{get title(){return t('Yard-work calendar')},draw(){
+  const sec=(h,...li)=>el('div',{cls:'card'},el('h2',{},h),el('ul',{},li.map(x=>el('li',{},x))));
+  const ni=' '+t('(needs internet)');
+  return [official(),oldNote(),el('p',{},t('The seasons are our suggestions. Dates with a link come from that program. Check before you count on them.')),
+   sec(t('Winter (December to February)'),t('Trim trees and remove dead branches while it is cool. Hire help early.'),t('Clear the roof and gutters after storms.'),
+     [t('Burning a yard pile needs a permit and an open season, which runs December 1 to April 30, 2027.')+' ',link(URLS.burn,t('Air district burn rules')+ni)]),
+   sec(t('Early spring (March and April)'),[t('Free chipping: in 2026 the sign-up ran April 1 to 30, with chipping in May. Up to 3 piles of branches. No poison oak, ivy, blackberry or stumps. We could not confirm that every town is covered, so check with the program first.')+' ',link(URLS.chip,t('Chipping program')+ni)],t('Start cutting grass. It will need more than one pass.')),
+   sec(t('Late spring (May and June)'),t('Get dry grass down to 4 inches or less before the hot weather.'),t('Move wood piles, and clear under decks and stairs.'),t('Take your “after” photos and make a packet.')),
+   sec(t('Fire season (July to October)'),[t('Mow before 10 a.m., and never when it is hot or windy. A string trimmer is safer than a mower on dry grass.')+' ',link(URLS.dspace,'CAL FIRE'+ni)],t('Clear needles and leaves off the roof, gutters and deck every week or two, and after wind.'),t('Go over your evacuation plan.')),
+   sec(t('Fall (November)'),t('Clear the roof and gutters as leaves drop.'),t('Look up your insurance renewal date and make a fresh packet before it.')),
+   sec(t('Any time'),[t('Ask for a free home visit from a trained volunteer.')+' ',link(URLS.hiz,t('Fire Safe Council of Santa Cruz County')+ni)])]}},
+packet:{get title(){return t('Make my packet')},draw(){
+  const o=packet.o=packet.o||{from:isoDay(new Date(Date.now()-365*864e5)),to:isoDay(),cost:true,receipts:true,photos:true,check:true,todo:false};
+  const s=(w,k,h)=>field(w,SET[k],v=>{SET[k]=v;change([],q=>q('meta').put({...SET},'settings'))},{hint:h});
+  const d=(w,k)=>field(w,o[k],v=>{if(!isDay(v))return t('Please pick a date');o[k]=v},{type:'date'});
+  const c=(k,w)=>tick(o[k],v=>o[k]=v,w);
+  return [el('p',{},t('Pick what to include. You will see it before you print.')),
+   el('div',{cls:'row'},d(t('From'),'from'),d(t('To'),'to')),
+   el('fieldset',{},el('legend',{},t('Include')),c('photos',t('Before and after photos')),c('cost',t('Costs')),c('receipts',t('Photos of receipts')),c('check',t('Checklist items marked “Looks good”')),c('todo',t('Checklist items marked “Needs work”'))),
+   el('h2',{},t('For the top of the page')),el('p',{cls:'small'},t('Leave any of these blank. They stay on this device.')),
+   s(t('Name'),'name'),s(t('Address'),'address'),s(t('Insurance policy number'),'policy'),
+   el('button',{type:'button',cls:'main wide big',onclick:()=>{if(o.from>o.to)return tell(t('Check the dates'),t('The “From” date is after the “To” date.'));go('sheet')}},t('Show my packet')),
+   el('p',{cls:'small'},t('Ask your insurance company what proof it wants and how to send it. Keep a copy of what you send, with the date.'))]}},
+sheet:{back:'packet',sheet:true,get title(){return t('Your packet')},draw:()=>packet()},
+backup:{get title(){return t('Backup and help')},draw:backupScreen},
+sources:{get title(){return t('Where the rules come from')},draw(){const s=(u,w,x)=>el('li',{},link(u,w),el('br'),el('span',{cls:'small'},x));return [
+  el('p',{},t('Everything here was checked on {d}. Rules change. The links need internet.',{d:niceDay(CHECKED)})),
+  el('ul',{},s(URLS.rule,t('Zone 0 rule, signed November 30, 2026'),t('Board of Forestry. It is an emergency rule that stays in force until the Board changes it. Some state pages had not caught up when we checked, so this tool follows the signed rule.')),
+   s(URLS.form,t('State inspection form LE-100a (August 2023)'),t('The letters A to O in your packet are from this form. It is older than the Zone 0 rule.')),
+   s(URLS.dspace,t('CAL FIRE: defensible space'),t('Distances, spacing, and safe mowing.')),
+   s(URLS.fair,t('FAIR Plan discounts (November 2025)'),t('Clear decks, a clear first 5 feet and defensible space are among the discounts on the wildfire part of a home policy.')),
+   s(URLS.sb1301,t('Senate Bill 1301'),t('From January 1, 2028, an insurer dropping a home over something fixable must give time to fix it and say how to send proof.'))),
+  el('p',{},t('Your county, fire district, insurance company or homeowners association may ask for more.')),
+  el('p',{},el('b',{},t('This is not legal or insurance advice.')))]}}};
+
+async function packet(){
+  const o=packet.o;if(!o){go('packet');return []}
+  const js=JOBS.filter(j=>j.date>=o.from&&j.date<=o.to).reverse(),s=el('div',{cls:'sheet'});
+  const letter=k=>{const l=ITEM(k).d[2];return l?' ['+l+']':''};
+  s.append(el('h1',{},t('Defensible space record')),...[SET.name,SET.address,SET.policy&&t('Policy: {p}',{p:SET.policy})].filter(Boolean).map(x=>el('div',{},x)),
+   el('p',{},t('Work done from {a} to {b}. Printed {c}.',{a:niceDay(o.from),b:niceDay(o.to),c:niceDay(isoDay())})),
+   el('p',{},el('b',{},[tn(js.length,'{n} job','{n} jobs'),hrs(add(js,'hours')),o.cost&&t('{m} spent',{m:cash(add(js,'cost'))})].filter(Boolean).join(' · '))));
+  if(js.length)s.append(el('div',{cls:'scroll',tabindex:'0',role:'region','aria-label':t('Summary table')},el('table',{},el('thead',{},el('tr',{},[t('Date'),t('Area'),t('Work'),t('Hours'),o.cost&&t('Cost')].filter(Boolean).map(h=>el('th',{scope:'col'},h)))),
+    el('tbody',{},js.map(j=>el('tr',{},el('td',{},niceDay(j.date)),el('td',{},zonesOf(j)),el('td',{},workOf(j)),el('td',{},String(j.hours??'')),o.cost&&el('td',{},j.cost!=null?cash(j.cost):'')))))));
+  else s.append(el('p',{},t('No jobs in these dates.')));
+  if(js.length)s.append(el('h2',{},t('Details')));
+  for(const j of js){const ps=await photosOf(j.id);
+   const pic=(k,w)=>ps.filter(p=>p.kind===k).map(p=>el('figure',{cls:'keep pic'},el('img',{src:picUrl(p),alt:w}),el('figcaption',{cls:'small'},w)));
+   s.append(el('div',{cls:'job'},el('div',{cls:'keep'},el('h3',{},niceDay(j.date)+(zonesOf(j)?' – '+zonesOf(j):'')),
+     el('ul',{},j.tasks.filter(ITEM).map(k=>el('li',{},ITEM(k).d[0]+letter(k)))),
+     whoOf(j)&&el('div',{},byLine(j)),j.note&&el('div',{style:'white-space:pre-wrap'},j.note),
+     el('div',{cls:'small'},t('Entered in this log on {d}.',{d:niceDay(isoDay(new Date(j.created)))}))),
+     el('div',{cls:'pics'},o.photos&&[pic('before',t('Before')),pic('after',t('After'))],o.receipts&&pic('receipt',t('Receipt')))))}
+  const part=(st,h)=>{const li=ZONES().flatMap(z=>Object.entries(z[3]).filter(([k,d])=>d[1]&&MARKS[k]?.status===st).map(([k,d])=>el('li',{},d[1]+letter(k)+' ',el('span',{cls:'small'},'('+niceDay(MARKS[k].day)+')'))));
+    if(li.length)s.append(el('h2',{},h),el('ul',{},li));return li.length};
+  if(o.check)part('ok',t('Checked by the household: looks good'));
+  if(o.todo)part('todo',t('Still to do'));
+  else if(o.check&&Object.values(MARKS).some(m=>m.status==='todo'))s.append(el('p',{cls:'small'},t('Items marked “Needs work” are not shown here.')));
+  s.append(el('p',{cls:'small keep'},t('This is the household’s own record. It is not an inspection or a certification. Letters in [ ] match CAL FIRE inspection form LE-100a (August 2023). Zones: 0 is 0–5 feet from the house, 1 is 5–30 feet, 2 is 30–100 feet.')));
+  return [el('div',{cls:'noprint'},el('button',{type:'button',cls:'main wide big',onclick:printNow},t('Print or save as PDF')),printHelp()),s]}
+
+start();
+</script>
+</body>
+</html>
